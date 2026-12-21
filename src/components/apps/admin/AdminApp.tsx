@@ -1,7 +1,11 @@
 "use client";
 
 import "./admin.css";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import "./desk.css";
+import { Picker } from "@/components/Picker";
+import { AdminGlyph } from "./AdminGlyph";
+import { SystemPane } from "./panes/SystemPane";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AppWindow, WinNav, WinNavItem } from "@/components/os/AppWindow";
 import { AppIcon } from "@/components/os/icons";
 import { useI18n } from "@/i18n/client";
@@ -18,10 +22,20 @@ import { SettingsPane } from "./panes/SettingsPane";
 import { TextsPane } from "./panes/TextsPane";
 import { StatsPane } from "./stats/StatsPane";
 
-const PANES = ["overview", "stats", "mail", "projects", "texts", "places", "now", "settings"] as const;
+const PANES = [
+  "overview",
+  "stats",
+  "mail",
+  "projects",
+  "texts",
+  "places",
+  "now",
+  "settings",
+  "system",
+] as const;
 export type Pane = (typeof PANES)[number];
 /** links from before the redesign still land somewhere sensible */
-const OLD: Record<string, Pane> = { status: "overview", travels: "places", live: "settings", system: "settings" };
+const OLD: Record<string, Pane> = { status: "overview", travels: "places", live: "settings" };
 
 const paneFromHash = (): Pane => {
   const h = typeof window === "undefined" ? "" : window.location.hash.slice(1);
@@ -29,10 +43,10 @@ const paneFromHash = (): Pane => {
 };
 
 /**
- * Elliot's admin panel. Locked until a passkey opens it; then eight
+ * Elliot's admin panel. Locked until a passkey opens it; then nine
  * sections: Overview (what visitors are told, where you are, the mail
  * waiting, today's visitors), Stats (the visitors' dashboard), Mail,
- * Projects, Texts (every sentence on the site), Places, Now and Settings.
+ * Projects, Texts (every sentence on the site), Places, Now, Settings and System.
  * Opened from the Terminal (`sudo -i`); hidden everywhere else.
  */
 export function AdminApp() {
@@ -60,6 +74,7 @@ export function AdminApp() {
   }, []);
 
   const lock = async () => {
+    setUnread(0);
     await auth("logout");
     blip("close");
     setState((s) => (s ? { ...s, signedIn: false, setup: false } : s));
@@ -75,7 +90,7 @@ export function AdminApp() {
       toolbar={
         signedIn ? (
           <Btn kind="ghost" onClick={lock} className="app-admin-btn app-admin-locktool">
-            {a.common.lock}
+            <AdminGlyph pane="system" /> {a.common.lock}
           </Btn>
         ) : undefined
       }
@@ -152,27 +167,63 @@ function subscribeUnread(cb: () => void) {
     unreadListeners.delete(cb);
   };
 }
-const useUnread = () => useSyncExternalStore(subscribeUnread, () => unreadCount, () => 0);
+const useUnread = () =>
+  useSyncExternalStore(
+    subscribeUnread,
+    () => unreadCount,
+    () => 0,
+  );
 
 function AdminNav() {
   const { t } = useI18n();
   const n = t.admin.nav;
   const pane = usePane();
   const unread = useUnread();
+  const { blip } = useSound();
+  const select = (p: Pane) => {
+    if (pane === p) return;
+    blip("select");
+    setPane(p);
+  };
   return (
-    <WinNav label={n.label}>
-      {PANES.map((p) => (
-        <WinNavItem key={p} href={`#${p}`} active={pane === p} count={p === "mail" && unread ? unread : undefined} onClick={() => setPane(p)}>
-          {n[p]}
-        </WinNavItem>
-      ))}
-    </WinNav>
+    <>
+      <div className="admin-compact">
+        <AdminGlyph pane={pane} />
+        <Picker
+          label={n.label}
+          value={pane}
+          onChange={select}
+          options={PANES.map((value) => ({
+            value,
+            label: n[value],
+            detail: value === "mail" && unread ? String(unread) : undefined,
+          }))}
+        />
+      </div>
+      <WinNav label={n.label} className="admin-rail">
+        {PANES.map((p) => (
+          <WinNavItem
+            key={p}
+            icon={<AdminGlyph pane={p} />}
+            active={pane === p}
+            count={p === "mail" && unread ? unread : undefined}
+            onClick={() => select(p)}
+          >
+            {n[p]}
+          </WinNavItem>
+        ))}
+      </WinNav>
+    </>
   );
 }
 
 function Panel() {
   const { t } = useI18n();
   const pane = usePane();
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    root.current?.closest(".os-win-main")?.scrollTo(0, 0);
+  }, [pane]);
   const [data, setData] = useState<Overview | null>(null);
   const [version, setVersion] = useState(0);
   const [error, setError] = useState("");
@@ -180,6 +231,7 @@ function Panel() {
   const refresh = useCallback(() => {
     rpc<Overview>("overview").then((r) => {
       if (!r.ok) return setError(r.error === "offline" ? t.admin.common.offline : r.error);
+      setError("");
       const o: Overview = r;
       setData(o);
       setUnread(o.mail.unread);
@@ -192,17 +244,34 @@ function Panel() {
   if (!data)
     return (
       <div className="app-admin-lock">
-        <p className="app-admin-lock-lede" role="status">
-          {error || t.admin.common.loading}
-        </p>
+        <div className="app-admin-lock-card">
+          <p className="app-admin-lock-lede" role="status">
+            {error || t.admin.common.loading}
+          </p>
+          {error && <Btn onClick={refresh}>{t.admin.lock.retry}</Btn>}
+        </div>
       </div>
     );
 
   // each pane keeps its own draft; a fresh overview (after a save) remounts it
   const k = `${pane}-${version}`;
   return (
-    <div className="app-admin-panel">
-      {pane === "overview" && <OverviewPane key={k} data={data} onSaved={refresh} onMail={() => setPane("mail")} onStats={() => setPane("stats")} />}
+    <div className="app-admin-panel" ref={root} data-pane={pane}>
+      {error && (
+        <p className="app-admin-error" role="alert">
+          {error} <Btn onClick={refresh}>{t.admin.lock.retry}</Btn>
+        </p>
+      )}
+      {pane === "system" && <SystemPane data={data} onChanged={refresh} />}
+      {pane === "overview" && (
+        <OverviewPane
+          key={k}
+          data={data}
+          onSaved={refresh}
+          onMail={() => setPane("mail")}
+          onStats={() => setPane("stats")}
+        />
+      )}
       {pane === "stats" && <StatsPane />}
       {pane === "mail" && <MailPane data={data} onChanged={refresh} />}
       {pane === "projects" && <ProjectsPane key={k} data={data} onSaved={refresh} />}

@@ -6,11 +6,10 @@ import { useI18n } from "@/i18n/client";
 import { rpc, type Stats } from "../api";
 import { Btn, fill } from "../ui";
 import { formats } from "./data";
-import { Spark } from "./Trend";
 
 /**
  * The visitors on the Overview, in one card: today's, who's here now, the
- * last seven days as a small line, and the way into Stats.
+ * last seven days as bars, and the way into Stats.
  */
 export function StatsGlance({ onOpen }: { onOpen: () => void }) {
   const { t, lang } = useI18n();
@@ -33,6 +32,7 @@ export function StatsGlance({ onOpen }: { onOpen: () => void }) {
   }, []);
 
   const today = stats?.days[stats.days.length - 1];
+  const peak = Math.max(1, ...(stats?.days.map((d) => d.visitors) ?? []));
   return (
     <section className="st-card st-glance" aria-labelledby="st-glance-t">
       <div className="st-glance-figures">
@@ -42,9 +42,33 @@ export function StatsGlance({ onOpen }: { onOpen: () => void }) {
         <p className="st-glance-value">
           <strong>{today ? f.count(today.visitors) : "–"}</strong> {s.glanceToday}
         </p>
-        <p className="st-sub">{stats ? (stats.live ? (stats.live === 1 ? s.liveOne : fill(s.liveCount, { n: stats.live })) : s.liveNone) : s.loading}</p>
+        <p className="st-sub">
+          {stats
+            ? stats.live
+              ? stats.live === 1
+                ? s.liveOne
+                : fill(s.liveCount, { n: stats.live })
+              : s.liveNone
+            : s.loading}
+        </p>
       </div>
-      {stats && <Spark values={stats.days.map((d) => d.visitors)} on w={160} h={40} />}
+      {stats && (
+        <ol className="admin-week" aria-label={s.ranges["7"]}>
+          {stats.days.map(({ day, visitors }) => {
+            const label = day + " · " + f.count(visitors);
+            return (
+              <li
+                key={day}
+                style={{ height: (visitors / peak) * 100 + "%" }}
+                title={label}
+                data-empty={!visitors || undefined}
+              >
+                <span className="sr-only">{label}</span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
       <Btn kind="plain" onClick={onOpen}>
         {s.open}
       </Btn>

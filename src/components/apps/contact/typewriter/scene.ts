@@ -307,7 +307,7 @@ export function makeTypewriter(reduced: boolean, onSound?: (s: TypewriterSound) 
     const ch = next.text[next.offset - 1];
     if (delta < 0) {
       onSound?.("erase");
-    } else if (ch === "\n" || returning) {
+    } else if (ch === "\n" || (returning && prev.field === next.field && prev.text.length > 0)) {
       onSound?.("carriage");
     } else if (ch === " ") {
       if (!reduced) st.spaceUntil = now + 0.09;

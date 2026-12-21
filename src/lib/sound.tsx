@@ -21,10 +21,10 @@ const IDLE_MS = 20_000;
 /** a sound asked for longer ago than this (a slow wake, a slow load) is better left unplayed */
 const LATE_MS = 160;
 /** how far a sound leans towards where it happened (0 centred, 1 hard left or right) */
-const SPREAD = 0.3;
+const SPREAD = 0.08;
 
 /**
- * emOS's sounds (lib/sfx/): synthesized, no files, played only where a
+ * emOS's sounds (lib/sfx/): short samples and synthesized notes, played where a
  * component calls `blip()` for a real event (an app opening, a letter
  * typed, a turntable thrown, a seal pressed), never on hover and never on
  * load. What keeps them from getting annoying: the gate (repeats dropped,
@@ -121,11 +121,13 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
       const pan = x == null || !window.innerWidth ? 0 : Math.max(-1, Math.min(1, (x / window.innerWidth) * 2 - 1)) * SPREAD;
 
       const sound = () => {
+        if (mutedRef.current || document.visibilityState === "hidden") return;
         const a = ensure();
         const k = kit.current;
         const bus = a?.bus;
         if (!a || !k || !bus) return;
         const go = () => {
+          if (a !== audio.current || mutedRef.current || document.visibilityState === "hidden") return;
           // woken too late: better silent than out of step with what it was for
           if (performance.now() - asked > LATE_MS) return;
           const gain = gate.current(kind, a.ctx.currentTime);
@@ -186,7 +188,12 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const rest = () => {
       const a = audio.current;
-      if (a && a.ctx.state === "running" && (mutedRef.current || document.visibilityState === "hidden")) void a.ctx.suspend().catch(() => {});
+      if (!a || (!mutedRef.current && document.visibilityState !== "hidden")) return;
+      // Suspending would freeze the tail and replay it on the next gesture.
+      audio.current = null;
+      gate.current = createGate();
+      window.clearTimeout(idle.current);
+      void a.ctx.close().catch(() => {});
     };
     document.addEventListener("visibilitychange", rest);
     rest();

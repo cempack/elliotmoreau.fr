@@ -109,6 +109,7 @@ class Osc extends Source {
   detune = new Param();
 }
 class Buffer extends Source {
+  playbackRate = new Param();
   buffer: unknown = null;
   loop = false;
 }
@@ -124,9 +125,9 @@ function fakeContext() {
     createDynamicsCompressor: () => Object.assign(new Node(), { threshold: new Param(), knee: new Param(), ratio: new Param(), attack: new Param(), release: new Param() }),
     createDelay: () => Object.assign(new Node(), { delayTime: new Param() }),
     createStereoPanner: () => Object.assign(new Node(), { pan: new Param() }),
-    createBuffer: (_c: number, n: number) => {
+    createBuffer: (_c: number, n: number, rate: number) => {
       const data = new Float32Array(n);
-      return { duration: n / 8000, getChannelData: () => data };
+      return { duration: n / rate, getChannelData: () => data };
     },
     createOscillator: () => new Osc(log),
     createBufferSource: () => new Buffer(log),
@@ -139,7 +140,7 @@ describe("the sounds", () => {
 
   test("every sound plays, and is over within its length", () => {
     for (const kind of kinds) {
-      for (const variant of [undefined, "laptop", "turntable", "shelf", "board", "tray", "window", "work", "writing"]) {
+      for (const variant of [undefined, "laptop", "turntable", "shelf", "board", "tray", "window", "work", "writing", "now", "contact", "atlas", "terminal", "admin"]) {
         for (const amount of [0, 0.5, 1]) {
           const { ctx, log } = fakeContext();
           const bus = panned(makeBus(ctx), 0.3);
@@ -150,6 +151,19 @@ describe("the sounds", () => {
           assert.ok(end <= LENGTH[kind] + 0.05, `${kind} (${variant ?? "-"}, ${amount}) rings ${end.toFixed(3)}s, longer than its ${LENGTH[kind]}s`);
         }
       }
+    }
+  });
+
+  test("frequent actions stay short and unpitched, even on app launch", () => {
+    const { ctx } = fakeContext();
+    const bus = makeBus(ctx);
+    ctx.createOscillator = () => assert.fail("ordinary interactions should not play notes");
+    for (const kind of ["open", "close", "key", "tap", "tick", "menu", "type", "select", "launch"] as const) {
+      assert.ok(LENGTH[kind] <= 0.12, kind);
+      play(bus, kind, 0);
+    }
+    for (const variant of ["work", "writing", "now", "contact", "atlas", "terminal", "admin"]) {
+      play(bus, "launch", 0, { variant });
     }
   });
 

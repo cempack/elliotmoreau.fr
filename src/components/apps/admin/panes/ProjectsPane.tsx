@@ -8,7 +8,15 @@ import { rpc, type Overview } from "../api";
 import { useSave } from "../useSave";
 import { Btn, Group, Pair, SaveBar, Section, Select, Text, Toggle, fill } from "../ui";
 
-type Repo = { name: string; description: string; homepage: string; topics: string[]; language: string; pushedAt: string; url: string };
+type Repo = {
+  name: string;
+  description: string;
+  homepage: string;
+  topics: string[];
+  language: string;
+  pushedAt: string;
+  url: string;
+};
 type Draft = { notes: Record<string, ProjectNote>; order: string[]; hidden: string[]; featured: string };
 
 const keyOf = (name: string) => name.toLowerCase();
@@ -18,7 +26,13 @@ const norm = (d: Draft) =>
   JSON.stringify({
     notes: Object.keys(d.notes)
       .sort()
-      .map((k) => [k, d.notes[k].kind, d.notes[k].title ?? "", d.notes[k].plain?.en ?? "", d.notes[k].plain?.fr ?? ""]),
+      .map((k) => [
+        k,
+        d.notes[k].kind,
+        d.notes[k].title ?? "",
+        d.notes[k].plain?.en ?? "",
+        d.notes[k].plain?.fr ?? "",
+      ]),
     order: d.order,
     hidden: d.hidden.map(keyOf).sort(),
     featured: keyOf(d.featured),
@@ -41,10 +55,11 @@ export function ProjectsPane({ data, onSaved }: { data: Overview; onSaved: () =>
       hidden: data.live.hiddenRepos,
       featured: data.live.featuredRepo ?? "",
     }),
-    [data]
+    [data],
   );
   const [draft, setDraft] = useState<Draft>(initial);
   const [repos, setRepos] = useState<Repo[] | null>(null);
+  const [search, setSearch] = useState("");
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
 
@@ -69,9 +84,31 @@ export function ProjectsPane({ data, onSaved }: { data: Overview; onSaved: () =>
     }
     return PROJECT_KINDS.filter((k) => by.has(k)).map((kind) => ({
       kind,
-      repos: by.get(kind)!.sort((a, b) => (rank.get(keyOf(a.name)) ?? Infinity) - (rank.get(keyOf(b.name)) ?? Infinity) || time(b) - time(a)),
+      repos: by
+        .get(kind)!
+        .sort(
+          (a, b) =>
+            (rank.get(keyOf(a.name)) ?? Infinity) - (rank.get(keyOf(b.name)) ?? Infinity) ||
+            time(b) - time(a),
+        ),
     }));
   }, [repos, draft.notes, draft.order]);
+
+  // Filter the view only. Reordering always uses the complete shelf.
+  const query = search.trim().toLowerCase();
+  const results = !query
+    ? shelves
+    : shelves
+        .map((s) => ({
+          ...s,
+          repos: s.repos.filter((r) => {
+            const note = draft.notes[keyOf(r.name)];
+            return [r.name, note?.title, r.language, r.description, note?.plain?.en, note?.plain?.fr].some(
+              (value) => value?.toLowerCase().includes(query),
+            );
+          }),
+        }))
+        .filter((s) => s.repos.length);
 
   const setNote = (r: Repo, patch: Partial<ProjectNote>) =>
     setDraft((d) => {
@@ -117,18 +154,32 @@ export function ProjectsPane({ data, onSaved }: { data: Overview; onSaved: () =>
           onChange={(v) => setDraft((d) => ({ ...d, featured: v }))}
           options={[
             { value: "", label: p.featuredAuto },
-            ...(repos ?? []).filter((r) => !isHidden(r.name)).map((r) => ({ value: r.name, label: draft.notes[keyOf(r.name)]?.title || r.name })),
+            ...(repos ?? [])
+              .filter((r) => !isHidden(r.name))
+              .map((r) => ({ value: r.name, label: draft.notes[keyOf(r.name)]?.title || r.name })),
           ]}
           error={save.fieldError("featuredRepo")}
         />
       </Group>
 
+      {repos && repos.length > 0 && (
+        <input
+          type="search"
+          className="app-admin-input admin-find"
+          value={search}
+          placeholder={p.search}
+          aria-label={p.search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      )}
       {!repos ? (
         <p className="app-admin-empty">{failed ? p.none : p.loading}</p>
       ) : !repos.length ? (
         <p className="app-admin-empty">{p.none}</p>
+      ) : !results.length ? (
+        <p className="app-admin-empty">{p.noMatch}</p>
       ) : (
-        shelves.map((s) => (
+        results.map((s) => (
           <Group key={s.kind} title={shelfName(s.kind)}>
             <ol className="app-admin-projects">
               {s.repos.map((r, i) => {
@@ -139,40 +190,68 @@ export function ProjectsPane({ data, onSaved }: { data: Overview; onSaved: () =>
                 const title = note?.title || r.name;
                 const sentence = note?.plain?.[lang] || r.description;
                 return (
-                  <li key={k} className="app-admin-project" data-hidden={hidden || undefined} data-open={editing || undefined}>
+                  <li
+                    key={k}
+                    className="app-admin-project"
+                    data-hidden={hidden || undefined}
+                    data-open={editing || undefined}
+                  >
                     <div className="app-admin-project-row">
                       <div className="app-admin-project-move">
                         <button
                           type="button"
                           className="app-admin-icon-btn"
                           aria-label={fill(p.up, { name: title })}
-                          disabled={i === 0}
+                          disabled={!!query || i === 0}
                           onClick={() => move(s.kind, r.name, -1)}
                         >
                           <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
-                            <path d="M2.5 7.5 6 4l3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                            <path
+                              d="M2.5 7.5 6 4l3.5 3.5"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.6"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
                           </svg>
                         </button>
                         <button
                           type="button"
                           className="app-admin-icon-btn"
                           aria-label={fill(p.down, { name: title })}
-                          disabled={i === s.repos.length - 1}
+                          disabled={!!query || i === s.repos.length - 1}
                           onClick={() => move(s.kind, r.name, 1)}
                         >
                           <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
-                            <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                            <path
+                              d="M2.5 4.5 6 8l3.5-3.5"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.6"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
                           </svg>
                         </button>
                       </div>
-                      <button type="button" className="app-admin-project-main" aria-expanded={editing} onClick={() => setOpen(editing ? null : k)}>
+                      <button
+                        type="button"
+                        className="app-admin-project-main"
+                        aria-expanded={editing}
+                        onClick={() => setOpen(editing ? null : k)}
+                      >
                         <span className="app-admin-project-title">
                           {title}
                           {hidden && <span className="app-admin-tag">{p.hiddenTag}</span>}
                         </span>
                         <span className="app-admin-project-sub">
                           <span className="app-admin-project-repo">{r.name}</span>
-                          {sentence ? <span className="app-admin-project-line">{sentence}</span> : <span className="app-admin-project-line">{p.noDescription}</span>}
+                          {sentence ? (
+                            <span className="app-admin-project-line">{sentence}</span>
+                          ) : (
+                            <span className="app-admin-project-line">{p.noDescription}</span>
+                          )}
                         </span>
                       </button>
                       <Btn kind="ghost" onClick={() => setOpen(editing ? null : k)} aria-expanded={editing}>
@@ -182,12 +261,24 @@ export function ProjectsPane({ data, onSaved }: { data: Overview; onSaved: () =>
                     {editing && (
                       <div className="app-admin-project-edit">
                         <div className="app-admin-grid">
-                          <Text label={p.titleLabel} hint={p.titleHint} value={note?.title ?? ""} placeholder={r.name} onChange={(v) => setNote(r, { title: v })} />
+                          <Text
+                            label={p.titleLabel}
+                            hint={p.titleHint}
+                            value={note?.title ?? ""}
+                            placeholder={r.name}
+                            onChange={(v) => setNote(r, { title: v })}
+                          />
                           <Select
                             label={p.shelf}
                             value={kindOf(r)}
                             onChange={(v) => setNote(r, { kind: v })}
-                            options={PROJECT_KINDS.map((kk) => ({ value: kk, label: !note && kk === guessKind(r) ? fill(p.guessed, { shelf: shelfName(kk) }) : shelfName(kk) }))}
+                            options={PROJECT_KINDS.map((kk) => ({
+                              value: kk,
+                              label:
+                                !note && kk === guessKind(r)
+                                  ? fill(p.guessed, { shelf: shelfName(kk) })
+                                  : shelfName(kk),
+                            }))}
                           />
                         </div>
                         <Pair
@@ -201,7 +292,12 @@ export function ProjectsPane({ data, onSaved }: { data: Overview; onSaved: () =>
                         />
                         <p className="app-admin-hint">
                           {p.github}: {r.description || p.noDescription}{" "}
-                          <a href={r.url} target="_blank" rel="noopener noreferrer" className="app-admin-link">
+                          <a
+                            href={r.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="app-admin-link"
+                          >
                             {r.url.replace(/^https:\/\//, "")}
                           </a>
                         </p>

@@ -1,13 +1,13 @@
 /** The admin panel (Elliot only): lock screen, setup, and every section. */
 const en = {
-  sub: "root@emos",
+  sub: "elliotmoreau.fr",
   lock: {
-    locked: "Locked",
+    locked: "Welcome back",
     retry: "Try again",
-    lede: "This window opens with Elliot’s passkey. There is no password.",
+    lede: "Use your passkey to manage elliotmoreau.fr.",
     unlock: "Unlock with passkey",
     waiting: "Waiting for your passkey…",
-    lost: "Lost every device?",
+    lost: "Use a recovery code",
     recoveryTitle: "Recovery",
     recoveryLede: "Enter one of the ten codes you saved when you set this up. It adds a passkey on this device and signs out everywhere else.",
     recoveryCode: "Recovery code",
@@ -46,10 +46,11 @@ const en = {
     places: "Places",
     now: "Now",
     settings: "Settings",
+    system: "System",
   },
   overview: {
     title: "Overview",
-    visitorsSee: "Visitors see",
+    visitorsSee: "Mail preview",
     where: "Where you are",
     home: "In Toulouse",
     away: "Away",
@@ -181,6 +182,8 @@ const en = {
     loading: "Loading the texts…",
   },
   projects: {
+    search: "Find a project or language",
+    noMatch: "No matching projects.",
     title: "Projects",
     lede: "What each project says on the site, the shelf it sits on and the order. Titles and sentences are for anyone, not developers.",
     featured: "Opens on",
@@ -205,7 +208,7 @@ const en = {
   },
   settings: {
     title: "Settings",
-    lede: "Hours, replies, what the site opens on, and the keys to this window.",
+    lede: "Availability, reply times, blog and music.",
     writing: "The blog opens on",
     music: "Music",
   },
@@ -236,7 +239,7 @@ const en = {
   status: {
     title: "Status",
     lede: "Where you are and when you’re online. Mail’s read estimate, the lock screen and the menu bar all read this.",
-    preview: "Visitors see",
+    preview: "Mail preview",
     previewDesk: "Online. A letter now is read now.",
     previewLater: "Back at {time} today.",
     previewNext: "Back {day} at {time}.",
@@ -501,14 +504,14 @@ const en = {
 const N = " ";
 
 const fr: typeof en = {
-  sub: "root@emos",
+  sub: "elliotmoreau.fr",
   lock: {
-    locked: "Verrouillé",
+    locked: "Bonjour Elliot",
     retry: "Réessayer",
-    lede: "Cette fenêtre s’ouvre avec la clé d’accès d’Elliot. Il n’y a pas de mot de passe.",
+    lede: "Utilisez votre clé d’accès pour gérer elliotmoreau.fr.",
     unlock: "Déverrouiller avec la clé d’accès",
     waiting: "En attente de votre clé d’accès…",
-    lost: `Tous vos appareils perdus ?`,
+    lost: `Utiliser un code de récupération`,
     recoveryTitle: "Récupération",
     recoveryLede:
       "Saisissez un des dix codes gardés lors de la configuration. Il ajoute une clé d’accès sur cet appareil et déconnecte partout ailleurs.",
@@ -548,10 +551,11 @@ const fr: typeof en = {
     places: "Lieux",
     now: "En ce moment",
     settings: "Réglages",
+    system: "Système",
   },
   overview: {
     title: "Vue d’ensemble",
-    visitorsSee: "Les visiteurs voient",
+    visitorsSee: "Aperçu dans Mail",
     where: "Où vous êtes",
     home: "À Toulouse",
     away: "En voyage",
@@ -681,6 +685,8 @@ const fr: typeof en = {
     loading: "Chargement des textes…",
   },
   projects: {
+    search: "Rechercher un projet ou un langage",
+    noMatch: "Aucun projet trouvé.",
     title: "Projets",
     lede: "Ce que chaque projet dit sur le site, son étagère et l’ordre. Titres et phrases pour tout le monde, pas pour les développeurs.",
     featured: "S’ouvre sur",
@@ -705,7 +711,7 @@ const fr: typeof en = {
   },
   settings: {
     title: "Réglages",
-    lede: "Les horaires, les réponses, ce que le site ouvre, et les clés de cette fenêtre.",
+    lede: "Disponibilité, délai de réponse, blog et musique.",
     writing: "Le blog s’ouvre sur",
     music: "Musique",
   },
@@ -736,7 +742,7 @@ const fr: typeof en = {
   status: {
     title: "Statut",
     lede: "Où vous êtes et quand vous êtes en ligne. L’estimation de lecture de Mail, l’écran verrouillé et la barre des menus lisent ceci.",
-    preview: "Les visiteurs voient",
+    preview: "Aperçu dans Mail",
     previewDesk: "En ligne. Une lettre envoyée maintenant est lue maintenant.",
     previewLater: "De retour à {time} aujourd’hui.",
     previewNext: "De retour {day} à {time}.",

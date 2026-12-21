@@ -701,18 +701,16 @@
   .st-mapranks {
     grid-template-columns: minmax(0, 1fr);
   }
-  /* the periods stay on one line, scrolling sideways if they must */
   .st-bar .app-admin-seg {
-    flex-wrap: nowrap;
-    max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(auto-fit, minmax(94px, 1fr));
   }
   .st-bar .app-admin-seg-opt {
-    flex: none;
-    min-width: 3.75rem;
-    padding-inline: 0.75rem;
+    min-width: 0;
+    padding-inline: 5px;
   }
+  .st-kpi:last-child { grid-column: 1 / -1; }
   .st-legend {
     position: static;
     margin-bottom: 0.5rem;

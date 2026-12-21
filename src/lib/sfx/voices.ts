@@ -1,22 +1,4 @@
-/**
- * The instruments every recipe (sfx/recipes.ts) is played on: a few small
- * physical voices, synthesized on the spot, each a sketch of something
- * real rather than a beep. A resonant impact, a plucked tone, a breath of
- * filtered noise (paper, air, a sheet sliding), a click (two hard things
- * meeting), a thump (the body behind a click), a bell (struck metal or
- * glass: partials that don't line up), and a motor (a fan, a tape drive
- * spinning up or down).
- *
- * All of it goes through one gentle bus: a low-pass that takes the edge
- * off, a compressor so a burst never gets louder than one sound, and a
- * small room for the bigger moments. Works on any BaseAudioContext, so the
- * same sounds render offline (the demo, the tests).
- *
- * Every envelope starts at 0 before its first scheduled value: a source can
- * begin a frame ahead of it, and a high-pass would let that edge through as
- * a loud click.
- */
-
+/** Shared routing and pitched instruments for the intro and occasional cues. */
 export type Bus = { ctx: BaseAudioContext; out: AudioNode; room: AudioNode; noise: AudioBuffer };
 
 /** Build the bus into `dest` (the speakers by default). */
@@ -191,7 +173,7 @@ export function breath(b: Bus, n: Breath) {
   env.gain.value = 0;
   const rise = n.peak != null ? n.dur * n.peak : Math.min(0.03, n.dur * 0.35);
   env.gain.setValueAtTime(0.0001, n.at);
-  env.gain.exponentialRampToValueAtTime(n.level, n.at + Math.max(0.002, rise));
+  env.gain.linearRampToValueAtTime(n.level, n.at + Math.max(0.002, rise));
   env.gain.exponentialRampToValueAtTime(0.0001, n.at + n.dur);
   src.connect(f);
   f.connect(env);
@@ -202,77 +184,6 @@ export function breath(b: Bus, n: Breath) {
   if (n.dur + 0.05 > len - 0.4) src.loop = true;
   src.start(n.at, (((n.offset ?? 0) % 0.4) + 0.4) % 0.4);
   src.stop(n.at + n.dur + 0.02);
-}
-
-export type Click = {
-  at: number;
-  f: number;
-  level: number;
-  q?: number;
-  dur?: number;
-  offset?: number;
-  room?: number;
-};
-
-/** a click: a few milliseconds of tuned noise, two hard things meeting */
-export function click(b: Bus, c: Click) {
-  const { ctx } = b;
-  const dur = c.dur ?? 0.012;
-  const src = ctx.createBufferSource();
-  src.buffer = b.noise;
-  const f = ctx.createBiquadFilter();
-  f.type = "bandpass";
-  f.frequency.value = c.f;
-  f.Q.value = c.q ?? 2.2;
-  const env = ctx.createGain();
-  env.gain.value = 0;
-  env.gain.setValueAtTime(0.0001, c.at);
-  env.gain.exponentialRampToValueAtTime(c.level, c.at + 0.0008);
-  env.gain.exponentialRampToValueAtTime(0.0001, c.at + dur);
-  src.connect(f);
-  f.connect(env);
-  env.connect(b.out);
-  send(b, env, c.room);
-  src.start(c.at, (((c.offset ?? 0) % 0.5) + 0.5) % 0.5);
-  src.stop(c.at + dur + 0.01);
-}
-
-export type Thump = {
-  at: number;
-  f: number;
-  level: number;
-  decay: number;
-  drop?: number;
-  cutoff?: number;
-  room?: number;
-  type?: OscillatorType;
-};
-
-/** a thump: a tone whose pitch falls at once, the body behind a click (a key bottoming out, a stamp landing) */
-export function thump(b: Bus, t: Thump) {
-  const { ctx } = b;
-  const osc = ctx.createOscillator();
-  osc.type = t.type ?? "sine";
-  osc.frequency.setValueAtTime(t.f, t.at);
-  osc.frequency.exponentialRampToValueAtTime(t.f * (t.drop ?? 0.5), t.at + Math.min(0.05, t.decay * 0.6));
-  const env = ctx.createGain();
-  env.gain.value = 0;
-  env.gain.setValueAtTime(0.0001, t.at);
-  env.gain.exponentialRampToValueAtTime(t.level, t.at + 0.002);
-  env.gain.exponentialRampToValueAtTime(0.0001, t.at + t.decay);
-  osc.connect(env);
-  let tail: AudioNode = env;
-  if (t.cutoff) {
-    const lp = ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.value = t.cutoff;
-    env.connect(lp);
-    tail = lp;
-  }
-  tail.connect(b.out);
-  send(b, tail, t.room);
-  osc.start(t.at);
-  osc.stop(t.at + t.decay + 0.02);
 }
 
 /** partials of a struck body, as [ratio to the fundamental, level, decay ratio] */
@@ -292,20 +203,6 @@ export const GLASS: Partials = [
   [4.25, 0.1, 0.45],
   [6.63, 0.04, 0.3],
 ];
-/** a little metal bar: a glockenspiel key, a seat-belt sign chime */
-export const BAR: Partials = [
-  [1, 1, 1],
-  [3.99, 0.3, 0.4],
-  [10.65, 0.06, 0.15],
-];
-/** a shard of glass: thin, high and quick */
-export const SHARD: Partials = [
-  [1, 1, 1],
-  [1.59, 0.5, 0.6],
-  [2.14, 0.3, 0.45],
-  [2.98, 0.18, 0.3],
-];
-
 export type Bell = {
   at: number;
   f: number;
@@ -349,137 +246,4 @@ export function bell(b: Bus, p: Bell) {
     osc.start(p.at);
     osc.stop(p.at + d + 0.02);
   }
-}
-
-export type Motor = {
-  at: number;
-  dur: number;
-  f0: number;
-  f1: number;
-  level: number;
-  type?: OscillatorType;
-  cutoff?: number;
-  /** a slow wobble, as a ratio of the pitch (wow and flutter) */
-  wobble?: number;
-  /** share of the length spent fading in */
-  rise?: number;
-  room?: number;
-};
-
-/** a motor, a fan, a drive: a buzzy tone sliding up as it spins up, or down as it stops */
-export function motor(b: Bus, m: Motor) {
-  const { ctx } = b;
-  const osc = ctx.createOscillator();
-  osc.type = m.type ?? "sawtooth";
-  osc.frequency.setValueAtTime(m.f0, m.at);
-  osc.frequency.exponentialRampToValueAtTime(m.f1, m.at + m.dur);
-  if (m.wobble) {
-    const lfo = ctx.createOscillator();
-    const depth = ctx.createGain();
-    lfo.frequency.value = 7;
-    depth.gain.value = ((m.f0 + m.f1) / 2) * m.wobble;
-    lfo.connect(depth);
-    depth.connect(osc.frequency);
-    lfo.start(m.at);
-    lfo.stop(m.at + m.dur + 0.02);
-  }
-  const lp = ctx.createBiquadFilter();
-  lp.type = "lowpass";
-  lp.frequency.value = m.cutoff ?? 900;
-  lp.Q.value = 0.7;
-  const env = ctx.createGain();
-  env.gain.value = 0;
-  const rise = m.dur * (m.rise ?? 0.3);
-  env.gain.setValueAtTime(0.0001, m.at);
-  env.gain.exponentialRampToValueAtTime(m.level, m.at + Math.max(0.005, rise));
-  env.gain.exponentialRampToValueAtTime(0.0001, m.at + m.dur);
-  osc.connect(lp);
-  lp.connect(env);
-  env.connect(b.out);
-  send(b, env, m.room);
-  osc.start(m.at);
-  osc.stop(m.at + m.dur + 0.02);
-}
-
-/** Impact on a small object. Each row describes the shell's resonances
- * (frequency ratio, amplitude, ring time relative to the fundamental).
- * Render a short impulse into one buffer instead of scheduling a bank of
- * oscillators for every keystroke. */
-const materials = {
-  maple: [
-    [1, 1, 1],
-    [1.53, 0.39, 0.61],
-    [2.72, 0.34, 0.49],
-    [4.32, 0.19, 0.27],
-  ],
-  felt: [
-    [1, 1, 1],
-    [1.25, 0.31, 0.52],
-    [2.84, 0.16, 0.29],
-  ],
-  keycap: [
-    [1, 0.7, 1],
-    [1.72, 0.58, 0.9],
-    [3.6, 0.38, 0.43],
-    [6.71, 0.19, 0.36],
-  ],
-  enamel: [
-    [1, 0.68, 0.74],
-    [1.19, 0.47, 1],
-    [2.83, 0.24, 0.63],
-    [5.16, 0.22, 0.52],
-  ],
-  steel: [
-    [1, 0.56, 1],
-    [1.42, 0.51, 0.75],
-    [2.25, 0.33, 0.68],
-    [3.8, 0.22, 0.34],
-    [5.8, 0.11, 0.21],
-  ],
-} as const;
-export type Material = keyof typeof materials;
-export function impact(
-  b: Bus,
-  material: Material,
-  at: number,
-  hz: number,
-  level: number,
-  duration: number,
-  grain: number,
-) {
-  const { ctx } = b;
-  const rate = ctx.sampleRate;
-  const n = Math.ceil(rate * duration);
-  const buffer = ctx.createBuffer(1, n, rate);
-  const data = buffer.getChannelData(0);
-  for (const [ratio, amp, ring] of materials[material]) {
-    const frequency = hz * ratio;
-    if (frequency > rate * 0.45) continue;
-    const omega = (2 * Math.PI * frequency) / rate;
-    const damp = Math.exp(-7 / (n * ring));
-    // Damped harmonic oscillator, excited once at contact.
-    const a = 2 * damp * Math.cos(omega);
-    const d = damp * damp;
-    let prev = 0;
-    let value = Math.sin(omega) * amp;
-    for (let i = 0; i < n; i++) {
-      data[i] += value;
-      const next = a * value - d * prev;
-      prev = value;
-      value = next;
-    }
-  }
-  const noise = b.noise.getChannelData(0);
-  const offset = Math.floor(grain * noise.length * 0.8);
-  const attack = rate * 0.00065;
-  const contact = material === "felt" ? 0.06 : material === "steel" ? 0.52 : 0.3;
-  for (let i = 0; i < n; i++) {
-    const grit = i < rate * 0.006 ? contact * noise[offset + i] * Math.exp(-i / (rate * 0.0015)) : 0;
-    data[i] = (data[i] + grit) * level * Math.min(1, i / attack, (n - i) / attack);
-  }
-  const src = ctx.createBufferSource();
-  src.buffer = buffer;
-  src.connect(b.out);
-  src.start(at);
-  src.stop(at + duration);
 }

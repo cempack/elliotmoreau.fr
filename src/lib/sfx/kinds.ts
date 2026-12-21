@@ -60,7 +60,7 @@ export type SoundKind =
   | "space"
   /** the margin bell, near the end of a line */
   | "ding"
-  /** the carriage thrown back: a ratchet, a slide, a clunk */
+  /** the carriage sliding back and catching */
   | "carriage"
   /** the wax seal pressed */
   | "seal"
@@ -82,7 +82,7 @@ export type SoundKind =
   | "flap"
 
   /* ── the Projects machine ── */
-  /** a screen coming on: the tube's thump, a breath of static */
+  /** the screen’s power switch */
   | "power"
   /** the drive reading: a few seeks of a little disk */
   | "disk"

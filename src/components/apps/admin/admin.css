@@ -1454,21 +1454,6 @@
   }
 }
 
-/* Settings: the keys to the window follow the settings as a quieter second part */
-.app-admin-section:has(+ .app-admin-more) {
-  padding-bottom: 0;
-}
-.app-admin-more {
-  max-width: 54rem;
-  margin-top: 2.5rem;
-  padding-top: 2rem;
-  border-top: 1px solid var(--adm-line);
-}
-.app-admin-more .app-admin-h2 {
-  font-size: var(--text-title-2);
-  letter-spacing: -0.02em;
-}
-
 /* ───────────── texts ───────────── */
 
 /* search, the part of the site, edited only: one row on wide windows */

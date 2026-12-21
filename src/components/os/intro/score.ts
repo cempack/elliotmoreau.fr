@@ -11,7 +11,8 @@
  * click would skip the intro, so it never waits for one). Everything is
  * scheduled up front on any context, so the clip renders offline too.
  */
-import { BELL, GLASS, bell, impact, makeBus, panned, pluck, rng, type Bus } from "@/lib/sfx/voices";
+import { BELL, GLASS, bell, makeBus, panned, pluck, rng, type Bus } from "@/lib/sfx/voices";
+import { contact } from "@/lib/sfx/contact";
 import { T } from "./timeline";
 
 const s = (ms: number) => ms / 1000;
@@ -243,11 +244,10 @@ export function boot(b: Bus, t0: number, segments: readonly number[], now = -Inf
     const at = t0 + s(ms);
     const near = ms - last < 90;
     last = ms;
-    const f = 582 + r() * 221;
+    const rate = 0.9 + r() * 0.13;
     const level = (near ? 0.006 : 0.01) * (0.8 + r() * 0.4);
     if (at < now - 0.01) continue;
-    impact(b, "keycap", at, f, level, 0.029, r());
-    if (!near) impact(b, "steel", at + 0.01, f * 1.63, level * 0.62, 0.026, r());
+    contact(b, "tick", at, level, rate);
   }
 }
 

@@ -40,19 +40,15 @@ export function AtlasApp() {
     const p = ordered[(i + delta + ordered.length) % ordered.length];
     if (p) select(p.id);
   };
-  const stampLater = useRef(0);
   const select = useCallback(
     (id: string) => {
       if (!byId(id)) return;
-      window.clearTimeout(stampLater.current);
       if (id === selectedId) {
         setRecenter((n) => n + 1);
         blip("zoom", { amount: 0 });
       } else {
         setSelectedId(id);
-        // a pin into the map, then the place's stamp slapped onto the card as it lands
         blip("pin");
-        stampLater.current = window.setTimeout(() => blip("stamp"), 170);
       }
       try {
         const url = new URL(window.location.href);
@@ -80,7 +76,6 @@ export function AtlasApp() {
     return () => window.removeEventListener("hashchange", read);
   }, [byId, initial]);
 
-  useEffect(() => () => window.clearTimeout(stampLater.current), []);
   const toolbar = (
     <div className="studio-tabs">
       {["Globe", fr ? "Relief" : "Terrain", fr ? "Voyages" : "Trips"].map((item, n) => (
