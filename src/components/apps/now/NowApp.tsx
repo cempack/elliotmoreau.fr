@@ -1,19 +1,17 @@
 "use client";
 
 import "./now.css";
-import {Receiver} from "./Receiver"
+import { Receiver } from "./Receiver";
 import { useEffect, useRef, useState } from "react";
 import { AppWindow } from "@/components/os/AppWindow";
 import { PixelGlyph } from "@/components/glyphs";
 import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
-import { useFinePointer, useHydrated } from "@/hooks/env";
 import { useSpotifyStatus } from "@/hooks/useSpotifyStatus";
 import { Board, useBoard, type BoardWidget } from "./board/Board";
-import { NowHero } from "./Hero";
 import { G_BOOK, G_BUILD, G_CHECK, G_NOTE, G_PEN, G_PULSE, G_RESET } from "./bits";
-import { fill, useNow } from "./lib";
-import { TodaySky } from "./Day";
+import { fill } from "./lib";
+import { Activity } from "./Activity";
 import type { DayData } from "@/lib/data";
 import { Listening, ListeningMeta } from "./widgets/Listening";
 import { Building, BuildingMeta, showsCity } from "./widgets/Building";
@@ -34,32 +32,13 @@ import type { PushHistory } from "@/lib/github";
 const ORDER_READING: readonly string[] = ["listening", "building", "reading", "writing", "pulse"];
 const ORDER: readonly string[] = ["listening", "building", "writing", "pulse"];
 
-/** "2026-10-10" → a long date in the page language (UTC: no off-by-one). */
-function longDate(iso: string, lang: "en" | "fr") {
-  return new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", {
-    timeZone: "UTC",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(new Date(`${iso}T12:00:00Z`));
-}
-
-/**
- * Now (Activity): a /now page as a live dashboard. A live headline on
- * top, then widgets you can rearrange by hand (the signature: lift, throw,
- * reflow, snap, persisted on this device), each fed by real data or by
- * hand-written content (the database, edited in the admin panel). Nothing
- * here is a made-up metric. The push history comes from the page itself
- * (the shell's data leaves it out).
- */
 export function NowApp({ pushes, day }: { pushes: PushHistory | null; day: DayData }) {
   const data = useSiteData();
   const { t, lang } = useI18n();
   const n = t.now;
-  const [activity,setActivity]=useState(false)
+  const [view, setView] = useState(0);
   const { blip } = useSound();
-  const fine = useFinePointer();
-  const mounted = useHydrated();
+
   const listen = useSpotifyStatus(data.spotify);
   const content = data.now;
   // the reading tile only exists once there is something on the nightstand
@@ -86,16 +65,6 @@ export function NowApp({ pushes, day }: { pushes: PushHistory | null; day: DayDa
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [arrange, setArrange, blip]);
-
-  // "today / yesterday / 6 days ago", by calendar day in Toulouse
-  const now = useNow(60_000);
-  let updatedAgo = "";
-  if (now) {
-    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(now);
-    const days = Math.round((Date.parse(today) - Date.parse(content.updated)) / 86_400_000);
-    updatedAgo = days <= 0 ? n.today : days === 1 ? n.yesterday : fill(n.daysAgo, { n: days });
-  }
-  const updated = fill(n.updated, { date: longDate(content.updated, lang) });
 
   const widgets: BoardWidget[] = [
     {
@@ -178,7 +147,12 @@ export function NowApp({ pushes, day }: { pushes: PushHistory | null; day: DayDa
     const track = listen.track;
     if (track?.url) {
       out.push({
-        items: [{ label: fill(t.shell.context.spotify, { title: track.title }), onSelect: () => window.open(track.url, "_blank", "noopener,noreferrer") }],
+        items: [
+          {
+            label: fill(t.shell.context.spotify, { title: track.title }),
+            onSelect: () => window.open(track.url, "_blank", "noopener,noreferrer"),
+          },
+        ],
       });
     }
     return out;
@@ -220,54 +194,75 @@ export function NowApp({ pushes, day }: { pushes: PushHistory | null; day: DayDa
   );
 
   return (
-    <AppWindow app="now" className={activity?"":"today-view"} toolbar={<>
-    <div className="studio-tabs"><button type="button" aria-pressed={!activity} onClick={()=>{setActivity(false);setArrange(false)}}>{lang==="fr"?"Radio":"Receiver"}</button>
-    <button type="button" aria-pressed={activity} onClick={()=>setActivity(true)}>{lang==="fr"?"Activité":"Activity"}</button></div>
-    {activity&&arrangeTools}
-    </>}>
-    {!activity?<Receiver listen={listen} day={day} pushes={pushes}/>:(
-      <div ref={rootRef} className="app-now">
-        <div className="studio-daily">
-          <NowHero listen={listen} updated={updatedAgo ? `${updated} · ${updatedAgo}` : updated} />
-          <TodaySky day={day} />
-        </div>
-
-        <div className="now-activity">
-        <div className="app-now-hintrow">
-          <p className="app-now-hint" aria-hidden>
-            {arrange ? n.board.hintArrange : mounted && !fine ? n.board.hintTouch : n.board.hintFine}
-          </p>
-          {!board.isDefault && (
-            <p className="app-now-hint app-now-hint--saved">
-              <PixelGlyph cells={G_CHECK} size={8} />
-              {n.board.saved}
-            </p>
+    <AppWindow
+      app="now"
+      className={view === 2 ? "widgets-view" : "today-view"}
+      toolbar={
+        <div className="studio-tabs">
+          {(lang === "fr" ? ["Radio", "Activité", "Widgets"] : ["Receiver", "Activity", "Widgets"]).map(
+            (label, i) => (
+              <button
+                type="button"
+                key={label}
+                aria-pressed={view === i}
+                onClick={() => {
+                  setView(i);
+                  setArrange(false);
+                }}
+              >
+                {label}
+              </button>
+            ),
           )}
         </div>
+      }
+    >
+      {view === 0 ? (
+        <Receiver listen={listen} day={day} pushes={pushes} />
+      ) : view === 1 ? (
+        <Activity listen={listen} day={day} pushes={pushes} />
+      ) : (
+        <div ref={rootRef} className="app-now">
+          <div className="now-activity">
+            <div className="app-now-hintrow">
+              {arrange && (
+                <p className="app-now-hint" aria-hidden>
+                  {n.board.hintArrange}
+                </p>
+              )}
+              {arrangeTools}
+              {!board.isDefault && (
+                <p className="app-now-hint app-now-hint--saved">
+                  <PixelGlyph cells={G_CHECK} size={8} />
+                  {n.board.saved}
+                </p>
+              )}
+            </div>
 
-        <Board
-          board={board}
-          widgets={widgets}
-          strings={{
-            label: n.board.label,
-            move: n.board.move,
-            grab: n.board.grab,
-            instructions: n.board.instructions,
-            picked: n.board.picked,
-            moved: n.board.moved,
-            dropped: n.board.dropped,
-            cancelled: n.board.cancelled,
-          }}
-        />
-        <p className="sr-only" aria-live="polite">
-          {said}
-        </p>
+            <Board
+              board={board}
+              widgets={widgets}
+              strings={{
+                label: n.board.label,
+                move: n.board.move,
+                grab: n.board.grab,
+                instructions: n.board.instructions,
+                picked: n.board.picked,
+                moved: n.board.moved,
+                dropped: n.board.dropped,
+                cancelled: n.board.cancelled,
+              }}
+            />
+            <p className="sr-only" aria-live="polite">
+              {said}
+            </p>
 
-        <footer className="app-now-foot">
-          <p>{n.footer.sources}</p>
-        </footer>
+            <footer className="app-now-foot">
+              <p>{n.footer.sources}</p>
+            </footer>
+          </div>
         </div>
-      </div>
-    )}</AppWindow>
+      )}
+    </AppWindow>
   );
 }

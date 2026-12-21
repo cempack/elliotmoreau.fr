@@ -1,84 +1,40 @@
 "use client";
 import { Out, Chevron } from "@/components/Out";
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
 import Link from "next/link";
 import { useI18n } from "@/i18n/client";
-import { loc } from "@/lib/content";
-import { useSiteData } from "@/components/os/SiteData";
-import { SOCIALS } from "@/lib/socials";
-import type { PushHistory } from "@/lib/github";
 import { fmtMs, useTrackProgress } from "./lib";
-import type { useSpotifyStatus } from "@/hooks/useSpotifyStatus";
-import type { DayData } from "@/lib/data";
 import { useSound } from "@/lib/sound";
+import { icons, localStamp, useChannels, type Sources } from "./signals";
+import { RecordDeck } from "./RecordDeck";
 import "./receiver.css";
 
-type Signal = { image?: string; title: string; body: string; url: string; at?: string };
-export function Receiver({
-  listen,
-  day,
-  pushes,
-}: {
-  pushes: PushHistory | null;
-  listen: ReturnType<typeof useSpotifyStatus>;
-  day: DayData;
-}) {
-  const { lang, path } = useI18n(),
+export function Receiver(sources: Sources) {
+  const { lang } = useI18n(),
     fr = lang === "fr";
   const { blip } = useSound();
-  const data = useSiteData(),
-    { focus, intro, updated } = data.now;
-  const { track, playing } = listen;
-  const music: Signal[] = day.tracks.map((t) => ({ ...t, body: t.artist }));
-  if (track && music[0]?.url !== track.url)
-    music.unshift({
-      image: track.image,
-      title: track.title,
-      body: [track.artist, track.album].filter(Boolean).join("　/　"),
-      url: track.url,
-      at: track.playedAt,
-    });
-  const code: Signal[] = day.pushes.map((p) => ({
-    title: p.repo,
-    body: p.msg || (fr ? "Mise à jour du dépôt" : "Pushed to GitHub"),
-    url: path("/work") + "?repo=" + encodeURIComponent(p.repo),
-    at: p.at,
-  }));
-  const latest = data.activity;
-  if (!code.length && latest)
-    code.push({
-      title: latest.repo,
-      body: latest.message || latest.type,
-      url: latest.repoUrl,
-      at: latest.createdAt,
-    });
-  const days = new Set(code.map((s) => s.at?.slice(0, 10)));
-  for (const { repo, n, d, msg } of pushes?.days ?? []) {
-    if (days.has(d)) continue;
-    const url = data.repos.some((item) => item.name === repo)
-      ? path("/work") + "?repo=" + encodeURIComponent(repo)
-      : SOCIALS.github + "/" + encodeURIComponent(repo);
-    code.push({ title: repo, body: msg || n + " " + (n === 1 ? "push" : "pushes"), at: d, url });
-  }
-  const writing = data.posts.map((p) => ({
-    title: p.title,
-    body: p.excerpt,
-    url: path("/blog/" + encodeURIComponent(p.slug)),
-    at: p.published_at,
-  }));
-  const status = [
-    { title: focus.name, body: loc(focus.title, lang), url: focus.url || SOCIALS.github, at: updated },
-    { title: "Toulouse", body: loc(intro, lang), url: path("/contact"), at: updated },
-  ];
-  const names = fr ? ["Musique", "Code", "Blog", "Statut"] : ["Music", "Code", "Writing", "Status"];
-  const [channel, setChannel] = useState(music.length ? 0 : code.length ? 1 : 3);
+  const { names, channels } = useChannels(sources);
+  const { track, playing, status } = sources.listen;
+  const [channel, setChannel] = useState(channels[0].length ? 0 : channels[1].length ? 1 : 3);
   const [index, setIndex] = useState(0);
-  const signals: Signal[] = [music, code, writing, status][channel];
+  const signals = channels[channel];
   const count = signals.length;
   const at = count ? index % count : 0;
   const current = signals[at];
-  const progress = useTrackProgress(track, playing, channel === 0 && at === 0);
-  const duration = channel === 0 && !at && listen.status?.now && track?.durationMs ? track.durationMs : 0;
+  const first = channel === 0 && at === 0;
+  const live = first && playing;
+  const progress = useTrackProgress(track, playing, live);
+  const duration = current?.durationMs;
+  const progressBar = first && status?.now && !!duration;
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const rail = list.current;
+    const active = rail?.children[at] as HTMLElement | undefined;
+    if (!rail || !active) return;
+    if (at === 0 || active.offsetTop < rail.scrollTop) rail.scrollTop = active.offsetTop;
+    else if (active.offsetTop + active.offsetHeight > rail.scrollTop + rail.clientHeight)
+      rail.scrollTop = active.offsetTop + active.offsetHeight - rail.clientHeight;
+  }, [at, channel]);
   const drag = useRef<{ x: number; y: number; start: number; moved: boolean } | null>(null);
   const step = (delta: number) => {
     if (count > 1) {
@@ -86,16 +42,7 @@ export function Receiver({
       blip("select");
     }
   };
-  const label =
-    channel === 0
-      ? playing && !at
-        ? fr
-          ? "En écoute"
-          : "Now playing"
-        : fr
-          ? "Écoutes"
-          : "Listening history"
-      : ["", "GitHub", "Ghost", "Elliot Moreau"][channel];
+  const label = live ? (fr ? "En écoute" : "Now playing") : localStamp(current?.at, fr) || names[channel];
   const open =
     channel === 0
       ? "Spotify"
@@ -109,9 +56,11 @@ export function Receiver({
           ? fr
             ? "Lire"
             : "Read"
-          : current?.url.startsWith("/")
+          : at
             ? "Mail"
-            : focus.name;
+            : "GitHub";
+  const cover = current?.cover || current?.image;
+  const empty = fr ? "Aucune mise à jour." : "No updates yet.";
   return (
     <div
       className="radio-bench"
@@ -122,87 +71,12 @@ export function Receiver({
         }
       }}
     >
-      <div className="receiver" data-channel={channel}>
-        <div className="display">
-          <div className="rx-state">
+      <div className="receiver">
+        <div className="rx-display">
+          <div className="rx-heading">
             <span>
-              <i className="rx-lamp" /> {label}
-            </span>
-            {channel === 0 && current && (
-              <div aria-hidden className="rx-meter" data-live={!!playing && !at}>
-                {Array.from({ length: 32 }, (_, i) => (
-                  <i
-                    key={i}
-                    style={{
-                      height:
-                        Math.round(
-                          15 +
-                            Math.abs(Math.sin(i * 0.27 + at) * Math.cos(i * 0.13) * 64) +
-                            12 * Math.sin(i * 12),
-                        ) + "%",
-                      animationDelay: -i * 0.18 + "s",
-                    }}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-          <div className="rx-track" aria-live="polite">
-            <div>
-              <h2>{current?.title || (fr ? "Aucun signal" : "No signal")}</h2>
-              <p>{current?.body || (fr ? "Aucune mise à jour disponible." : "No updates available.")}</p>
-            </div>
-            {channel === 0 ? (
-              <div className="rx-album" aria-hidden>
-                <div className="rx-vinyl" data-spin={!!playing && !at} />
-                <div className="rx-sleeve">
-                  {current?.image && (
-                    // Spotify supplies a new cover URL for each release.
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      key={current.image}
-                      src={current.image}
-                      alt=""
-                      referrerPolicy="no-referrer"
-                      onError={(e) => {
-                        e.currentTarget.hidden = true;
-                      }}
-                    />
-                  )}
-                </div>
-              </div>
-            ) : (
-              count > 1 && (
-                <div className="rx-log">
-                  {signals
-                    .slice(Math.min(at, Math.max(0, count - 3)), Math.min(at, Math.max(0, count - 3)) + 3)
-                    .map((s, i) => (
-                      <button
-                        key={i}
-                        aria-pressed={s === current}
-                        onClick={() => setIndex(signals.indexOf(s))}
-                      >
-                        {s.title}
-                      </button>
-                    ))}
-                </div>
-              )
-            )}
-          </div>
-          {duration > 0 && (
-            <progress className="rx-seek" aria-label="Spotify" max={duration} value={progress ?? 0} />
-          )}
-          <div className="rx-state">
-            <span>
-              {duration > 0
-                ? fmtMs(progress ?? 0) + " / " + fmtMs(duration)
-                : current?.at
-                  ? new Intl.DateTimeFormat(fr ? "fr-FR" : "en-GB", {
-                      dateStyle: "medium",
-                      timeStyle: current.at.includes("T") ? "short" : undefined,
-                      timeZone: "Europe/Paris",
-                    }).format(new Date(current.at))
-                  : ""}
+              <i data-live={live} />
+              {label}
             </span>
             {current?.url &&
               (current.url.startsWith("/") ? (
@@ -213,7 +87,102 @@ export function Receiver({
                 </a>
               ))}
           </div>
+          <div className="rx-detail">
+            {channel === 0 ? (
+              <div className="rx-stereo" aria-hidden>
+                <div className="rx-art">
+                  {cover && (
+                    // Spotify already provides the full-size sleeve.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      key={cover}
+                      src={cover}
+                      alt=""
+                      referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        e.currentTarget.hidden = true;
+                      }}
+                    />
+                  )}
+                </div>
+                <RecordDeck live={live} />
+              </div>
+            ) : (
+              <div
+                className="rx-illustration"
+                style={{ backgroundImage: "url(/desk/" + icons[channel] + "-turn.png)" }}
+              />
+            )}
+            <h2 aria-live="polite">{current?.title || names[channel]}</h2>
+            <p>{current?.body || empty}</p>
+            {current && channel === 0 && (
+              <div className="rx-album">
+                {current.album && current.album !== current.body && <span>{current.album}</span>}
+                {!!duration && (
+                  <span>
+                    {progressBar && fmtMs(progress ?? 0) + " / "}
+                    {fmtMs(duration)}
+                  </span>
+                )}
+              </div>
+            )}
+            {progressBar && <progress aria-label="Spotify" max={duration} value={progress ?? 0} />}
+          </div>
         </div>
+        <section className="rx-history">
+          <div className="rx-heading">
+            <h3>
+              {
+                [
+                  fr ? "Écoutes" : "Listening history",
+                  "GitHub",
+                  fr ? "Articles" : "Posts",
+                  fr ? "Statut" : "Status",
+                ][channel]
+              }
+            </h3>
+            <span>{count}</span>
+          </div>
+          <div className="rx-rail" ref={list} key={channel}>
+            {signals.map((item, i) => (
+              <button
+                key={i}
+                aria-pressed={i === at}
+                onClick={() => {
+                  setIndex(i);
+                  blip("select");
+                }}
+              >
+                {channel === 0 && (
+                  <span className="rx-thumb">
+                    {item.image && (
+                      // Small Spotify rendition for the rail.
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        key={item.image}
+                        src={item.image}
+                        alt=""
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        onError={(e) => {
+                          e.currentTarget.hidden = true;
+                        }}
+                      />
+                    )}
+                  </span>
+                )}
+                <span className="rx-entry">
+                  <strong>{item.title}</strong>
+                  <span>{item.body}</span>
+                </span>
+                <time dateTime={item.at}>
+                  {i === 0 && channel === 0 && playing ? "♫" : localStamp(item.at, fr, "time")}
+                </time>
+              </button>
+            ))}
+            {!count && <p>{empty}</p>}
+          </div>
+        </section>
         <div className="rx-controls">
           {names.map((name, i) => (
             <button
@@ -229,7 +198,7 @@ export function Receiver({
               <span
                 className="rx-icon"
                 aria-hidden
-                style={{ backgroundImage: `url(/desk/${["tape", "crt", "books", "house"][i]}.png)` }}
+                style={{ backgroundImage: `url(/desk/${icons[i]}.png)` }}
               />
               {name}
             </button>
@@ -249,7 +218,7 @@ export function Receiver({
               }}
               onPointerMove={(e) => {
                 const d = drag.current;
-                if (!d || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+                if (count < 2 || !d || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
                 const delta = Math.round((e.clientX - d.x + d.y - e.clientY) / 22);
                 if (delta) d.moved = true;
                 setIndex((((d.start + delta) % count) + count) % count);

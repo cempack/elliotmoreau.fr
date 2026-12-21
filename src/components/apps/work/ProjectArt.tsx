@@ -100,107 +100,148 @@ export function Thumbnail({ repo }: { repo: RepoInfo }) {
   );
 }
 
-function Gallery({ images }: { images: NonNullable<Doc>["images"] }) {
+function ProjectPreview({ repo, doc }: { repo: RepoInfo; doc: Doc | undefined }) {
   const { lang } = useI18n();
+  const fr = lang === "fr";
   const [at, setAt] = useState(0);
-  const [portrait, setPortrait] = useState(false);
+  const [turn, setTurn] = useState(false);
   const [failed, setFailed] = useState<string[]>([]);
-  const shots = images.filter((i) => !failed.includes(i.url));
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [loaded, setLoaded] = useState("");
   const [expanded, setExpanded] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const thumbs = useRef<HTMLDivElement>(null);
+  const shots = (doc?.images ?? []).filter((s) => !failed.includes(s.url));
   const index = shots.length ? at % shots.length : 0;
   const shot = shots[index];
-  if (!shot) return null;
-  const step = (d: number) => setAt((index + d + shots.length) % shots.length);
+  const step = (delta: number) => setAt((index + delta + shots.length) % shots.length);
+  const caption = shot?.alt?.trim() || (fr ? "Capture" : "Screenshot");
+  const showModel = turn || (!shot && doc !== undefined);
+  useEffect(() => {
+    const rail = thumbs.current;
+    const active = rail?.children[index] as HTMLElement | undefined;
+    if (rail && active) rail.scrollLeft = active.offsetLeft - (rail.clientWidth - active.offsetWidth) / 2;
+  }, [index, showModel, shot?.url]);
+  const arrows = shots.length > 1 && (
+    <>
+      <button aria-label={fr ? "Précédente" : "Previous screenshot"} onClick={() => step(-1)}>
+        <Chevron back />
+      </button>
+      <small>
+        {index + 1} / {shots.length}
+      </small>
+      <button aria-label={fr ? "Suivante" : "Next screenshot"} onClick={() => step(1)}>
+        <Chevron />
+      </button>
+    </>
+  );
   return (
-    <div
-      className="repo-gallery"
+    <section
+      className="project-preview"
+      aria-label={fr ? "Aperçu du projet" : "Project preview"}
       onKeyDown={(e) => {
-        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        if (!showModel && shots.length > 1 && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+          e.preventDefault();
           e.stopPropagation();
           step(e.key === "ArrowRight" ? 1 : -1);
         }
       }}
     >
-      <div className="repo-photos" data-pair={portrait && shots.length > 1}>
-        <button
-          className="repo-picture"
-          onClick={() => {
-            setExpanded(true);
-            dialog.current?.showModal();
-          }}
-          aria-label={lang === "fr" ? "Agrandir la capture" : "Enlarge screenshot"}
-        >
-          <Image
-            key={shot.url}
-            fill
-            src={shot.url}
-            alt={shot.alt}
-            sizes="(max-width: 760px) 100vw, 820px"
-            loading="eager"
-            onLoad={(e) => {
-              const img = e.currentTarget;
-              setPortrait(img.naturalWidth / img.naturalHeight < 1.17);
-              img.parentElement?.style.setProperty("--shot", "url(" + JSON.stringify(img.currentSrc) + ")");
-            }}
-            onError={() => setFailed((old) => [...old, shot.url])}
-          />
-          <span>
-            <Expand />
-          </span>
-        </button>
-        {portrait && shots.length > 1 && (
+      {shot && (
+        <div className="project-modes">
+          <button aria-pressed={!turn} onClick={() => setTurn(false)}>
+            {fr ? "Captures" : "Screenshots"}
+          </button>
+          <button aria-pressed={turn} onClick={() => setTurn(true)}>
+            3D
+          </button>
+        </div>
+      )}
+      {showModel ? (
+        <div className="project-model">
+          <div className="project-turntable">
+            <Machine repo={{ ...repo, preview: shot?.url ?? null }} kind={kindOf(repo)} />
+          </div>
+          <p className="repo-help">
+            {fr
+              ? "Faites glisser pour tourner. Touchez l’écran pour zoomer."
+              : "Drag to rotate. Select the screen to zoom in."}
+          </p>
+        </div>
+      ) : shot ? (
+        <div className="repo-gallery">
           <button
-            className="repo-picture secondary"
+            className="repo-picture"
+            aria-busy={loaded !== shot.url}
             onClick={() => {
-              step(1);
               setExpanded(true);
               dialog.current?.showModal();
             }}
-            aria-label={lang === "fr" ? "Agrandir la capture suivante" : "Enlarge next screenshot"}
+            aria-label={fr ? "Agrandir la capture" : "Enlarge screenshot"}
           >
             <Image
+              key={shot.url}
               fill
-              src={shots[(index + 1) % shots.length].url}
-              alt={shots[(index + 1) % shots.length].alt}
-              sizes="420px"
-              onLoad={(e) =>
-                e.currentTarget.parentElement?.style.setProperty(
-                  "--shot",
-                  "url(" + JSON.stringify(e.currentTarget.currentSrc) + ")",
-                )
-              }
-              onError={() => setFailed((old) => [...old, shots[(index + 1) % shots.length].url])}
+              src={shot.url}
+              alt={shot.alt}
+              sizes="(max-width:780px) 96vw, 650px"
+              loading="eager"
+              onLoad={() => setLoaded(shot.url)}
+              onError={() => setFailed((old) => [...old, shot.url])}
             />
             <span>
               <Expand />
             </span>
           </button>
-        )}
-      </div>
-      {shots.length > 1 && (
-        <div className="repo-film">
-          <button aria-label={lang === "fr" ? "Précédente" : "Previous screenshot"} onClick={() => step(-1)}>
-            <Chevron back />
-          </button>
-          <small>
-            {index + 1} / {shots.length}
-          </small>
-          <button aria-label={lang === "fr" ? "Suivante" : "Next screenshot"} onClick={() => step(1)}>
-            <Chevron />
-          </button>
+          {shots.length > 1 && (
+            <div className="project-tray">
+              <div className="project-thumbs" ref={thumbs}>
+                {shots.map((s, i) => (
+                  <button
+                    key={s.url}
+                    aria-pressed={i === index}
+                    aria-label={(fr ? "Capture " : "Screenshot ") + (i + 1)}
+                    onClick={() => setAt(i)}
+                  >
+                    <Image fill src={s.url} alt="" sizes="88px" />
+                  </button>
+                ))}
+              </div>
+              <div className="repo-film">{arrows}</div>
+            </div>
+          )}
+          <dialog
+            ref={dialog}
+            onClose={() => setExpanded(false)}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) dialog.current?.close();
+            }}
+            aria-label={caption}
+          >
+            <button
+              className="project-exit"
+              onClick={() => dialog.current?.close()}
+              aria-label={fr ? "Fermer" : "Close"}
+            >
+              ×
+            </button>
+            {expanded && (
+              <Image
+                src={shot.url}
+                alt={shot.alt}
+                fill
+                sizes="100vw"
+                onClick={() => dialog.current?.close()}
+              />
+            )}
+            {arrows && <div className="repo-film">{arrows}</div>}
+          </dialog>
+        </div>
+      ) : (
+        <div className="repo-loading" role="status">
+          GitHub…
         </div>
       )}
-      <dialog
-        ref={dialog}
-        onClose={() => setExpanded(false)}
-        onClick={() => dialog.current?.close()}
-        aria-label={shot.alt || "GitHub"}
-      >
-        <button aria-label={lang === "fr" ? "Fermer" : "Close"}>×</button>
-        {expanded && <Image src={shot.url} alt={shot.alt} fill sizes="100vw" />}
-      </dialog>
-    </div>
+    </section>
   );
 }
 
@@ -218,7 +259,7 @@ export function Inspector({ repo, save }: { repo: RepoInfo; save: ReactNode }) {
           timeZone: "UTC",
         })
       : "";
-  const tabs = fr ? ["Aperçu", "Historique", "Fichiers", "3D"] : ["Overview", "History", "Files", "3D"];
+  const tabs = fr ? ["Aperçu", "Historique", "Fichiers"] : ["Overview", "History", "Files"];
   const bytes = data?.languages.reduce((n, l) => n + l.bytes, 0) ?? 0;
   const shots = doc?.images ?? [];
   const intro = doc?.intro;
@@ -231,37 +272,21 @@ export function Inspector({ repo, save }: { repo: RepoInfo; save: ReactNode }) {
     <div className="repo-files">
       {data?.files.map((f) => (
         <a key={f.name} href={f.url} target="_blank" rel="noopener noreferrer">
-          {f.dir ? <FileMark repo={repo} /> : <i aria-hidden>≡</i>}
+          {f.dir ? (
+            <FileMark repo={repo} />
+          ) : (
+            <svg aria-hidden width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor">
+              <path d="M4 1.5h6L14 6v10.5H4zM10 2v4h4M6.5 9h5m-5 3h4" />
+            </svg>
+          )}
           {f.name}
         </a>
       ))}
     </div>
   );
   return (
-    <div className="tower-layout" ref={root}>
-      <aside className="repo-tower">
-        <button onClick={() => setTab(0)} aria-pressed={tab === 0}>
-          <i style={shots[0] ? { backgroundImage: 'url("' + shots[0].url + '")' } : undefined} />
-          <span>{tabs[0]}</span>
-        </button>
-        {data?.files
-          .filter((f) => f.dir)
-          .slice(0, 3)
-          .map((f, i) => (
-            <a href={f.url} title={f.name} key={f.name} target="_blank" rel="noopener noreferrer">
-              <i>
-                <b style={{ color: colour(data.languages[i]?.name || repo.language) }} />
-              </i>
-              <span>{f.name}</span>
-            </a>
-          ))}
-        {[2, 1].map((n) => (
-          <button key={n} onClick={() => setTab(n)} aria-pressed={tab === n}>
-            <i />
-            <span>{tabs[n]}</span>
-          </button>
-        ))}
-      </aside>
+    <div className="project-detail" ref={root}>
+      <ProjectPreview repo={repo} doc={doc} />
       <div className="repo-inspector">
         <header>
           <div className="repo-byline">
@@ -291,13 +316,6 @@ export function Inspector({ repo, save }: { repo: RepoInfo; save: ReactNode }) {
         <section className="repo-content" aria-live="polite">
           {tab === 0 && (
             <>
-              {shots.length > 0 ? (
-                <Gallery images={shots} />
-              ) : doc === undefined ? (
-                <div className="repo-loading" role="status">
-                  GitHub…
-                </div>
-              ) : null}
               {data?.commits[0] && (
                 <a
                   className="repo-last"
@@ -341,7 +359,7 @@ export function Inspector({ repo, save }: { repo: RepoInfo; save: ReactNode }) {
             <div className="repo-log">
               {data && (
                 <div className="repo-branch">
-                  <code>⑂ {data.branch}</code>
+                  <code>{data.branch}</code>
                   {data.license && <span>{data.license}</span>}
                   {data.issues > 0 && (
                     <span>
@@ -360,18 +378,6 @@ export function Inspector({ repo, save }: { repo: RepoInfo; save: ReactNode }) {
             </div>
           )}
           {tab === 2 && files}
-          {tab === 3 && (
-            <>
-              <div className="project-turntable">
-                <Machine repo={{ ...repo, preview: shots[0]?.url ?? null }} kind={kindOf(repo)} />
-              </div>
-              <p className="repo-help">
-                {fr
-                  ? "Faites glisser pour tourner. Touchez l’écran pour zoomer."
-                  : "Drag to rotate. Select the screen to zoom in."}
-              </p>
-            </>
-          )}
           {(tab === 1 || tab === 2) && (!data || (tab === 1 ? !data.commits.length : !data.files.length)) && (
             <p role="status" className="repo-help">
               {data === undefined ? (

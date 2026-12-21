@@ -108,7 +108,7 @@ export function DesktopDock() {
     <nav ref={zoneRef} aria-label={t.dock.label} className="os-dock" data-os-dock="">
       <div className="os-dock-shelf">
         <div className="os-dock-plate" aria-hidden />
-        {active.id === "home" && <Terrier />}
+        <Terrier home={active.id === "home"} />
         <div
           role="toolbar"
           aria-label={t.dock.apps}

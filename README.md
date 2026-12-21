@@ -29,7 +29,7 @@ Projects starts with the visible repositories and the order, descriptions
 and featured choice from Admin. Code City draws one building per
 repository with its lights keyed to language. The first project sits in
 the middle. Index and Grid offer category filters and local bookmarks.
-The tower opens repository folders directly on GitHub. Only the selected repository loads
+The project gallery opens full-size screenshots and the Files tab links to GitHub. Only the selected repository loads
 its history, languages, root files and releases. Grid previews use
 `/api/repo?name=…&view=readme` as tiles approach the viewport.
 `/api/repo/screen` checks the requested file path against the public project's
@@ -45,11 +45,15 @@ detailed terrain with `npx tsx --conditions=react-server scripts/route-relief.ts
 lights and animated routes. Trips holds the stats and postcards.
 
 Now tunes through Spotify, GitHub, Ghost and the status from Admin.
-Use the dial or arrow keys to browse a channel. Activity keeps the
-rearrangeable dashboard.
+Use the dial, the arrow keys or the list to browse a channel. Activity
+groups plays, pushes and posts by date in Toulouse. Scrub the skyline
+to revisit the day. Widgets keeps the rearrangeable dashboard.
 
-Mail opens on a plain message. A photo link to one of three Toulouse views is optional. The preview
-shows the exact text including the picture link. The visitor confirms
+The Jack Russell runs along the dock and hops down when there is room.
+He pauses on hover or keyboard focus and naps with reduced motion.
+
+Mail mirrors the subject and message on a 3D typewriter. The preview
+shows the exact text. The visitor confirms
 before the site sends a message or opens their mail app.
 
 Blog searches the latest 100 public Ghost posts including their text

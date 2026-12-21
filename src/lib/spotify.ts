@@ -60,8 +60,7 @@ type SpImage = { url?: string; width?: number | null };
 
 /**
  * The smallest of Spotify's renditions (640/300/64 for albums, 640/320/160
- * for artists) that still covers `min` device pixels; every use on the site
- * is a small sleeve or a dithered thumbnail, never the 640.
+ * for artists) that still covers `min` device pixels.
  */
 function pick(images: SpImage[] | undefined, min: number) {
   const ok = (images ?? []).filter((i) => i.url);
@@ -85,6 +84,7 @@ export type TrackInfo = {
   artist: string;
   album: string;
   image: string;
+  cover?: string;
   url: string;
   progressMs: number;
   durationMs: number;
@@ -97,7 +97,7 @@ function toTrack(t: SpTrack | undefined, extra?: Partial<TrackInfo>): TrackInfo 
     title: t.name,
     artist: (t.artists ?? []).map((a) => a.name).filter(Boolean).join(", "),
     album: t.album?.name ?? "",
-    // the deck sleeve is 152 CSS px: 300 covers it at 2x
+    cover: pick(t.album?.images, 640),
     image: pick(t.album?.images, 300),
     url: t.external_urls?.spotify ?? "",
     progressMs: 0,
@@ -141,7 +141,7 @@ async function fetchStatus(): Promise<SpotifyStatus | null> {
   return { now, recent, artists };
 }
 
-const cachedStatus = unstable_cache(fetchStatus, ["spotify-status"], { revalidate: 30, tags: ["spotify"] });
+const cachedStatus = unstable_cache(fetchStatus, ["spotify-status-v2"], { revalidate: 30, tags: ["spotify"] });
 
 /**
  * What's playing, the last track and the top artists, shared for 30 s
@@ -155,7 +155,7 @@ export async function getSpotifyStatus(): Promise<SpotifyStatus | null> {
   return cachedStatus();
 }
 
-export type DayTrack = { at: string; title: string; artist: string; image: string; url: string };
+export type DayTrack = Pick<TrackInfo, "title" | "artist" | "image" | "url" | "cover"> & { at: string; album?: string; durationMs?: number };
 
 async function fetchDay(): Promise<DayTrack[] | null> {
   const res = await sp<SpRecent>("/me/player/recently-played?limit=50");
@@ -166,13 +166,15 @@ async function fetchDay(): Promise<DayTrack[] | null> {
       at: i.played_at as string,
       title: i.track!.name as string,
       artist: (i.track!.artists ?? []).map((a) => a.name).filter(Boolean).join(", "),
-      // a sleeve on the day's strip: 64 covers it
+      album: i.track!.album?.name,
+      durationMs: i.track!.duration_ms,
+      cover: pick(i.track!.album?.images, 640),
       image: pick(i.track!.album?.images, 64),
       url: i.track!.external_urls?.spotify ?? "",
     }));
 }
 
-const cachedDay = unstable_cache(fetchDay, ["spotify-day"], { revalidate: 120, tags: ["spotify"] });
+const cachedDay = unstable_cache(fetchDay, ["spotify-day-v2"], { revalidate: 120, tags: ["spotify"] });
 
 /** The last 50 plays with their times (Spotify keeps no more), newest first: the /now page's day. */
 export async function getDayTracks(): Promise<DayTrack[] | null> {

@@ -356,6 +356,7 @@ export function TodaySky({ day }: { day: DayData }) {
 
   return (
     <section className="app-now-day" aria-label={d.label}>
+      <div className="activity-city"><h2>Toulouse</h2>{!touched && <span>{d.hint}</span>}</div>
       <div className="app-now-day-stage">
       <div
         ref={skyRef}
@@ -374,17 +375,9 @@ export function TodaySky({ day }: { day: DayData }) {
         onKeyDown={onKey}
       >
         <canvas ref={cvRef} className="app-now-day-canvas" aria-hidden />
-        <span className="app-now-day-k" aria-hidden>
-          {d.label}
-        </span>
         {nowMs > 0 && (
-          <span className="app-now-day-time tabular" style={{ left: `clamp(3rem, ${pct(shown)}, calc(100% - 3rem))` }} aria-hidden data-past={at != null || undefined}>
+          <span className="app-now-day-time tabular" style={{ left: `clamp(4.5rem, ${pct(shown)}, calc(100% - 4.5rem))` }} aria-hidden data-past={at != null || undefined}>
             {at == null ? fill(d.nowAt, { time }) : time}
-          </span>
-        )}
-        {!touched && nowMs > 0 && (
-          <span className="app-now-day-hint" aria-hidden>
-            {d.hint}
           </span>
         )}
       </div>

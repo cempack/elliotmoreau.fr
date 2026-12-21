@@ -3,7 +3,7 @@
   height: 100%;
   position: relative;
   overflow: hidden;
-  background: radial-gradient(ellipse at 50% 64%, #504352, var(--stage-light) 38%, var(--stage) 85%);
+  background: var(--night);
   container-type: size;
   isolation: isolate;
 }
@@ -172,112 +172,7 @@
     font-size: 13px;
   }
 }
-.tower-layout {
-  display: grid;
-  grid-template-columns: 37% 1fr;
-  min-height: 100%;
-}
-.tower-layout .repo-inspector {
-  min-width: 0;
-  width: 100%;
-  margin: 0 auto;
-}
-.repo-tower {
-  background: radial-gradient(ellipse, var(--stage-light), var(--stage) 76%);
-  position: sticky;
-  top: 0;
-  height: 100cqh;
-  min-height: 400px;
-  max-height: 850px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  padding: 44px 0;
-  perspective: 1200px;
-}
-.repo-tower > :is(a, button) {
-  position: relative;
-  width: 100%;
-  height: 15%;
-  text-align: left;
-}
-.repo-tower i {
-  position: absolute;
-  top: 50%;
-  left: 37%;
-  width: 43%;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%) scaleY(0.5) rotate(45deg);
-  background:
-    repeating-linear-gradient(90deg, transparent 0 18%, #252836 18% 21%),
-    repeating-linear-gradient(transparent 0 18%, #252836 18% 21%), linear-gradient(130deg, #a3afbb, #545d70);
-  border: 4px solid #767f94;
-  box-shadow:
-    7px 7px #242632,
-    10px 10px #51566b,
-    22px 22px 25px #0007;
-}
-.repo-tower i[style] {
-  background-size: cover;
-  background-position: center;
-}
-.repo-tower span {
-  position: absolute;
-  left: 72%;
-  max-width: 27%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  top: 39%;
-  font: 13px var(--font-mono);
-}
-.repo-tower :is(a, button):hover i,
-.repo-tower [aria-pressed="true"] i {
-  border-color: var(--accent);
-  translate: 0 -9px;
-}
-.repo-tower :is(a, button):hover span,
-.repo-tower [aria-pressed="true"] span {
-  color: var(--accent);
-}
-.project-library .repo-pane {
-  container-type: size;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .repo-tower i {
-    transition: translate 0.18s;
-  }
-}
-@container (width<780px) {
-  .tower-layout {
-    display: block;
-  }
-  .repo-tower {
-    position: relative;
-    min-height: 0;
-    height: 175px;
-    flex-direction: row;
-    padding: 8px;
-  }
-  .repo-tower > :is(a, button) {
-    height: 100%;
-  }
-  .repo-tower i {
-    left: 50%;
-    width: min(70%, 102px);
-    top: 40%;
-  }
-  .repo-tower span {
-    left: 0;
-    top: auto;
-    bottom: 10%;
-    max-width: 100%;
-    width: 100%;
-    text-align: center;
-    font-size: 11px;
-  }
-}
+.project-library .repo-pane {container-type:size;}
 @media (max-width: 550px) {
   .os-win[data-app="work"] .studio-tabs button {
     font-size: 12px;
@@ -285,25 +180,6 @@
   }
 }
 
-.repo-tower i b {
-  position: absolute;
-  background: currentColor;
-  top: 15%;
-  left: 14%;
-  width: 18%;
-  height: 18%;
-  box-shadow:
-    4px 4px #222132,
-    0 0 15px currentColor;
-}
-.repo-tower a:nth-of-type(2) i b {
-  left: 58%;
-  top: 38%;
-}
-.repo-tower a:nth-of-type(3) i b {
-  left: 36%;
-  top: 58%;
-}
 .repo-last {
   display: block;
   white-space: nowrap;

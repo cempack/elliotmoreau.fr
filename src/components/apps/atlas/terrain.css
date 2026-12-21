@@ -3,7 +3,7 @@
   height: 100%;
   min-height: 388px;
   container-type: size;
-  background: #283545;
+  background: var(--night);
   overflow: hidden;
 }
 .atlas-terrain > .studio-picker {
@@ -16,7 +16,7 @@
   bottom: calc(5% + 94px);
 }
 .terrain-map {
-  background: radial-gradient(ellipse at 58% 55%, #476576, #2d3e50 65%, #21232f);
+  background: var(--night);
   color: var(--cream);
   position: absolute;
   inset: 0;
@@ -37,19 +37,12 @@
 .terrain-map canvas:active {
   cursor: grabbing;
 }
-.terrain-map:after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(138deg, #191a22bb, transparent 47%);
-  pointer-events: none;
-}
 .map-title {
   position: absolute;
   left: 4%;
   top: 6%;
   width: 32%;
-  text-shadow: 0 2px 6px #002d3a;
+  text-shadow: 0 2px 6px #101016;
   pointer-events: none;
   z-index: 1;
 }
@@ -69,8 +62,8 @@
   max-width: 27ch;
   line-height: 1.45;
   text-shadow:
-    0 1px 3px #00212a,
-    0 1px 4px #00212a;
+    0 1px 3px #101016,
+    0 1px 4px #101016;
 }
 .map-title button,
 .map-error {

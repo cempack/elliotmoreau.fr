@@ -17,8 +17,7 @@ import { useStatus } from "@/components/os/SiteData";
 import { markAt, type Mark } from "./postmark";
 import { ReadEstimate } from "./ReadEstimate";
 import { MailStage, type StageHandle } from "./MailStage";
-import { Postcard, PhotoChoice, views } from "./Postcard";
-import { SITE_URL } from "@/i18n/config";
+import { Typewriter } from "./Typewriter";
 import { G_ARROW, G_OPEN } from "./glyphs";
 import {
   EMAIL_RE,
@@ -133,16 +132,8 @@ export function Compose({
 }) {
   const { t, lang } = useI18n();
   const c = t.contact;
-  const [plain, setPlain] = useState(true);
-  const [view, setView] = useState(1);
   const review = useRef<HTMLDialogElement>(null);
   const fr = lang === "fr";
-  useEffect(() => {
-    try {
-      const id = views.indexOf(localStorage.getItem("emos.card") ?? "");
-      if (id >= 0) queueMicrotask(() => setView(id));
-    } catch {}
-  }, []);
   const state = useDraft();
   const { draft, saved, update } = state;
   const [from, setFrom] = useFrom();
@@ -207,9 +198,7 @@ export function Compose({
     mountedAt.current = performance.now();
   }, []);
 
-  const suffix = plain ? "" : "\n\n— Toulouse · " + SITE_URL + "/studio/" + views[view] + ".png";
-  const outgoing = { ...draft, body: draft.body + suffix };
-  const href = mailtoHref(SITE_MAILTO, outgoing);
+  const href = mailtoHref(SITE_MAILTO, draft);
   const reviewLabel = fr ? "Relire" : "Review message";
   const words = wordCount(draft.body);
   const wordsLabel = plural(lang, words, c.wordOne, c.words);
@@ -423,14 +412,14 @@ export function Compose({
 
   // Every submission path goes through the same review, including the keyboard shortcut.
   const send = () => {
-    if (phase !== "compose" || checking || (sending && outgoing.body.length > LETTER_MAX)) return;
+    if (phase !== "compose" || checking || (sending && draft.body.length > LETTER_MAX)) return;
     if (blocker !== null) onRefuse();
     else review.current?.showModal();
   };
 
   /** the postmark goes on, and off it goes */
   const onStrike = () => {
-    if (phase !== "compose" || checking || (sending && outgoing.body.length > LETTER_MAX)) return;
+    if (phase !== "compose" || checking || (sending && draft.body.length > LETTER_MAX)) return;
     setMark(markAt(new Date()));
     // the franking machine's postmark, struck
     blip("stamp");
@@ -456,7 +445,7 @@ export function Compose({
       email: from.email.trim(),
       name: from.name.trim(),
       subject: draft.subject.trim(),
-      body: outgoing.body,
+      body: draft.body,
       lang,
       elapsed: Math.max(elapsed, MIN_COMPOSE_MS),
       hp: hpRef.current?.value ?? "",
@@ -548,10 +537,9 @@ export function Compose({
       <dialog ref={review} aria-label={reviewLabel} className="postal-review">
         <h2>{reviewLabel}</h2>
         <div>
-          {!plain && <Postcard view={view} />}
           <section>
             <strong>{draft.subject || c.noSubject}</strong>
-            <p>{outgoing.body}</p>
+            <p>{draft.body}</p>
             {sending && <small>{from.email}</small>}
           </section>
         </div>
@@ -572,18 +560,6 @@ export function Compose({
         </footer>
       </dialog>
       <div className="app-contact-intro">
-        <PhotoChoice
-          view={view}
-          included={!plain}
-          toggle={() => setPlain(!plain)}
-          choose={(i) => {
-            setView(i);
-            blip("page");
-            try {
-              localStorage.setItem("emos.card", views[i]);
-            } catch {}
-          }}
-        />
         <header className="app-contact-head">
           <h2 className="app-contact-title">{c.composeTitle}</h2>
         </header>
@@ -603,6 +579,7 @@ export function Compose({
         )}
       </div>
 
+      {phase === "compose" && <Typewriter subject={draft.subject} body={draft.body} />}
       <div className="app-contact-stagecol">
         <MailStage
           ref={stageRef}
@@ -778,9 +755,9 @@ export function Compose({
             ))}
           </div>
 
-          {sending && outgoing.body.length > LETTER_MAX && (
+          {sending && draft.body.length > LETTER_MAX && (
             <p role="alert">
-              {fr ? "Retirez le lien de l’image ou raccourcissez le message." : "Remove the image link or shorten your message."}
+              {fr ? "Raccourcissez le message." : "Shorten your message."}
             </p>
           )}
           <div className="app-contact-body">
@@ -793,7 +770,7 @@ export function Compose({
               className="app-contact-textarea"
               name="body"
               rows={9}
-              maxLength={sending ? LETTER_MAX - suffix.length : undefined}
+              maxLength={sending ? LETTER_MAX : undefined}
               value={draft.body}
               placeholder={placeholder}
               readOnly={busy}
@@ -881,7 +858,7 @@ export function Compose({
               className="app-contact-btn app-contact-btn--primary app-contact-send"
               aria-label={reviewLabel}
               aria-keyshortcuts={isMac ? "Meta+Enter" : "Control+Enter"}
-              disabled={waiting || (sending && outgoing.body.length > LETTER_MAX)}
+              disabled={waiting || (sending && draft.body.length > LETTER_MAX)}
             >
               <span>{reviewLabel}</span>
               <kbd className="app-contact-kbd" aria-hidden>

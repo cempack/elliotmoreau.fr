@@ -338,35 +338,9 @@ body .os-win .app-writing-home {padding:0;max-width:none;}
  .atlas-route .app-atlas-places-h {margin:0 8px 8px;}
  .atlas-route .app-atlas-row-thumb {border-radius:6px; background:var(--color-ink-700);box-shadow:none;}
 }
-/* Now: the current sentence and today's scrubber share a single spread. */
+/* Now widgets */
 .os-win .app-now {
   padding: clamp(16px, 2.3vw, 36px);
-}
-.studio-daily {
-  display: grid;
-  align-items: center;
-  gap: clamp(20px, 3vw, 48px);
-  border-bottom: 1px solid var(--rule);
-  padding-bottom: 22px;
-}
-.studio-daily .app-now-sentence {
-  font-size: clamp(29px, 3.5cqi, 56px);
-  line-height: 1.13;
-}
-.studio-daily .app-now-intro {
-  font-size: 14px;
-  line-height: 1.45;
-  margin-top: 16px;
-}
-.studio-daily .app-now-kicker-live {
-  color: var(--accent);
-}
-.studio-daily .app-now-day {
-  margin-top: 0;
-  min-width: 0;
-}
-.studio-daily .app-now-day-sky {
-  height: clamp(156px, 17cqi, 245px);
 }
 .os-win .app-now-w-card {
   background: var(--panel);
@@ -380,14 +354,8 @@ body .os-win .app-writing-home {padding:0;max-width:none;}
 .os-win .app-now-w-title {
   color: var(--cream);
 }
-@media(min-width:1100px){
- .os-win .app-now {display:grid;grid-template-columns:minmax(300px,32%) minmax(0,1fr);align-items:start;gap:32px;}
- .os-win .studio-daily {grid-template-columns:1fr;position:sticky;top:24px;gap:22px;border:none;}
- .os-win .studio-daily .app-now-sentence {font-size:clamp(29px,2.45vw,43px);}
- .now-activity {min-width:0;container:app-now / inline-size;padding-left:22px;}
- .os-win .now-activity .app-now-hintrow {margin-top:0;}
-}
-/* Mail: letter paper on the right, a working typewriter and instructions on the left. */
+.os-win .now-activity .app-now-hintrow {margin-top:0;}
+/* Mail */
 .os-win .app-contact-views {
   padding-top: 1.5rem;
 }
@@ -564,4 +532,3 @@ body:has(.window-desk) .os-dock .os-dock-plate {background: #131514db;}
   .os-win .atlas-route {max-height:174px;overflow:auto;}
 }
 .os-win .app-work-stage .app-work-machine {width:96cqw;height:91cqh;align-self:start;}
-body .os-win .app-now-hero .app-now-sentence {text-wrap:balance;}

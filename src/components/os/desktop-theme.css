@@ -277,20 +277,20 @@ body:has(.window-desk) .os-dock {
   transform: translateY(3px);
 }
 .terrier-eye,
-.desk-terrier:is(:hover, :focus-visible) .terrier-nap {
+.desk-terrier:is(:hover, :focus-visible, [data-alert]) .terrier-nap {
   display: none;
 }
-.desk-terrier:is(:hover, :focus-visible) .terrier-eye {
+.desk-terrier:is(:hover, :focus-visible, [data-alert]) .terrier-eye {
   display: block;
 }
-.desk-terrier:is(:hover, :focus-visible) .terrier-head {
+.desk-terrier:is(:hover, :focus-visible, [data-alert]) .terrier-head {
   transform: none;
 }
 .terrier-tail {
   transform-origin: 34px 15px;
   transform: rotate(42deg);
 }
-.desk-terrier:is(:hover, :focus-visible) .terrier-tail {
+.desk-terrier:is(:hover, :focus-visible, [data-alert]) .terrier-tail {
   transform: none;
 }
 .os-dock:has(.os-dock-link:is(:hover, :focus-visible)) .desk-terrier {
@@ -300,7 +300,7 @@ body:has(.window-desk) .os-dock {
   .terrier-head {
     transition: transform 150ms steps(3);
   }
-  .desk-terrier:is(:hover, :focus-visible) .terrier-tail {
+  .desk-terrier:is(:hover, :focus-visible, [data-alert]) .terrier-tail {
     animation: terrier-wag 0.22s steps(4) infinite alternate;
   }
   @keyframes terrier-wag {
@@ -309,6 +309,57 @@ body:has(.window-desk) .os-dock {
     }
     to {
       transform: rotate(39deg);
+    }
+  }
+}
+.desk-terrier[data-home="false"] {
+  bottom: 4px;
+  right: calc(100% + 42px);
+}
+.terrier-running,
+[data-stride] .terrier-rest,
+[data-stride] .terrier-nap {
+  display: none;
+}
+[data-stride] :is(.terrier-running, .terrier-eye) {
+  display: block;
+}
+.desk-terrier[data-stride] .terrier-head {
+  transform: translateY(-3px);
+}
+[data-stride] .terrier-rump {
+  transform: translateY(-5px);
+}
+.desk-terrier[data-stride="right"] svg {
+  transform: scaleX(-1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-stride] .terrier-paw {
+    animation: terrier-step 165ms steps(5) infinite alternate;
+  }
+  [data-stride] .terrier-paw.opposite {
+    animation-direction: alternate-reverse;
+  }
+  [data-stride] .terrier-sprite {
+    animation: terrier-bounce 165ms steps(2) infinite;
+  }
+  [data-stride] .terrier-tail {
+    animation: terrier-wag 165ms steps(4) infinite alternate;
+  }
+  .desk-terrier:is(:hover, :focus-within) :is(.terrier-sprite, .terrier-paw) {
+    animation-play-state: paused;
+  }
+  @keyframes terrier-step {
+    from {
+      transform: rotate(-40deg);
+    }
+    to {
+      transform: rotate(40deg);
+    }
+  }
+  @keyframes terrier-bounce {
+    50% {
+      transform: translateY(-2px);
     }
   }
 }

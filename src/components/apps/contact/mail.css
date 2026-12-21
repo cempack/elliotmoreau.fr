@@ -477,9 +477,6 @@ html[data-mail-hash] .app-contact-sendtool {
       0 1px 0 var(--hairline),
       0 18px 28px -22px rgba(0, 0, 0, 0.9);
   }
-  .app-contact-tw + .app-contact-stagecol + .app-contact-sheet {
-    margin-top: 1.25rem;
-  }
   /* the window keeps a field it scrolls to, and the caret as it types, below the band (next) */
   .app-contact-compose[data-phase="compose"] > .app-contact-sheet :is(input, textarea, button, a) {
     scroll-margin-top: 0.5rem;
@@ -487,29 +484,7 @@ html[data-mail-hash] .app-contact-sendtool {
 }
 @media (max-width: 767px) {
   .os-win-main:has(.app-contact-view:not([data-off]) > .app-contact-compose[data-phase="compose"] > .app-contact-tw) {
-    /* the band's 7.5rem, and a little air */
-    scroll-padding-top: 8rem;
-  }
-}
-@container app-contact (min-width: 1080px) {
-  .app-contact-compose[data-phase="compose"] {
-    display: grid;
-    grid-template-columns: minmax(20rem, 30rem) minmax(0, 42rem);
-    column-gap: 2rem;
-    justify-content: center;
-    max-width: none;
-  }
-  .app-contact-compose[data-phase="compose"] > .app-contact-intro {
-    grid-column: 1 / -1;
-  }
-  .app-contact-compose[data-phase="compose"] > .app-contact-tw {
-    grid-row: 2;
-    grid-column: 1;
-    aspect-ratio: auto;
-  }
-  .app-contact-compose[data-phase="compose"] > .app-contact-sheet {
-    grid-row: 2;
-    grid-column: 2;
+    scroll-padding-top: calc(clamp(110px, 20svh, 156px) + 10px);
   }
 }
 /* keyboard focus and scrollIntoView keep fields clear of the title bar and the Dock */
