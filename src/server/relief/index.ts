@@ -1,6 +1,7 @@
 import "server-only";
 import { inflateSync } from "node:zlib";
 import { BORDERS } from "./borders";
+import seed from "./seed.json";
 
 /**
  * The Atlas relief: a place's country as a heightmap, for the block that
@@ -188,7 +189,7 @@ const RAD = Math.PI / 180;
 /** summits looked at closely for the readout's highest ground */
 const PEAKS = 6;
 
-async function bake(polys: Poly[]): Promise<Relief> {
+export async function bake(polys: Poly[]): Promise<Relief> {
   let x0 = Infinity;
   let x1 = -Infinity;
   let y0 = Infinity;
@@ -320,13 +321,23 @@ async function bake(polys: Poly[]): Promise<Relief> {
   return { W, H, max: Math.round(max), top: Math.round(top), b: [x0, x1, y0, y1], km: (cellDeg * kx * 111.32), d: Buffer.from(q).toString("base64") };
 }
 
-/** baked reliefs, by country and landmass; a failed bake is tried again next time */
+/** Server only. The built-in places don't need an elevation service at runtime.
+ * Regenerate with scripts/relief-seed.ts after changing borders or sampling. */
+const prepared = new Map<string, Relief>();
+for (const [key, relief] of Object.entries(seed)) {
+  const [west, east, south, north] = relief.b;
+  prepared.set(key, { ...relief, b: [west, east, south, north] });
+}
+
+/** Other landmasses are baked on demand. A failed bake is retried next time. */
 const baked = new Map<string, Promise<Relief | null>>();
 
 export function reliefOf(iso: string, lat: number, lon: number): Promise<Relief | null> {
   const land = landOf(iso.toUpperCase(), lat, lon);
   if (!land) return Promise.resolve(null);
-  const key = `${iso}:${land.main}`;
+  const key = `${iso.toUpperCase()}:${land.main}`;
+  const ready = prepared.get(key);
+  if (ready) return Promise.resolve(ready);
   let hit = baked.get(key);
   if (!hit) {
     hit = bake(land.polys).catch((err) => {

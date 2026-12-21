@@ -378,6 +378,13 @@ export function Welcome({ last }: { last: string | null }) {
         <HelpChip />
         {after}
       </p>
+      <ActionsCtx.Consumer>
+        {(actions) => <div className="studio-commands">
+          {["whoami","projects","posts","neofetch"].map(command=>
+            <button type="button" className="os-term-cmdlink" key={command} onClick={()=>actions.run(command)}>{command}</button>
+          )}
+        </div>}
+      </ActionsCtx.Consumer>
     </div>
   );
 }

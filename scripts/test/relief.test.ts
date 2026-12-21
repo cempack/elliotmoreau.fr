@@ -46,3 +46,18 @@ test("a point at sea takes the nearest land; an unknown country has none", async
   assert.ok(landOf("JP", 34, 136.5));
   assert.equal(landOf("ZZ", 0, 0), null);
 });
+
+test("every seeded place has a usable terrain model without a network request", async (t) => {
+  const { PLACES } = await import("@/lib/places");
+  const { reliefOf } = await load();
+  const network = t.mock.method(globalThis, "fetch", async () => { throw new Error("offline"); });
+  for (const place of PLACES) {
+    const terrain = await reliefOf(place.iso, place.lat, place.lon);
+    assert.ok(terrain, place.id);
+    const cells = Buffer.from(terrain.d, "base64");
+    assert.equal(cells.length, terrain.W * terrain.H);
+    assert.ok(cells.includes(0) && cells.includes(255), place.id);
+    assert.ok(terrain.top >= terrain.max && terrain.max > 0);
+  }
+  assert.equal(network.mock.callCount(), 0);
+});

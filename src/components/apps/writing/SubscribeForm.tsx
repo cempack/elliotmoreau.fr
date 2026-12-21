@@ -97,7 +97,6 @@ export function SubscribeForm({ className = "" }: { className?: string }) {
             {" "}
             <a href={SIGNUP_URL} target="_blank" rel="noopener" className="app-writing-news-fallback">
               {w.newsFallback}
-              <span aria-hidden> ↗</span>
             </a>
           </>
         )}

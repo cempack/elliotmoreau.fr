@@ -1,0 +1,192 @@
+.os-win .app-contact-views {
+  --app-contact-pad: clamp(16px, 2.6vw, 32px);
+  padding-top: 18px;
+}
+.os-win .app-contact-compose[data-phase="compose"] .app-contact-sheet {
+  --color-label: #292421;
+  --color-label-2: #574e47;
+  --color-label-3: #766a5e;
+  --accent: #894420;
+  --color-signal: #673b21;
+  --color-ink-950: #fff7e6;
+  --hairline: #735b482d;
+  --rule: #735b482d;
+  --quiet: #645449;
+  background:
+    linear-gradient(#fff7e6, #fbf2df) padding-box,
+    repeating-linear-gradient(130deg, #d8764f 0 11px, #fef2db 11px 22px, #487193 22px 33px, #fef2db 33px 44px)
+      border-box;
+  border: 4px solid transparent;
+  color: #292421;
+  box-shadow: 0 12px 25px #0f0b1830;
+  border-radius: 10px;
+  color-scheme: light;
+}
+.os-win .app-contact-sheet .app-contact-row--to {
+  min-height: 110px;
+  gap: 12px;
+  padding: 24px 18px;
+}
+.os-win .app-contact-sheet .app-contact-to {
+  flex: none;
+}
+.os-win .app-contact-sheet .app-contact-to-chip {
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  align-content: center;
+}
+.os-win .app-contact-sheet .app-contact-avatar {
+  display: none;
+}
+.os-win .app-contact-sheet .app-contact-to-name {
+  display: block;
+  font: 600 clamp(21px, 2.2vw, 34px) / 1.1 var(--font-sans);
+  letter-spacing: -0.043em;
+}
+.os-win .app-contact-sheet .app-contact-to-addr {
+  font: 450 15px var(--font-sans);
+}
+.os-win .app-contact-sheet .app-contact-postmark {
+  display: block;
+  color: #544539;
+  top: 24px;
+  right: 82px;
+  opacity: 0.82;
+}
+.os-win .app-contact-sheet .app-contact-row--to:after {
+  content: "";
+  position: absolute;
+  right: 22px;
+  top: 18px;
+  width: 78px;
+  height: 72px;
+  background: url(/studio/sunset.png) center/cover;
+  border: 4px solid #f4dfbb;
+  outline: 1px dashed #957955;
+  rotate: 7deg;
+  image-rendering: pixelated;
+}
+[data-sky="night"] .os-win .app-contact-sheet .app-contact-row--to:after {
+  background-image: url(/studio/night.png);
+}
+[data-sky="day"] .os-win .app-contact-sheet .app-contact-row--to:after {
+  background-image: url(/studio/day.png);
+}
+.os-win .app-contact-sheet .app-contact-foot {
+  --app-contact-bar: #fbf2df;
+  background: var(--app-contact-bar);
+  bottom: 0;
+}
+.os-win .app-contact-sheet .app-contact-send {
+  color: #fff7e6;
+  background: #232229;
+}
+.os-win .app-contact-sheet .app-contact-row-label {
+  font: 540 14px var(--font-sans);
+  color: var(--color-label-2);
+}
+.os-win .app-contact-sheet .app-contact-chip {
+  font-size: 13px;
+  border-radius: 7px;
+}
+.os-win .app-contact-sheet .app-contact-input,
+.os-win .app-contact-sheet .app-contact-textarea {
+  font: 460 16px/1.6 var(--font-sans);
+}
+.os-win .app-contact-sheet .app-contact-textarea {
+  min-height: 165px;
+}
+.os-win .app-contact-sheet .app-contact-chips {
+  padding-left: 18px;
+  gap: 8px;
+}
+.os-win .app-contact-sheet .app-contact-status {
+  color: var(--color-label-2);
+}
+@container app-contact (min-width:780px) {
+  body .os-win .app-contact-compose[data-phase="compose"] {
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    gap: 15px 4%;
+    max-width: 1070px;
+  }
+  body .os-win .app-contact-compose[data-phase="compose"] > .app-contact-sheet {
+    grid-column: 1;
+    grid-row: 1/3;
+    align-self: start;
+    margin: 0;
+  }
+  body .os-win .app-contact-compose[data-phase="compose"] > .app-contact-intro {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+    max-width: 100%;
+  }
+  body .os-win .app-contact-compose[data-phase="compose"] > .app-contact-tw {
+    grid-column: 2;
+    grid-row: 1;
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: clamp(200px, 32vh, 308px);
+    margin: 0;
+  }
+  body .os-win .app-contact-compose .app-contact-title {
+    font-size: 38px;
+  }
+  body .os-win .app-contact-compose .app-contact-lead {
+    font-size: 17px;
+  }
+}
+@container app-contact (max-width:779px) {
+  body .os-win .app-contact-compose[data-phase="compose"] {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  body .os-win .app-contact-compose[data-phase="compose"] > .app-contact-sheet {
+    order: -2;
+    margin: 0;
+  }
+  body .os-win .app-contact-compose[data-phase="compose"] > .app-contact-intro {
+    margin: 24px 5px 0;
+  }
+  body .os-win .app-contact-compose[data-phase="compose"] > .app-contact-tw {
+    position: relative;
+    width: 100%;
+    height: 210px;
+    inset: auto;
+  }
+}
+@container app-contact (max-width:500px) {
+  .os-win .app-contact-sheet .app-contact-row--to {
+    padding-left: 12px;
+    gap: 4px;
+    min-height: 88px;
+  }
+  .os-win .app-contact-sheet .app-contact-to {
+    gap: 0;
+  }
+  .os-win .app-contact-sheet .app-contact-postmark {
+    display: none;
+  }
+  .os-win .app-contact-sheet .app-contact-row--to:after {
+    width: 53px;
+    height: 53px;
+    top: 16px;
+    right: 13px;
+  }
+  .os-win .app-contact-sheet .app-contact-to-addr {
+    font-size: 13px;
+  }
+}
+@container app-contact (max-width:320px) {
+  .os-win .app-contact-sheet .app-contact-row--to:after {
+    display: none;
+  }
+}

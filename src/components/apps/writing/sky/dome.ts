@@ -168,6 +168,9 @@ const BRIDGE_ID = 9001;
 {
   turntable(FLOOR, TURN_R, -BASE, "table");
   prism(FLOOR, "y", [0, -BASE / 2, 0], PLINTH_R, BASE / 2, 64, "plinth", null);
+  // A stepped foot and a brass lip keep the town above the base.
+  prism(FLOOR, "y", [0, -BASE*.85, 0], PLINTH_R+.055, BASE*.15, 64, "plinth", "plinth");
+  prism(FLOOR, "y", [0, -BASE*.12, 0], PLINTH_R+.025, BASE*.08, 64, "bridge", "bridge");
   turntable(FLOOR, PLINTH_R, 0, "ground");
   for (const f of FLOOR) f.cast = false;
 
@@ -196,18 +199,37 @@ const BRIDGE_ID = 9001;
     cone(TOWN, [cx, 0.052, cz], 0.032, 0.022, 8, CR);
   }
   // the belltower: five octagonal tiers, each a step in, then the spire
-  for (const [r, y0, y1] of TIERS) prism(TOWN, "y", [TX, (y0 + y1) / 2, 0], r, (y1 - y0) / 2, 8, "tower", "ledge");
+  for (const [r, y0, y1] of TIERS) {
+    prism(TOWN, "y", [TX, (y0 + y1) / 2, 0], r, (y1 - y0) / 2, 8, "tower", "ledge");
+    prism(TOWN, "y", [TX, y1, 0], r + 0.011, 0.006, 8, "ledge", "ledge");
+  }
+  // Twin gate towers at the west entrance.
+  for (const z of [-0.125, 0.125]) {
+    prism(TOWN, "y", [-0.43, 0.085, z], 0.049, 0.085, 8, C, "ledge");
+    cone(TOWN, [-0.43, 0.17, z], 0.059, 0.055, 8, CR);
+  }
   cone(TOWN, [TX, SPIRE[1], 0], SPIRE[0], SPIRE[2] - SPIRE[1], 8, "spire");
 
   // the Pont Neuf over the Garonne
   const bz = 0.3;
   const bx = riverX(bz);
-  box(TOWN, [bx - RIVER_W - 0.03, 0, bz - 0.028], [bx + RIVER_W + 0.03, 0.035, bz + 0.028], "bridge");
+  for (const z of [bz, -.34]) {
+    const x = z === bz ? bx : riverX(z);
+    box(TOWN, [x-RIVER_W-.04,.042,z-.032], [x+RIVER_W+.04,.063,z+.032], "bridge");
+    for (const u of [-1, 0, 1]) {
+      const pier=x+u*RIVER_W;
+      box(TOWN,[pier-.015,0,z-.04],[pier+.015,.047,z+.04],"bridge");
+      for (const side of [-1,1]) {
+        prism(TOWN,"y",[pier,.087,z+side*.029],.007,.03,6,"spire","ledge");
+        cone(TOWN,[pier,.117,z+side*.029],.014,.016,6,"ledge");
+      }
+    }
+  }
 
   // the town: blocks of brick houses on a grid of streets, clear of the square and the river
   const rnd = rng(31);
-  const G = 0.22;
-  const half = 0.082;
+  const G = 0.25;
+  const half = 0.089;
   for (let gx = -5; gx <= 5; gx++)
     for (let gz = -5; gz <= 5; gz++) {
       const x = gx * G + 0.03;
@@ -230,7 +252,7 @@ const BRIDGE_ID = 9001;
       for (let i = 0; i < n; i++) {
         const a = -half + ((2 * half) / n) * i;
         const b = a + (2 * half) / n;
-        const h = 0.035 + rnd() * 0.04;
+        const h = 0.045 + rnd() * 0.09;
         const rise = 0.024 + rnd() * 0.014;
         if (alongX) house(TOWN, x + a, z0, x + b, z1, h, rise, "house", "roof", HOUSES++);
         else house(TOWN, x0, z + a, x1, z + b, h, rise, "house", "roof", HOUSES++);
@@ -274,45 +296,45 @@ const CHURCH = ramp([
   [250, 222, 206],
 ]);
 const SLATE = ramp([
-  [27, 29, 68],
-  [46, 50, 112],
-  [70, 76, 165],
-  [96, 102, 204],
-  [136, 129, 234],
-  [178, 172, 234],
+  [27, 41, 45],
+  [46, 69, 76],
+  [70, 104, 114],
+  [96, 134, 145],
+  [135, 162, 174],
+  [177, 191, 198],
 ]);
 /** the streets and squares: the globe's land, darker in the shade */
 const STREET = ramp([
-  [14, 16, 40],
-  [24, 27, 64],
-  [34, 37, 84],
-  [46, 50, 112],
-  [58, 63, 140],
-  [70, 76, 165],
-  [86, 93, 192],
+  [14, 23, 26],
+  [24, 38, 42],
+  [34, 52, 57],
+  [46, 69, 76],
+  [58, 87, 96],
+  [70, 104, 114],
+  [86, 124, 135],
 ]);
 const PLINTH = ramp([
-  [5, 6, 17],
-  [10, 13, 38],
-  [15, 20, 55],
-  [25, 33, 84],
-  [34, 37, 84],
+  [5, 9, 10],
+  [10, 21, 23],
+  [15, 31, 35],
+  [25, 49, 54],
+  [34, 52, 57],
 ]);
 /** by moonlight: the globe's night side */
 const BRICK_NIGHT = ramp([
-  [8, 9, 24],
-  [12, 14, 34],
-  [18, 20, 48],
-  [27, 29, 68],
-  [34, 37, 84],
+  [8, 13, 15],
+  [12, 20, 22],
+  [18, 28, 32],
+  [27, 41, 45],
+  [34, 52, 57],
 ]);
 const TILE_NIGHT = ramp([
-  [8, 9, 24],
-  [14, 16, 40],
-  [22, 24, 58],
-  [30, 33, 76],
-  [40, 44, 100],
-  [52, 56, 126],
+  [8, 13, 15],
+  [14, 23, 26],
+  [22, 34, 38],
+  [30, 46, 51],
+  [40, 61, 68],
+  [52, 78, 86],
 ]);
 /** Saint-Sernin floodlit: amber, brighter up the walls */
 const FLOOD = [amber(0.3), amber(0.42), amber(0.56), amber(0.72), amber(0.88), P.light, pack3([255, 214, 160])];

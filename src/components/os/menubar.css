@@ -29,7 +29,7 @@
   height: var(--menubar-bottom);
   padding: var(--safe-top) max(6px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left));
   color: var(--color-label);
-  font: 500 13px/1 var(--font-mono);
+  font: 520 13px/1 var(--font-sans);
   letter-spacing: 0;
   user-select: none;
   -webkit-user-select: none;
@@ -50,20 +50,26 @@
   pointer-events: none;
 }
 .os-menubar-bg {
-  background: linear-gradient(color-mix(in srgb, var(--color-ink-950) 86%, transparent), color-mix(in srgb, var(--color-ink-950) 72%, transparent));
-  backdrop-filter: blur(8px) saturate(1.2);
+  background: linear-gradient(#1d1b25fa, #15141df5);
+  box-shadow: inset 0 -1px #ffdab41c;
 }
 /* scrolled: heavy enough that display type sliding under the bar reads as
    light, not words (with the base: ~85% cover at full strength) */
 .os-menubar-tint {
-  background: linear-gradient(color-mix(in srgb, var(--color-ink-950) 92%, transparent), color-mix(in srgb, var(--color-ink-950) 88%, transparent));
+  background: linear-gradient(
+    color-mix(in srgb, var(--color-ink-950) 92%, transparent),
+    color-mix(in srgb, var(--color-ink-950) 88%, transparent)
+  );
   box-shadow: inset 0 -1px 0 var(--hairline);
 }
 .os-menubar-edge {
   position: absolute;
   inset: 100% 0 auto;
   height: 20px;
-  background: linear-gradient(color-mix(in srgb, var(--color-ink-950) 30%, transparent), color-mix(in srgb, var(--color-ink-950) 0%, transparent));
+  background: linear-gradient(
+    color-mix(in srgb, var(--color-ink-950) 30%, transparent),
+    color-mix(in srgb, var(--color-ink-950) 0%, transparent)
+  );
   pointer-events: none;
 }
 
@@ -85,56 +91,6 @@
   gap: 2px;
 }
 
-/* workspaces: digits, the active one a filled block (waybar) */
-.os-menubar-ws {
-  display: flex;
-  align-items: center;
-  height: 100%;
-  margin-left: 2px;
-}
-.os-menubar-ws-slot {
-  display: block;
-}
-/* an open workspace: its app's glyph, dimmed until it is the current one */
-.os-menubar-ws-btn {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: var(--menubar-h);
-  -webkit-tap-highlight-color: transparent;
-}
-.os-menubar-ws-btn svg {
-  opacity: 0.5;
-  filter: saturate(0.4);
-  transition:
-    opacity 0.15s,
-    filter 0.15s;
-}
-.os-menubar-ws-btn:hover svg {
-  opacity: 0.85;
-  filter: none;
-}
-.os-menubar-ws-btn[aria-current="page"] svg {
-  opacity: 1;
-  filter: none;
-}
-/* the current one: a bar under it, like Hyprland's active workspace */
-.os-menubar-ws-btn[aria-current="page"]::after {
-  content: "";
-  position: absolute;
-  bottom: 6px;
-  left: 50%;
-  width: 14px;
-  height: 2px;
-  translate: -50% 0;
-  background: var(--color-signal);
-}
-.os-menubar-ws-btn:focus-visible {
-  outline: 2px solid var(--color-signal);
-  outline-offset: -8px;
-  border-radius: 8px;
-}
 .os-menubar-item {
   position: relative;
   display: flex;
@@ -200,170 +156,6 @@
   box-shadow: 0 0 0 2px var(--color-signal);
 }
 
-.os-menubar-mark {
-  width: 46px;
-  padding: 0;
-  color: var(--color-signal);
-}
-.os-menubar-mark svg {
-  transition: transform 0.35s var(--ease-spring);
-}
-.os-menubar-mark[aria-expanded="true"] svg {
-  transform: scale(0.92);
-}
-
-.os-menubar-app {
-  display: inline-grid;
-  height: var(--menubar-h);
-  align-items: center;
-  padding: 0 10px 0 10px;
-  overflow-x: visible;
-  overflow-y: clip;
-  color: var(--color-label-2);
-  font-weight: 500;
-  text-transform: lowercase;
-  white-space: nowrap;
-}
-.os-menubar-app-label {
-  grid-area: 1 / 1;
-  display: block;
-}
-
-.os-menubar-icon {
-  width: 42px;
-  padding: 0;
-}
-.os-menubar-search {
-  gap: 8px;
-  padding: 0 8px 0 11px;
-}
-.os-menubar-kbd {
-  display: inline-grid;
-  place-items: center;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 6px;
-  font: 500 12px/1 var(--font-mono);
-  letter-spacing: 0.02em;
-  color: var(--color-label-2);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
-}
-
-.os-menubar-clock {
-  gap: 9px;
-  padding: 0 10px 0 12px;
-}
-.os-menubar-date {
-  color: var(--color-label);
-}
-.os-menubar-time {
-  min-width: 5ch;
-  font-weight: 500;
-  text-align: right;
-}
-
-.os-menubar-music-btn {
-  max-width: 260px;
-  gap: 9px;
-  padding: 0 12px;
-}
-.os-menubar-music-title {
-  min-width: 0;
-  overflow: hidden;
-  /* truncation clips at the line box: leave room for accents/descenders */
-  line-height: 1.6;
-  text-overflow: ellipsis;
-  color: var(--color-label-2);
-  /* playing and paused trade colours slowly, never in a blink */
-  transition: color 0.6s var(--ease-out-quint);
-}
-.os-menubar-music-title[data-playing] {
-  color: var(--color-label);
-}
-
-@media (max-width: 1099px) {
-  .os-menubar-date {
-    display: none;
-  }
-  .os-menubar-music-btn {
-    max-width: 190px;
-  }
-}
-@media (max-width: 767px) {
-  /* a status bar: the mark on the left, status icons and the clock on the
-     right, each a full 44px target, the outer glyphs ~20px in from the
-     screen's edges like iOS's */
-  .os-menubar {
-    display: flex;
-    justify-content: space-between;
-    gap: 4px;
-    padding-left: max(6px, env(safe-area-inset-left));
-    padding-right: max(6px, env(safe-area-inset-right));
-  }
-  .os-menubar-ws {
-    display: none;
-  }
-  .os-menubar-app {
-    color: var(--color-label);
-    font-weight: 600;
-  }
-  .os-menubar-left {
-    flex: 1 1 auto;
-  }
-  .os-menubar-center {
-    order: 3;
-  }
-  .os-menubar-hide-sm {
-    display: none;
-  }
-  .os-menubar-btn {
-    min-width: 44px;
-  }
-  .os-menubar-icon,
-  .os-menubar-search {
-    width: 44px;
-    padding: 0;
-  }
-  /* now playing comes down to its equalizer (the cassette opens as a
-     sheet), and steps aside where the bar has no room for it */
-  .os-menubar-music-btn {
-    width: 44px;
-    min-width: 44px;
-    padding: 0;
-  }
-  .os-menubar-music-title {
-    display: none;
-  }
-  .os-menubar-mark {
-    width: 44px;
-  }
-  .os-menubar-clock {
-    gap: 8px;
-    padding: 0 10px;
-  }
-  .os-menubar-app {
-    padding-left: 4px;
-  }
-  .os-menubar-right {
-    gap: 0;
-  }
-  /* a window sheet carries its own large title: the bar becomes a status
-     bar (mark, status icons, clock) instead of repeating it */
-  .os-menubar[data-win] .os-menubar-app {
-    visibility: hidden;
-  }
-  /* see window.css: the phone backdrop can't be trusted to blur */
-  .os-menubar-tint {
-    background: linear-gradient(rgba(9, 10, 16, 0.95), rgba(9, 10, 16, 0.92));
-  }
-}
-
-@media (max-width: 359px) {
-  .os-menubar-music-item {
-    display: none;
-  }
-}
-
 /* nothing playing: a plain pixel note, so the button still says what it is */
 .os-menubar-idle {
   flex: none;
@@ -417,35 +209,75 @@
   animation-delay: -0.4s;
 }
 @keyframes os-mb-eq-a {
-  0% { transform: translateY(calc(var(--p) * 2)); }
-  18% { transform: translateY(0); }
-  36% { transform: translateY(var(--p)); }
-  54% { transform: translateY(calc(var(--p) * 3)); }
-  72% { transform: translateY(var(--p)); }
-  88% { transform: translateY(calc(var(--p) * 2)); }
+  0% {
+    transform: translateY(calc(var(--p) * 2));
+  }
+  18% {
+    transform: translateY(0);
+  }
+  36% {
+    transform: translateY(var(--p));
+  }
+  54% {
+    transform: translateY(calc(var(--p) * 3));
+  }
+  72% {
+    transform: translateY(var(--p));
+  }
+  88% {
+    transform: translateY(calc(var(--p) * 2));
+  }
 }
 @keyframes os-mb-eq-b {
-  0% { transform: translateY(var(--p)); }
-  22% { transform: translateY(calc(var(--p) * 3)); }
-  44% { transform: translateY(calc(var(--p) * 2)); }
-  66% { transform: translateY(0); }
-  84% { transform: translateY(calc(var(--p) * 2)); }
+  0% {
+    transform: translateY(var(--p));
+  }
+  22% {
+    transform: translateY(calc(var(--p) * 3));
+  }
+  44% {
+    transform: translateY(calc(var(--p) * 2));
+  }
+  66% {
+    transform: translateY(0);
+  }
+  84% {
+    transform: translateY(calc(var(--p) * 2));
+  }
 }
 @keyframes os-mb-eq-c {
-  0% { transform: translateY(calc(var(--p) * 3)); }
-  25% { transform: translateY(var(--p)); }
-  50% { transform: translateY(calc(var(--p) * 2)); }
-  70% { transform: translateY(0); }
-  85% { transform: translateY(calc(var(--p) * 3)); }
+  0% {
+    transform: translateY(calc(var(--p) * 3));
+  }
+  25% {
+    transform: translateY(var(--p));
+  }
+  50% {
+    transform: translateY(calc(var(--p) * 2));
+  }
+  70% {
+    transform: translateY(0);
+  }
+  85% {
+    transform: translateY(calc(var(--p) * 3));
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .os-menubar-eq[data-playing] i::before {
     animation: none;
   }
-  .os-menubar-eq[data-playing] i:nth-child(1)::before { transform: translateY(calc(var(--p) * 2)); }
-  .os-menubar-eq[data-playing] i:nth-child(2)::before { transform: translateY(0); }
-  .os-menubar-eq[data-playing] i:nth-child(3)::before { transform: translateY(var(--p)); }
-  .os-menubar-eq[data-playing] i:nth-child(4)::before { transform: translateY(calc(var(--p) * 2)); }
+  .os-menubar-eq[data-playing] i:nth-child(1)::before {
+    transform: translateY(calc(var(--p) * 2));
+  }
+  .os-menubar-eq[data-playing] i:nth-child(2)::before {
+    transform: translateY(0);
+  }
+  .os-menubar-eq[data-playing] i:nth-child(3)::before {
+    transform: translateY(var(--p));
+  }
+  .os-menubar-eq[data-playing] i:nth-child(4)::before {
+    transform: translateY(calc(var(--p) * 2));
+  }
 }
 
 /* ───────── page transitions ─────────
@@ -588,9 +420,7 @@ html:active-view-transition .os-menubar {
   cursor: var(--cursor-grabbing, grabbing);
 }
 .os-toast.glass-thick {
-  background:
-    linear-gradient(rgba(8, 9, 15, 0.2), rgba(8, 9, 15, 0.2)),
-    var(--glass-tint-thick);
+  background: linear-gradient(rgba(8, 9, 15, 0.2), rgba(8, 9, 15, 0.2)), var(--glass-tint-thick);
 }
 .os-toast-surface {
   display: grid;
@@ -610,7 +440,9 @@ html:active-view-transition .os-menubar {
   border-radius: 10px;
   background: var(--color-ink-950);
   color: var(--color-signal);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 .os-toast-main {
   min-width: 0;
@@ -649,7 +481,9 @@ html:active-view-transition .os-menubar {
   border-radius: 999px;
   background: var(--color-ink-700);
   color: var(--color-label-2);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 4px 10px -4px rgba(0, 0, 0, 0.7);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    0 4px 10px -4px rgba(0, 0, 0, 0.7);
   opacity: 0;
   transform: scale(0.8);
   transition:
@@ -783,6 +617,222 @@ html:active-view-transition .os-menubar {
     font-size: 0.75rem;
   }
   .os-menubar-away-city {
+    display: none;
+  }
+}
+
+/* The three groups share one baseline and keep the clock centred while
+   workspaces appear or a long track name changes. */
+.os-menubar .os-menubar-mark {
+  width: auto;
+  padding-inline: 10px 12px;
+  gap: 8px;
+  color: var(--cream);
+}
+.wd-brand {
+  font:
+    650 20px/1 EmPixel,
+    monospace;
+  letter-spacing: -0.05em;
+}
+.os-menubar-ws {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 10px;
+  position: relative;
+}
+.os-menubar-ws::before,
+.os-menubar-music-item::after {
+  content: "";
+  height: 16px;
+  border-left: 1px solid #fff2;
+}
+.os-menubar-ws::before {
+  position: absolute;
+  left: 0;
+}
+.os-menubar-ws[data-solo],
+.os-menubar-kbd {
+  display: none;
+}
+.os-menubar-ws-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 6px;
+  border-radius: 6px;
+  color: var(--cream);
+}
+.os-menubar-ws-btn img {
+  image-rendering: pixelated;
+}
+.os-menubar-ws-btn:hover {
+  background: #fff1;
+}
+.os-menubar-ws-btn[aria-current] {
+  background: #ffbe801b;
+  box-shadow: inset 0 0 0 1px #ffbe8026;
+  color: var(--accent);
+  padding-right: 11px;
+}
+.os-menubar-ws-btn:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.os-menubar-clock {
+  gap: 11px;
+}
+.bar-sky {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--cream);
+}
+.bar-temp {
+  color: var(--quiet);
+  margin-left: 3px;
+}
+.os-menubar-time {
+  min-width: 5ch;
+  font: 650 14px/1 var(--font-mono);
+  color: var(--accent);
+}
+.os-menubar-date {
+  color: var(--quiet);
+  border-left: 1px solid #fff2;
+  padding-left: 11px;
+  white-space: nowrap;
+}
+.os-menubar-away-city {
+  max-width: 9ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.os-menubar-clock:has(.os-menubar-away) :is(.os-menubar-date, .bar-temp) {
+  display: none;
+}
+.os-menubar-music-btn {
+  max-width: min(16vw, 245px);
+  gap: 9px;
+  padding: 0 11px;
+}
+.os-menubar-music-title {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--quiet);
+}
+.os-menubar-music-title[data-playing] {
+  color: var(--cream);
+}
+.os-menubar-music-btn .os-menubar-eq[data-playing] {
+  color: #8fddc5;
+}
+.os-menubar-music-item::after {
+  margin: 0 4px;
+}
+.os-menubar-settings {
+  gap: 12px;
+}
+.os-menubar-search {
+  padding: 0 8px;
+}
+.wd-language {
+  font: 600 12px var(--font-mono);
+  color: var(--accent);
+}
+.os-menubar-right .os-menubar-btn::before {
+  inset: 5px 1px;
+  border-radius: 6px;
+}
+@media (max-width: 1099px) {
+  .os-menubar-date,
+  .bar-temp,
+  .os-menubar-settings .os-battery {
+    display: none;
+  }
+  .os-menubar-ws-btn {
+    padding: 0 5px;
+  }
+  .os-menubar-ws {
+    gap: 0;
+    padding-left: 4px;
+  }
+  .os-menubar-ws-btn[aria-current] {
+    padding-right: 5px;
+  }
+}
+@media (max-width: 949px) {
+  .os-menubar-ws-btn span,
+  .os-menubar-music-title,
+  .os-menubar-away-city {
+    display: none;
+  }
+}
+@media (max-width: 849px) {
+  .os-menubar-mark .wd-brand,
+  .bar-sky > span {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  .os-menubar {
+    display: flex;
+    justify-content: space-between;
+    gap: 0;
+  }
+  .os-menubar-ws,
+  .os-menubar-music-item::after,
+  .os-menubar-away {
+    display: none;
+  }
+  .os-menubar-mark .wd-brand {
+    display: inline;
+  }
+  .os-menubar-right {
+    gap: 0;
+  }
+  .os-menubar-right .os-menubar-btn {
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+  }
+  .os-menubar-clock {
+    gap: 6px;
+    padding: 0 6px;
+  }
+  .os-menubar-left {
+    margin-right: auto;
+  }
+  .os-menubar-center {
+    margin-right: auto;
+  }
+  .os-menubar-clock .bar-sky > span {
+    display: inline;
+  }
+}
+@media (max-width: 530px) {
+  .os-menubar-clock .bar-sky > span {
+    display: none;
+  }
+}
+@media (max-width: 399px) {
+  .os-menubar-right .os-menubar-btn {
+    width: 40px;
+    min-width: 40px;
+  }
+  .os-menubar .os-menubar-mark {
+    padding-inline: 6px;
+    gap: 6px;
+  }
+}
+@media (max-width: 359px) {
+  .os-menubar-mark .wd-brand {
     display: none;
   }
 }

@@ -115,8 +115,9 @@ export const getShellData = cache(async (): Promise<SiteData> => {
  */
 export async function isShownRepo(name: string) {
   const k = name.toLowerCase();
-  if (getSiteContent().live.hiddenRepos.some((n) => n.toLowerCase() === k)) return false;
-  return (await getRepos())?.some((r) => r.name.toLowerCase() === k) ?? false;
+  const {live,projects}=getSiteContent();
+  if (live.hiddenRepos.some((n) => n.toLowerCase() === k)) return false;
+  return (await getRepos())?.some((r) => r.name.toLowerCase() === k && Boolean(r.description || projects.notes[k]?.plain)) ?? false;
 }
 
 export type DayData = { tracks: DayTrack[]; pushes: DayPush[] };

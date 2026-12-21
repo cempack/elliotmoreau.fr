@@ -5,7 +5,7 @@ import type { RepoInfo } from "@/lib/github";
 import { useI18n } from "@/i18n/client";
 import { spun, useSound } from "@/lib/sound";
 import { PIXEL_FOLD, PIXEL_GLYPHS } from "@/components/PixelLabel";
-import { scenePixels } from "../KindArt";
+
 import { titleOf, type ProjectKind } from "../kind";
 import { fmt } from "../model";
 import { MODELS, type Model, type Vec3 } from "./models";
@@ -27,7 +27,7 @@ const MAX_W = 340;
 const MAX_H = 300;
 
 type Fit = { unit: number; cx: number; cy: number };
-/** the screenshot (fetched by the worker, or loaded here as a picture when it can't be) or the shelf's drawing */
+/** the screenshot (fetched by the worker, or loaded here as a picture when it can't be) or the repository summary */
 type Shot = { kind: "shot"; url: string; img: HTMLImageElement | null };
 type Source = Shot | { kind: "scene"; tex: Tex };
 /** the sharp screenshot under a frame: the picture, the transform that lands it on the screen, a cell's margin in its pixels */
@@ -54,30 +54,36 @@ function fitClose(model: Model, w: number, h: number): Fit & { look: Vec3 } {
   return { unit, cx: w / 2, cy: h / 2, look: [(s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2, s.z] };
 }
 
-/** the shelf's drawing, as a texture: CSS colours resolved against `el` */
-function sceneTexture(kind: ProjectKind, seed: string, el: Element, tint?: Model["screen"]["tint"]): Tex | null {
-  const { w, h, px } = scenePixels(kind, seed);
+/** Show the real project details until its screenshot loads, or when there is none. */
+function sceneTexture(repo:RepoInfo, tint?: Model["screen"]["tint"]): Tex | null {
   const cv = document.createElement("canvas");
-  cv.width = w; cv.height = h;
+  const w=cv.width=480,h=cv.height=300;
   const ctx = cv.getContext("2d");
   if (!ctx) return null;
-  const css = getComputedStyle(el);
-  const resolve = (f: string) => f.replace(/var\((--[\w-]+)\)/g, (_, v: string) => css.getPropertyValue(v).trim() || "#000");
-  for (const p of px) {
-    ctx.globalAlpha = p.o ?? 1;
-    ctx.fillStyle = resolve(p.f);
-    ctx.fillRect(p.x, p.y, p.w ?? 1, p.h ?? 1);
-  }
-  return screenTexture(cv, w, h, tint);
+  ctx.fillStyle="#10111e";
+  ctx.fillRect(0,0,w,h);
+  ctx.font="20px monospace";
+  ctx.fillStyle="#9fdaa1";
+  ctx.fillText("$ gh repo view "+repo.name,21,37,w-42);
+  ctx.fillStyle="#fff0d6";
+  ctx.font="bold 32px monospace";
+  ctx.fillText(titleOf(repo),21,92,w-42);
+  ctx.fillStyle="#ffba72";
+  ctx.font="19px monospace";
+  ctx.fillText([repo.language,repo.pushedAt.slice(0,10)].filter(Boolean).join("  /  "),21,128);
+  ctx.fillStyle="#dfdeff";
+  const lines=repo.description.match(/.{1,36}(?:\s|$)|.{1,36}/g)??[];
+  lines.slice(0,4).forEach((line,i)=>ctx.fillText(line.trim(),21,178+26*i,w-42));
+  return screenTexture(cv,w,h,tint);
 }
 
 /**
  * The project, on the machine it runs on: Projects' stage on wide screens,
  * and on top of the project's card on tablets and phones.
- * Apps sit on an old CRT, games in an arcade cabinet with their name on
- * the marquee, desktop add-ons on a widescreen monitor, tools on a green
+ * Apps sit on a portable PC, games in an arcade cabinet with their name on
+ * the marquee, desktop add-ons on a laptop, tools on a green
  * terminal, experiments on a handheld. The screen shows the README's
- * screenshot, or the shelf's drawing when there is none.
+ * screenshot, or the repository summary when there is none.
  *
  * - drag turns it on its turntable and a throw keeps it turning; at rest it
  *   sways slowly, and picks the sway back up a few seconds after a drag; a
@@ -447,7 +453,7 @@ export function Machine({ repo, kind }: { repo: RepoInfo; kind: ProjectKind }) {
       s.zoomTo = 0;
       setCloser(false);
       marquee();
-      // the screen goes to static until the new picture is in
+      // Always start with local artwork while a preview is loading.
       s.source = null;
       s.texRest = s.sharpRest = s.sharpClose = null;
       s.gen++;
@@ -461,7 +467,7 @@ export function Machine({ repo, kind }: { repo: RepoInfo; kind: ProjectKind }) {
       };
       const scene = () => {
         if (s.name !== r.name) return;
-        const tex = sceneTexture(k, r.name, wrap, model.screen.tint);
+        const tex = sceneTexture(r, model.screen.tint);
         s.texRest = tex;
         done(tex ? { kind: "scene", tex } : null);
       };
@@ -487,6 +493,12 @@ export function Machine({ repo, kind }: { repo: RepoInfo; kind: ProjectKind }) {
       const url = r.preview;
       if (!url) scene();
       else {
+        const tex = sceneTexture(r, model.screen.tint);
+        if (tex) {
+          s.source = { kind: "scene", tex };
+          s.texRest = tex;
+          s.changedAt = -Infinity;
+        }
         const loaded = () => load(url, true, () => load(url, false, scene));
         if (worker) shot({ kind: "shot", url, img: null }, loaded);
         else loaded();

@@ -161,7 +161,7 @@ function layoutCity(data: SiteCity) {
         x1,
         z1,
         y0: base,
-        y1: base + 0.028 + 0.6 * Math.pow(node.bytes / maxBytes, 0.75),
+        y1: base + 0.035 + 0.84 * Math.pow(node.bytes / maxBytes, 0.59),
         cx: (x0 + x1) / 2,
         cz: (z0 + z1) / 2,
       });
@@ -181,14 +181,14 @@ function layoutCity(data: SiteCity) {
 
 /* the inks: buildings by kind, by day and (dimmer) by night; the hovered one in ion */
 const DAY: Record<string, number[]> = {
-  tsx: ramp([[30, 33, 80], [58, 63, 140], [86, 93, 192], [136, 129, 234]]),
-  ts: ramp([[20, 28, 74], [38, 52, 138], [62, 82, 180], [104, 124, 222]]),
-  css: ramp([[72, 68, 132], [124, 118, 208], [178, 172, 234], [216, 212, 247]]),
+  tsx: ramp([[30, 48, 53], [58, 87, 96], [86, 124, 135], [135, 162, 174]]),
+  ts: ramp([[20, 42, 47], [39, 79, 88], [64, 113, 124], [106, 155, 166]]),
+  css: ramp([[71, 88, 95], [123, 146, 156], [177, 191, 198], [215, 223, 227]]),
 };
 const NIGHT: Record<string, number[]> = {
-  tsx: ramp([[16, 17, 44], [30, 32, 76], [46, 49, 108]]),
-  ts: ramp([[13, 17, 46], [26, 33, 78], [38, 50, 108]]),
-  css: ramp([[30, 28, 62], [48, 46, 96], [68, 64, 128]]),
+  tsx: ramp([[16, 25, 28], [30, 46, 50], [46, 67, 74]]),
+  ts: ramp([[13, 26, 29], [26, 47, 52], [39, 68, 74]]),
+  css: ramp([[29, 38, 42], [47, 62, 67], [67, 84, 91]]),
 };
 const ION = ramp([[16, 44, 64], [44, 112, 140], [96, 190, 220], [139, 233, 255]]);
 const PL_DAY = ramp([[15, 20, 55], [25, 33, 84], [34, 44, 104]]);
@@ -245,7 +245,17 @@ export function makeCity(reduced: boolean) {
     B = city.B;
     faces = [...floor];
     for (const [x0, z0, x1, z1] of city.plinths) box(faces, [x0, 0, z0], [x1, PLINTH, z1], "plinth");
-    B.forEach((b, i) => box(faces, [b.x0, b.y0, b.z0], [b.x1, b.y1, b.z1], "bldg", { b: i }));
+    B.forEach((b, i) => {
+      // Setbacks and rooftop plant on the highest towers. The top still
+      // represents the exact file size and shares its parent's pick id.
+      const inset=Math.min(b.x1-b.x0,b.z1-b.z0)*0.18;
+      const roof=b.y1-b.y0>0.24 && inset>0.006 ? 0.085:0;
+      box(faces, [b.x0,b.y0,b.z0], [b.x1,b.y1-roof,b.z1], "bldg",{b:i});
+      if (roof) {
+        box(faces,[b.x0+inset,b.y1-roof,b.z0+inset],[b.x1-inset,b.y1-.03,b.z1-inset],"bldg",{b:i});
+        box(faces,[b.cx-.008,b.y1-.03,b.cz-.008],[b.cx+.008,b.y1,b.cz+.008],"bldg",{b:i});
+      }
+    });
     st.born = -1;
     sky(true);
   }
@@ -292,7 +302,7 @@ export function makeCity(reduced: boolean) {
       if (!reduced && t - st.lastInput > 1.5) st.yaw += dt * 0.06;
     }
     const s = st.stage ?? { cx: W / 2, cy: H / 2, w: W, h: H };
-    const scale = Math.min((s.w * 0.96) / (2 * TURN_R), (s.h * 1.05) / (2 * TURN_R * Math.sin(PITCH) + 0.5 * Math.cos(PITCH)));
+    const scale = Math.min((s.w * 0.96) / (2 * TURN_R), (s.h * 1.05) / (2 * TURN_R * Math.sin(PITCH) + 0.79 * Math.cos(PITCH)));
     const cam = makeCam(st.yaw, PITCH, scale, s.cx, s.cy + scale * 0.12, [0, 0.16, 0]);
     st.cam = cam;
     halo(R, s.cx, s.cy + scale * 0.12, scale * TURN_R * 1.25);

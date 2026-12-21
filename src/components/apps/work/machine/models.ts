@@ -1,9 +1,9 @@
 import type { ProjectKind } from "../kind";
 
 /**
- * The machines, one per shelf, built from boxes: an old CRT on a desk for
- * apps, an arcade cabinet for games, a widescreen monitor for the desktop
- * add-ons, a VT100-style terminal for tools and a handheld for experiments.
+ * The machines, one per shelf, built from boxes: a luggable computer for
+ * apps, an arcade cabinet for games, a folding workstation for the desktop
+ * add-ons, a field terminal for tools and a handheld for experiments.
  *
  * Object space, y up, the screen facing +z. Every screen is 16:10, like the
  * pictures Projects shows, and sits on the front (+z) face of the box behind
@@ -35,7 +35,6 @@ const rgba = (r: number, g: number, b: number) => ((255 << 24) | (b << 16) | (g 
 const LIME = rgba(198, 255, 94);
 const EMBER = rgba(255, 184, 107);
 const ION = rgba(139, 233, 255);
-const FLARE = rgba(240, 51, 74);
 
 /** a keyboard seen from above: cols × rows keys with gaps, `hot` keys in ember */
 const keys = (cols: number, rows: number, hot: [number, number][] = []) => (u: number, v: number): Paint => {
@@ -60,31 +59,26 @@ function bezel(s: Screen, outer: [number, number, number, number], depth: number
   ];
 }
 
-/* an old CRT on its stand, a keyboard and a mouse */
-const crtScreen: Screen = { x0: -0.96, x1: 0.96, y0: -0.23, y1: 0.97, z: 0.62 };
+/* A portable luggable. The keyboard unclips from the front and folds
+   down, leaving the two drives and inset display in the case. */
+const crtScreen: Screen = { x0: -1.32, x1: 0.6, y0: -.26, y1: .94, z: .45 };
 const CRT: Model = {
-  screen: crtScreen,
-  floorY: -0.96,
-  turn: 2.15,
-  center: [0, 0.12, 0.3],
+  screen: crtScreen, floorY: -.82, turn: 2.25, center: [0,.16,.28],
   boxes: [
-    { a: [-1.15, -0.62, -0.45], b: [1.15, 1.16, 0.62], ramp: "body", faces: { py: slots(9, 0.18, 0.82, 0.12, 0.5) } },
-    ...bezel(crtScreen, [-1.15, 1.15, -0.62, 1.16], 0.12, "body", {
-      pz: (u, v) => {
-        if (inside(u, v, 0.86, 0.885, 0.38, 0.56)) return { emit: LIME };
-        if (inside(u, v, 0.45, 0.55, 0.36, 0.58)) return "key";
-        return slots(6, 0.07, 0.3, 0.4, 0.62)(u, v);
-      },
-    }),
-    { a: [-0.85, -0.45, -1.25], b: [0.85, 0.98, -0.45], ramp: "body", faces: { py: slots(8, 0.2, 0.8, 0.15, 0.85) } },
-    { a: [-0.25, -0.86, -0.3], b: [0.25, -0.62, 0.3], ramp: "dark" },
-    { a: [-0.75, -0.96, -0.62], b: [0.75, -0.86, 0.62], ramp: "body" },
-    { a: [-1.05, -0.96, 0.98], b: [1.05, -0.84, 1.62], ramp: "body", faces: { py: keys(15, 5, [[13, 2], [14, 2]]) } },
-    { a: [1.32, -0.96, 1.12], b: [1.52, -0.88, 1.44], ramp: "body", faces: { py: (u, v) => (v < 0.4 && Math.abs(u - 0.5) < 0.07 ? "dark" : null) } },
+    {a:[-1.6,-.75,-.86],b:[1.6,1.15,.45],ramp:"body",faces:{py:slots(18,.12,.87,.28,.62),px:slots(12,.25,.85,.25,.72)}},
+    ...bezel(crtScreen,[-1.43,.71,-.37,1.05],.09,"dark"),
+    {a:[.82,-.36,.45],b:[1.48,1.04,.5],ramp:"dark"},
+    ...[.37,-.31].map((y):Box=>({a:[.86,y,.5],b:[1.44,y+.61,.54],ramp:"key",faces:{pz:(u,v)=>v>.46&&v<.58?"dark":inside(u,v,.12,.28,.7,.8)?{emit:EMBER}:null}})),
+    ...[-1.4,1.1].map((x):Box=>({a:[x,-.82,-.72],b:[x+.3,-.75,.34],ramp:"dark"})),
+    ...[-.65,.53].map((x):Box=>({a:[x,1.15,-.27],b:[x+.12,1.47,-.08],ramp:"dark"})),
+    {a:[-.65,1.42,-.28],b:[.65,1.54,-.07],ramp:"ember"},
+    {a:[-1.4,-.64,.45],b:[1.38,-.46,.46],ramp:"body",faces:{pz:slots(16,.73,.96,.08,.92)}},
+    {a:[-1.58,-.82,.48],b:[1.58,-.66,1.69],ramp:"body"},
+    {a:[-1.47,-.66,.56],b:[1.47,-.61,1.56],ramp:"dark",faces:{py:keys(17,5,[[0,0],[15,3],[16,3]])}},
   ],
 };
 
-/* an arcade cabinet: marquee, screen, control panel, coin door */
+/* Twin-stick arcade with a flared base and illuminated marquee. */
 const cabScreen: Screen = { x0: -0.58, x1: 0.58, y0: 0.45, y1: 1.175, z: 0.42 };
 const CABINET: Model = {
   screen: cabScreen,
@@ -107,6 +101,15 @@ const CABINET: Model = {
         nx: (u, v) => (v > 0.42 && ((u * 10 + v * 7) | 0) % 3 === 0 ? "ember" : null),
       },
     },
+    ...[-0.77,0.72].map((x):Box=>({a:[x,-1.85,0.41], b:[x+0.05,1.3,0.48],ramp:"flare"})),
+    {a:[-0.81,-0.14,0.42],b:[0.81,-0.06,1],ramp:"ember"},
+    {a:[-0.8,-1.9,-0.56],b:[0.8,-1.75,0.45],ramp:"dark"},
+    {a:[-.86,1.76,-.66],b:[.86,1.85,.68],ramp:"flare"},
+    {a:[-.86,1.22,-.66],b:[.86,1.3,.68],ramp:"ember"},
+    {a:[-.82,-1.68,.42],b:[.82,-1.61,.48],ramp:"flare"},
+    ...[-.65,.52].map((x):Box=>({a:[x,-1.54,.42],b:[x+.13,-.25,.48],ramp:"dark", faces:{pz:(_,v)=>v%.12<.035?{emit:EMBER}:null}})),
+    {a:[.4,.2,.79],b:[.45,.32,.84],ramp:"dark"},
+    {a:[.37,.32,.76],b:[.48,.42,.87],ramp:"key"},
     ...bezel(cabScreen, [-0.75, 0.75, 0.2, 1.3], 0.08, "dark"),
     { a: [-0.8, 1.3, -0.62], b: [0.8, 1.76, 0.6], ramp: "body", faces: { pz: (u, v) => (inside(u, v, 0.04, 0.96, 0.14, 0.86) ? "marquee" : null) } },
     {
@@ -127,66 +130,60 @@ const CABINET: Model = {
   ],
 };
 
-/* a thin widescreen monitor on a stand, a low keyboard: the Omarchy desk */
-const wideScreen: Screen = { x0: -1.4, x1: 1.4, y0: -0.1, y1: 1.65, z: 0.08 };
+/* A folding workstation. Walnut wrist rests, split grilles, open
+   hinges and a recessed touchpad give each face its own silhouette. */
+const wideScreen: Screen = { x0:-1.4,x1:1.4,y0:-.29,y1:1.46,z:-.65 };
 const WIDE: Model = {
-  screen: wideScreen,
-  floorY: -1.0,
-  turn: 2.25,
-  center: [0, 0.32, 0.15],
-  boxes: [
-    { a: [-1.47, -0.17, -0.08], b: [1.47, 1.72, 0.08], ramp: "dark" },
-    ...bezel(wideScreen, [-1.47, 1.47, -0.17, 1.72], 0.025, "dark", { pz: (u, v) => (inside(u, v, 0.49, 0.51, 0.35, 0.65) ? { emit: LIME } : null) }),
-    { a: [-0.9, 0.2, -0.28], b: [0.9, 1.3, -0.08], ramp: "body", faces: { nz: slots(10, 0.1, 0.9, 0.2, 0.4) } },
-    { a: [-0.1, -0.95, -0.32], b: [0.1, 0.3, -0.18], ramp: "body" },
-    { a: [-0.55, -1.0, -0.62], b: [0.55, -0.95, 0.05], ramp: "body" },
-    { a: [-0.95, -1.0, 0.45], b: [0.95, -0.95, 0.95], ramp: "dark", faces: { py: keys(16, 5) } },
+  screen:wideScreen, floorY:-.8,turn:2.26,center:[0,.28,.19],
+  boxes:[
+    {a:[-1.57,-.8,-.94],b:[1.57,-.68,1.23],ramp:"dark"},
+    {a:[-1.61,-.72,-.92],b:[1.61,-.57,1.27],ramp:"body",faces:{
+      px:slots(5,.25,.42,.18,.8), nx:slots(4,.25,.4,.18,.8),
+      pz:(u,v)=>inside(u,v,.83,.88,.3,.7)?{emit:LIME}:null}},
+    {a:[-1.31,-.57,-.36],b:[1.31,-.51,.64],ramp:"dark",faces:{py:keys(15,6,[[0,0],[14,2],[14,3]])}},
+    {a:[-.41,-.57,.73],b:[.41,-.557,1.17],ramp:"key"},
+    {a:[-.39,-.557,.75],b:[.39,-.55,1.15],ramp:"body"},
+    ...[-1.54,1.35].map((x):Box=>({a:[x,-.57,-.34],b:[x+.19,-.56,.63],ramp:"body",faces:{py:slots(5,.1,.9,.03,.97)}})),
+    ...[-1.36,.87].map((x):Box=>({a:[x,-.57,-.87],b:[x+.49,-.41,-.59],ramp:"dark"})),
+    {a:[-1.56,-.44,-.8],b:[1.56,1.61,-.65],ramp:"body",faces:{
+      nz:(u,v)=>inside(u,v,.44,.56,.42,.58)?"ember":null}},
+    ...bezel(wideScreen,[-1.52,1.52,-.41,1.57],.045,"dark"),
+    {a:[-.04,1.49,-.6],b:[.04,1.54,-.59],ramp:"key"},
+    {a:[-1.37,-.57,.84],b:[-1.05,-.56,1.14],ramp:"ember"},
   ],
 };
 
-/* a VT100-style terminal: a hood over a green screen, a thick keyboard */
-const termScreen: Screen = { x0: -0.8, x1: 0.8, y0: 0.0, y1: 1.0, z: 0.5, tint: "phosphor" };
+/* A field terminal in a steel rack, with a bank of patch sockets and
+   raised rocker switches. */
+const termScreen: Screen = {x0:-.78,x1:.78,y0:-.12,y1:.855,z:.63,tint:"phosphor"};
 const TERMINAL: Model = {
-  screen: termScreen,
-  floorY: -0.45,
-  turn: 2.2,
-  center: [0, 0.32, 0.35],
-  boxes: [
-    { a: [-1.05, -0.32, -0.9], b: [1.05, 1.25, 0.5], ramp: "body", faces: { px: slots(7, 0.2, 0.8, 0.3, 0.45), nx: slots(7, 0.2, 0.8, 0.3, 0.45) } },
-    { a: [-1.05, 1.0, 0.5], b: [1.05, 1.25, 0.7], ramp: "body" },
-    { a: [-1.05, -0.32, 0.5], b: [1.05, 0.0, 0.62], ramp: "body", faces: { pz: (u, v) => (inside(u, v, 0.08, 0.11, 0.4, 0.6) ? { emit: EMBER } : inside(u, v, 0.72, 0.92, 0.38, 0.62) ? "key" : null) } },
-    { a: [-1.05, 0.0, 0.5], b: [-0.8, 1.0, 0.62], ramp: "body" },
-    { a: [0.8, 0.0, 0.5], b: [1.05, 1.0, 0.62], ramp: "body" },
-    { a: [-0.9, -0.45, -0.75], b: [0.9, -0.32, 0.45], ramp: "dark" },
-    { a: [-1.15, -0.45, 0.85], b: [1.15, -0.25, 1.55], ramp: "body", faces: { py: keys(14, 4, [[12, 1], [13, 1], [0, 0]]) } },
+  screen:termScreen,floorY:-1.02,turn:1.93,center:[0,.09,.16],
+  boxes:[
+    {a:[-1.38,-1.02,-.9],b:[1.38,1.2,.63],ramp:"dark",faces:{py:slots(12,.12,.88,.1,.78),nz:slots(18,.1,.9,.1,.8)}},
+    ...bezel(termScreen,[-1,1,-.28,1.04],.13,"body"),
+    ...[-1.35,1.07].map((x):Box=>({a:[x,-.96,.63],b:[x+.28,1.13,.77],ramp:"key",faces:{pz:slots(3,.16,.84,.12,.88)}})),
+    {a:[-1,-.9,.63],b:[1,-.4,.74],ramp:"body"},
+    ...Array.from({length:8},(_,i):Box=>({a:[-.93+.235*i,-.78,.74],b:[-.78+.235*i,-.52,.88],ramp:i<2?"ember":"dark",faces:{pz:()=>i%3?null:{emit:ION}}})),
+    ...[-1.31,1.15].map((x):Box=>({a:[x,-.75,.77],b:[x+.16,.93,.91],ramp:"ember"})),
   ],
 };
 
-/* a handheld, standing up: d-pad, two buttons, a speaker */
-const pocketScreen: Screen = { x0: -0.4, x1: 0.4, y0: 0.3, y1: 0.8, z: 0.16, tint: "pocket" };
-const HANDHELD: Model = {
-  screen: pocketScreen,
-  floorY: -1.05,
-  turn: 1.3,
-  center: [0, 0, 0.1],
-  boxes: [
-    {
-      a: [-0.62, -1.05, -0.16], b: [0.62, 1.05, 0.16], ramp: "body",
-      faces: {
-        pz: (u, v) => {
-          if (inside(u, v, 0.1, 0.13, 0.27, 0.3)) return { emit: FLARE };
-          if (inside(u, v, 0.66, 0.9, 0.8, 0.94)) return ((u * 40) | 0) % 2 && ((v * 40) | 0) % 2 ? "dark" : null;
-          return null;
-        },
-      },
-    },
-    ...bezel(pocketScreen, [-0.52, 0.52, 0.18, 0.92], 0.04, "dark"),
-    { a: [-0.48, -0.32, 0.16], b: [-0.16, -0.22, 0.24], ramp: "dark" },
-    { a: [-0.37, -0.43, 0.16], b: [-0.27, -0.11, 0.24], ramp: "dark" },
-    { a: [0.3, -0.22, 0.16], b: [0.42, -0.1, 0.23], ramp: "flare" },
-    { a: [0.12, -0.36, 0.16], b: [0.24, -0.24, 0.23], ramp: "flare" },
-    { a: [-0.2, -0.68, 0.16], b: [-0.06, -0.64, 0.19], ramp: "dark" },
-    { a: [0.04, -0.68, 0.16], b: [0.18, -0.64, 0.19], ramp: "dark" },
+/* Landscape console on a charging stand. */
+const pocketScreen: Screen = {x0:-.99,x1:.99,y0:-.46,y1:.7775,z:.16,tint:"pocket"};
+const HANDHELD:Model = {
+  screen:pocketScreen,floorY:-1.05,turn:2.16,center:[0,.02,0],
+  boxes:[
+    {a:[-1.18,-.64,-.2],b:[1.18,.95,.16],ramp:"body"},
+    ...bezel(pocketScreen,[-1.12,1.12,-.57,.9],.03,"dark"),
+    {a:[-.92,-1.05,-.42],b:[.92,-.92,.28],ramp:"dark"},
+    {a:[-.74,-.92,-.34],b:[.74,.19,-.18],ramp:"key"},
+    ...[-1.84,1.18].map((x):Box=>({a:[x,-.69,-.27],b:[x+.66,1,.17],ramp:x<0?"key":"ember"})),
+    {a:[-1.73,.26,.17],b:[-1.28,.39,.27],ramp:"dark"},
+    {a:[-1.57,.1,.17],b:[-1.44,.55,.27],ramp:"dark"},
+    ...[0,1,2,3].map((i):Box=>{
+      const x=1.44+.18*Math.cos(Math.PI*i/2),y=.23+.18*Math.sin(Math.PI*i/2);
+      return {a:[x,y,.17],b:[x+.14,y+.14,.26],ramp:i===1?"flare":"dark"};
+    }),
   ],
 };
 

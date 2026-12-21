@@ -1,5 +1,6 @@
 "use client";
 
+import { Chevron } from "@/components/Out";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { m } from "motion/react";
 import { useI18n } from "@/i18n/client";
@@ -18,8 +19,9 @@ import { markAt, type Mark } from "./postmark";
 import { ReadEstimate } from "./ReadEstimate";
 import { MailStage, type StageHandle } from "./MailStage";
 import { Postmark } from "./Postmark";
-import { Typewriter } from "./Typewriter";
-import { G_ARROW, G_OPEN, G_SEND } from "./glyphs";
+import { Postcard, Postcards, views } from "./Postcard";
+import { SITE_URL } from "@/i18n/config";
+import { G_ARROW, G_OPEN } from "./glyphs";
 import {
   EMAIL_RE,
   LETTER_MAX,
@@ -112,17 +114,12 @@ function useFrom() {
  * the server says it can't), the message is handed to the viewer's own
  * mail app through a mailto: link, and the UI says so.
  *
- * The draft lives here, not in MailApp, so typing re-renders this sheet
- * only. `formId` lets a Send button outside the form (the window's
- * toolbar on phones) submit it; `onPhase` tells MailApp when to show it.
- * With `turnstileKey`, Send first gets Cloudflare Turnstile's word that a
- * person wrote it (unseen, unless Cloudflare asks for a tick).
+ * The draft lives here so typing only updates this sheet.
  */
 export function Compose({
   formId,
   mode,
   turnstileKey,
-  onPhase,
   onDelivered,
   onOpenSent,
   onFallback,
@@ -130,7 +127,6 @@ export function Compose({
   formId: string;
   mode: Mode;
   turnstileKey?: string;
-  onPhase: (p: Phase) => void;
   /** the site delivered it: here is the visitor's key to the thread */
   onDelivered: (token: string, subject: string) => void;
   onOpenSent: (token: string) => void;
@@ -139,6 +135,23 @@ export function Compose({
 }) {
   const { t, lang } = useI18n();
   const c = t.contact;
+  const [front, showFront] = useState(true);
+  const [plain, setPlain] = useState(false);
+  const [view, setView] = useState(1);
+  const review = useRef<HTMLDialogElement>(null);
+  const fr = lang === "fr";
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.has("subject") || params.has("body"))
+      queueMicrotask(() => {
+        showFront(false);
+        setPlain(true);
+      });
+    try {
+      const id = views.indexOf(localStorage.getItem("emos.card") ?? "");
+      if (id >= 0) queueMicrotask(() => setView(id));
+    } catch {}
+  }, []);
   const state = useDraft();
   const { draft, saved, update } = state;
   const [from, setFrom] = useFrom();
@@ -149,9 +162,15 @@ export function Compose({
   const email = SOCIALS.email;
   const uid = useId();
   const sending = mode === "send";
-  const { boxRef: humanBox, asking, prime, take, on: guarded } = useTurnstile(sending ? turnstileKey : undefined, lang);
+  const {
+    boxRef: humanBox,
+    asking,
+    prime,
+    take,
+    on: guarded,
+  } = useTurnstile(sending ? turnstileKey : undefined, lang);
 
-  const [phase, setPhaseState] = useState<Phase>("compose");
+  const [phase, go] = useState<Phase>("compose");
   const [returned, setReturned] = useState(false);
   /** the franking meter's postmark on the letter, once it is franked, and how hard it was struck */
   const [mark, setMark] = useState<Mark | null>(null);
@@ -174,12 +193,8 @@ export function Compose({
       window.clearTimeout(refuseTimer.current);
       window.clearTimeout(sendTimer.current);
     },
-    []
+    [],
   );
-  const go = (p: Phase) => {
-    setPhaseState(p);
-    onPhase(p);
-  };
 
   const stageRef = useRef<StageHandle>(null);
   const sendRef = useRef<HTMLButtonElement>(null);
@@ -201,7 +216,10 @@ export function Compose({
     mountedAt.current = performance.now();
   }, []);
 
-  const href = mailtoHref(SITE_MAILTO, draft);
+  const suffix = plain ? "" : "\n\n— Toulouse · " + SITE_URL + "/studio/" + views[view] + ".png";
+  const outgoing = { ...draft, body: draft.body + suffix };
+  const href = mailtoHref(SITE_MAILTO, outgoing);
+  const reviewLabel = fr ? "Vérifier la lettre" : "Review letter";
   const words = wordCount(draft.body);
   const wordsLabel = plural(lang, words, c.wordOne, c.words);
   const empty = !draft.subject.trim() && !draft.body.trim();
@@ -237,6 +255,7 @@ export function Compose({
   // arriving from Spotlight's dead letter: straight to the message
   useEffect(() => {
     if (!takeBodyFocus()) return;
+    queueMicrotask(() => showFront(false));
     // after the window has opened (and anything restoring focus has run)
     const ids = [420, 900].map((ms) =>
       window.setTimeout(() => {
@@ -244,7 +263,7 @@ export function Compose({
         if (!el) return;
         if (document.activeElement !== el) el.focus({ preventScroll: true });
         if (document.activeElement === el) bodyFocusPending = false;
-      }, ms)
+      }, ms),
     );
     return () => ids.forEach((id) => window.clearTimeout(id));
   }, []);
@@ -262,11 +281,15 @@ export function Compose({
     const card = h?.closest<HTMLElement>(".app-contact-result");
     if (!h || !card) return;
     // keep the confirmation (and the landed globe over it, on phones) clear of the sticky title bar before focusing it
-    const flight = card.parentElement?.querySelector<HTMLElement>('.app-contact-flight:not([data-show="rest"])');
-    const anchor = flight && flight.getBoundingClientRect().top < card.getBoundingClientRect().top ? flight : card;
+    const flight = card.parentElement?.querySelector<HTMLElement>(
+      '.app-contact-flight:not([data-show="rest"])',
+    );
+    const anchor =
+      flight && flight.getBoundingClientRect().top < card.getBoundingClientRect().top ? flight : card;
     const top = parseFloat(getComputedStyle(card).scrollMarginTop) || 0;
     const rTop = anchor.getBoundingClientRect().top - scrollerTop();
-    if (rTop < top || rTop > (scrollerBottom() - scrollerTop()) * 0.55) scrollToY(scrollTop() + rTop - top, !reduced);
+    if (rTop < top || rTop > (scrollerBottom() - scrollerTop()) * 0.55)
+      scrollToY(scrollTop() + rTop - top, !reduced);
     h.focus({ preventScroll: true });
   }, [phase, reduced, sendError]);
 
@@ -299,7 +322,8 @@ export function Compose({
       const pin = parseFloat(getComputedStyle(foot).bottom) || 0;
       // (2px short of the line, so the footer reads as resting, not pinned)
       const room = Math.floor(scrollerBottom() - pin - top - below) - 2;
-      if (form.style.getPropertyValue("--app-contact-fit") !== `${room}px`) form.style.setProperty("--app-contact-fit", `${room}px`);
+      if (form.style.getPropertyValue("--app-contact-fit") !== `${room}px`)
+        form.style.setProperty("--app-contact-fit", `${room}px`);
       scrollsInside(ta);
     };
     const later = () => {
@@ -335,12 +359,13 @@ export function Compose({
       }
       io = new IntersectionObserver(
         ([en]) => {
-          if (!en.isIntersecting && en.rootBounds && en.boundingClientRect.top > en.rootBounds.bottom) foot.dataset.stuck = "";
+          if (!en.isIntersecting && en.rootBounds && en.boundingClientRect.top > en.rootBounds.bottom)
+            foot.dataset.stuck = "";
           else delete foot.dataset.stuck;
         },
         // the window's own scroller, not the viewport: a window ends above the Dock, so
         // against the viewport the footer never reads as pinned and sits bare over the text
-        { root: scroller(), rootMargin: `0px 0px ${-Math.round(pin) - 1}px 0px`, threshold: 0 }
+        { root: scroller(), rootMargin: `0px 0px ${-Math.round(pin) - 1}px 0px`, threshold: 0 },
       );
       io.observe(end);
     };
@@ -406,16 +431,16 @@ export function Compose({
     return opened;
   };
 
-  /** Send, ⌘↵ and the toolbar: nothing written yet says so; otherwise it's postmarked and off it goes */
+  // Every submission path goes through the same review, including the keyboard shortcut.
   const send = () => {
-    if (phase !== "compose" || checking) return;
+    if (phase !== "compose" || front || checking || (sending && outgoing.body.length > LETTER_MAX)) return;
     if (blocker !== null) onRefuse();
-    else onStrike();
+    else review.current?.showModal();
   };
 
   /** the postmark goes on, and off it goes */
   const onStrike = () => {
-    if (phase !== "compose" || checking) return;
+    if (phase !== "compose" || front || checking || (sending && outgoing.body.length > LETTER_MAX)) return;
     setMark(markAt(new Date()));
     // the franking machine's postmark, struck
     blip("stamp");
@@ -441,7 +466,7 @@ export function Compose({
       email: from.email.trim(),
       name: from.name.trim(),
       subject: draft.subject.trim(),
-      body: draft.body,
+      body: outgoing.body,
       lang,
       elapsed: Math.max(elapsed, MIN_COMPOSE_MS),
       hp: hpRef.current?.value ?? "",
@@ -505,17 +530,92 @@ export function Compose({
   const busy = phase === "sending";
   const done = phase === "sent" || phase === "ready";
   const keys = isMac ? "⌘↵" : "Ctrl ↵";
-  const refusal = refused === "email" ? c.needEmail : refused === "badEmail" ? c.badEmail : refused ? c.writeFirst : "";
+  const refusal =
+    refused === "email" ? c.needEmail : refused === "badEmail" ? c.badEmail : refused ? c.writeFirst : "";
   const errorText =
-    sendError === "rate" ? c.errRate : sendError === "invalid" ? c.errInvalid : sendError === "verify" ? c.errVerify : sendError ? c.errFailed : "";
+    sendError === "rate"
+      ? c.errRate
+      : sendError === "invalid"
+        ? c.errInvalid
+        : sendError === "verify"
+          ? c.errVerify
+          : sendError
+            ? c.errFailed
+            : "";
   const busyText = asking ? c.verifyAsk : checking ? c.verifying : sending ? c.sending : c.flying;
   const waiting = busy || checking;
-  const emailInvalid = (refused === "email" || refused === "badEmail" || sendError === "invalid") && blocker !== null && blocker !== "body";
+  const emailInvalid =
+    (refused === "email" || refused === "badEmail" || sendError === "invalid") &&
+    blocker !== null &&
+    blocker !== "body";
   const deliveredHere = phase === "sent" && delivered != null;
 
   return (
-    <div className="app-contact-compose" data-phase={phase}>
-      <div className="app-contact-intro">
+    <div
+      className="app-contact-compose postal"
+      data-phase={phase}
+      data-front={front}
+      data-plain={plain}
+      data-card={views[view]}
+    >
+      {front && (
+        <Postcards
+          view={view}
+          hasDraft={!empty}
+          choose={(i) => {
+            setView(i);
+            blip("page");
+            try {
+              localStorage.setItem("emos.card", views[i]);
+            } catch {}
+          }}
+          write={(p) => {
+            setPlain(p);
+            showFront(false);
+            blip("page");
+            requestAnimationFrame(() => subjectRef.current?.focus({ preventScroll: true }));
+          }}
+        />
+      )}
+      {!front && phase === "compose" && (
+        <button
+          type="button"
+          className="postal-return"
+          onClick={() => {
+            showFront(true);
+            blip("page");
+          }}
+        >
+          <Chevron back /> {fr ? "Cartes postales" : "Postcards"}
+        </button>
+      )}
+      <dialog ref={review} aria-label={reviewLabel} className="postal-review">
+        <h2>{reviewLabel}</h2>
+        <div>
+          {!plain && <Postcard view={view} />}
+          <section>
+            <strong>{draft.subject || c.noSubject}</strong>
+            <p>{outgoing.body}</p>
+            {sending && <small>{from.email}</small>}
+          </section>
+        </div>
+        <footer>
+          <button type="button" onClick={() => review.current?.close()}>
+            {fr ? "Modifier" : "Edit"}
+          </button>
+          <button
+            className="postal-action"
+            type="button"
+            onClick={() => {
+              review.current?.close();
+              onStrike();
+            }}
+          >
+            {sending ? c.send : fr ? "Ouvrir la messagerie" : "Open mail app"}
+          </button>
+        </footer>
+      </dialog>
+      <div className="app-contact-intro" hidden={front}>
         <header className="app-contact-head">
           <h2 className="app-contact-title">{c.composeTitle}</h2>
         </header>
@@ -535,8 +635,6 @@ export function Compose({
         )}
       </div>
 
-      <Typewriter subject={draft.subject} body={draft.body} />
-
       <div className="app-contact-stagecol">
         <MailStage
           ref={stageRef}
@@ -553,6 +651,7 @@ export function Compose({
         <m.form
           key="compose"
           id={formId}
+          hidden={front}
           className="app-contact-card app-contact-sheet"
           aria-label={c.composeLabel}
           aria-busy={busy || undefined}
@@ -629,7 +728,10 @@ export function Compose({
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && !e.nativeEvent.isComposing) {
                       e.preventDefault();
-                      (e.currentTarget.parentElement?.querySelector<HTMLInputElement>("input[name=name]") ?? subjectRef.current)?.focus();
+                      (
+                        e.currentTarget.parentElement?.querySelector<HTMLInputElement>("input[name=name]") ??
+                        subjectRef.current
+                      )?.focus();
                     }
                   }}
                 />
@@ -710,6 +812,11 @@ export function Compose({
             ))}
           </div>
 
+          {sending && outgoing.body.length > LETTER_MAX && (
+            <p role="alert">
+              {fr ? "Message trop long pour une carte." : "Message too long for a postcard. Use plain email."}
+            </p>
+          )}
           <div className="app-contact-body">
             <label className="sr-only" htmlFor={`${uid}-body`}>
               {c.message}
@@ -720,7 +827,7 @@ export function Compose({
               className="app-contact-textarea"
               name="body"
               rows={9}
-              maxLength={sending ? LETTER_MAX : undefined}
+              maxLength={sending ? LETTER_MAX - suffix.length : undefined}
               value={draft.body}
               placeholder={placeholder}
               readOnly={busy}
@@ -739,7 +846,14 @@ export function Compose({
           <div className="app-contact-hp" aria-hidden>
             <label>
               {c.hpLabel}
-              <input ref={hpRef} type="text" name="emos_url" tabIndex={-1} autoComplete="off" defaultValue="" />
+              <input
+                ref={hpRef}
+                type="text"
+                name="emos_url"
+                tabIndex={-1}
+                autoComplete="off"
+                defaultValue=""
+              />
             </label>
           </div>
 
@@ -770,7 +884,9 @@ export function Compose({
           )}
 
           {/* Cloudflare's check: empty, unless it needs a tick */}
-          {guarded && <div ref={humanBox} className="app-contact-turnstile" data-asking={asking || undefined} />}
+          {guarded && (
+            <div ref={humanBox} className="app-contact-turnstile" data-asking={asking || undefined} />
+          )}
 
           <div ref={footRef} className="app-contact-foot">
             <span className="sr-only" aria-live="polite">
@@ -797,12 +913,11 @@ export function Compose({
               ref={sendRef}
               type="submit"
               className="app-contact-btn app-contact-btn--primary app-contact-send"
-              aria-label={sending ? c.sendLabelSend : c.sendLabel}
+              aria-label={reviewLabel}
               aria-keyshortcuts={isMac ? "Meta+Enter" : "Control+Enter"}
-              disabled={waiting}
+              disabled={waiting || (sending && outgoing.body.length > LETTER_MAX)}
             >
-              <PixelGlyph cells={G_SEND} size={14} />
-              <span>{c.send}</span>
+              <span>{reviewLabel}</span>
               <kbd className="app-contact-kbd" aria-hidden>
                 {keys}
               </kbd>
@@ -859,7 +974,9 @@ export function Compose({
           <h3 id={`${uid}-result`} ref={resultRef} tabIndex={-1} className="app-contact-result-title">
             {phase === "sent" ? c.sentTitle : c.readyTitle}
           </h3>
-          <p className="app-contact-result-body">{fellBack ? c.fallbackBody : phase === "sent" ? c.sentBody : c.readyBody}</p>
+          <p className="app-contact-result-body">
+            {fellBack ? c.fallbackBody : phase === "sent" ? c.sentBody : c.readyBody}
+          </p>
           <p className="app-contact-result-summary">
             <span className="app-contact-result-subject">{draft.subject.trim() || c.noSubject}</span>
             <span aria-hidden> · </span>

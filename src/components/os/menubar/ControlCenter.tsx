@@ -2,6 +2,7 @@
 
 import "../menubar-panels.css";
 
+import { toggleClassic, useClassic } from "@/components/apps/home/deskMode";
 import { useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -187,12 +188,38 @@ function FocusTile() {
 
 /** iOS-style Control Center: sky, sound, language, focus. */
 export function ControlCenterPanel() {
+  const { t } = useI18n();
+  const classic = useClassic();
+  const c = t.shell.control;
   return (
     <div className="os-menubar-cc">
       <SkyTile />
       <div className="os-menubar-cc-row">
         <SoundTile />
         <LanguageTile />
+      </div>
+      <div className="os-menubar-cc-row studio-desks">
+        <button type="button" aria-pressed={!classic} onClick={() => classic && toggleClassic()}>
+          <svg width="48" height="32" viewBox="0 0 24 16" aria-hidden shapeRendering="crispEdges">
+            <path fill="#755883" d="M0 0h24v13H0z" />
+            <path fill="#ffb881" d="M0 6h24v7H0z" />
+            <path fill="#342e54" d="M0 9h3V8h3v2h9V8h3V6h2v2h2v2h2v3H0z" />
+            <path fill="#ffe2ad" d="M4 0h1v3h1v1h1v2H2V4h1V3h1zM10 9h5v5h-5z" />
+            <path fill="#14142a" d="M11 10h3v3h-3z" />
+            <path fill="#d97955" d="M0 14h24v2H0z" />
+          </svg>
+          {c.windowDesk}
+        </button>
+        <button type="button" aria-pressed={classic} onClick={() => !classic && toggleClassic()}>
+          <svg width="48" height="32" viewBox="0 0 24 16" aria-hidden shapeRendering="crispEdges">
+            <path fill="#454567" d="M0 0h24v16H0z" />
+            <path fill="#26223e" d="M0 11h6V9h2V8h4V6h4V4h3V3h5v13H0z" />
+            <path fill="#81d3ff" d="M2 2h3v3H2zM2 7h3v3H2z" />
+            <path fill="#ffbb76" d="M7 2h3v3H7zM19 11h3v3h-3z" />
+            <path fill="#ffe2ad" d="M6 13h11v1H6z" />
+          </svg>
+          {c.classicDesktop}
+        </button>
       </div>
       <FocusTile />
     </div>

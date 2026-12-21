@@ -1,5 +1,6 @@
 "use client";
 
+import { Chevron } from "@/components/Out";
 import Link from "next/link";
 import { animate, type AnimationPlaybackControls } from "motion/react";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -378,10 +379,10 @@ export function LatestPostWidget() {
         {reduced && n > 1 && (
           <span className="app-home-kiosk-pager">
             <button type="button" aria-label={w.prev} onClick={() => setTop((i) => i - 1)}>
-              ‹
+              <Chevron back />
             </button>
             <button type="button" aria-label={w.next} onClick={() => setTop((i) => i + 1)}>
-              ›
+              <Chevron />
             </button>
           </span>
         )}

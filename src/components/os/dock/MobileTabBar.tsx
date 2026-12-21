@@ -11,18 +11,18 @@ import { spring } from "@/lib/motion";
 import { usePalette } from "@/components/ui/palette";
 import { Sheet, useSheetDismiss } from "@/components/ui/Sheet";
 import { APPS, appForPath, type AppId } from "../apps";
-import { AppIcon, type IconId } from "../icons";
+import type { IconId } from "../icons";
+import { Terrier } from "./Terrier";
+import { DockModel } from "./DockModel";
+import { DockArt } from "./DockArt";
 import { useTerminal } from "../Terminal";
 import { openOverview } from "../overview";
 import { bounce, isPlainClick, pressHandlers, scrollToTop } from "./launch";
 
-/** Four apps and More: what a visitor comes for (the Desktop, the work, the writing, the places).
-    Four tabs and More leave each one room to breathe; Mail and Now live behind More (and Mail on
-    the home screen too). */
+// Below 360px, move Mail and Now into More to keep tap targets wide.
 const PRIMARY: AppId[] = ["home", "work", "writing", "atlas"];
 /** the apps in More, before its tools */
 const MORE_APPS: AppId[] = ["contact", "now"];
-const TAB_ICON = 32;
 
 function Lens({ reduced }: { reduced: boolean }) {
   // the bar is hidden (not unmounted) on wider screens: there its lens must
@@ -44,7 +44,7 @@ function TabFace({ app, label }: { app: IconId; label: string }) {
     <span className="os-tabbar-face">
       <span className="os-tabbar-icon" data-dock-bounce>
         <span className="os-tabbar-press">
-          <AppIcon app={app} size={TAB_ICON} />
+          <DockModel app={app} />
         </span>
       </span>
       <span className="os-tabbar-label">{label}</span>
@@ -60,18 +60,12 @@ function Chevron() {
   );
 }
 
-/**
- * The phone dock (<768px): iOS's floating tab bar, a glass capsule off the
- * screen's edges. Four apps get a tab (each icon with its name under it)
- * and a soft pill slides to the current one; More opens a flingable sheet
- * with Mail and Now, then the Terminal, the open windows and Search.
- */
 /** fields that bring up the on-screen keyboard */
 const KBD_FIELDS =
   'input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="color"], [type="file"]), textarea, [contenteditable="true"]';
 
 export function MobileTabBar() {
-  const { t, path } = useI18n();
+  const { t, path, lang } = useI18n();
   const router = useRouter();
   const active = appForPath(usePathname());
   const reduced = useReduced();
@@ -79,7 +73,9 @@ export function MobileTabBar() {
   const [more, setMore] = useState(false);
   const after = useRef<(() => void) | null>(null);
 
-  const inMore = !PRIMARY.includes(active.id);
+  const full = useMedia("(min-width: 360px)");
+  const tabs = full ? APPS.map(a => a.id) : PRIMARY;
+  const inMore = !tabs.includes(active.id);
 
   // typing: the bar steps out of the keyboard's way
   const [kbd, setKbd] = useState(false);
@@ -96,7 +92,7 @@ export function MobileTabBar() {
   }, []);
 
   // On the Desktop, a swipe up on the bar shows every open window. Inside
-  // an app the bar has stepped away and the handle is the home indicator,
+  // an app the handle above the tabs is the home indicator,
   // as on iOS: swipe it up and let go for the Desktop, swipe up and hold
   // for every open window (a tap shows them too).
   const inApp = active.id !== "home";
@@ -174,13 +170,14 @@ export function MobileTabBar() {
   return (
     <>
       <nav aria-label={t.dock.label} className="os-tabbar" data-os-dock="" data-kbd={kbd || undefined} {...swipeHandlers}>
+        {active.id === "home" && <Terrier />}
         {/* the handle: tap it, or swipe up anywhere on the bar, for every open window;
             inside an app it's the home indicator (swipe up for the Desktop) */}
         <button type="button" className="os-tabbar-handle" aria-label={t.dock.windows} onClick={() => openOverview()}>
           <span aria-hidden />
         </button>
-        <ul className="os-tabbar-list">
-          {PRIMARY.map((id) => {
+        <ul className="os-tabbar-list" data-full={full || undefined}>
+          {tabs.map((id) => {
             const app = APPS.find((a) => a.id === id)!;
             const on = active.id === id;
             return (
@@ -198,7 +195,7 @@ export function MobileTabBar() {
                   {...pressHandlers}
                 >
                   {on && <Lens reduced={reduced} />}
-                  <TabFace app={id} label={t.shell.apps[app.label]} />
+                  <TabFace app={id} label={full && id === "now" && lang === "fr" ? "Actu" : t.shell.apps[app.label]} />
                 </Link>
               </li>
             );
@@ -231,7 +228,7 @@ export function MobileTabBar() {
           fn?.();
         }}
       >
-        <MoreList active={active.id} afterRef={after} />
+        <MoreList full={full} active={active.id} afterRef={after} />
       </Sheet>
     </>
   );
@@ -242,7 +239,7 @@ export function MobileTabBar() {
  * leave along its own path (useSheetDismiss); a follow-up action waits in
  * `afterRef` and runs once the sheet has gone (the Sheet's onClose).
  */
-function MoreList({ active, afterRef }: { active: AppId; afterRef: React.RefObject<(() => void) | null> }) {
+function MoreList({ full, active, afterRef }: { full: boolean; active: AppId; afterRef: React.RefObject<(() => void) | null> }) {
   const { t, path } = useI18n();
   const term = useTerminal();
   const palette = usePalette();
@@ -257,7 +254,7 @@ function MoreList({ active, afterRef }: { active: AppId; afterRef: React.RefObje
   return (
     <>
       <h2 className="os-more-title">{t.dock.moreTitle}</h2>
-      <ul className="os-more-list" aria-label={t.dock.moreApps}>
+      {!full && <ul className="os-more-list" aria-label={t.dock.moreApps}>
         {MORE_APPS.map((id) => {
           const app = APPS.find((a) => a.id === id)!;
           return (
@@ -279,7 +276,7 @@ function MoreList({ active, afterRef }: { active: AppId; afterRef: React.RefObje
                 }}
               >
                 <span data-dock-bounce>
-                  <AppIcon app={id} size={44} />
+                  <DockArt app={id} size={24} />
                 </span>
                 <span className="os-more-text">
                   <span className="os-more-name">{t.shell.apps[app.label]}</span>
@@ -290,7 +287,7 @@ function MoreList({ active, afterRef }: { active: AppId; afterRef: React.RefObje
             </li>
           );
         })}
-      </ul>
+      </ul>}
       <ul className="os-more-list" aria-label={t.dock.moreTools}>
         <li>
           <button
@@ -299,7 +296,7 @@ function MoreList({ active, afterRef }: { active: AppId; afterRef: React.RefObje
             aria-pressed={term.open}
             onClick={() => thenClose(() => term.setOpen(true))}
           >
-            <AppIcon app="terminal" size={44} />
+            <DockArt app="terminal" size={24} />
             <span className="os-more-text">
               <span className="os-more-name">{t.shell.apps.terminal}</span>
               <span className="os-more-hint">{t.dock.terminalHint}</span>
@@ -309,7 +306,7 @@ function MoreList({ active, afterRef }: { active: AppId; afterRef: React.RefObje
         </li>
         <li>
           <button type="button" className="os-more-row" onClick={() => thenClose(openOverview)}>
-            <AppIcon app="overview" size={44} />
+            <DockArt app="overview" size={24} />
             <span className="os-more-text">
               <span className="os-more-name">{t.dock.windows}</span>
               <span className="os-more-hint">{t.dock.windowsHint}</span>
@@ -328,7 +325,7 @@ function MoreList({ active, afterRef }: { active: AppId; afterRef: React.RefObje
               dismiss();
             }}
           >
-            <AppIcon app="spotlight" size={44} />
+            <DockArt app="spotlight" size={24} />
             <span className="os-more-text">
               <span className="os-more-name">{t.dock.search}</span>
               <span className="os-more-hint">{t.dock.searchHint}</span>

@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/client";
 import { appForPath } from "@/components/os/apps";
-import { AppIcon } from "@/components/os/icons";
+import { DockArt } from "@/components/os/dock/DockArt";
 import { isChunkError, reloadOnce, reportCrash } from "@/lib/oops";
 
 /**
@@ -39,7 +39,7 @@ export default function AppCrashed({ error, retry }: { error: Error & { digest?:
 
   return (
     <div className="os-crash" role="alertdialog" aria-labelledby="os-crash-title" aria-describedby="os-crash-body">
-      <AppIcon app={app.id} size={56} live={false} />
+      <DockArt app={app.id} size={56} />
       <h1 id="os-crash-title">{c.title.replace("{app}", t.shell.apps[app.label])}</h1>
       <p id="os-crash-body">{c.body}</p>
       <div className="os-crash-actions">

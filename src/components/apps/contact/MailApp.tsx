@@ -1,6 +1,7 @@
 "use client";
 
 import "./mail.css";
+import "./stationery.css";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { AppWindow, PathBar } from "@/components/os/AppWindow";
 import { useI18n } from "@/i18n/client";
@@ -8,17 +9,14 @@ import { useReduced } from "@/hooks/env";
 import { useSound } from "@/lib/sound";
 import { scrollToY, scrollTop } from "@/lib/scroller";
 import { SOCIALS } from "@/lib/places";
-import { PixelGlyph } from "@/components/glyphs";
 import { InlineScript } from "@/components/InlineScript";
 import { TOKEN_RE } from "./api";
-import { CopyButton } from "./Copy";
-import { Compose, type Mode, type Phase } from "./Compose";
+import { Compose, type Mode } from "./Compose";
 import { Elsewhere } from "./Elsewhere";
 import { KeyView } from "./KeyView";
 import { SentBox } from "./SentBox";
 import { HASH, MailTabs, type Box } from "./Sidebar";
-import { G_SEND_UP } from "./glyphs";
-import { draftFile, fill } from "./mail";
+import { draftFile } from "./mail";
 import { threadStore } from "./threads";
 import { useSent } from "./useSent";
 import { useSiteData } from "@/components/os/SiteData";
@@ -40,7 +38,15 @@ function boxFromHash(hash: string): Box {
 function DraftPath() {
   const { t } = useI18n();
   const file = useSyncExternalStore(draftFile.subscribe, draftFile.get, draftFile.server);
-  return <PathBar crumbs={[{ label: "contact" }, { label: t.contact.draftsDir }, { label: `${file || t.contact.untitled}.eml` }]} />;
+  return (
+    <PathBar
+      crumbs={[
+        { label: "contact" },
+        { label: t.contact.draftsDir },
+        { label: `${file || t.contact.untitled}.eml` },
+      ]}
+    />
+  );
 }
 
 /**
@@ -69,7 +75,6 @@ export function MailApp({ mailReady = false, turnstileKey }: { mailReady?: boole
   const [box, setBox] = useState<Box>("compose");
   const [ready, setReady] = useState(false);
   const [switched, setSwitched] = useState(false);
-  const [phase, setPhase] = useState<Phase>("compose");
   const [fallback, setFallback] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const mode: Mode = mailReady && !fallback ? "send" : "mailto";
@@ -104,7 +109,11 @@ export function MailApp({ mailReady = false, turnstileKey }: { mailReady?: boole
     setSwitched(true);
     blip("select");
     const u = new URL(window.location.href);
-    window.history.replaceState(window.history.state, "", `${u.pathname}${u.search}${HASH[b] ? `#${HASH[b]}` : ""}`);
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${u.pathname}${u.search}${HASH[b] ? `#${HASH[b]}` : ""}`,
+    );
     // the new mailbox starts at its top
     if (scrollTop() > 4) scrollToY(0, !reduced);
   };
@@ -128,15 +137,18 @@ export function MailApp({ mailReady = false, turnstileKey }: { mailReady?: boole
       },
     ];
   });
-  // phones: Send lives in the sheet's header, always in reach (iOS Mail)
-  const headerSend = shown === "compose" && (phase === "compose" || phase === "sending");
   // ~/contact/<mailbox>: "contact" goes back to a new message
   const up = { label: "contact", onClick: () => select("compose") };
   const subtitle =
     shown === "compose" ? (
       <DraftPath />
     ) : (
-      <PathBar crumbs={[up, { label: shown === "sent" ? c.sentDir : shown === "elsewhere" ? c.elsewhereDir : "pgp.asc" }]} />
+      <PathBar
+        crumbs={[
+          up,
+          { label: shown === "sent" ? c.sentDir : shown === "elsewhere" ? c.elsewhereDir : "pgp.asc" },
+        ]}
+      />
     );
 
   return (
@@ -144,29 +156,8 @@ export function MailApp({ mailReady = false, turnstileKey }: { mailReady?: boole
       app="contact"
       className="app-contact"
       subtitle={subtitle}
-      toolbar={
-        <>
-          {/* a new message has the address (and its copy button) in its To row */}
-          {shown !== "compose" && (
-            <CopyButton text={email} ok={c.copied} fail={fill(c.copyFailed, { email })} className="app-contact-tool">
-              <span className="app-contact-tool-text">{c.copyAddress}</span>
-            </CopyButton>
-          )}
-          {headerSend && (
-            <button
-              type="submit"
-              form={formId}
-              className="app-contact-sendtool"
-              aria-label={mode === "send" ? c.sendLabelSend : c.sendLabel}
-              disabled={phase === "sending"}
-            >
-              <PixelGlyph cells={G_SEND_UP} size={14} />
-            </button>
-          )}
-        </>
-      }
+      toolbar={<MailTabs box={shown} onSelect={select} sent={{ show: hasSent, unread: sent.unread }} />}
     >
-      <MailTabs box={shown} onSelect={select} sent={{ show: hasSent, unread: sent.unread }} />
       <div
         ref={viewsRef}
         className="app-contact-views"
@@ -184,8 +175,9 @@ export function MailApp({ mailReady = false, turnstileKey }: { mailReady?: boole
             formId={formId}
             mode={mode}
             turnstileKey={turnstileKey}
-            onPhase={setPhase}
-            onDelivered={(token, subject) => threadStore.add({ token, subject, at: new Date().toISOString() })}
+            onDelivered={(token, subject) =>
+              threadStore.add({ token, subject, at: new Date().toISOString() })
+            }
             onOpenSent={(token) => {
               setSelected(token);
               select("sent");

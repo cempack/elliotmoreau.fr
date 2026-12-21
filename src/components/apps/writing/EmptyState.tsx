@@ -32,7 +32,6 @@ export function EmptyState({
       {action.href ? (
         <PressAnchor href={action.href} target="_blank" rel="noopener" className="app-writing-empty-cta">
           {action.label}
-          <span aria-hidden>↗</span>
         </PressAnchor>
       ) : (
         <PressButton className="app-writing-empty-cta" onClick={action.onClick}>

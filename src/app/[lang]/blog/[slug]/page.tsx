@@ -23,7 +23,7 @@ async function load(slug: string) {
   }
   if (post === null || !fixturesAllowed()) return null;
   const fx = FIXTURE_POSTS.find((p) => p.slug === slug);
-  return fx ? { post: { ...fx, html: FIXTURE_POST_HTML } as GhostFullPost, list: FIXTURE_POSTS, sample: true } : null;
+  return fx ? { post: { ...fx, html: FIXTURE_POST_HTML[fx.slug] } as GhostFullPost, list: FIXTURE_POSTS, sample: true } : null;
 }
 
 export async function generateStaticParams() {

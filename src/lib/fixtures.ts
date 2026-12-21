@@ -280,9 +280,29 @@ export const FIXTURE_PUSHES: PushHistory = (() => {
   return { days, since: fmt.format(new Date(Date.now() - 89 * 86_400_000)) };
 })();
 
-/** A sample body for any sample post (outside production, when Ghost isn't reachable). */
-export const FIXTURE_POST_HTML = `
-<p>This is sample text: the real post loads from the blog once Ghost is connected. It is here so the reader can be laid out and checked: paragraphs, headings, code, quotes, lists and images.</p>
+/** Local preview copy, only used when the Ghost integration is unavailable. */
+export const FIXTURE_POST_HTML: Record<string,string> = {
+  "pixel-font-spacing": `
+<p>Try drawing a lowercase m on a grid three pixels wide. There’s room for the two outside strokes and one pixel of air between them. Where does the middle stroke go?</p>
+<h2>Making room for the m</h2>
+<p>A five-pixel m solves the first problem and creates a new one. The letter fits, but now it takes up almost twice as much space as its neighbours. In a long line you hardly notice it. In a four-letter name like emOS it changes the whole word.</p>
+<h2>A gap you can see</h2>
+<p>Two straight stems frame an empty column perfectly. A diagonal leaves a little more space at the top or bottom. Give both pairs the same gap and one looks wider.</p>
+<p>Try closing the gap in the preview. At zero, the e and m fuse into a single shape. At four pixels, the spaces are wider than most of the letters. Somewhere in between you can read the whole word without stopping to count.</p>
+<h2>At actual size</h2>
+<p>Zoom back out until the letters are the size of the clock in the menu bar. That’s the useful test. A corner that looked awkward on the grid might be the only thing keeping a small S from turning into a 5.</p>
+`,
+  "ireland-no-plan": `
+<p>The first picture is mostly grey. Somewhere behind the rain there’s a headland and, if you look closely, a white stripe from the lighthouse.</p>
+<h2>One lens</h2>
+<p>With a fixed lens, the only way to change the frame is to move. A few steps down the path brought a little of the sea into view. A few steps back put the whole lighthouse between two fence posts.</p>
+<h2>Between showers</h2>
+<p>For about a minute the water turned silver. The clouds stayed dark over the cliffs and the light picked out the edge of every wave. Then the rain started again.</p>
+<h2>The missing photograph</h2>
+<p>There’s no picture of the soup. The camera was still drying out on the windowsill.</p>
+`,
+  "ricing-a-laptop": `
+<p>The first thing to go was the battery percentage. The second thing to go was the clock. The clock lasted about ten minutes in exile.</p>
 <h2>Start from the defaults</h2>
 <p>Every setup begins the same way. You install the thing, it works, and then you notice the twelve small frictions that make it feel like someone else’s machine. The work is in removing them one at a time, and in knowing when to stop.</p>
 <blockquote>The best configuration is the one you stop thinking about.</blockquote>
@@ -302,7 +322,8 @@ waybar &amp; disown
 <figure class="kg-card kg-image-card"><img src="https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=1200" alt="A laptop on a desk" width="1200" height="800"><figcaption>The laptop, after.</figcaption></figure>
 <h2>Know when to stop</h2>
 <p>A setup is done when the next change would be for the screenshot rather than for the work. That moment comes sooner than you think.</p>
-`;
+`,
+};
 
 /** A sample day (outside production, when Spotify or GitHub can't be reached): plays and pushes over the last hours, relative to `now`. */
 export function fixtureDay(now = Date.now()): { tracks: DayTrack[]; pushes: DayPush[] } {

@@ -4,7 +4,7 @@ import { useI18n } from "@/i18n/client";
 import type { SpotifyStatus, TrackInfo } from "@/lib/spotify";
 import { GLYPH_NOTE, PixelEq, Pixels } from "./glyphs";
 import { fmtShortDate, useNow } from "./util";
-import { Battery } from "./day";
+import { LocalSky } from "./StatusArt";
 import type { Day } from "@/lib/day";
 
 export type Music = { status: SpotifyStatus | null; track: TrackInfo | null; playing: boolean };
@@ -15,13 +15,13 @@ export function ClockTrigger({ time, day }: { time: string | null; day?: Day | n
   const now = useNow("minute");
   return (
     <>
-      {day && <Battery day={day} />}
-      <span className="os-menubar-date" suppressHydrationWarning>
-        {now ? fmtShortDate(now, lang) : " "}
-      </span>
+      <LocalSky />
       <time className="os-menubar-time tabular" suppressHydrationWarning>
         {time ?? "--:--"}
       </time>
+      <span className="os-menubar-date" suppressHydrationWarning>
+        {now ? fmtShortDate(now, lang) : " "}
+      </span>
       {day?.away && (
         <span className="os-menubar-away">
           <span className="os-menubar-away-k">{t.shell.day.awayChip}</span>

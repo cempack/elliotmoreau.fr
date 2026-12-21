@@ -35,14 +35,14 @@ export function PlacesList({
   const reduced = useReduced();
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
-    const keys = ["ArrowDown", "ArrowUp", "Home", "End"];
+    const keys = ["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Home", "End"];
     if (!keys.includes(e.key)) return;
     const items = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>("button[data-place]"));
     const at = items.indexOf(document.activeElement as HTMLButtonElement);
     if (at === -1) return;
     e.preventDefault();
     const to =
-      e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : (at + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+      e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : (at + (e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1) + items.length) % items.length;
     // the row glides into view at the nearest edge (focus alone would jump it to the middle)
     items[to].focus({ preventScroll: true });
     items[to].scrollIntoView({ block: "nearest", behavior: reduced ? "instant" : "smooth" });
@@ -65,6 +65,7 @@ export function PlacesList({
           onClick={() => onSelect(p.id)}
         >
           {active && <m.span layoutId={thumbId} className="app-atlas-row-thumb" transition={spring.snappy} aria-hidden />}
+          <span aria-hidden className="studio-iso">{p.iso}</span>
           <span className="app-atlas-row-name">{p.name[lang]}</span>
           {p.home ? (
             <span className="app-atlas-row-home">{a.status.home}</span>

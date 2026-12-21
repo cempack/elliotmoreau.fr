@@ -18,6 +18,7 @@ export type GhostPost = {
   published_at: string;
   /** whole minutes, at least 1: Ghost's own figure, or our estimate when it has none */
   reading_time: number;
+  plaintext?: string;
   feature_image: string | null;
   url: string;
   tags: { name: string; slug: string }[];
@@ -69,13 +70,14 @@ export function normalisePost<T extends GhostPost>(post: T): T {
   return { ...post, reading_time: readingMinutes(post), url: postUrl(post) };
 }
 
-export async function getLatestPosts(limit = 3): Promise<GhostPost[] | null> {
+export async function getLatestPosts(limit = 3, searchable = false): Promise<GhostPost[] | null> {
   if (!ghostConfigured()) return null;
   try {
     const u =
       `${API_URL}/ghost/api/content/posts/` +
       `?key=${encodeURIComponent(CONTENT_KEY)}&limit=${limit}` +
       `&fields=id,title,slug,excerpt,published_at,reading_time,feature_image,url` +
+      (searchable ? ",plaintext&formats=plaintext" : "") +
       `&include=tags&order=${encodeURIComponent("published_at desc")}`;
     const res = await fetch(u, { next: { revalidate: 3600 }, signal: AbortSignal.timeout(8000) });
     if (!res.ok) return null;

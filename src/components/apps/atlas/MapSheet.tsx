@@ -207,8 +207,7 @@ export function MapSheet({
       const H = sheet.offsetHeight;
       const css = getComputedStyle(sheet);
       const peek = parseFloat(css.getPropertyValue("--app-atlas-peek")) || 136;
-      // half shows the card down to a clean break: under the note, or,
-      // on a short screen, under the facts
+      // Stop after the last block that fits, keeping the note visible.
       const ends = Array.from(cardEl.querySelectorAll<HTMLElement>("[data-sheet-half]"))
         .map((el) => offsetIn(el, sheet) + el.offsetHeight + HALF_PAD)
         .filter(Number.isFinite)

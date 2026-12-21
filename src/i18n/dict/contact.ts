@@ -172,7 +172,7 @@ const en = {
 
   /* elsewhere */
   elsewhereEyebrow: "{n} profiles",
-  elsewhereTitle: "Elsewhere.",
+  elsewhereTitle: "Elsewhere",
   elsewhereLead: "Other places to find me.",
   elsewhereLabel: "Profiles on other sites",
   githubNote: "Code, themes and dotfiles",
@@ -195,7 +195,7 @@ const en = {
 
   /* pgp */
   keyEyebrow: "Public key",
-  keyTitle: "PGP key.",
+  keyTitle: "PGP key",
   keyLead:
     "For mail only I can read. Import the key, and check its fingerprint through another channel before you trust it.",
   keyCreated: "Created",
@@ -390,7 +390,7 @@ const fr: typeof en = {
   replyUnavailable: "Impossible de répondre d’ici pour le moment. Répondez plutôt à son e-mail.",
 
   elsewhereEyebrow: "{n} profils",
-  elsewhereTitle: "Ailleurs.",
+  elsewhereTitle: "Ailleurs",
   elsewhereLead: "Ailleurs sur le web.",
   elsewhereLabel: "Profils sur d’autres sites",
   githubNote: "Du code, des thèmes et des dotfiles",
@@ -411,7 +411,7 @@ const fr: typeof en = {
   opensNewTab: "(s’ouvre dans un nouvel onglet)",
 
   keyEyebrow: "Clé publique",
-  keyTitle: "Clé PGP.",
+  keyTitle: "Clé PGP",
   keyLead:
     "Pour un message que moi seul peux lire. Importez la clé, et vérifiez son empreinte par un autre canal avant de lui faire confiance.",
   keyCreated: "Créée le",

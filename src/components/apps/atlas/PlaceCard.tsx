@@ -174,17 +174,6 @@ export function PlaceCard({
         <KineticName text={name} id={place.id} />
       </h2>
 
-      {/* the place's land in relief, lit by its own sun */}
-      <div className="app-atlas-card-relief">
-        <Relief place={place} />
-      </div>
-
-      {/* the view from home: it turns to each place rather than swapping;
-          the sheet's half detent can end under it on a short screen */}
-      <div className="app-atlas-card-view">
-        <Horizon place={place} isHome={isHome} onSelect={onSelect} />
-      </div>
-
       <AnimatePresence mode="popLayout" initial={false}>
         <m.div key={place.id} className="app-atlas-card-body" {...swap}>
           <p className="app-atlas-note" data-sheet-half="">
@@ -204,6 +193,16 @@ export function PlaceCard({
           )}
         </m.div>
       </AnimatePresence>
+
+      {/* the place's land in relief, lit by its own sun */}
+      <div className="app-atlas-card-relief" data-sheet-half="">
+        <Relief place={place} />
+      </div>
+
+      {/* The view from home turns to each place. */}
+      <div className="app-atlas-card-view">
+        <Horizon place={place} isHome={isHome} onSelect={onSelect} />
+      </div>
 
       <div className="app-atlas-card-nav" role="group" aria-label={a.card.steps}>
         <button type="button" className="app-atlas-step" onClick={() => onSelect(prev.id)} aria-label={fill(a.labelled, { label: a.card.prev, value: prev.name[lang] })}>

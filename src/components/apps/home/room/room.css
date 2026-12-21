@@ -167,13 +167,18 @@
 }
 
 /* the room: the whole screen, a diorama in the globe's night (round/scene.ts) */
+[data-behind-room] {
+  visibility: hidden;
+}
 .app-home-room {
+  contain: paint;
+  isolation: isolate;
   position: fixed;
   inset: 0;
   /* over the Desktop, under the menu bar and the Dock */
   z-index: 40;
   overflow: hidden;
-  background: #050611;
+  background: radial-gradient(ellipse at 50% 63%, #382337 0, #18172a 46%, #0c0d19 78%);
 }
 /* drag anywhere to turn it */
 .app-home-room-stage {
@@ -186,6 +191,7 @@
   cursor: var(--cursor-grabbing, grabbing);
 }
 .app-home-room-canvas {
+  will-change: transform;
   position: absolute;
   top: 0;
   left: 0;
@@ -411,4 +417,32 @@
   .app-home-room-back {
     transition: none;
   }
+}
+
+
+body:has(.app-home-room) .desk-terrier {display:none}
+.app-home-room-hint {
+  bottom: calc(92px + env(safe-area-inset-bottom));
+  background:transparent;
+  font: 12px/1.6 var(--font-mono);
+  text-align:center;
+}
+.app-home-room-back, .app-home-room-switch {
+  position:absolute;z-index:4;
+  top:calc(var(--menubar-bottom, 44px) + 18px);
+  display:flex;gap:9px;align-items:center;
+  height:40px;padding:0 15px;
+  color:var(--cream);
+  font: 13px var(--font-mono);
+  background:#101019a6;
+  border-radius:7px;
+  border:1px solid var(--rule);
+}
+.app-home-room-switch { right: 18px; }
+.app-home-room-switch[aria-pressed=true] {color:var(--accent)}
+.app-home-room-switch:hover,.app-home-room-back:hover {background:#292835;}
+.app-home-room-thing[data-named]:not(:focus-visible){box-shadow:none}
+.app-home-room-spot:has([data-named]){z-index:2}
+@media (max-width:767px){
+ .app-home-room-hint {bottom:calc(16% + env(safe-area-inset-bottom)); max-width:32ch;margin:auto;}
 }

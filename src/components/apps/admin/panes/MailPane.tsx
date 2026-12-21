@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Chevron } from "@/components/Out";
 import { useI18n } from "@/i18n/client";
 import { useToast } from "@/components/Toasts";
 import { useSound } from "@/lib/sound";
@@ -127,7 +128,7 @@ export function MailPane({ data, onChanged }: { data: Overview; onChanged: () =>
         <article className="app-admin-thread">
           <div className="app-admin-thread-bar">
             <Btn kind="ghost" onClick={() => setOpen(null)}>
-              ← {m.back}
+              <Chevron back /> {m.back}
             </Btn>
             <span className="app-admin-row">
               {open.status === "archived" || open.status === "spam" ? (

@@ -1,3 +1,4 @@
+import { INK as sceneInk } from "../../atlas/ink";
 import type { Box, Face, Model, Paint, Ramp, Vec3 } from "./models";
 
 /**
@@ -42,21 +43,21 @@ const scale = (c: number, k: number) =>
 
 /* the Atlas inks (atlas/ink.ts), and a light-to-dark ramp per material */
 const INK = {
-  ocean: pack(15, 20, 55),
-  oceanDeep: pack(10, 13, 38),
-  oceanNight: pack(5, 6, 17),
-  oceanNight2: pack(8, 9, 24),
-  grid: pack(24, 31, 78),
-  gridNight: pack(11, 13, 33),
-  halo: pack(30, 33, 62),
+  ocean: pack(...sceneInk.ocean),
+  oceanDeep: pack(...sceneInk.oceanDeep),
+  oceanNight: pack(...sceneInk.oceanNight),
+  oceanNight2: pack(...sceneInk.oceanNight2),
+  grid: pack(...sceneInk.grid),
+  gridNight: pack(...sceneInk.gridNight),
+  halo: pack(30, 40, 41),
   orbit: pack(74, 77, 86),
   off: pack(4, 5, 14),
   lightHot: pack(245, 242, 236),
 };
 const RAMPS: Record<Ramp, number[]> = {
-  body: [[8, 10, 30], [18, 22, 58], [40, 46, 108], [70, 78, 168], [118, 116, 220], [170, 164, 240]].map(([r, g, b]) => pack(r, g, b)),
-  dark: [[4, 5, 14], [8, 10, 28], [16, 20, 50], [28, 34, 80]].map(([r, g, b]) => pack(r, g, b)),
-  key: [[18, 22, 58], [40, 46, 108], [86, 93, 192], [150, 146, 236]].map(([r, g, b]) => pack(r, g, b)),
+  body: [[59, 43, 62], [116, 84, 99], [166, 126, 117], [209, 166, 139], [243, 206, 166], [255, 242, 207]].map(([r, g, b]) => pack(r, g, b)),
+  dark: [[11, 13, 14], [28, 33, 33], [43, 52, 50], [72, 81, 77]].map(([r, g, b]) => pack(r, g, b)),
+  key: [[50, 57, 82], [88, 125, 139], [138, 186, 182], [229, 241, 218]].map(([r, g, b]) => pack(r, g, b)),
   ember: [[70, 30, 26], [140, 66, 40], [210, 120, 66], [255, 184, 107]].map(([r, g, b]) => pack(r, g, b)),
   flare: [[80, 18, 28], [170, 40, 60], [240, 51, 74]].map(([r, g, b]) => pack(r, g, b)),
 };

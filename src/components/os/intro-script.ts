@@ -1,5 +1,5 @@
 /**
- * When the arrival plays (the boot and the descent from space onto the
+ * When the arrival plays (the computer powering up into the
  * Desktop). Never on a reload: once seen in a tab, it stays away from that
  * tab for six hours. After that it comes back on its own only when there
  * is something new to arrive to:
@@ -21,13 +21,34 @@
  * the server.
  */
 
-export const RELEASE = "26.10";
+export const RELEASE = "26.12";
 const ARRIVALS = "em-arrivals";
 const SIX_HOURS = 6 * 3600e3;
 const DAY_ISH = 20 * 3600e3;
 const WEEK = 7 * 24 * 3600e3;
 
-export const INTRO_SCRIPT = `try{var d=document.documentElement,p=location.pathname,n=Date.now(),S=sessionStorage,s=S.getItem("em-intro"),y=0;if(s==="1"){s=""+n;S.setItem("em-intro",s)}if(S.getItem("em-boot"))y=1;else if(!s||n-s>${SIX_HOURS}){var a=JSON.parse(localStorage.getItem("${ARRIVALS}")||"null"),k=d.dataset.sky||"day";y=!a||a.v!=="${RELEASE}"||(n-(a.last||0)>${DAY_ISH}&&n-(a[k]||0)>${WEEK})}if(!y)d.dataset.intro="done";else if(p==="/"||p==="/fr"||p==="/fr/")d.dataset.introUp="first"}catch(e){}`;
+// Escape or a tap should work even before the first React effect runs.
+// Gate takes ownership of input as soon as the 3D renderer is ready.
+export const INTRO_SCRIPT = `try{var d=document.documentElement,p=location.pathname,n=Date.now(),S=sessionStorage,s=S.getItem("em-intro"),y=0;if(s==="1"){s=""+n;S.setItem("em-intro",s)}if(S.getItem("em-boot")){S.removeItem("em-boot");y=1}else if(!s||n-s>${SIX_HOURS}){var a=JSON.parse(localStorage.getItem("${ARRIVALS}")||"null"),k=d.dataset.sky||"day";y=!a||a.v!=="${RELEASE}"||(n-(a.last||0)>${DAY_ISH}&&n-(a[k]||0)>${WEEK})}if(!y)d.dataset.intro="done";else if(p==="/"||p==="/fr"||p==="/fr/")d.dataset.introUp="first"}catch(e){}
+;(() => {
+  const root = document.documentElement;
+  if (!root.dataset.introUp || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const controller = new AbortController();
+  const options = {capture: true, signal: controller.signal};
+  function skip(e) {
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || root.dataset.intro === "done") return;
+    controller.abort();
+    e.preventDefault();
+    e.stopPropagation();
+    root.dataset.intro = "done";
+    delete root.dataset.introUp;
+    try { sessionStorage.setItem("em-intro", String(Date.now())); } catch {}
+  }
+  addEventListener("keydown",skip,options);
+  addEventListener("pointerdown",skip,options);
+  addEventListener("em:gate-ready",()=>controller.abort(),options);
+  setTimeout(()=>controller.abort(),6000);
+})();`;
 
 /** the arrival has played: this tab has seen it, and so has this device, in this light */
 export function rememberArrival() {

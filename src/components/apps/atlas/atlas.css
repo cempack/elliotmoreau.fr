@@ -304,9 +304,9 @@
   grid-template-areas:
     "meta stamp"
     "name name"
+    "body body"
     "relief relief"
     "view view"
-    "body body"
     "nav nav";
   align-items: start;
   padding: 1.25rem 1.25rem 0.875rem;
@@ -1317,9 +1317,9 @@
   grid-template-areas:
     "stamp name"
     "stamp meta"
+    "body body"
     "relief relief"
     "view view"
-    "body body"
     "nav nav";
   column-gap: 0.875rem;
   padding: 0.25rem 0 0;

@@ -1,6 +1,7 @@
 "use client";
 
 import "./now.css";
+import {Receiver} from "./Receiver"
 import { useEffect, useRef, useState } from "react";
 import { AppWindow } from "@/components/os/AppWindow";
 import { PixelGlyph } from "@/components/glyphs";
@@ -55,6 +56,7 @@ export function NowApp({ pushes, day }: { pushes: PushHistory | null; day: DayDa
   const data = useSiteData();
   const { t, lang } = useI18n();
   const n = t.now;
+  const [activity,setActivity]=useState(false)
   const { blip } = useSound();
   const fine = useFinePointer();
   const mounted = useHydrated();
@@ -182,7 +184,7 @@ export function NowApp({ pushes, day }: { pushes: PushHistory | null; day: DayDa
     return out;
   });
 
-  const toolbar = (
+  const arrangeTools = (
     <div className="app-now-tools">
       {!board.isDefault && (
         <button
@@ -218,11 +220,19 @@ export function NowApp({ pushes, day }: { pushes: PushHistory | null; day: DayDa
   );
 
   return (
-    <AppWindow app="now" toolbar={toolbar}>
+    <AppWindow app="now" className={activity?"":"today-view"} toolbar={<>
+    <div className="studio-tabs"><button type="button" aria-pressed={!activity} onClick={()=>{setActivity(false);setArrange(false)}}>{lang==="fr"?"Radio":"Receiver"}</button>
+    <button type="button" aria-pressed={activity} onClick={()=>setActivity(true)}>{lang==="fr"?"Activité":"Activity"}</button></div>
+    {activity&&arrangeTools}
+    </>}>
+    {!activity?<Receiver listen={listen} day={day} pushes={pushes}/>:(
       <div ref={rootRef} className="app-now">
-        <NowHero listen={listen} updated={updatedAgo ? `${updated} · ${updatedAgo}` : updated} />
-        <TodaySky day={day} />
+        <div className="studio-daily">
+          <NowHero listen={listen} updated={updatedAgo ? `${updated} · ${updatedAgo}` : updated} />
+          <TodaySky day={day} />
+        </div>
 
+        <div className="now-activity">
         <div className="app-now-hintrow">
           <p className="app-now-hint" aria-hidden>
             {arrange ? n.board.hintArrange : mounted && !fine ? n.board.hintTouch : n.board.hintFine}
@@ -256,7 +266,8 @@ export function NowApp({ pushes, day }: { pushes: PushHistory | null; day: DayDa
         <footer className="app-now-foot">
           <p>{n.footer.sources}</p>
         </footer>
+        </div>
       </div>
-    </AppWindow>
+    )}</AppWindow>
   );
 }

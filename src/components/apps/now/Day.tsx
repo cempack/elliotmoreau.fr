@@ -1,5 +1,6 @@
 "use client";
 
+import { Chevron } from "@/components/Out";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { animate, type AnimationPlaybackControls } from "motion/react";
 import { useI18n } from "@/i18n/client";
@@ -405,7 +406,7 @@ export function TodaySky({ day }: { day: DayData }) {
       {moments.length > 0 && (
         <div className="app-now-day-steps">
           <button type="button" className="app-now-day-step" aria-label={d.earlier} title={d.earlier} disabled={earlier == null} onClick={() => earlier != null && travel(earlier)}>
-            <span aria-hidden>‹</span>
+            <Chevron back />
           </button>
           <button
             type="button"
@@ -415,7 +416,7 @@ export function TodaySky({ day }: { day: DayData }) {
             disabled={at == null}
             onClick={() => (later != null ? travel(later) : goNow(at))}
           >
-            <span aria-hidden>›</span>
+            <Chevron />
           </button>
         </div>
       )}

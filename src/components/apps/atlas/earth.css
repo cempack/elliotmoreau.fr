@@ -1,0 +1,314 @@
+.observatory {
+  display: flex;
+  height: 100%;
+  min-height: 380px;
+}
+.observatory > aside {
+  width: clamp(225px, 23vw, 264px);
+  padding: 22px 12px;
+  overflow: auto;
+  border-right: 1px solid var(--rule);
+  background: #ffffff04;
+}
+.observatory .app-atlas-row {
+  border-radius: 8px;
+  min-height: 40px;
+  padding: 8px 10px;
+}
+.observatory .app-atlas-row-name {
+  font: 520 14px var(--font-sans);
+}
+.observatory .app-atlas-row-km {
+  font-size: 11px;
+}
+.observatory .studio-iso {
+  font: 12px var(--font-mono);
+  color: var(--quiet);
+}
+.observatory .app-atlas-row-thumb {
+  border-radius: 8px;
+  background: #ffb57919;
+}
+.observatory .app-atlas-row[aria-selected="true"] * {
+  color: var(--accent);
+}
+.observatory[data-expanded="true"] > aside,
+.atlas-mobile {
+  display: none;
+}
+.atlas-focus {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.atlas-view {
+  position: relative;
+  flex: 1;
+  min-height: 230px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 46% 52%, #334453, #191d2a 66%, #121520);
+}
+.earth {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  cursor: grab;
+  container-type: size;
+  isolation: isolate;
+}
+.earth:active {
+  cursor: grabbing;
+}
+.earth:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.36;
+  background-image:
+    radial-gradient(1px 1px at 11px 22px, #ccefff, transparent),
+    radial-gradient(1px 1px at 19px 2px, #e6dcb6, transparent),
+    radial-gradient(1.3px 1.3px at 98px 118px, #ccd9e9, transparent);
+  background-size:
+    61px 103px,
+    113px 82px,
+    209px 143px;
+}
+.earth-scale,
+.expand-world {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  background: #191c25db;
+  border: 1px solid #fff2;
+  border-radius: 10px;
+  padding: 3px;
+  display: grid;
+}
+.earth-scale button {
+  width: 33px;
+  height: 33px;
+  font: 19px var(--font-sans);
+  border-radius: 7px;
+}
+.earth-scale button:hover,
+.atlas-turn button:hover,
+.expand-world:hover {
+  background: #353846;
+}
+.earth-scale button:disabled {
+  opacity: 0.42;
+}
+.earth output {
+  position: absolute;
+  bottom: 22px;
+  left: 22px;
+  font: 12px var(--font-mono);
+  color: #e2edfaad;
+}
+.expand-world {
+  top: 18px;
+  bottom: auto;
+  display: flex;
+  gap: 12px;
+  font: 500 13px var(--font-sans);
+  padding: 8px 13px;
+}
+.atlas-caption {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  padding: 24px 30px;
+  border-top: 1px solid var(--rule);
+  max-height: 43%;
+  overflow: auto;
+}
+.atlas-caption .app-atlas-stamp {
+  width: 90px;
+  flex: none;
+  transform: rotate(-6deg);
+}
+.atlas-caption h2 {
+  font: 590 clamp(30px, 3vw, 44px) / 1.1 var(--font-sans);
+  letter-spacing: -0.05em;
+  margin: 8px 0;
+}
+.atlas-caption small {
+  font: 12px var(--font-mono);
+  color: var(--accent);
+  text-transform: capitalize;
+}
+.atlas-caption p {
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--quiet);
+  text-wrap: pretty;
+}
+.atlas-turn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.atlas-turn span {
+  color: var(--quiet);
+  font: 12px var(--font-mono);
+}
+.atlas-turn button {
+  font-size: 20px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--rule);
+}
+.trip-book {
+  padding: clamp(18px, 3vw, 44px);
+  display: grid;
+  gap: 26px;
+  height: 100%;
+  overflow: auto;
+}
+.trip-book .app-atlas-stats {
+  position: static;
+  width: 100%;
+  transform: none;
+}
+.atlas-view .app-atlas-relief {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+.atlas-view .app-atlas-relief-stage {
+  height: auto;
+  flex: 1;
+  width: 100%;
+  max-height: none;
+  aspect-ratio: auto;
+}
+.atlas-view .app-atlas-relief-readout {
+  padding: 10px 24px 18px;
+  gap: 12px;
+}
+@media (max-width: 900px) {
+  .observatory > aside,
+  .expand-world {
+    display: none;
+  }
+  .atlas-mobile {
+    display: block;
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    font-size: 14px;
+    padding: 6px 12px;
+    max-width: 65%;
+    border-radius: 8px;
+    background: #141720e6;
+    color: #fffbef;
+    border: 1px solid #ffffff36;
+    z-index: 2;
+  }
+  .atlas-focus {
+    position: relative;
+  }
+  .atlas-caption {
+    gap: 15px;
+    position: relative;
+    padding: 18px;
+    align-items: flex-start;
+  }
+  .atlas-caption small {
+    font-size: 10px;
+    display: block;
+    padding-right: 74px;
+  }
+  .atlas-caption h2 {
+    font-size: 28px;
+    margin: 12px 0 6px;
+  }
+  .atlas-caption p {
+    font-size: 14px;
+  }
+  .atlas-caption .app-atlas-stamp {
+    width: 62px;
+    margin-top: 8px;
+  }
+  .atlas-turn {
+    position: absolute;
+    top: 9px;
+    right: 10px;
+    gap: 4px;
+  }
+  .atlas-turn button {
+    width: 32px;
+    height: 32px;
+    font-size: 17px;
+  }
+  .atlas-turn span {
+    display: none;
+  }
+  .earth-scale {
+    right: 12px;
+    bottom: 10px;
+    display: flex;
+  }
+  .earth output {
+    bottom: 22px;
+    left: 12px;
+    font-size: 10px;
+  }
+  .trip-book {
+    padding-top: 66px;
+  }
+}
+.atlas-view .app-atlas-relief {
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+.atlas-caption .app-atlas-stamp {
+  width: 96px;
+  height: 120px;
+}
+.expand-world[aria-pressed="true"] svg {
+  rotate: 180deg;
+}
+@media (max-width: 900px) {
+  .atlas-caption .app-atlas-stamp {
+    height: 84px;
+    width: 72px;
+  }
+}
+/* The postcard carousel and panorama both carry a long, draggable track. */
+.trip-book {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+  padding-inline: clamp(14px, 2vw, 26px);
+  padding-block-end: 10px;
+}
+.trip-book > * {
+  min-width: 0;
+  max-width: none;
+}
+.trip-book .app-atlas-horizon {
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.trip-book .app-atlas-pcs[data-compact] {
+  --app-atlas-pcs-pad: 10px;
+}
+.trip-book .app-atlas-pcs-view {
+  padding-block: 6px 12px;
+}
+@media (min-width: 901px) {
+  .trip-book {
+    padding-top: 22px;
+  }
+}

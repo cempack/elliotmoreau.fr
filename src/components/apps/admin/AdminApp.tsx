@@ -3,6 +3,7 @@
 import "./admin.css";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { AppWindow, WinNav, WinNavItem } from "@/components/os/AppWindow";
+import { AppIcon } from "@/components/os/icons";
 import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
 import { auth, rpc, type AuthState, type Overview } from "./api";
@@ -90,9 +91,26 @@ export function AdminApp() {
         />
       ) : !state ? (
         <div className="app-admin-lock">
-          <p className="app-admin-lock-lede" role="status">
-            {failed ? a.lock.errors.unavailable : a.common.loading}
-          </p>
+          <div className="app-admin-lock-card">
+            <div className="app-admin-lock-key" aria-hidden data-busy={!failed || undefined}>
+              <AppIcon app="admin" size={88} />
+            </div>
+            <h2 className="app-admin-lock-title">{a.lock.locked}</h2>
+            <p className="app-admin-lock-lede" role="status">
+              {failed ? a.lock.errors.unavailable : a.common.loading}
+            </p>
+            {failed && (
+              <Btn
+                kind="primary"
+                onClick={() => {
+                  setFailed(false);
+                  load();
+                }}
+              >
+                {a.lock.retry}
+              </Btn>
+            )}
+          </div>
         </div>
       ) : state.signedIn ? (
         <Panel />

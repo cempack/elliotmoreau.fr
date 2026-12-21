@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { PixelGlyph, type Cells } from "@/components/glyphs";
@@ -66,6 +67,12 @@ export default function Off() {
     <div ref={rootRef} className="os-off" role="dialog" aria-modal="true" aria-label={s.label} data-dark={dark || undefined}>
       {dark && (
         <div className="os-off-ui">
+          <div className="studio-sleep" aria-hidden>
+            <Image unoptimized src="/desk/crt.png" width={132} height={132} alt="" />
+            <svg width="42" height="36" viewBox="0 0 21 18" fill="currentColor">
+              <path d="M0 13h5v2H3v1H2v1h3v1H0v-2h1v-1h2v-1H0zM9 2h10v3h-2v2h-3v2h5v2H9V8h2V6h3V4H9z" />
+            </svg>
+          </div>
           <button ref={btnRef} type="button" className="os-off-power" aria-label={s.power} onClick={powerOn}>
             <PixelGlyph cells={G_POWER} size={28} />
           </button>

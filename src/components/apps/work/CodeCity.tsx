@@ -1,0 +1,150 @@
+"use client";
+import { EmptyResults } from "../EmptyResults";
+import { Chevron } from "@/components/Out";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useI18n } from "@/i18n/client";
+import type { RepoInfo } from "@/lib/github";
+import { titleOf, plainOf } from "./kind";
+import { layout, paint } from "./skyline";
+import "./city.css";
+
+export function CodeCity({
+  repos,
+  all,
+  pick,
+  query,
+  search,
+  language,
+  filter,
+}: {
+  repos: RepoInfo[];
+  all: RepoInfo[];
+  pick: (s: string) => void;
+  query: string;
+  search: (s: string) => void;
+  language: string;
+  filter: (s: string) => void;
+}) {
+  const { lang } = useI18n(),
+    fr = lang === "fr";
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const lots = useMemo(() => layout(repos), [repos]);
+  const [focus, setFocus] = useState("");
+  const current = repos.find((r) => r.name === focus) ?? repos[0];
+  const languages = Array.from(new Set(all.map((r) => r.language).filter(Boolean)));
+  useEffect(() => {
+    const ctx = canvas.current?.getContext("2d");
+    if (ctx) paint(ctx, lots);
+  }, [lots]);
+  const step = (dir: number, plane?: HTMLDivElement) => {
+    const next = repos[(repos.indexOf(current) + dir + repos.length) % repos.length];
+    setFocus(next.name);
+    plane?.querySelector<HTMLButtonElement>(`button[data-repo="${CSS.escape(next.name)}"]`)?.focus();
+  };
+  return (
+    <div className="code-city">
+      <div className="city-heading">
+        <h2>Code City</h2>
+        <div>
+          <input
+            className="studio-field"
+            aria-label={fr ? "Rechercher" : "Find a project"}
+            type="search"
+            value={query}
+            onChange={(e) => {
+              search(e.target.value);
+              setFocus("");
+            }}
+            placeholder={fr ? "Rechercher…" : "Find a project…"}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && current) pick(current.name);
+            }}
+          />
+          <select
+            className="studio-field"
+            value={language}
+            aria-label={fr ? "Langage" : "Language"}
+            onChange={(e) => {
+              filter(e.target.value);
+              setFocus("");
+            }}
+          >
+            <option value="">{fr ? "Langage" : "Language"}</option>
+            {languages.map((l) => (
+              <option key={l}>{l}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+      {!current ? (
+        <EmptyResults
+          kind="projects"
+          reset={() => {
+            filter("");
+            search("");
+            setFocus("");
+          }}
+        />
+      ) : (
+        <>
+          <div
+            className="city-plane"
+            onKeyDown={(e) => {
+              if (["ArrowRight", "ArrowLeft"].includes(e.key)) {
+                e.preventDefault();
+                step(e.key === "ArrowRight" ? 1 : -1, e.currentTarget);
+              }
+            }}
+          >
+            <canvas ref={canvas} width="1280" height="760" aria-hidden />
+            {lots.map(({ repo, left, top, scale }) => (
+              <button
+                type="button"
+                key={repo.name}
+                data-repo={repo.name}
+                data-edge={left < 20 ? "left" : left > 80 ? "right" : undefined}
+                aria-label={titleOf(repo)}
+                aria-pressed={repo === current}
+                style={{ left: left + "%", top: top + "%", width: 10 * scale + "%" }}
+                onFocus={(e) => {
+                  if (e.target.matches(":focus-visible")) setFocus(repo.name);
+                }}
+                onPointerEnter={(e) => {
+                  if (e.pointerType === "mouse") setFocus(repo.name);
+                }}
+                onClick={(e) => {
+                  if (e.detail === 0 || matchMedia("(hover:hover)").matches || repo === current)
+                    pick(repo.name);
+                  else setFocus(repo.name);
+                }}
+              >
+                <span>{titleOf(repo)}</span>
+              </button>
+            ))}
+          </div>
+          <div className="city-pick">
+            <button
+              disabled={repos.length < 2}
+              aria-label={fr ? "Précédent" : "Previous"}
+              onClick={() => step(-1)}
+            >
+              <Chevron back />
+            </button>
+            <button
+              aria-label={(fr ? "Ouvrir " : "Open ") + titleOf(current)}
+              className="city-open"
+              onClick={() => pick(current.name)}
+            >
+              <span>{fr ? "Ouvrir" : "Open"}</span>
+              <strong>{titleOf(current)}</strong>
+              <small>{plainOf(current, lang)}</small>
+            </button>
+            <button disabled={repos.length < 2} aria-label={fr ? "Suivant" : "Next"} onClick={() => step(1)}>
+              <Chevron />
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

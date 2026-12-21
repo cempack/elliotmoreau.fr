@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" viewBox="0 0 160 90" shape-rendering="crispEdges">
+  <!-- Window frame and a walnut desk -->
+  <path fill="#171626" d="M12 0h4v67h-4zm133 0h4v67h-4zM0 62h160v28H0z"/>
+  <path fill="#53373a" d="M13 0h1v61h-1zm133 0h1v61h-1zM0 63h160v2H0z"/>
+  <path fill="#a65c44" d="M0 67h160v23H0z"/>
+  <path fill="#cd7952" d="M0 67h160v1H0zm3 6h74v1H3zm54 7h94v1H57zM0 85h48v1H0z"/>
+  <path fill="#693a36" d="M0 71h39v2H0zm119 0h41v4h-41zM13 80h104v2H13zm72 6h75v1H85z"/>
+  <path fill="#382536" d="M28 73h79v3H28zm10 3h83v3H38zm76-5h32v3h-32z"/>
+  <!-- A little tiled desktop -->
+  <path fill="#211e33" d="M47 36h66v1h2v35h5v5H39v-5h6V37h2z"/>
+  <path fill="#ecd1ac" d="M47 36h66v1H47zm-1 1h68v35H46z"/>
+  <path fill="#96767a" d="M47 37h66v34H47z"/>
+  <path fill="#1e2133" d="M48 38h64v32H48z"/>
+  <path fill="#4a5961" d="M49 39h62v2H49z"/>
+  <path fill="#f7c782" d="M51 40h4v1h-4zm44 0h5v1h-5zm11 0h4v1h-4z"/>
+  <path fill="#396774" d="M50 43h36v25H50zm38 0h22v11H88zm0 13h22v12H88z"/>
+  <path fill="#202738" d="M51 44h34v23H51zm38 0h20v9H89zm0 13h20v10H89z"/>
+  <path fill="#efb079" d="M53 46h8v1h-8zm4 5h11v1H57zm0 7h6v1h-6zm35-12h5v2h-5zm0 4h13v1H92z"/>
+  <path fill="#83bdab" d="M62 46h13v1H62zm-9 3h18v1H53zm7 4h19v1H60zm0 3h8v1h-8zm4 2h10v1H64zm-11 4h19v1H53zm39-3h14v1H92zm0 2h9v1h-9zm0 3h4v1h-4z"/>
+  <path fill="#ffd7a3" d="M40 72h80v2H40z"/>
+  <path fill="#b08b81" d="M41 74h78v1H41z"/>
+  <path fill="#815e59" d="M74 72h12v1H74z"/>
+  <!-- Coffee and a stack of books -->
+  <path fill="#251e30" d="M21 57h18v15H21zm-5 2h6v10h-6z"/>
+  <path fill="#d58c55" d="M22 58h16v12H22zm-5 2h5v2h-3v4h3v2h-5z"/>
+  <path fill="#ffe2a5" d="M22 58h16v1H22zm2 2h2v9h-2z"/>
+  <path fill="#57302d" d="M24 59h12v1H24z"/>
+  <path fill="#ffefcd" opacity=".52" d="M28 54h1v3h-1zm-1-3h1v3h-1zm6-2h1v6h-1z"/>
+  <path fill="#223246" d="M122 65h33v7h-33z"/>
+  <path fill="#80414a" d="M125 59h28v6h-28z"/>
+  <path fill="#e1af77" d="M126 61h23v3h-23zm-3 6h28v3h-28z"/>
+  <path fill="#a66041" d="M130 51h14v8h-14z"/>
+  <path fill="#7fa06d" d="M136 52v-6h-4v-3h-3v-4h5v2h3v5h2v-8h2v-3h3v6h-2v5h3v-2h5v4h-5v2h-5v2z"/>
+</svg>

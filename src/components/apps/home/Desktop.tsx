@@ -2,14 +2,14 @@
 
 import "./desktop.css";
 import type { PushHistory } from "@/lib/github";
-import { DesktopScene } from "./desktop/DesktopScene";
-import { PushesProvider } from "./desktop/BrickWall";
+import dynamic from "next/dynamic";
+import { WindowDesk } from "./WindowDesk";
+import { useClassic } from "./deskMode";
+const ClassicDesktop = dynamic(() => import("./desktop/DesktopScene").then((m) => m.ClassicDesktop), {
+  loading: () => <WindowDesk />,
+});
 
 /** `/`: one screen, like a real desktop. Nothing scrolls. */
 export function Desktop({ pushes }: { pushes: PushHistory | null }) {
-  return (
-    <PushesProvider value={pushes}>
-      <DesktopScene />
-    </PushesProvider>
-  );
+  return useClassic() ? <ClassicDesktop pushes={pushes} /> : <WindowDesk />;
 }

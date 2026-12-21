@@ -8,6 +8,7 @@ const en = {
   /** …and the caption's second line */
   role: "Student at Epitech, Toulouse",
   desktop: "Desktop",
+  deskLights: "Desk lights",
   widgets: {
     label: "Widgets",
     clock: {
@@ -63,8 +64,8 @@ const en = {
     label: "Elliot’s room",
     back: "The river",
     backLabel: "Back outside, to the river",
-    hint: "Everything in here is live. Drag to turn the room; each thing opens its app.",
-    hintTouch: "Everything in here is live. Drag to turn the room; tap a thing to see it, again to open it.",
+    hint: "Drag to rotate. Click an object to open its app.",
+    hintTouch: "Drag to rotate. Tap an object to inspect it, then tap again to open.",
     open: "Open",
     projects: "Projects",
     writing: "Blog",
@@ -100,6 +101,7 @@ const fr: typeof en = {
   name: "Elliot Moreau",
   role: "Étudiant à Epitech, Toulouse",
   desktop: "Bureau",
+  deskLights: "Éclairage du bureau",
   widgets: {
     label: "Widgets",
     clock: {
@@ -147,8 +149,8 @@ const fr: typeof en = {
     label: "La chambre d’Elliot",
     back: "Le fleuve",
     backLabel: "Ressortir, vers le fleuve",
-    hint: "Tout ici est en direct. Glissez pour tourner la pièce ; chaque objet ouvre son app.",
-    hintTouch: "Tout ici est en direct. Glissez pour tourner la pièce ; touchez un objet pour le voir, encore pour l’ouvrir.",
+    hint: "Glissez pour tourner. Un clic sur un objet ouvre son app.",
+    hintTouch: "Glissez pour tourner. Touchez un objet pour le voir, puis à nouveau pour l’ouvrir.",
     open: "Ouvrir",
     projects: "Projets",
     writing: "Blog",

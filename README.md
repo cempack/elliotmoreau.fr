@@ -2,14 +2,83 @@
 
 Personal site of Elliot Moreau, a student at Epitech in Toulouse, built as **emOS**: the site works like my
 Omarchy desktop. A waybar-style top bar whose workspaces appear as you open apps, bordered tiled
-windows over a pixel-art valley whose sky follows the time in Toulouse, every
+windows over a pixel-art Toulouse riverfront whose sky follows the time in Toulouse, every
 page an app, Spotlight, a Terminal, a right-click menu that knows where you
-are, and a first visit that arrives from space:
-through the clouds, down the Garonne, landing pixel for pixel on the wallpaper
-(Restart plays the pixel-name boot; Shut Down turns the screen off). Bilingual (EN at `/`, FR at `/fr`).
+are, and a skippable 3D startup sequence that turns a vintage computer
+towards the visitor. Reduced motion skips the intro and object turns.
+Bilingual (EN at `/`, FR at `/fr`).
 
 Stack: Next.js 16 (App Router) · React 19 · TypeScript · Tailwind v4 ·
 `motion` · Lenis. Self-hosted on Coolify, behind Cloudflare.
+
+## Window Desk
+
+The same compact Dock opens the apps from every screen. Click the string
+lights to turn them off or on. The lit window opens the interactive room.
+Open Control Center to switch between Window desk and Classic desktop.
+Classic desktop brings back the draggable icons and widgets. To watch
+the opening again, choose emOS → Replay intro with reduced motion off.
+
+The Dock and boot animation share the pixel models in
+`src/components/apps/home/miniatures.ts`. After editing their geometry or
+materials run `npx tsx scripts/desk/print.ts` to regenerate the still PNGs
+and the 17-frame Dock strips. Fine pointers can turn the miniatures with
+CSS alone. A Jack Russell sleeps above the bar and opens Now.
+
+The room builds a cutaway in 3D. A worker paints the latest camera pose
+with a smaller buffer during motion and restores full detail at rest.
+A synchronous fallback supports environments without workers. Drag it to rotate, toggle the lamps,
+or open an app by selecting the computer, travel board, books, record
+player or mail. The clock follows Toulouse time. The river outside the
+window follows the desktop light and weather.
+
+Projects starts with the visible repositories and the order, descriptions
+and featured choice from Admin. Code City draws one building per
+repository with its lights keyed to language. The first project sits in
+the middle. Index and Grid offer category filters and local bookmarks.
+The tower opens repository folders directly on GitHub. Only the selected repository loads
+its history, languages, root files and releases. Grid previews use
+`/api/repo?name=…&view=readme` as tiles approach the viewport.
+`/api/repo/screen` checks the requested file path against the public project's
+README. Only images committed to that repository on GitHub are eligible.
+Next.js scales and caches the images. Projects without screenshots use
+README examples, descriptions and repository files. Select 3D to rotate
+the machine or zoom into the screen.
+
+Atlas opens on a rotatable relief map. The suggested routes in
+`src/components/apps/atlas/terrain.ts` are schematic and independent of
+the travel log. The globe keeps the selected place, live sunlight, city
+lights and animated routes. Trips holds the stats and postcards.
+
+Now tunes through Spotify, GitHub, Ghost and the status from Admin.
+Use the dial or arrow keys to browse a channel. Activity keeps the
+rearrangeable dashboard.
+
+Mail offers three views of Toulouse and a plain email option. The preview
+shows the exact text including the picture link. The visitor confirms
+before the site sends a message or opens their mail app.
+
+Blog searches the latest 100 public Ghost posts including their text
+when available. Books use feature images or typeset and illustrated
+covers. Saved books and reading positions stay in this browser.
+
+## Rebuilding the artwork
+
+Run `blender -b -P scripts/studio/series.py -- computer`
+from the repository root with Blender 4.3 to rebuild the workstation.
+For the other covers, replace `computer` with the WebP filename without
+its extension (e.g. `camera`, `block` or `air`). The small transparent objects
+use the same command with `icons.py` and the PNG basename (e.g. `plane`). To regenerate the pixel landscapes and the cat, run
+`python scripts/studio/art.py` with Playwright and Chromium installed.
+The local Inter, JetBrains Mono and Pixelify Sans licenses are in
+`src/assets/fonts`.
+
+The Atlas uses precomputed terrain for the initial places and builds other
+landmasses on demand. After changing borders or terrain sampling, run
+`npx tsx --conditions=react-server scripts/relief-seed.ts` to refresh
+`src/server/relief/seed.json`. Boundaries come from Natural Earth.
+Elevation data comes from [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)
+and [their sources](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 
 ## Run
 

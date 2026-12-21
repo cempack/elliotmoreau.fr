@@ -9,7 +9,8 @@ import { termQueue } from "@/components/os/terminal/queue";
 import { ClockWidget } from "./Clock";
 import { SunHandle } from "./SunHandle";
 import { LitWindow, Room } from "../room/Room";
-import { PushWidget } from "./BrickWall";
+import type { PushHistory } from "@/lib/github";
+import { PushesProvider, PushWidget } from "./BrickWall";
 import { LatestPostWidget } from "./Kiosk";
 import { type DesktopIconId } from "./icons";
 import { INTERACTIVE, intersects, type Rect } from "./physics";
@@ -235,5 +236,13 @@ export function DesktopScene() {
         {selected.size > 1 ? t.home.icons.selected.replace("{n}", String(selected.size)) : ""}
       </p>
     </section>
+  );
+}
+
+export function ClassicDesktop({ pushes }: { pushes: PushHistory | null }) {
+  return (
+    <PushesProvider value={pushes}>
+      <DesktopScene />
+    </PushesProvider>
   );
 }

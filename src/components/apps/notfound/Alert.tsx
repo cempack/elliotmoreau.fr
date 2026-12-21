@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
+import { Out } from "@/components/Out";
 import { animate, m, useMotionValue, useTransform, type MotionValue } from "motion/react";
 import { useI18n } from "@/i18n/client";
 import { Glass } from "@/components/os/Glass";
@@ -113,7 +114,6 @@ export function Alert({
     <PressLink
       href={href("/")}
       className={primary ? "app-nf-btn app-nf-btn--primary" : "app-nf-btn"}
-     
       onClick={desktopClick}
     >
       {s.desktop}
@@ -130,7 +130,6 @@ export function Alert({
         href={suggestHref}
         transitionTypes={["app-open"]}
         className="app-nf-btn app-nf-btn--primary"
-       
       >
         <span className="app-nf-btn-label">{openLabel}</span>
       </PressLink>
@@ -138,7 +137,7 @@ export function Alert({
       <PressAnchor href={suggestHref} className="app-nf-btn app-nf-btn--primary">
         <span className="app-nf-btn-label">{openLabel}</span>
         <span className="app-nf-btn-out" aria-hidden>
-          ↗
+          <Out />
         </span>
       </PressAnchor>
     );
@@ -152,7 +151,6 @@ export function Alert({
         tabIndex={-1}
         aria-labelledby="app-nf-title"
         aria-describedby="app-nf-body"
-       
         style={tether.style}
         {...tether.handlers}
       >

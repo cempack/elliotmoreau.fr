@@ -27,19 +27,19 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
           minHeight: "100svh",
           display: "grid",
           placeItems: "center",
-          background: "#0f1011",
-          color: "#f8ebe3",
+          background: "#111329",
+          color: "#ffebc6",
           font: "15px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif",
         }}
       >
-        <main style={{ maxWidth: 340, padding: 24, textAlign: "center" }}>
-          <p style={{ margin: 0, color: "#72856c", font: "500 11px/1 ui-monospace, SFMono-Regular, monospace", letterSpacing: "0.12em", textTransform: "uppercase" }}>
+        <main style={{ maxWidth: 340, padding: 32, background: "#1b1e38", border: "1px solid #555675", borderRadius: 10, textAlign: "center" }}>
+          <p style={{ margin: 0, color: "#86e2bd", font: "500 11px/1 ui-monospace, SFMono-Regular, monospace", letterSpacing: "0.12em", textTransform: "uppercase" }}>
             emOS
           </p>
           <h1 style={{ margin: "14px 0 8px", font: "600 19px/1.3 ui-sans-serif, system-ui, -apple-system, sans-serif", letterSpacing: "-0.012em" }}>
             {fr ? "emOS s’est arrêté" : "emOS stopped"}
           </h1>
-          <p style={{ margin: "0 0 22px", color: "#a5b5ab" }}>{fr ? "Quelque chose s’est cassé. Rechargez pour le relancer." : "Something broke. Reload to start it again."}</p>
+          <p style={{ margin: "0 0 22px", color: "#d4d1dc" }}>{fr ? "Quelque chose s’est cassé. Rechargez pour le relancer." : "Something broke. Reload to start it again."}</p>
           <button
             type="button"
             onClick={() => window.location.reload()}
@@ -47,9 +47,9 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
               height: 40,
               padding: "0 22px",
               border: 0,
-              borderRadius: 10,
-              background: "#819890",
-              color: "#0f1011",
+              borderRadius: 6,
+              background: "#ffac70",
+              color: "#111329",
               font: "600 14px/1 ui-sans-serif, system-ui, -apple-system, sans-serif",
               cursor: "pointer",
             }}

@@ -1,3 +1,4 @@
+import { RUSSIA_NOTE } from "@/lib/places";
 import type { Migration, Seed } from "../db/types";
 import { writeKv, writePlace } from "./rows";
 import { seedLive, seedNow, seedPlaces, seedProjects, seedStatus } from "./seed";
@@ -70,6 +71,21 @@ export const contentMigrations: Migration[] = [
         sort: n,
       });
       writePlace(d, russia, new Date().toISOString());
+    },
+  },
+  {
+    // Older databases got the wish-list entry without a note. Never
+    // recreate a deleted place or overwrite a translation from the editor.
+    id: "content-003",
+    up: (d) => {
+      d.prepare(`
+        UPDATE places
+        SET note_en = CASE WHEN trim(coalesce(note_en, '')) = '' THEN ? ELSE note_en END,
+            note_fr = CASE WHEN trim(coalesce(note_fr, '')) = '' THEN ? ELSE note_fr END,
+            updated_at = ?
+        WHERE id = 'russia' AND iso = 'RU' AND status = 'want'
+          AND (trim(coalesce(note_en, '')) = '' OR trim(coalesce(note_fr, '')) = '')
+      `).run(RUSSIA_NOTE.en, RUSSIA_NOTE.fr, new Date().toISOString());
     },
   },
 ];

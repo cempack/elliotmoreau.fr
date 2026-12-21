@@ -5,13 +5,14 @@ import { spun, useSound } from "@/lib/sound";
 import type { MotionValue } from "motion/react";
 import type { PlaceRow } from "@/lib/content";
 import { angleBetween, focusFor, slerp, toVec, type Vec3 } from "./geo";
+import { INK } from "./ink";
 import { worldGrid } from "./land";
 
 /**
  * The Atlas globe: a dithered pixel planet you can throw.
  *
  * Grown out of components/PixelGlobe, rebuilt for the Atlas window:
- * - the planet is a true pixel raster: every 3px cell is inverse-projected
+ * - the planet is a true pixel raster: each pixel cell is inverse-projected
  *   to a latitude/longitude, looked up in a ½° land grid, and shaded with a
  *   Bayer dither, so coastlines crawl across a fixed pixel grid as it turns;
  * - day and night are live: the sun's real position lights it, the
@@ -45,7 +46,7 @@ import { worldGrid } from "./land";
  */
 
 const LIME: RGB = [198, 255, 94];
-const EMBER: RGB = [255, 184, 107];
+const EMBER: RGB = [255, 177, 86];
 const ION: RGB = [139, 233, 255];
 const PAPER = "#EBE9E1";
 
@@ -64,7 +65,7 @@ const TAU = 0.42;
 const ARC_DRAW = 1.05;
 const PULSE_PERIOD = 3.4;
 /** CSS px per planet pixel */
-const CELL = 3;
+const CELL = 2.5;
 /** a route is framed to span about this angle of the disc's radius */
 const ZOOM_FRAME = 0.62;
 const ZOOM_MAX = 3.2;
@@ -87,24 +88,6 @@ const pack = ([r, g, b]: RGB, k = 1) =>
   ((255 << 24) | (Math.round(b * k) << 16) | (Math.round(g * k) << 8) | Math.round(r * k)) >>> 0;
 
 /* the palette, in [lit, rim-darkened] pairs */
-const INK = {
-  oceanDeep: [10, 13, 38],
-  ocean: [15, 20, 55],
-  oceanLit: [25, 33, 84],
-  oceanNight: [5, 6, 17],
-  oceanNight2: [8, 9, 24],
-  grid: [24, 31, 78],
-  gridNight: [11, 13, 33],
-  landLo: [58, 63, 140],
-  land: [86, 93, 192],
-  landHi: [136, 129, 234],
-  ice: [178, 172, 234],
-  iceHi: [216, 212, 247],
-  landNight: [27, 29, 68],
-  landNight2: [34, 37, 84],
-  light: [255, 184, 107],
-  lightHot: [245, 242, 236],
-} satisfies Record<string, RGB>;
 type InkName = keyof typeof INK;
 const PAL = Object.fromEntries(
   Object.entries(INK).map(([k, v]) => [k, [pack(v as RGB), pack(v as RGB, 0.6)]])
@@ -157,6 +140,7 @@ export type AtlasGlobeProps = {
   lift?: MotionValue<number>;
   /** height (px from the top) the planet must fit in at lift 1; 0 = all */
   liftRoom?: MotionValue<number>;
+  zoomControlRef?: React.RefObject<((delta: number) => void) | null>;
   className?: string;
 };
 
@@ -173,6 +157,7 @@ export function AtlasGlobe({
   onCamera,
   lift,
   liftRoom,
+  zoomControlRef,
   className = "",
 }: AtlasGlobeProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -541,12 +526,12 @@ export function AtlasGlobe({
         d.clearRect(0, 0, size, size);
         // atmosphere
         const halo = d.createRadialGradient(ext, ext, R * 0.96, ext, ext, R * 1.22);
-        halo.addColorStop(0, "rgba(179,164,255,0.16)");
-        halo.addColorStop(1, "rgba(179,164,255,0)");
+        halo.addColorStop(0, "rgba(152,193,213,0.16)");
+        halo.addColorStop(1, "rgba(152,193,213,0)");
         d.fillStyle = halo;
         d.fillRect(ext - R * 1.3, ext - R * 1.3, R * 2.6, R * 2.6);
         // dotted orbit ring
-        d.strokeStyle = "rgba(179,164,255,0.3)";
+        d.strokeStyle = "rgba(152,193,213,0.3)";
         d.lineWidth = 2;
         d.setLineDash([2, 8]);
         d.beginPath();
@@ -868,10 +853,10 @@ export function AtlasGlobe({
           if (minor) ctx.strokeRect(qx - 3, qy - 3, 6, 6);
           else ctx.strokeRect(qx - 5, qy - 5, 10, 10);
         } else if (minor) {
-          ctx.fillStyle = "#E0BD6E";
+          ctx.fillStyle = "#FFC08D";
           ctx.fillRect(qx - 3, qy - 3, 6, 6);
         } else {
-          ctx.fillStyle = place.home ? "#B0CC86" : "#E0BD6E";
+          ctx.fillStyle = place.home ? "#ABD0BE" : "#FFC08D";
           ctx.fillRect(qx - 4, qy - 4, 8, 8);
           ctx.fillStyle = "#101311";
           ctx.fillRect(qx - 1, qy - 1, 2, 2);
@@ -1254,6 +1239,10 @@ export function AtlasGlobe({
 
     buildArcs();
     layout();
+    if (zoomControlRef) zoomControlRef.current = (delta) => {
+      zoomTo(Math.max(1, Math.min(ZOOM_MAX, zoom.t + delta)));
+      wake();
+    };
     api.current = {
       focus,
       wake,
@@ -1276,9 +1265,10 @@ export function AtlasGlobe({
       cvs.removeEventListener("pointercancel", onCancel);
       cvs.removeEventListener("pointerleave", onLeave);
       wrap.removeEventListener("keydown", onKey);
+      if (zoomControlRef) zoomControlRef.current = null;
       api.current = null;
     };
-  }, [lift, liftRoom]);
+  }, [lift, liftRoom, zoomControlRef]);
 
   // fly to the selection (and back to it on recenter)
   const first = useRef(true);

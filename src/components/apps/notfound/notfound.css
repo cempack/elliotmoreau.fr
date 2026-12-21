@@ -492,7 +492,7 @@ html[data-sky="day"] .app-nf-alert .os-glass {
 .app-nf-btn-out {
   flex: none;
   margin-left: 0.3em;
-  font-family: var(--font-mono);
+  display: inline-flex;
 }
 .app-nf-btn--primary {
   background: var(--color-signal);

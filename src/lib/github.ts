@@ -1,4 +1,5 @@
 import "server-only";
+import { repoScreens, readmeExample } from "./repoMedia";
 import type { ProjectNote } from "@/lib/content";
 import { deployedByCoolify, deployedSha } from "@/lib/deploy";
 // Server-only GitHub helper with minute-scale in-memory cache.
@@ -26,6 +27,7 @@ export type RepoInfo = {
   url: string;
   homepage: string;
   language: string;
+  size?: number;
   stars: number;
   forks: number;
   pushedAt: string;
@@ -46,6 +48,7 @@ type GhRepo = {
   html_url?: string;
   homepage?: string | null;
   language?: string | null;
+  size?: number;
   stargazers_count?: number;
   forks_count?: number;
   pushed_at?: string;
@@ -55,30 +58,11 @@ type GhRepo = {
 let reposCache: { at: number; data: RepoInfo[] } | null = null;
 const REPOS_TTL = 10 * 60 * 1000;
 
-const MD_IMG_RE = /!\[[^\]]*\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)/g;
-const TAG_IMG_RE = /<img\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi;
-const BADGE_RE =
-  /shields\.io|badge|codecov|coveralls|sonar|deepscan|opencollective|liberapay|patreon|paypal|buymeacoffee|discord\.gg|gitter|actions\/workflows.*badge/i;
-const PHOTO_RE = /\.(png|jpe?g|gif|webp|avif)(\?|#|$)/i;
-
-/** First README image that looks like a screenshot, not a badge. */
-function pickPreview(md: string): string | null {
-  const found: string[] = [];
-  for (const m of md.matchAll(MD_IMG_RE)) found.push(m[1]);
-  for (const m of md.matchAll(TAG_IMG_RE)) found.push(m[1]);
-  for (const u of found) {
-    if (!u || u.startsWith("#") || u.startsWith("data:")) continue;
-    if (BADGE_RE.test(u)) continue;
-    if (PHOTO_RE.test(u) || /user-attachments/i.test(u)) return u;
-  }
-  return null;
-}
-
 /** The README and the address its relative links start from. */
 async function readmeOf(name: string): Promise<{ md: string; base: string } | null> {
   // with a token, the API finds the README whatever it's called
   if (process.env.GITHUB_TOKEN) {
-    const res = await fetch(`${API}/repos/${USER}/${name}/readme`, { headers: headers(), signal: timeout() });
+    const res = await fetch(`${API}/repos/${USER}/${name}/readme`, { headers: headers(), signal: timeout(), next: {revalidate: 1800} });
     if (!res.ok) return null;
     const j = (await res.json()) as { content?: string; download_url?: string };
     if (!j.content || !j.download_url) return null;
@@ -87,22 +71,15 @@ async function readmeOf(name: string): Promise<{ md: string; base: string } | nu
   // without one, a call per repo would spend the API's 60 an hour: the raw file host has no such
   // limit, and serves README.md from the default branch
   const base = `${RAW}/${USER}/${encodeURIComponent(name)}/HEAD/`;
-  const res = await fetch(`${base}README.md`, { signal: timeout() });
+  const res = await fetch(`${base}README.md`, { signal: timeout(), next: { revalidate:1800 } });
   return res.ok ? { md: await res.text(), base } : null;
 }
 
-async function readmePreview(name: string): Promise<string | null> {
-  try {
-    const doc = await readmeOf(name);
-    const raw = doc && pickPreview(doc.md);
-    if (!doc || !raw) return null;
-    if (/^https?:\/\//i.test(raw)) return raw;
-    return new URL(raw.replace(/^\.\//, ""), doc.base).toString();
-  } catch {
-    return null;
-  }
+export async function getReadme(name: string) {
+  const doc = await readmeOf(name).catch(()=>null);
+  if (!doc) return null;
+  return {intro: readmeIntro(doc.md), images: repoScreens(doc.md,doc.base,name), example: readmeExample(doc.md)};
 }
-
 export async function getRepos(): Promise<RepoInfo[] | null> {
   if (reposCache && Date.now() - reposCache.at < REPOS_TTL) return reposCache.data;
   try {
@@ -121,6 +98,7 @@ export async function getRepos(): Promise<RepoInfo[] | null> {
         url: r.html_url ?? `https://github.com/${USER}/${r.name}`,
         homepage: (r.homepage ?? "").trim(),
         language: r.language ?? "",
+        size: r.size,
         stars: r.stargazers_count ?? 0,
         forks: r.forks_count ?? 0,
         pushedAt: r.pushed_at ?? "",
@@ -128,11 +106,7 @@ export async function getRepos(): Promise<RepoInfo[] | null> {
         preview: null,
       }))
       .sort((a, b) => +new Date(b.pushedAt) - +new Date(a.pushedAt));
-    // README screenshots: one fetch per repo (through the API with a token, else the raw file host)
-    const previews = await Promise.all(data.map((r) => readmePreview(r.name)));
-    data.forEach((r, i) => {
-      r.preview = previews[i];
-    });
+    // Screenshots and history load on demand in Projects. Other routes need only the catalog.
     reposCache = { at: Date.now(), data };
     return data;
   } catch {
@@ -425,12 +399,11 @@ export type CiInfo = { state: CiState; /** the failing check's name, or "deploye
 
 export type RepoDetail = {
   name: string;
-  /** the README's first paragraph, as plain text */
-  intro: string;
-  /** the README's first image (absolute URL) */
-  image: string | null;
   /** bytes per language, largest first */
   languages: { name: string; bytes: number }[];
+  commits: {sha:string; title:string; date:string}[];
+  files: {name:string; dir:boolean; url:string}[];
+  branch: string;
   issues: number;
   license: string | null;
   release: { tag: string; at: string; url: string } | null;
@@ -491,27 +464,16 @@ const BOOTED_AT = new Date().toISOString();
 
 export async function getRepoDetail(name: string): Promise<RepoDetail | null> {
   if (!NAME_RE.test(name)) return null;
-  const repo = await gh<{ open_issues_count: number; license: { spdx_id: string | null; name: string } | null; default_branch: string }>(
-    `/repos/${USER}/${name}`
-  );
-  if (!repo.ok) return null;
-  const [readme, langs, release, ci] = await Promise.all([
-    gh<{ content?: string; download_url?: string }>(`/repos/${USER}/${name}/readme`, 3600),
-    gh<Record<string, number>>(`/repos/${USER}/${name}/languages`, 3600),
-    gh<{ tag_name: string; published_at: string; html_url: string }>(`/repos/${USER}/${name}/releases/latest`, 3600),
-    getCi(name, repo.data.default_branch),
+  const root = `/repos/${USER}/${name}`;
+  const [repo,langs,history,tree,release,ci] = await Promise.all([
+    gh<{ open_issues_count:number;license:{spdx_id:string|null; name:string}|null; default_branch:string }>(root),
+    gh<Record<string, number>>(root+"/languages", 3600),
+    gh<{sha:string;commit:{message:string;author:{date:string}|null}}[]>(root+"/commits?per_page=5"),
+    gh<{name:string;type:string;html_url:string}[]>(root+"/contents",1800),
+    gh<{tag_name:string;published_at:string;html_url:string}>(root+"/releases/latest",3600),
+    getCi(name),
   ]);
-  let intro = "";
-  let image: string | null = null;
-  if (readme.ok && readme.data.content) {
-    const md = Buffer.from(readme.data.content, "base64").toString("utf8");
-    intro = readmeIntro(md);
-    const raw = pickPreview(md);
-    if (raw && readme.data.download_url) {
-      const base = readme.data.download_url.slice(0, readme.data.download_url.lastIndexOf("/") + 1);
-      image = /^https?:\/\//i.test(raw) ? raw : new URL(raw.replace(/^\.\//, ""), base).toString();
-    }
-  }
+  if (!repo.ok) return null;
   const languages = langs.ok
     ? Object.entries(langs.data)
         .map(([n, bytes]) => ({ name: n, bytes }))
@@ -520,8 +482,9 @@ export async function getRepoDetail(name: string): Promise<RepoDetail | null> {
   const spdx = repo.data.license?.spdx_id;
   return {
     name,
-    intro,
-    image,
+    branch:repo.data.default_branch,
+    commits:history.ok ? history.data.map(c=>({sha:c.sha,title:c.commit.message.split("\n")[0].slice(0,160),date:c.commit.author?.date??""})):[],
+    files:tree.ok ? tree.data.filter(f=>f.type==="dir"||f.type==="file").slice(0,100).map(f=>({name:f.name,dir:f.type==="dir",url:f.html_url})).sort((a,b)=>Number(b.dir)-Number(a.dir)||a.name.localeCompare(b.name)):[],
     languages,
     issues: repo.data.open_issues_count,
     license: spdx && spdx !== "NOASSERTION" ? spdx : (repo.data.license?.name ?? null),

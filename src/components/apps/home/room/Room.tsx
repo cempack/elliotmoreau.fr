@@ -46,7 +46,7 @@ const inflate = (q: { left: number; top: number; right: number; bottom: number }
  * (nowhere free) the brackets stand alone. A window under the icons has
  * no door.
  */
-export function LitWindow() {
+export function LitWindow({ windowDesk = false }: { windowDesk?: boolean }) {
   const { t } = useI18n();
   const r = t.home.room;
   const spot = useSyncExternalStore(homeSpot.subscribe, homeSpot.get, () => null);
@@ -56,18 +56,19 @@ export function LitWindow() {
 
   // the room's code, once the Desktop has settled (Safari has no requestIdleCallback)
   useEffect(() => {
+    if (windowDesk) return;
     if (typeof window.requestIdleCallback !== "function") {
       const id = window.setTimeout(loadLayer, 2500);
       return () => window.clearTimeout(id);
     }
     const id = window.requestIdleCallback(() => void loadLayer(), { timeout: 4000 });
     return () => window.cancelIdleCallback(id);
-  }, []);
+  }, [windowDesk]);
 
   useLayoutEffect(() => {
     const door = ref.current;
     const scene = door?.closest<HTMLElement>(".app-home-scene");
-    if (!door || !scene) return;
+    if (!door || !scene || !spot) return;
     const place = () => {
       const tag = door.querySelector<HTMLElement>(".app-home-door-tag");
       if (!tag) return;
@@ -101,9 +102,11 @@ export function LitWindow() {
     return () => ro.disconnect();
   }, [spot]);
 
-  if (!spot) return null;
-  const cx = spot.x + spot.w / 2;
-  const cy = spot.y + spot.h / 2;
+  // Wide, shallow skylines can crop the window out. Keep a standalone
+  // room link on the desk in that case, just as on portrait phones.
+  if (!spot && !windowDesk) return null;
+  const cx = spot ? spot.x + spot.w / 2 : 0;
+  const cy = spot ? spot.y + spot.h / 2 : 0;
   // the plate stays on screen: near an edge it hangs to the inside
   const vw = typeof window === "undefined" ? 1440 : window.innerWidth;
   const align = cx > vw - 80 ? "end" : cx < 80 ? "start" : "center";
@@ -111,12 +114,14 @@ export function LitWindow() {
     <button
       ref={ref}
       type="button"
+      key={spot ? "anchored" : "floating"}
       className="app-home-door"
+      data-floating={!spot || undefined}
       data-no-drag
       data-align={align}
       aria-label={r.doorLabel}
       aria-expanded={open}
-      style={
+      style={spot ? (
         {
           left: cx,
           top: cy,
@@ -125,13 +130,14 @@ export function LitWindow() {
           "--ww": `${spot.w}px`,
           "--wh": `${spot.h}px`,
         } as React.CSSProperties
-      }
+      ) : undefined}
       onPointerEnter={() => void loadLayer()}
       onFocus={() => void loadLayer()}
       onPointerDown={(e) => e.stopPropagation()}
-      onClick={() => {
+      onClick={(event) => {
         blip("inside");
-        setRoom(true, { x: cx, y: cy });
+        const box = event.currentTarget.getBoundingClientRect();
+        setRoom(true, { x: box.left + box.width / 2, y: box.top + box.height / 2 });
       }}
     >
       <span className="app-home-door-frame" aria-hidden />
@@ -144,7 +150,7 @@ export function LitWindow() {
 
 /**
  * Elliot's room, behind the lit window, in the round (round/scene.ts draws
- * it): everything in it is live and opens its app. The laptop shows the
+ * it): everything in it is live and opens its app. The computer shows the
  * last push, the deck what's playing (the sleeve is the real cover, in the
  * room's pixels), the shelf the posts, the board the trips, the tray a
  * letter; the window looks back over the river in today's light and goes

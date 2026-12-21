@@ -1,27 +1,21 @@
-/** Window control glyphs: thin line icons, drawn on a 12px grid. */
-export function WinIcon({ kind }: { kind: "close" | "min" | "max" | "unmax" }) {
+const glyphs = {
+  close: "M1 1h2v2H1zM3 3h2v2H3zM5 5h2v2H5zM7 7h2v2H7zM9 9h2v2H9zM9 1h2v2H9zM7 3h2v2H7zM3 7h2v2H3zM1 9h2v2H1z",
+  min: "M1 9h10v2H1z",
+  max: "M1 1h10v10H1zM2 4v6h8V4z",
+  unmax: "M3 0H12V9H10V8H11V2H4V3H3zM0 4H9V12H0zM1 6V11H8V6z",
+};
+export function WinIcon({ kind }: { kind: keyof typeof glyphs }) {
   return (
     <svg
       width="12"
       height="12"
       viewBox="0 0 12 12"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      fill="currentColor"
+      fillRule="evenodd"
+      shapeRendering="crispEdges"
       aria-hidden
-      focusable="false"
     >
-      {kind === "close" && <path d="M3 3l6 6M9 3l-6 6" />}
-      {kind === "min" && <path d="M3 6.5h6" />}
-      {kind === "max" && <rect x="2.75" y="2.75" width="6.5" height="6.5" rx="1" />}
-      {kind === "unmax" && (
-        <>
-          <rect x="2.75" y="4.25" width="5" height="5" rx="1" />
-          <path d="M4.75 2.75h3.5a1 1 0 0 1 1 1v3.5" />
-        </>
-      )}
+      <path d={glyphs[kind]} />
     </svg>
   );
 }

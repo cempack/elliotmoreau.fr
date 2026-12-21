@@ -945,8 +945,8 @@
   color: var(--os-win-accent);
 }
 .app-writing-prose blockquote {
-  padding: 0.25em 0 0.25em 1.1em;
-  border-left: 2px solid var(--hairline);
+  padding-block: 0.4em;
+  font-style: italic;
   color: var(--color-label);
   font-size: 1.12em;
   line-height: 1.5;

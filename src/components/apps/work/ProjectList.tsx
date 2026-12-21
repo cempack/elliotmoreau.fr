@@ -3,7 +3,6 @@
 import { m } from "motion/react";
 import type { RepoInfo } from "@/lib/github";
 import { useI18n } from "@/i18n/client";
-import { useReduced } from "@/hooks/env";
 import { spring } from "@/lib/motion";
 import { PixelGlyph } from "@/components/glyphs";
 import { G_CHEVRON } from "@/components/os/window/glyphs";
@@ -37,17 +36,16 @@ export function ProjectList({
 }) {
   const { t, lang } = useI18n();
   const w = t.work;
-  const reduced = useReduced();
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
-    if (!select || !["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+    if (!select || !["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
     const items = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>("button[data-repo]"));
     const at = items.indexOf(document.activeElement as HTMLButtonElement);
     if (at === -1) return;
     e.preventDefault();
-    const to = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : (at + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+    const to = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : (at + (e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1) + items.length) % items.length;
     items[to].focus({ preventScroll: true });
-    items[to].scrollIntoView({ block: "nearest", behavior: reduced ? "instant" : "smooth" });
+
     const name = items[to].dataset.repo;
     if (name) onPick(name);
   };

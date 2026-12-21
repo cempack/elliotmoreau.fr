@@ -9,7 +9,7 @@ import { useSound } from "@/lib/sound";
 import { useTheme } from "@/hooks/useTheme";
 import { ArrowUpRight, FullscreenIcon, GithubIcon, PowerIcon, RestartIcon } from "./glyphs";
 import { useFullscreen } from "@/lib/fullscreen";
-import { SITE_REPO, restartOS } from "./util";
+import { SITE_REPO, replayArrival, restartOS } from "./util";
 import { shutdownOS } from "../Intro";
 import { PhoneTicket } from "./PhoneTicket";
 import { useSiteData } from "../SiteData";
@@ -101,7 +101,15 @@ export function AboutPanel() {
         </p>
       </header>
 
-      <div className="os-about-card">
+      <button type="button" className="studio-replay" onClick={replayArrival}>
+        <svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor" aria-hidden>
+          <path d="M0 0h2v2h4v2h3v2h3v2H9v2H6v2H2v2H0z" />
+        </svg>
+        {t.shell.spotlight.arrival}
+      </button>
+
+      <details className="os-about-card">
+        <summary>{a.details}</summary>
         <dl className="os-about-specs">
           {rows.map(([k, v]) => (
             <div key={k} className="os-about-row">
@@ -115,7 +123,7 @@ export function AboutPanel() {
             <span key={c} style={{ background: c }} />
           ))}
         </div>
-      </div>
+      </details>
 
       <PhoneTicket />
 

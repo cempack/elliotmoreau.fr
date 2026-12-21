@@ -62,7 +62,7 @@ const homes = () => c.getPlaces().filter((p) => p.home);
 describe("seed", () => {
   test("an empty database is filled from the seed files", () => {
     assert.deepEqual(c.getPlaces(), seed.seedPlaces());
-    assert.equal(c.getPlaces().length, 10);
+    assert.equal(c.getPlaces().length, 11);
     assert.deepEqual(c.getStatus(), seed.seedStatus());
     assert.deepEqual(c.getNowContent(), seed.seedNow());
     assert.deepEqual(c.getLive(), seed.seedLive());
@@ -74,13 +74,38 @@ describe("seed", () => {
     assert.equal(ps[0].home, true);
     assert.deepEqual(
       ps.map((p) => p.status),
-      ["been", "been", "been", "been", "been", "been", "want", "want", "want", "want"]
+      ["been", "been", "been", "been", "been", "been", "want", "want", "want", "want", "want"]
     );
     const ni = ps.find((p) => p.id === "northern-ireland")!;
     assert.equal(ni.iso, "GB");
     assert.equal(ni.continent, "europe");
     assert.equal(ps.find((p) => p.id === "canaries")!.iso, "ES");
     assert.equal(ps.find((p) => p.id === "japan")!.note?.fr, "En tête de liste : les trains, la cuisine, les villes.");
+  });
+
+  test("Russia has both notes and the migration respects edits and deletions", () => {
+    const db = core.db();
+    const migration = schema.contentMigrations.find((m) => m.id === "content-003")!;
+    const up = migration.up;
+    assert.ok(typeof up === "function");
+    const note = () => c.getPlaces().find((p) => p.id === "russia")?.note;
+    const original = note();
+    assert.match(original!.en, /Baikal/);
+    assert.match(original!.fr, /Baïkal/);
+    db.exec("SAVEPOINT old_atlas");
+    try {
+      db.exec("UPDATE places SET note_en = NULL, note_fr = 'Mon texte' WHERE id = 'russia'");
+      up(db);
+      assert.deepEqual(note(), { en: original!.en, fr: "Mon texte" });
+      db.exec("UPDATE places SET note_en = NULL, note_fr = NULL WHERE id = 'russia'");
+      up(db);
+      assert.deepEqual(note(), original);
+      db.exec("DELETE FROM places WHERE id = 'russia'");
+      up(db);
+      assert.ok(!ids().includes("russia"));
+    } finally {
+      db.exec("ROLLBACK TO old_atlas; RELEASE old_atlas");
+    }
   });
 
   test("seeding again changes nothing", () => {
@@ -164,7 +189,7 @@ describe("deletePlace", () => {
     c.deletePlace("iceland");
     assert.equal(ids().includes("iceland"), false);
     c.deletePlace("nowhere");
-    assert.equal(ids().length, 10);
+    assert.equal(ids().length, 11);
   });
 
   test("an away pointing at it keeps its city, or ends", () => {
@@ -230,7 +255,7 @@ describe("reorderPlaces", () => {
   test("listed ids first, in order; the rest keep their order after", () => {
     c.reorderPlaces(["norway", "japan"]);
     const want = c.getPlaces().filter((p) => p.status === "want").map((p) => p.id);
-    assert.deepEqual(want, ["norway", "japan", "usa", "south-africa"]);
+    assert.deepEqual(want, ["norway", "japan", "usa", "south-africa", "russia"]);
     c.reorderPlaces(["spain", "canada"]);
     const been = c.getPlaces().filter((p) => p.status === "been" && !p.home).map((p) => p.id);
     assert.deepEqual(been, ["spain", "canada", "ireland", "northern-ireland", "canaries"]);

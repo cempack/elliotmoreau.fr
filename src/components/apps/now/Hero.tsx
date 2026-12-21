@@ -297,11 +297,6 @@ export function NowHero({ listen, updated }: { listen: Listen; updated: string }
 
   return (
     <header className="app-now-hero">
-      <p className="app-now-kicker">
-        <span className="app-now-kicker-live">{n.live}</span>
-        <span aria-hidden>·</span>
-        <span>{n.kicker}</span>
-      </p>
       <h2 ref={h2Ref} className="app-now-sentence">
         <span className="sr-only">{plain}</span>
         <span aria-hidden>

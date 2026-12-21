@@ -8,31 +8,14 @@ import { CELL, pixelLoop, type PixelLoop } from "@/lib/pixel3d";
 import { sunAt, TOULOUSE } from "@/lib/sun";
 import { clockIn, tzForPlace } from "@/lib/tz";
 import { QUARTER, useQuarterHour } from "@/hooks/useQuarterHour";
+import { useNow } from "@/components/os/menubar/util";
 import { useSky } from "@/components/os/sky";
 import { pinnedMs } from "@/components/os/wallpaper/sunClock";
 import type { PlaceRow } from "@/lib/content";
 import { fill } from "../fmt";
 import { makeRelief, type ReliefData, type ReliefScene } from "./scene";
 
-/** reliefs fetched this visit, by place and where it is (an edited place asks again) */
-const requests = new Map<string, Promise<ReliefData | null>>();
-function loadRelief(p: PlaceRow) {
-  const v = `${p.iso},${p.lat},${p.lon}`;
-  const key = `${p.id}|${v}`;
-  let hit = requests.get(key);
-  if (!hit) {
-    hit = fetch(`/api/relief?place=${encodeURIComponent(p.id)}&v=${encodeURIComponent(v)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j: { relief?: ReliefData } | null) => j?.relief ?? null)
-      .catch(() => null)
-      .then((r) => {
-        if (!r) requests.delete(key);
-        return r;
-      });
-    requests.set(key, hit);
-  }
-  return hit;
-}
+import { loadRelief } from "./load";
 
 /**
  * The country, lifted out (scene.ts): the selected place's land as a
@@ -46,6 +29,7 @@ export function Relief({ place }: { place: PlaceRow }) {
   const { blip } = useSound();
   const { phase, mode } = useSky();
   const quarter = useQuarterHour();
+  const now = useNow();
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<ReliefScene | null>(null);
@@ -115,7 +99,7 @@ export function Relief({ place }: { place: PlaceRow }) {
 
   // the sun where the place is: now (to the quarter hour), or, when the sky is pinned to a
   // time of day, that same time of day there
-  const ms = mode === "auto" ? quarter * QUARTER + QUARTER / 2 : pinnedMs(phase, new Date()) + (TOULOUSE.lon - place.lon) * 240_000;
+  const ms = mode === "auto" ? quarter * QUARTER + QUARTER / 2 : pinnedMs(phase, new Date(quarter * QUARTER)) + (TOULOUSE.lon - place.lon) * 240_000;
   const sun = sunAt(ms, place.lat, place.lon);
   const relief = data?.id === place.id ? data.relief : undefined;
 
@@ -135,6 +119,8 @@ export function Relief({ place }: { place: PlaceRow }) {
   const nf = new Intl.NumberFormat(lang === "fr" ? "fr-FR" : "en-GB");
   const light = sun.elevation > 4 ? fill(r.sunUp, { deg: Math.round(sun.elevation) }) : sun.elevation > -4 ? r.horizon : r.night;
   const name = place.name[lang];
+  // Static pages can outlive the minute they were rendered in.
+  const time = now ? clockIn(tzForPlace(place), mode === "auto" ? now : new Date(ms)) : "--:--";
 
   return (
     <figure className="app-atlas-relief">
@@ -149,8 +135,8 @@ export function Relief({ place }: { place: PlaceRow }) {
         <canvas ref={canvasRef} className="app-atlas-relief-canvas" />
       </div>
       <figcaption className="app-atlas-relief-readout tabular">
-        <b>{fill(r.time, { time: mode === "auto" ? clockIn(tzForPlace(place)) : clockIn(tzForPlace(place), new Date(ms)) })}</b>
-        <span data-tone={sun.elevation > 4 ? "day" : "night"}>{light}</span>
+        <b>{fill(r.time, { time })}</b>
+        <span data-tone={sun.elevation > 4 ? "day" : "night"}>{now ? light : ""}</span>
         {relief && <span className="app-atlas-relief-high">{fill(r.high, { m: nf.format(relief.top) })}</span>}
         {relief === null && <span>{r.offline}</span>}
       </figcaption>

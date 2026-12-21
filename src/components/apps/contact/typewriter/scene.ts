@@ -67,7 +67,7 @@ const TYPE_MAX = 64;
 /** the pitch that looks straight at the sheet: its texels then keep their size on screen */
 const FACE_ON = Math.atan2(PB[2] - PT[2], PT[1] - PB[1]);
 /** stages narrower than this many cells get the close, square-on view (a phone's band always does) */
-const NEAR_W = 150;
+const NEAR_W = 76;
 /** the middle of the line being typed, eight texels up the sheet from the platen */
 const TYPE_AT: V3 = [0, PB[1] + ((PT[1] - PB[1]) * 8) / VIS, PB[2] + ((PT[2] - PB[2]) * 8) / VIS];
 
@@ -132,9 +132,9 @@ export function letterLines(date: string, subject: string, body: string) {
   return lines;
 }
 
-const BODY = ramp([[8, 10, 28], [16, 20, 52], [32, 38, 96], [56, 63, 148], [92, 96, 204], [140, 136, 236]]);
-const DARK = ramp([[4, 5, 14], [8, 10, 28], [14, 18, 44], [26, 32, 74]]);
-const CHROME = ramp([[30, 34, 74], [66, 72, 144], [126, 126, 210], [196, 192, 242], [245, 242, 236]]);
+const BODY = ramp([[19,32,34],[28,50,51],[42,78,79],[63,110,102],[94,145,128],[171,195,152]]);
+const DARK = ramp([[8, 11, 12], [20, 24, 27], [28, 37, 39], [52, 64, 62]]);
+const CHROME = ramp([[55,41,57],[119,87,94],[169,134,119],[236,196,156],[255,239,208]]);
 const PAPER = ramp([[150, 146, 180], [196, 192, 214], [228, 224, 230], [247, 244, 238]]);
 const RIBBON = ramp([[60, 14, 24], [150, 34, 52], [236, 58, 80]]);
 const INK_C = pack([28, 30, 70]);
@@ -154,7 +154,24 @@ function frameFaces() {
   face(F, [[1.5, 0.16, 1.2], [1.5, 0.62, 0.15], [1.5, 0, 0.15], [1.5, 0, 1.2]], "body");
   face(F, [[-1.5, 0.62, 0.15], [-1.5, 0.16, 1.2], [-1.5, 0, 1.2], [-1.5, 0, 0.15]], "body");
   box(F, [-1.25, 0.62, -0.22], [1.25, 0.84, 0.16], "hood");
-  for (const sx of [-0.82, 0.82]) prism(F, "y", [sx, 0.87, -0.03], 0.25, 0.03, 14, "chrome", "spool");
+  // Curved enameled shell, brass rails and open double-deck ribbon reels.
+  for (const sign of [-1, 1]) {
+    const x = sign * 1.43;
+    box(F, [x-.13, .13, -.81], [x+.13, .84, .19], "body");
+    for (let i=0;i<7;i++) {
+      const z = .15 + i*.15, y = deckY(z);
+      box(F,[x-.09,.02,z],[x+.09,y+.09,z+.15],"body");
+      box(F,[x-.1,y+.09,z],[x+.1,y+.12,z+.15],"chrome");
+    }
+    const sx = sign * .9;
+    prism(F,"y",[sx,.87,-.03],.335,.046,20,"chrome","dark");
+    prism(F,"y",[sx,.965,-.03],.3,.055,20,"dark","spool");
+    prism(F,"y",[sx,1.04,-.03],.067,.02,10,"chrome","chrome");
+    for(let i=0;i<4;i++) box(F,[x-.08,.37+i*.08,-.83],[x+.08,.40+i*.08,-.81],"dark");
+  }
+  box(F,[-1.42,.03,1.19],[1.42,.085,1.22],"chrome");
+  box(F,[-1.14,.11,-1.03],[1.14,.61,-.94],"dark");
+  box(F,[-.54,.81,.13],[.54,.855,.19],"chrome");
   box(F, [-0.06, 1.0, -0.44], [0.06, 1.1, -0.38], "chrome");
   turntable(F, FLOOR_R, 0, "floor");
   return F;
@@ -466,7 +483,7 @@ export function makeTypewriter(reduced: boolean, onSound?: (s: TypewriterSound) 
     const W = R.w;
     const H = R.h;
     // a phone's band: wide and low, over the letter as it's written
-    const band = H < W * 0.4;
+    const band = H < W * 0.32;
     const near = band || W < NEAR_W;
     if (!st.dragging && st.vYaw) {
       st.user += st.vYaw * dt;
@@ -498,8 +515,8 @@ export function makeTypewriter(reduced: boolean, onSound?: (s: TypewriterSound) 
     } else {
       // close on the sheet, big enough to read, the keyboard running off the bottom edge; the view
       // drifts a third of the way with the carriage, so a whole line's travel stays on the paper
-      const scale = Math.min(W / 3.4, H / 2.9);
-      cam = makeCam(-0.42 + st.user, 0.46, scale, W / 2, H * 0.6, [0.2 + 0.35 * st.carr, 1.25, -0.1]);
+      const scale = Math.min(W / 4.85, H / 3.65);
+      cam = makeCam(-0.42 + st.user, 0.46, scale, W / 2, H * 0.5, [0.1 + 0.15 * st.carr, 1.05, 0]);
     }
     st.cam = cam;
     const faces = build(t);

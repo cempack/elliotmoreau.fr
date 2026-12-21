@@ -31,7 +31,7 @@ import {
  * bakes them); the heights are smoothed so the layers come out as clean
  * shapes, and the layers break at shares of the highest ground so every
  * country shows its lowlands, hills and ranges. Like the globe, each layer
- * is one flat ink (indigo lowlands up to lilac; ice and snow only where the
+ * is one flat ink (teal lowlands up to ochre; ice and snow only where the
  * mountains really are), and what makes it solid is the light: it's lit by
  * the sun where the place is, so the layers' edges catch it or fall into
  * shade and the high ground shadows the low. The sea is lighter over the
@@ -56,9 +56,9 @@ export type ReliefPlace = { lat: number; lon: number; status: "been" | "want"; h
 
 /** the puck's depth under the sea */
 const BASE = 2.4;
-const PITCH = 0.56;
+const PITCH = 0.63;
 /** the top layer's height, as a share of the model's longest side (for a country with real mountains) */
-const PEAK = 0.1;
+const PEAK = 0.135;
 /** the lowest layer's top, over the sea */
 const LIFT = 0.35;
 /** where the layers break, as shares of the highest ground */
@@ -68,42 +68,34 @@ const SHELF_W = 3.5;
 /** cells of sea round the grid that the shelf can reach */
 const PAD = 6;
 
-/** by day, dark to light: the globe's land inks up to lilac, then ice and snow */
+/** by day, dark to light: green valleys up to ochre peaks, then ice and snow */
 const DAY = ramp([
-  [27, 29, 68],
-  [34, 37, 84],
-  [46, 50, 112],
-  [58, 63, 140],
-  [70, 76, 165],
-  [86, 93, 192],
-  [110, 112, 214],
-  [136, 129, 234],
-  [178, 172, 234],
-  [216, 212, 247],
-  [245, 242, 236],
+  [17, 33, 54], [21, 54, 72], [25, 82, 91], [29, 109, 109],
+  [55, 144, 122], [110, 178, 128], [179, 202, 131], [225, 193, 128],
+  [236, 210, 156], [255, 232, 198], [255, 251, 233],
 ]);
 /** the lowest layer's place on DAY (the ones under it are shade) */
 const LOW = 4;
 const NIGHT = ramp([
   [8, 9, 24],
   [16, 18, 46],
-  [27, 29, 68],
-  [34, 37, 84],
-  [44, 48, 104],
-  [58, 63, 132],
+  [23, 55, 82],
+  [31, 76, 97],
+  [40, 100, 111],
+  [74, 131, 147],
 ]);
 /** the shelf, deep to shallow, by day and by night */
 const SHELF = ramp([
-  [15, 20, 55],
-  [20, 29, 72],
-  [27, 41, 92],
-  [36, 58, 112],
+  [15, 31, 35],
+  [21, 42, 47],
+  [28, 57, 62],
+  [38, 75, 81],
 ]);
 const SHELF_NIGHT = ramp([
-  [8, 9, 24],
-  [10, 13, 33],
-  [13, 19, 44],
-  [18, 27, 58],
+  [8, 13, 15],
+  [10, 19, 21],
+  [13, 27, 29],
+  [19, 36, 40],
 ]);
 /** the puck's side, in two strata */
 const SIDE = [

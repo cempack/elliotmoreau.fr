@@ -7,6 +7,11 @@ export type PlaceStatus = PlaceRow["status"];
 /** A place as written here: home is optional, the order is the list's. */
 export type Place = Omit<PlaceRow, "sort" | "home"> & { home?: boolean };
 
+export const RUSSIA_NOTE = {
+  en: "The Trans-Siberian Railway and a stop at Lake Baikal.",
+  fr: "Le Transsibérien et une halte au lac Baïkal.",
+};
+
 /**
  * SEED ONLY. The places live in the database (src/server/content) and are
  * edited from the admin panel; this list fills an empty database on first
@@ -140,5 +145,16 @@ export const PLACES: Place[] = [
       en: "Fjords, and hopefully the northern lights.",
       fr: "Les fjords, et avec un peu de chance les aurores boréales.",
     },
+  },
+  {
+    id: "russia",
+    lat: 61.524,
+    lon: 105.3188,
+    status: "want",
+    name: { en: "Russia", fr: "Russie" },
+    region: { en: "eurasia", fr: "eurasie" },
+    iso: "RU",
+    continent: "europe",
+    note: RUSSIA_NOTE,
   },
 ];

@@ -3,6 +3,7 @@ const en = {
   sub: "root@emos",
   lock: {
     locked: "Locked",
+    retry: "Try again",
     lede: "This window opens with Elliot’s passkey. There is no password.",
     unlock: "Unlock with passkey",
     waiting: "Waiting for your passkey…",
@@ -503,6 +504,7 @@ const fr: typeof en = {
   sub: "root@emos",
   lock: {
     locked: "Verrouillé",
+    retry: "Réessayer",
     lede: "Cette fenêtre s’ouvre avec la clé d’accès d’Elliot. Il n’y a pas de mot de passe.",
     unlock: "Déverrouiller avec la clé d’accès",
     waiting: "En attente de votre clé d’accès…",

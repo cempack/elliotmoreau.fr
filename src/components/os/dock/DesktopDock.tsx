@@ -5,23 +5,23 @@ import { useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/client";
 import { APPS, appForPath } from "../apps";
-import { AppIcon, ICON_ACCENT, type IconId } from "../icons";
-import { Glass } from "../Glass";
+import { ICON_ACCENT, type IconId } from "../icons";
+import { Terrier } from "./Terrier";
+import { DockModel } from "./DockModel";
 import { useTerminal } from "../Terminal";
 import { openOverview, useOverviewOpen } from "../overview";
-import { DOCK_ICON, useMagnification } from "./useMagnification";
 import { bounce, isPlainClick, pressHandlers } from "./launch";
 import { useSound } from "@/lib/sound";
 import { closeWorkspace, useWorkspaces } from "../workspaces";
 import { useContextMenu, type MenuItem } from "../context/ContextMenu";
 
-/** Icon stack shared by every slot: magnify → bounce → press → tile. */
+/** Icon stack shared by every slot: hover → bounce → press → miniature. */
 function DockIcon({ app }: { app: IconId }) {
   return (
     <span className="os-dock-icon" data-dock-icon>
       <span className="os-dock-bounce" data-dock-bounce>
         <span className="os-dock-press">
-          <AppIcon app={app} size={DOCK_ICON} />
+          <DockModel app={app} />
         </span>
       </span>
     </span>
@@ -40,7 +40,7 @@ function Tip({ label, kbd }: { label: string; kbd: string }) {
 }
 
 /**
- * The desktop dock (≥768px): a flat bar of pixel app icons, a hairline
+ * The desktop dock (≥768px): a row of 3D pixel miniatures, a hairline
  * separator, then Terminal and Open windows (the overview). Tooltips, an active-app marker, press
  * feedback and a one-hop bounce when an app launches. Arrow keys rove
  * between icons.
@@ -52,10 +52,6 @@ export function DesktopDock() {
   const term = useTerminal();
   const overview = useOverviewOpen();
   const zoneRef = useRef<HTMLElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
-  const plateRef = useRef<HTMLDivElement>(null);
-  // no macOS magnification: a tiling desktop's bar holds still
-  useMagnification(zoneRef, listRef, plateRef, false);
   const { blip } = useSound();
   const running = useWorkspaces(active.id);
 
@@ -111,12 +107,9 @@ export function DesktopDock() {
   return (
     <nav ref={zoneRef} aria-label={t.dock.label} className="os-dock" data-os-dock="">
       <div className="os-dock-shelf">
-        <div ref={plateRef} className="os-dock-plate" aria-hidden>
-          <span className="os-dock-solid" />
-          <Glass thickness="regular" className="os-dock-glass" />
-        </div>
+        <div className="os-dock-plate" aria-hidden />
+        {active.id === "home" && <Terrier />}
         <div
-          ref={listRef}
           role="toolbar"
           aria-label={t.dock.apps}
           aria-orientation="horizontal"
@@ -153,7 +146,7 @@ export function DesktopDock() {
                     if (!isPlainClick(e)) return;
                     // already here: no redundant navigation (and no page transition flash)
                     if (on) return e.preventDefault();
-                    bounce(e.currentTarget.parentElement?.querySelector("[data-dock-bounce]"));
+                    bounce(e.currentTarget.parentElement?.querySelector("[data-dock-bounce]"), 5);
                     blip("launch", { variant: app.id });
                   }}
                   {...pressHandlers}
@@ -183,7 +176,7 @@ export function DesktopDock() {
               data-dock-focus=""
               onFocus={() => setFocusIdx(termIdx)}
               onClick={(e) => {
-                if (!term.open) bounce(e.currentTarget.parentElement?.querySelector("[data-dock-bounce]"));
+                if (!term.open) bounce(e.currentTarget.parentElement?.querySelector("[data-dock-bounce]"), 5);
                 term.toggle();
               }}
               {...pressHandlers}

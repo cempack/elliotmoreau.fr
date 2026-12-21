@@ -1,7 +1,8 @@
 "use client";
+import { Bookmark, Chevron, Out } from "@/components/Out";
 
 import "./writing.css";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { GhostPost } from "@/lib/ghost";
@@ -12,16 +13,16 @@ import { useToast } from "@/components/Toasts";
 import { PixelGlyph } from "@/components/glyphs";
 import { AppWindow } from "@/components/os/AppWindow";
 import { useContextMenu } from "@/components/os/context/ContextMenu";
-import { Plate } from "./Plate";
-import { ReadingSky } from "./ReadingSky";
+import { Plate, useBookmarks } from "./Volumes";
+
 import { Letters } from "./Letters";
-import { G_BACK, G_COPY, G_MAIL } from "./glyphs";
+import { G_COPY } from "./glyphs";
 import { dateLong, fmt, primaryTag } from "./util";
 
 type Neighbour = { slug: string; title: string } | null;
 
 /**
- * A post read in full, in the Writing window: its sky plate, the post as
+ * A post read in full, in the Writing window: its facing page, the post as
  * Elliot wrote it (from the blog, cleaned on the server), then a way to
  * answer (Write back opens Mail with the subject filled), the next and
  * previous posts, and the newsletter. The blog stays one link away.
@@ -39,7 +40,8 @@ export function Article({
   older: Neighbour;
   sample: boolean;
 }) {
-  const { t, path } = useI18n();
+  const { saved, toggle } = useBookmarks();
+  const { t, path, lang } = useI18n();
   const w = t.writing;
   const { blip } = useSound();
   const { notify } = useToast();
@@ -47,22 +49,25 @@ export function Article({
   const here = `${SITE_URL}${path(`/blog/${post.slug}`)}`;
   const back = path("/blog");
 
-  // the floating bar (phones) gets its material once the plate has scrolled under it
-  const barRef = useRef<HTMLElement>(null);
-  const edgeRef = useRef<HTMLSpanElement>(null);
+  const [plain, setPlain] = useState(false);
   const proseRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const bar = barRef.current;
-    const edge = edgeRef.current;
-    if (!bar || !edge) return;
-    const io = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting || e.boundingClientRect.top > 0) delete bar.dataset.stuck;
-      else bar.dataset.stuck = "";
-    }, { rootMargin: "-120px 0px 0px 0px" });
-    io.observe(edge);
-    return () => io.disconnect();
-  }, []);
-
+    const host = proseRef.current?.closest<HTMLElement>(".os-win-main");
+    if (!host) return;
+    const key = "emos.reader." + post.slug;
+    try {
+      const y = Number(localStorage.getItem(key));
+      if (y > 0 && saved.includes(post.slug)) host.scrollTop = y;
+    } catch {}
+    const store = () => {
+      try {
+        if (saved.includes(post.slug)) localStorage.setItem(key, String(host.scrollTop));
+        else localStorage.removeItem(key);
+      } catch {}
+    };
+    host.addEventListener("scrollend", store);
+    return () => host.removeEventListener("scrollend", store);
+  }, [post.slug, saved]);
   const subject = fmt(w.writeBackSubject, { title: post.title });
   const reply = `${path("/contact")}?${new URLSearchParams({
     subject,
@@ -85,93 +90,145 @@ export function Article({
   const router = useRouter();
   useContextMenu(articleRef, () => ({
     items: [
-      ...(post.url ? [{ label: t.shell.context.blogPost, onSelect: () => window.open(post.url, "_blank", "noopener") }] : []),
+      ...(post.url
+        ? [{ label: t.shell.context.blogPost, onSelect: () => window.open(post.url, "_blank", "noopener") }]
+        : []),
       { label: w.allPosts, onSelect: () => router.push(back) },
     ],
   }));
 
   return (
-    <AppWindow app="writing" path={[{ label: "writing", href: back }, { label: post.slug }]}>
-      <article ref={articleRef} className="app-writing-article" aria-labelledby="post-title" data-slug={post.slug}>
-        <nav ref={barRef} className="app-writing-navbar app-writing-article-bar" aria-label={w.list}>
-          <Link href={back} className="app-writing-back">
-            <PixelGlyph cells={G_BACK} size={14} />
-            <span className="app-writing-back-label">{w.allPosts}</span>
+    <AppWindow
+      app="writing"
+      toolbar={
+        <>
+          <Link className="studio-btn" href={back}>
+            <Chevron back /> {lang === "fr" ? "Livres" : "Shelf"}
           </Link>
-          <button type="button" className="app-writing-navbtn" onClick={copy} aria-label={w.copyLink}>
+          <button
+            className="studio-btn"
+            onClick={() => toggle(post.slug)}
+            aria-pressed={saved.includes(post.slug)}
+          >
+            <Bookmark saved={saved.includes(post.slug)} />{" "}
+            <span>
+              {saved.includes(post.slug)
+                ? lang === "fr"
+                  ? "Enregistré"
+                  : "Saved"
+                : lang === "fr"
+                  ? "Favori"
+                  : "Save"}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="studio-btn"
+            onClick={() => setPlain(!plain)}
+            aria-pressed={plain}
+            aria-label={lang === "fr" ? "Texte seul" : "Text only"}
+            title={lang === "fr" ? "Texte seul" : "Text only"}
+          >
+            Aa
+          </button>
+          <button
+            type="button"
+            className="studio-btn"
+            onClick={copy}
+            aria-label={w.copyLink}
+            title={w.copyLink}
+          >
             <PixelGlyph cells={G_COPY} size={14} />
           </button>
-        </nav>
-
-        <Plate post={post} />
-        <span ref={edgeRef} className="app-writing-sentinel" aria-hidden />
-
-        <header className="app-writing-article-head">
-          <p className="app-writing-meta tabular">
-            {tag && <span className="app-writing-tag">{tag.name}</span>}
-            <time dateTime={post.published_at}>{dateLong(w, post.published_at)}</time>
-            <span className="app-writing-dot" aria-hidden />
-            <span>{fmt(w.minRead, { n: post.reading_time })}</span>
-          </p>
-          <h2 id="post-title" className="app-writing-title">
-            {post.title}
-          </h2>
-          {post.excerpt && <p className="app-writing-dek">{post.excerpt}</p>}
-          <p className="app-writing-article-by">
-            <span className="app-writing-author-name">{w.author}</span>
-            <a href={post.url} target="_blank" rel="noopener" className="app-writing-article-blog" aria-label={fmt(w.onBlogLabel, { title: post.title })}>
-              {w.onBlog} <span aria-hidden>↗</span>
-            </a>
-          </p>
-          {sample && <p className="app-writing-article-sample">{w.sampleBody}</p>}
-        </header>
-
-        {/* the post and what follows it: the reading sky rides beside (or above) all of it */}
-        <div className="app-writing-body">
-          <ReadingSky post={post} minutes={Math.max(1, post.reading_time || 1)} proseRef={proseRef} />
-          {/* cleaned on the server (src/lib/postHtml.ts): an allowlist, no scripts or handlers */}
-          <div ref={proseRef} className="app-writing-prose" dangerouslySetInnerHTML={{ __html: html }} />
-
-          <aside className="app-writing-writeback" aria-labelledby="post-writeback">
-            <span className="app-writing-member-art" aria-hidden>
-              <PixelGlyph cells={G_MAIL} size={28} />
-            </span>
-            <div className="app-writing-member-text">
-              <h3 id="post-writeback" className="app-writing-member-title">
-                {w.writeBackTitle}
-              </h3>
-              <p className="app-writing-member-body">{w.writeBackBody}</p>
+        </>
+      }
+      path={[{ label: "writing", href: back }, { label: post.slug }]}
+    >
+      <div className="open-volume" data-plain={plain}>
+        {!plain && <Plate key={post.slug} post={post} prose={proseRef} />}
+        <article
+          ref={articleRef}
+          className="app-writing-article"
+          aria-labelledby="post-title"
+          data-slug={post.slug}
+        >
+          <header className="app-writing-article-head journal-story">
+            <div>
+              <p className="app-writing-meta tabular">
+                {tag && <span className="app-writing-tag">{tag.name}</span>}
+                <time dateTime={post.published_at}>{dateLong(w, post.published_at)}</time>
+                <span aria-hidden>·</span>
+                <span>{fmt(w.minRead, { n: Math.max(1, post.reading_time || 1) })}</span>
+              </p>
+              <h2 id="post-title" className="app-writing-title">
+                {post.title}
+              </h2>
+              {post.excerpt && <p className="app-writing-dek">{post.excerpt}</p>}
+              <p className="app-writing-article-by">
+                <span className="app-writing-author-name">{w.author}</span>
+                {post.url && !sample && (
+                  <a
+                    href={post.url}
+                    target="_blank"
+                    rel="noopener"
+                    className="app-writing-article-blog"
+                    aria-label={fmt(w.onBlogLabel, { title: post.title })}
+                  >
+                    {w.onBlog}{" "}
+                    <span aria-hidden>
+                      <Out />
+                    </span>
+                  </a>
+                )}
+              </p>
+              {sample && <p className="app-writing-article-sample">{w.sampleBody}</p>}
             </div>
-            <Link href={reply} className="app-writing-cta app-writing-writeback-cta">
-              {w.writeBackCta}
-              <span aria-hidden className="app-writing-cta-arrow">
-                →
-              </span>
-            </Link>
-          </aside>
+          </header>
 
-          {(newer || older) && (
-            <nav className="app-writing-article-turns" aria-label={`${w.newer} / ${w.older}`}>
-              {newer ? (
-                <Link href={path(`/blog/${newer.slug}`)} onClick={() => blip("page")} className="app-writing-article-turn" data-side="newer">
-                  <span className="app-writing-article-turn-k">← {w.newer}</span>
-                  <span className="app-writing-article-turn-t">{newer.title}</span>
-                </Link>
-              ) : (
-                <span />
-              )}
-              {older && (
-                <Link href={path(`/blog/${older.slug}`)} onClick={() => blip("page")} className="app-writing-article-turn" data-side="older">
-                  <span className="app-writing-article-turn-k">{w.older} →</span>
-                  <span className="app-writing-article-turn-t">{older.title}</span>
-                </Link>
-              )}
-            </nav>
-          )}
+          <div className="app-writing-body">
+            {/* cleaned on the server (src/lib/postHtml.ts): an allowlist, no scripts or handlers */}
+            <div ref={proseRef} className="app-writing-prose" dangerouslySetInnerHTML={{ __html: html }} />
 
-          <Letters />
-        </div>
-      </article>
+            <div className="reader-reply">
+              <Link href={reply} className="app-writing-writeback-cta">
+                {w.writeBackCta}
+              </Link>
+              <span>{w.writeBackBody}</span>
+            </div>
+
+            {(newer || older) && (
+              <nav className="app-writing-article-turns" aria-label={`${w.newer} / ${w.older}`}>
+                {newer ? (
+                  <Link
+                    href={path(`/blog/${newer.slug}`)}
+                    onClick={() => blip("page")}
+                    className="app-writing-article-turn"
+                    data-side="newer"
+                  >
+                    <span className="app-writing-article-turn-k">{w.newer}</span>
+                    <span className="app-writing-article-turn-t">{newer.title}</span>
+                  </Link>
+                ) : (
+                  <span />
+                )}
+                {older && (
+                  <Link
+                    href={path(`/blog/${older.slug}`)}
+                    onClick={() => blip("page")}
+                    className="app-writing-article-turn"
+                    data-side="older"
+                  >
+                    <span className="app-writing-article-turn-k">{w.older}</span>
+                    <span className="app-writing-article-turn-t">{older.title}</span>
+                  </Link>
+                )}
+              </nav>
+            )}
+
+            <Letters />
+          </div>
+        </article>
+      </div>
     </AppWindow>
   );
 }

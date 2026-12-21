@@ -1182,33 +1182,12 @@ html[data-mail-hash] .app-contact-sendtool {
   letter-spacing: var(--text-callout--letter-spacing);
 }
 .app-contact-profile-go {
-  grid-area: go;
-  display: grid;
-  place-items: center;
-  align-self: start;
-  width: 2rem;
-  height: 2rem;
-  margin: -0.125rem -0.25rem 0 0;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.05);
-  box-shadow: inset 0 0 0 1px var(--hairline);
-  color: var(--color-label-2);
-  transition:
-    background-color 0.2s var(--ease-out-quint),
-    color 0.2s;
-}
-.app-contact-profile-go > svg {
-  transition: translate 0.15s steps(1, start);
+  grid-area:go;
+  align-self:center;
+  color:var(--quiet);
 }
 @media (hover: hover) and (pointer: fine) {
-  .app-contact-profile:hover .app-contact-profile-go {
-    background: rgba(255, 255, 255, 0.11);
-    color: var(--color-label);
-  }
-  /* the arrow takes one pixel step the way it points */
-  .app-contact-profile:hover .app-contact-profile-go > svg {
-    translate: 2px -2px;
-  }
+  .app-contact-profile:hover .app-contact-profile-go { color:var(--accent); }
   .app-contact-profile:hover .app-contact-profile-mark {
     background: color-mix(in oklab, var(--tint) 17%, var(--color-ink-900));
   }

@@ -1,11 +1,4 @@
-import { Inter, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 
-/**
- * The two faces, defined once for both root layouts ([lang]/layout and
- * global-not-found). Both are variable, one face each: the mono's three
- * static weights came out as three faces on the same file, and the first
- * window to use a weight the Desktop hadn't (400) set the fonts loading
- * mid page transition, which holds the transition until they are in.
- */
-export const inter = Inter({ variable: "--font-inter", subsets: ["latin"], axes: ["opsz"] });
-export const mono = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"] });
+export const inter = localFont({src:"../assets/fonts/sans.woff2", variable:"--font-inter", weight:"100 900", display:"swap"});
+export const mono = localFont({src:"../assets/fonts/mono.woff2", variable:"--font-jetbrains", weight:"100 800", display:"swap"});

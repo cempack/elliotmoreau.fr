@@ -25,7 +25,7 @@ const INKS = {
   lime: [198, 255, 94],
   ion: [139, 233, 255],
   flare: [240, 51, 74],
-  halo: [30, 33, 62],
+  halo: [31, 40, 42],
   orbit: [74, 77, 86],
 } satisfies Record<string, RGB>;
 
@@ -531,6 +531,7 @@ export type PixelLoop = {
  * `size` turns the host's size in CSS px into the raster's size in cells.
  */
 export function pixelLoop(opts: {
+  cell?: number;
   host: HTMLElement;
   canvas: HTMLCanvasElement;
   size: (wPx: number, hPx: number) => [number, number];
@@ -593,8 +594,8 @@ export function pixelLoop(opts: {
     if (!R || R.w !== w || R.h !== h) {
       canvas.width = w;
       canvas.height = h;
-      canvas.style.width = `${w * CELL}px`;
-      canvas.style.height = `${h * CELL}px`;
+      canvas.style.width = `${w * (opts.cell ?? CELL)}px`;
+      canvas.style.height = `${h * (opts.cell ?? CELL)}px`;
       ctx = canvas.getContext("2d");
       if (!ctx) return;
       img = ctx.createImageData(w, h);

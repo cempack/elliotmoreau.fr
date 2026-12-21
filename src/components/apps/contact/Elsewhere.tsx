@@ -12,11 +12,12 @@ import { SOCIALS } from "@/lib/places";
 import { timeAgo } from "@/lib/format";
 import { spring } from "@/lib/motion";
 import { pxPath } from "@/lib/pxpath";
-import { PixelGlyph, type Cells } from "@/components/glyphs";
+import { Out } from "@/components/Out";
+import { type Cells } from "@/components/glyphs";
 import { RepoArt } from "@/components/apps/work/RepoArt";
 import { PixelCover } from "@/components/apps/now/Cover";
 import { fmtMs, useOnScreen, useTrackProgress } from "@/components/apps/now/lib";
-import { G_ARROW, M_CASE, M_CODE, M_NOTES, M_PLAY, M_TOOT, M_X } from "./glyphs";
+import { M_CASE, M_CODE, M_NOTES, M_PLAY, M_TOOT, M_X } from "./glyphs";
 import { fill } from "./mail";
 
 type Id = "github" | "spotify" | "linkedin" | "youtube" | "mastodon" | "x";
@@ -54,7 +55,7 @@ function ProfileLink({ p, opens }: { p: Profile; opens: string }) {
       <span className="app-contact-profile-handle">{p.handle}</span>
       <span className="app-contact-profile-note">{p.note}</span>
       <span className="app-contact-profile-go" aria-hidden>
-        <PixelGlyph cells={G_ARROW} size={14} />
+        <Out/>
       </span>
     </a>
   );
@@ -206,9 +207,6 @@ function PushCard({ push, opens }: { push: Push; opens: string }) {
         {push.message && <span className="app-contact-live-repo">{push.repo}</span>}
         {desc && <span className="app-contact-live-desc">{desc}</span>}
       </span>
-      <span className="app-contact-live-go" aria-hidden>
-        <PixelGlyph cells={G_ARROW} size={10} />
-      </span>
     </a>
   );
 }
@@ -253,9 +251,6 @@ function TrackCard({ listen, track, active, opens }: { listen: Listen; track: Tr
         {by && <span className="app-contact-live-by">{by}</span>}
         {listen.current && track.durationMs > 0 && <Progress track={track} playing={listen.playing} active={active} />}
       </m.span>
-      <span className="app-contact-live-go" aria-hidden>
-        <PixelGlyph cells={G_ARROW} size={10} />
-      </span>
     </a>
   );
 }
@@ -315,9 +310,7 @@ export function Elsewhere({ data, active }: { data: SiteData; active: boolean })
   return (
     <div className="app-contact-pane">
       <header className="app-contact-head">
-        <p className="app-contact-eyebrow">{fill(c.elsewhereEyebrow, { n: ORDER.length })}</p>
         <h2 className="app-contact-title">{c.elsewhereTitle}</h2>
-        <p className="app-contact-lead">{c.elsewhereLead}</p>
       </header>
       <ul className="app-contact-profiles" aria-label={c.elsewhereLabel} data-live={nLive} data-quiet={ids.length - nLive}>
         {ids.map((id, i) => (

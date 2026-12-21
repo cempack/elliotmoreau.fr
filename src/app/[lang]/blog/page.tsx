@@ -1,3 +1,4 @@
+import { getLatestPosts } from "@/lib/ghost";
 import { notFound } from "next/navigation";
 import { getNamespaces, hasLocale } from "@/i18n";
 import { I18nScope } from "@/i18n/client";
@@ -13,10 +14,10 @@ export function generateMetadata({ params }: PageProps<"/[lang]/blog">) {
 export default async function WritingPage({ params }: PageProps<"/[lang]/blog">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
-  // the app reads live data from the shell's SiteData; the page sends only its strings
+  const catalog = await getLatestPosts(100, true);
   return (
     <I18nScope dict={getNamespaces(lang, "writing")}>
-      <WritingApp />
+      <WritingApp catalog={catalog} />
     </I18nScope>
   );
 }

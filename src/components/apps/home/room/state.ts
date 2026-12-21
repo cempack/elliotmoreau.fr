@@ -4,6 +4,7 @@ export type RoomPhase = "dawn" | "day" | "dusk" | "night";
 export type RoomState = {
   phase: RoomPhase;
   rain: boolean;
+  lamp?: boolean;
   /** books on the shelf (one per post, up to 6) */
   posts: number;
   /** postcards on the board (one per trip, up to 6) */

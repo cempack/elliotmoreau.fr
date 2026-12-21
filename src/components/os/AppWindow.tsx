@@ -10,7 +10,7 @@ import { useSound } from "@/lib/sound";
 import { useReduced } from "@/hooks/env";
 import { viewTransitionActive } from "@/hooks/useSettled";
 import { appDef, type AppId } from "./apps";
-import { AppIcon } from "./icons";
+import { DockArt } from "./dock/DockArt";
 import { Glass } from "./Glass";
 import { useWindowDrag } from "./window/useWindowDrag";
 import { animateEnter, animateExit, dockIconCenter, enterGeometry, markKeyboardClose, setExitOrigin, takeExitGeometry, type VtInstance } from "./window/dock";
@@ -79,7 +79,7 @@ export function AppWindow({
   children: React.ReactNode;
   className?: string;
 }) {
-  const { t, path } = useI18n();
+  const { t, path, lang } = useI18n();
   const w = t.windowing.window;
   const def = appDef(app);
   const label = title ?? t.shell.apps[def.label];
@@ -285,6 +285,7 @@ export function AppWindow({
         >
           <span className="os-win-grabber" aria-hidden />
           <div className="os-win-lights">
+            {app !== "admin" && <Link href={home} scroll={false} transitionTypes={["app-close"]} onClick={onCloseClick} aria-label={lang==="fr"?"Réduire":"Minimize"} className="os-win-light os-win-light--min"><WinIcon kind="min" /></Link>}
             <button
               type="button"
               onClick={toggleZoom}
@@ -307,7 +308,7 @@ export function AppWindow({
           </div>
 
           <div className="os-win-heading">
-            <AppIcon app={app} size={20} />
+            <DockArt app={app} size={18} />
             <h1 id={titleId} className="os-win-title">
               {label}
             </h1>

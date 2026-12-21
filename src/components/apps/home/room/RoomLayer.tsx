@@ -1,5 +1,6 @@
 "use client";
 
+import { Chevron } from "@/components/Out";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/client";
@@ -11,8 +12,8 @@ import { useSound } from "@/lib/sound";
 import { useSky } from "@/components/os/sky";
 import { useWeather } from "@/components/os/weather";
 import { useSiteData } from "@/components/os/SiteData";
-import { CELL, pixelLoop } from "@/lib/pixel3d";
-import { coverPixels, makeRoundRoom, THINGS, type Rect, type RoundRoom, type Thing } from "./round/scene";
+import { roomLoop } from "./round/loop";
+import { coverPixels, THINGS, type Rect, type Thing } from "./round/scene";
 import { menubarPx } from "../desktop/layout";
 import { setRoom } from "./store";
 
@@ -39,13 +40,15 @@ export function RoomLayer({ from, leaving, onGone }: { from: { x: number; y: num
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
-  const sceneRef = useRef<RoundRoom | null>(null);
+  const sceneRef = useRef<ReturnType<typeof roomLoop> | null>(null);
   const wakeRef = useRef<() => void>(() => {});
   // where each thing landed on screen (css px), once the room is still; null while it turns
   const [spots, setSpots] = useState<Partial<Record<Thing, Rect>> | null>(null);
   const [named, setNamed] = useState<Thing | null>(null);
   // once a first thing is named, its tag says the rest: the hint steps aside
   const [looked, setLooked] = useState(false);
+  const [lights,setLights]=useState<boolean|null>(null);
+  const lamp=lights??(sky.phase==="night"||sky.phase==="dusk");
   const [clock, setClock] = useState(parisHM);
 
   // the clock on the wall keeps time
@@ -81,6 +84,7 @@ export function RoomLayer({ from, leaving, onGone }: { from: { x: number; y: num
   const roomState = useMemo(
     () => ({
       phase: sky.phase,
+      lamp,
       rain: wx.kind === "rain",
       posts: posts.length,
       places: been.length,
@@ -88,7 +92,7 @@ export function RoomLayer({ from, leaving, onGone }: { from: { x: number; y: num
       minute: clock.minute,
       playing: music.playing,
     }),
-    [sky.phase, wx.kind, posts.length, been.length, clock.hour, clock.minute, music.playing]
+    [lamp, sky.phase, wx.kind, posts.length, been.length, clock.hour, clock.minute, music.playing]
   );
 
   // the room: a pixel loop that paints when something changes and while it turns
@@ -96,46 +100,20 @@ export function RoomLayer({ from, leaving, onGone }: { from: { x: number; y: num
     const host = hostRef.current;
     const canvas = canvasRef.current;
     if (!host || !canvas) return;
-    const scene = makeRoundRoom(reduced);
+    const scene = roomLoop(canvas, reduced, setSpots);
     sceneRef.current = scene;
-    let last = "";
+    wakeRef.current = scene.wake;
     // the band between the menu bar and the Dock, where the room sits
     const fit = () => {
       const dock = document.querySelector("[data-os-dock]")?.getBoundingClientRect();
       const h = host.clientHeight;
-      scene.setBand(menubarPx() / CELL, (dock && dock.height ? Math.min(h, dock.top) : h) / CELL);
+      const bottom = dock?.height ? Math.min(h, dock.top) : h;
+      const hint = layerRef.current?.querySelector<HTMLElement>(".app-home-room-hint");
+      scene.resize(host.clientWidth, h, menubarPx(), Math.min(bottom, hint?.offsetTop ?? h));
     };
     fit();
-    const loop = pixelLoop({
-      host,
-      canvas,
-      // its laid-out size: the layer grows out of the window on a transform as it opens
-      size: () => [Math.ceil(host.clientWidth / CELL), Math.ceil(host.clientHeight / CELL)],
-      frame: (R, tt, dt) => {
-        const wait = scene.frame(R, tt, dt);
-        if (wait === Infinity) {
-          // still: the doors go where the things are
-          const b = scene.boxes();
-          const key = JSON.stringify(b);
-          if (key !== last) {
-            last = key;
-            const px: Partial<Record<Thing, Rect>> = {};
-            for (const t of THINGS) {
-              const q = b[t];
-              if (q) px[t] = { x: q.x * CELL, y: q.y * CELL, w: q.w * CELL, h: q.h * CELL };
-            }
-            setSpots(px);
-          }
-        }
-        return wait;
-      },
-    });
-    wakeRef.current = loop.wake;
-    const onResize = () => {
-      fit();
-      loop.wake();
-    };
-    window.addEventListener("resize", onResize);
+    const observer = new ResizeObserver(fit);
+    observer.observe(host);
 
     // drag anywhere to turn it (a press that doesn't move is still a click on a thing)
     let drag: { id: number; x: number; y: number; t: number; moved: boolean } | null = null;
@@ -154,20 +132,19 @@ export function RoomLayer({ from, leaving, onGone }: { from: { x: number; y: num
         scene.grab();
         setNamed(null);
         setSpots(null);
-        last = "";
       }
       const now = performance.now();
       scene.turn(dx, dy, now - drag.t);
       drag.x = e.clientX;
       drag.y = e.clientY;
       drag.t = now;
-      loop.wake();
+      scene.wake();
     };
     const up = (e: PointerEvent) => {
       if (!drag || e.pointerId !== drag.id) return;
       if (drag.moved) {
         scene.release(performance.now() - drag.t > 80);
-        loop.wake();
+        scene.wake();
         // the click that ends a turn opens nothing
         const swallow = (c: MouseEvent) => {
           c.stopPropagation();
@@ -183,12 +160,12 @@ export function RoomLayer({ from, leaving, onGone }: { from: { x: number; y: num
     host.addEventListener("pointerup", up);
     host.addEventListener("pointercancel", up);
     return () => {
-      window.removeEventListener("resize", onResize);
+      observer.disconnect();
       host.removeEventListener("pointerdown", down);
       host.removeEventListener("pointermove", move);
       host.removeEventListener("pointerup", up);
       host.removeEventListener("pointercancel", up);
-      loop.dispose();
+      scene.dispose();
       sceneRef.current = null;
     };
   }, [reduced]);
@@ -197,7 +174,6 @@ export function RoomLayer({ from, leaving, onGone }: { from: { x: number; y: num
   const art = useMemo(() => coverPixels(coverImg), [coverImg]);
   useEffect(() => {
     sceneRef.current?.set(roomState, art);
-    wakeRef.current();
   }, [roomState, art, reduced]);
 
   // the named thing lights up
@@ -215,27 +191,33 @@ export function RoomLayer({ from, leaving, onGone }: { from: { x: number; y: num
     scene?.setAttribute("inert", "");
     if (!leaving) {
       backRef.current?.focus({ preventScroll: true });
-      if (reduced) {
-        layer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, fill: "both" });
-        return;
-      }
-      const anims = city.map((el) => {
+      const anims = reduced ? [] : city.map((el) => {
         el.style.transformOrigin = origin;
-        return el.animate([{ transform: "scale(1)" }, { transform: "scale(3.2)", opacity: 0.4 }], { duration: 520, easing: "cubic-bezier(0.5, 0, 0.75, 0)", fill: "forwards" });
+        return el.animate([{ transform: "scale(1)" }, { transform: "scale(1.45)", opacity: 0.4 }], {
+          duration: 380, easing: "cubic-bezier(0.5, 0, 0.75, 0)",
+        });
       });
       layer.style.transformOrigin = origin;
-      layer.animate(
-        [
-          { transform: "scale(0.22)", opacity: 0 },
-          { transform: "scale(0.45)", opacity: 1, offset: 0.35 },
-          { transform: "scale(1)", opacity: 1 },
-        ],
-        { duration: 640, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "both" }
-      );
-      // (on the way out, or gone with the Desktop: the wallpaper outlives it, so it is put back as it was)
+      const enter = reduced
+        ? layer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180 })
+        : layer.animate(
+            [
+              { transform: "scale(0.22)", opacity: 0 },
+              { transform: "scale(0.45)", opacity: 1, offset: 0.35 },
+              { transform: "scale(1)", opacity: 1 },
+            ],
+            { duration: 480, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+          );
+      // Drop the city's layers while the opaque room is in front of them.
+      enter.onfinish = () => city.forEach((el) => el.setAttribute("data-behind-room", ""));
       return () => {
+        enter.onfinish = null;
+        enter.cancel();
         anims.forEach((a) => a.cancel());
-        city.forEach((el) => (el.style.transformOrigin = ""));
+        city.forEach((el) => {
+          el.removeAttribute("data-behind-room");
+          el.style.transformOrigin = "";
+        });
         scene?.removeAttribute("inert");
       };
     }
@@ -253,7 +235,7 @@ export function RoomLayer({ from, leaving, onGone }: { from: { x: number; y: num
     }
     city.forEach((el) => {
       el.style.transformOrigin = origin;
-      el.animate([{ transform: "scale(3.2)", opacity: 0.4 }, { transform: "scale(1)", opacity: 1 }], { duration: 520, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "none" });
+      el.animate([{ transform: "scale(1.45)", opacity: 0.4 }, { transform: "scale(1)", opacity: 1 }], { duration: 380, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "none" });
     });
     layer.animate(
       [
@@ -308,7 +290,7 @@ export function RoomLayer({ from, leaving, onGone }: { from: { x: number; y: num
 
   const list: Spot[] = [
     {
-      id: "laptop",
+      id: "computer",
       k: r.projects,
       title: data.activity?.message ?? t.home.room.projects,
       sub: data.activity ? fill(r.pushed, { repo: data.activity.repo, ago: timeAgo(data.activity.createdAt, lang) }) : "",
@@ -356,7 +338,13 @@ export function RoomLayer({ from, leaving, onGone }: { from: { x: number; y: num
     >
       {/* first in the tab order: the way out, then each thing in the room */}
       <button ref={backRef} type="button" className="app-home-room-back" aria-label={r.backLabel} onClick={leave}>
-        <span aria-hidden>←</span> {r.back}
+        <Chevron back /> {r.back}
+      </button>
+      <button className="app-home-room-switch" type="button" aria-pressed={lamp}
+        onClick={()=>{setLights(!lamp);blip("toggle")}}>
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+          <path d="M7 14V12L4 9V5L7 2H13L16 5V9L13 12V14ZM7 16H13M9 18H11"/>
+        </svg>{lang==="fr"?"Lumières":"Lights"}
       </button>
       <div ref={hostRef} className="app-home-room-stage">
         <canvas ref={canvasRef} className="app-home-room-canvas" aria-hidden />
@@ -410,7 +398,7 @@ export function RoomLayer({ from, leaving, onGone }: { from: { x: number; y: num
                     {s.sub && <span className="app-home-room-tag-s">{s.sub}</span>}
                     {!fine && (
                       <span className="app-home-room-tag-open">
-                        {s.id === "window" ? r.back : r.open} <span aria-hidden>→</span>
+                        {s.id === "window" ? r.back : r.open}
                       </span>
                     )}
                   </div>
