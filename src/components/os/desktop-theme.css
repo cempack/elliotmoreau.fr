@@ -16,8 +16,14 @@ html body {
   --stage: #191a22;
   --stage-light: #363849;
   --sage: #abd0be;
+  --danger: #ffa49c;
+  --highlight: color-mix(in srgb, var(--accent) 12%, transparent);
+  --over: #ffffff0d;
+  --popup-shadow: 0 3px 8px #0003, 0 14px 36px #09091566;
+  --popup-edge: 1px solid var(--field-edge);
+  --popup-radius: 12px;
 }
-html body .os-win:not([data-app="admin"]) {
+html body .os-win {
   --radius-window: 18px;
   --os-win-bar-h: 60px;
   background: var(--night);
@@ -40,8 +46,8 @@ html body .os-win:not([data-app="admin"]) {
     gap: 16px;
   }
 }
-body .os-win:not([data-app="admin"]) .os-win-bar {
-  background: transparent;
+body .os-win .os-win-bar {
+  background: var(--night);
 }
 body .os-win:not([data-app="admin"]) .os-win-heading > :is(.os-system-glyph, .os-path, .os-win-sub) {
   display: none;

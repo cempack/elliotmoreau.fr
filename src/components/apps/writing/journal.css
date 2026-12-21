@@ -297,7 +297,7 @@
   display: grid;
   place-items: center;
   padding: 30px 6%;
-  background: radial-gradient(ellipse at 50% 25%, #343442, var(--stage) 85%);
+  background: var(--stage);
 }
 .letter-panel {
   width: min(100%, 480px);

@@ -11,10 +11,9 @@
  * click would skip the intro, so it never waits for one). Everything is
  * scheduled up front on any context, so the clip renders offline too.
  */
-import { BELL, GLASS, bell, click, makeBus, panned, pluck, rng, type Bus } from "@/lib/sfx/voices";
+import { BELL, GLASS, bell, impact, makeBus, panned, pluck, rng, type Bus } from "@/lib/sfx/voices";
 import { T } from "./timeline";
 
-const HZ = { C2: 65.41, G2: 98, C3: 130.81, G3: 196, B3: 246.94, E4: 329.63, E5: 659.25, G5: 783.99, E6: 1318.51, G6: 1567.98, C7: 2093 };
 const s = (ms: number) => ms / 1000;
 
 /** a long grain of noise: the bus's own loops too soon for wind (the loop would be heard) */
@@ -27,7 +26,14 @@ function grain(ctx: BaseAudioContext, seconds: number) {
 }
 
 /** air: noise through a filter whose level and colour follow `keys` ([seconds, level, hz]) */
-function air(b: Bus, buf: AudioBuffer, t0: number, keys: [number, number, number][], type: BiquadFilterType, q: number) {
+function air(
+  b: Bus,
+  buf: AudioBuffer,
+  t0: number,
+  keys: [number, number, number][],
+  type: BiquadFilterType,
+  q: number,
+) {
   const { ctx } = b;
   const src = ctx.createBufferSource();
   src.buffer = buf;
@@ -54,7 +60,16 @@ function air(b: Bus, buf: AudioBuffer, t0: number, keys: [number, number, number
   src.stop(t0 + keys[keys.length - 1][0] + 0.05);
 }
 
-type Pad = { at: number; rise: number; hold: number; fall: number; level: number; cutoff: number; open?: number; room?: number };
+type Pad = {
+  at: number;
+  rise: number;
+  hold: number;
+  fall: number;
+  level: number;
+  cutoff: number;
+  open?: number;
+  room?: number;
+};
 
 /** a pad: each note a sine and a hair-detuned triangle, under one low-pass that can open as it swells */
 function pad(b: Bus, t0: number, notes: number[], p: Pad) {
@@ -81,7 +96,10 @@ function pad(b: Bus, t0: number, notes: number[], p: Pad) {
     g.connect(b.room);
   }
   notes.forEach((hz, i) => {
-    for (const [type, cents, level] of [["sine", 0, 1], ["triangle", i % 2 ? 6 : -6, 0.45]] as const) {
+    for (const [type, cents, level] of [
+      ["sine", 0, 1],
+      ["triangle", i % 2 ? 6 : -6, 0.45],
+    ] as const) {
       const o = ctx.createOscillator();
       o.type = type;
       o.frequency.value = hz;
@@ -114,41 +132,106 @@ export function flight(b: Bus, t0: number, now = -Infinity) {
   const hand = s(T.hand);
 
   // space: a low hum that comes up with the stars and is gone into the fall
-  pad(b, t0, [HZ.C2, HZ.G2, HZ.C3], { at: 0, rise: 1.8, hold: turned - 1.8, fall: 2.4, level: 0.012, cutoff: 380, open: 520 });
+  pad(b, t0, [82.41, 123.47, 164.81], {
+    at: 0,
+    rise: 1.35,
+    hold: turned - 1.35,
+    fall: 2.1,
+    level: 0.011,
+    cutoff: 235,
+    open: 725,
+  });
   // a few far stars, here and there
-  for (const [at, hz, pan] of [[0.7, HZ.G6, -0.5], [1.5, HZ.C7, 0.45], [2.4, HZ.E6, -0.15]] as const) {
-    if (ahead(at)) bell(panned(b, pan), { at: t0 + at, f: hz, level: 0.009, decay: 1.4, partials: GLASS, room: 0.6, cutoff: 5200 });
+  for (const [at, hz, pan] of [
+    [0.62, 659.25, -0.46],
+    [1.11, 987.77, 0.35],
+    [2.22, 739.99, -0.19],
+  ] as const) {
+    if (ahead(at))
+      bell(panned(b, pan), {
+        at: t0 + at,
+        f: hz,
+        level: 0.009,
+        decay: 1.4,
+        partials: GLASS,
+        room: 0.6,
+        cutoff: 5200,
+      });
   }
   // Toulouse turns to face you: a glint
   if (ahead(turned - 0.06)) {
-    bell(b, { at: t0 + turned - 0.06, f: HZ.G5, level: 0.012, decay: 1.8, partials: BELL, room: 0.45 });
-    bell(panned(b, 0.2), { at: t0 + turned, f: HZ.G5 * 2, level: 0.005, decay: 1.2, partials: GLASS, room: 0.5 });
+    bell(b, { at: t0 + turned - 0.06, f: 415.3, level: 0.012, decay: 1.8, partials: BELL, room: 0.45 });
+    bell(panned(b, 0.2), {
+      at: t0 + turned,
+      f: 830.61,
+      level: 0.005,
+      decay: 1.2,
+      partials: GLASS,
+      room: 0.5,
+    });
   }
 
   // the plunge: wind rising into the cloud, muffled inside it, settling to air over the river
-  air(b, wind, t0, [
-    [plunge - 0.1, 0, 320],
-    [plunge + 1.2, 0.015, 700],
-    [city - 0.1, 0.05, 1700],
-    [city + 0.4, 0.025, 720],
-    [s(T.reveal), 0.014, 520],
-    [glide + 0.2, 0.009, 560],
-    [hand + 0.4, 0.006, 640],
-    [FLIGHT_LENGTH - 0.45, 0, 640],
-  ], "bandpass", 0.8);
+  air(
+    b,
+    wind,
+    t0,
+    [
+      [plunge - 0.1, 0, 320],
+      [plunge + 1.2, 0.015, 700],
+      [city - 0.32, 0.039, 1250],
+      [city + 0.28, 0.018, 485],
+      [s(T.reveal), 0.012, 1750],
+      [glide + 0.2, 0.009, 560],
+      [hand + 0.4, 0.006, 640],
+      [FLIGHT_LENGTH - 0.45, 0, 640],
+    ],
+    "bandpass",
+    0.8,
+  );
   // and its body, low, only through the thick of it
-  air(b, wind, t0 + 0.9, [
-    [plunge - 0.1, 0, 180],
-    [city - 0.2, 0.035, 380],
-    [city + 0.7, 0.009, 240],
-    [s(T.reveal) + 0.2, 0, 220],
-  ], "lowpass", 0.5);
+  air(
+    b,
+    wind,
+    t0 + 0.9,
+    [
+      [plunge - 0.1, 0, 180],
+      [city - 0.32, 0.028, 287],
+      [city + 0.7, 0.009, 240],
+      [s(T.reveal) + 0.2, 0, 220],
+    ],
+    "lowpass",
+    0.5,
+  );
 
   // the city: a warmer chord opening out of the cloud, holding over the river, giving way to the startup chord
-  pad(b, t0, [HZ.C3, HZ.G3, HZ.B3, HZ.E4], { at: city + 0.15, rise: 1.7, hold: hand - city - 1.6, fall: 1.4, level: 0.012, cutoff: 650, open: 1700, room: 0.25 });
-  // two drops of light on the river (E, G: the chord lands on C)
-  for (const [at, hz] of [[glide + 0.3, HZ.E5], [glide + 0.78, HZ.G5]] as const) {
-    if (ahead(at)) pluck(b, { at: t0 + at, f: hz, level: 0.012, decay: 0.9, type: "sine", attack: 0.012, room: 0.45, cutoff: 2600 });
+  pad(b, t0, [110, 164.81, 277.18, 369.99], {
+    at: city + 0.15,
+    rise: 1.32,
+    hold: hand - city - 1.38,
+    fall: 1.5,
+    level: 0.012,
+    cutoff: 650,
+    open: 1700,
+    room: 0.25,
+  });
+  // A fragment of the startup phrase reflected in the river.
+  for (const [at, hz] of [
+    [glide + 0.12, 329.63],
+    [glide + 0.48, 554.37],
+    [glide + 0.97, 493.88],
+  ] as const) {
+    if (ahead(at))
+      pluck(b, {
+        at: t0 + at,
+        f: hz,
+        level: 0.012,
+        decay: 0.9,
+        type: "triangle",
+        attack: 0.024,
+        room: 0.45,
+        cutoff: 2600,
+      });
   }
 }
 
@@ -160,11 +243,11 @@ export function boot(b: Bus, t0: number, segments: readonly number[], now = -Inf
     const at = t0 + s(ms);
     const near = ms - last < 90;
     last = ms;
-    const f = 2400 + r() * 1400;
+    const f = 582 + r() * 221;
     const level = (near ? 0.006 : 0.01) * (0.8 + r() * 0.4);
     if (at < now - 0.01) continue;
-    click(b, { at, f, level, q: 3, dur: 0.007, offset: r() });
-    if (!near) click(b, { at: at + 0.011, f: f * 0.62, level: level * 0.45, q: 2.5, dur: 0.009, offset: r() });
+    impact(b, "keycap", at, f, level, 0.029, r());
+    if (!near) impact(b, "steel", at + 0.01, f * 1.63, level * 0.62, 0.026, r());
   }
 }
 

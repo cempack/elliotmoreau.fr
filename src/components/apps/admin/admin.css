@@ -1,15 +1,10 @@
-/* The admin panel: Elliot's settings, laid out like the other apps:
-   display titles, labelled cards on the window's glass, quiet filled
-   fields, and a save pill that floats up only when there is something to
-   save. Brass (ember) is its accent, like the key on its icon. */
-
 .app-admin {
-  --adm-accent: var(--color-ember);
-  --adm-surface: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.022) 9rem);
-  --adm-surface-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 26px 52px -40px rgba(0, 0, 0, 0.85);
-  --adm-field: rgba(255, 255, 255, 0.055);
-  --adm-field-hover: rgba(255, 255, 255, 0.08);
-  --adm-line: var(--hairline);
+  --adm-accent: var(--accent);
+  --adm-surface: var(--panel);
+  --adm-surface-shadow: inset 0 0 0 1px var(--rule);
+  --adm-field: var(--field);
+  --adm-field-hover: var(--stage-light);
+  --adm-line: var(--rule);
 }
 
 .app-admin-sub {
@@ -31,6 +26,11 @@
   align-items: center;
   gap: 1rem;
   width: min(100%, 26rem);
+  padding: clamp(20px, 4vw, 36px);
+  background: var(--panel);
+  border: var(--popup-edge);
+  border-radius: var(--popup-radius);
+  box-shadow: var(--popup-shadow);
   text-align: center;
 }
 .app-admin-lock-key {
@@ -53,9 +53,7 @@
 }
 .app-admin-lock-title {
   color: var(--color-label);
-  font-size: var(--text-title-3);
-  font-weight: 600;
-  letter-spacing: var(--text-title-3--letter-spacing);
+  font: normal 26px/1.35 EmPixel, var(--font-sans);
 }
 .app-admin-lock-lede {
   color: var(--color-label-2);
@@ -1225,21 +1223,17 @@
   gap: 0.25rem;
   max-width: 100%;
   padding: 0.3125rem 0.3125rem 0.3125rem 1.125rem;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--color-ink-800) 97%, transparent);
-  box-shadow:
-    inset 0 0 0 1px var(--adm-line),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    0 20px 44px -18px rgba(0, 0, 0, 0.85);
-  backdrop-filter: blur(16px) saturate(1.2);
-  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  border-radius: var(--popup-radius);
+  background: var(--panel);
+  border: var(--popup-edge);
+  box-shadow: var(--popup-shadow);
 }
 .app-admin-savebar[data-dirty] .app-admin-savebar-pill,
 .app-admin-savebar[data-error] .app-admin-savebar-pill {
   pointer-events: auto;
 }
 .app-admin-savebar-pill .app-admin-btn {
-  border-radius: 999px;
+  border-radius: 7px;
 }
 .app-admin-savebar-msg {
   min-width: 0;

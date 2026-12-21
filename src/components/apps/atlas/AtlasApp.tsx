@@ -89,6 +89,7 @@ export function AtlasApp() {
           key={item}
           aria-pressed={mode === n}
           onClick={() => {
+            if (mode !== n) blip("select");
             setMode(n);
             setExpanded(false);
           }}

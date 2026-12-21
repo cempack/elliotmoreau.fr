@@ -18,6 +18,7 @@ import { markAt, type Mark } from "./postmark";
 import { ReadEstimate } from "./ReadEstimate";
 import { MailStage, type StageHandle } from "./MailStage";
 import { Typewriter } from "./Typewriter";
+import type { Caret } from "./typewriter/paper";
 import { G_ARROW, G_OPEN } from "./glyphs";
 import {
   EMAIL_RE,
@@ -183,6 +184,12 @@ export function Compose({
   const footRef = useRef<HTMLDivElement>(null);
   const footEndRef = useRef<HTMLSpanElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
+  const [caret, setCaret] = useState<Caret>();
+  const trackCaret = (el: HTMLInputElement | HTMLTextAreaElement) => {
+    const field = el.name === "subject" ? "subject" : "body";
+    const offset = el.selectionEnd ?? el.value.length;
+    setCaret((old) => old?.field === field && old.offset === offset ? old : { field, offset });
+  };
   const subjectRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const hpRef = useRef<HTMLInputElement>(null);
@@ -414,7 +421,10 @@ export function Compose({
   const send = () => {
     if (phase !== "compose" || checking || (sending && draft.body.length > LETTER_MAX)) return;
     if (blocker !== null) onRefuse();
-    else review.current?.showModal();
+    else if (review.current && !review.current.open) {
+      blip("fold");
+      review.current.showModal();
+    }
   };
 
   /** the postmark goes on, and off it goes */
@@ -500,6 +510,7 @@ export function Compose({
     const on = activeChip?.id === ch.id;
     if (!activeChip) custom.current = draft.subject;
     // off again: whatever the visitor had typed comes back
+    setCaret(undefined);
     update({ subject: on ? custom.current : c[ch.subject] });
     blip("tick");
     typing(at);
@@ -534,13 +545,29 @@ export function Compose({
       className="app-contact-compose postal"
       data-phase={phase}
     >
-      <dialog ref={review} aria-label={reviewLabel} className="postal-review">
+      <dialog
+        ref={review}
+        aria-label={reviewLabel}
+        className="postal-review"
+        onKeyDown={(event) => {
+          if (event.key === "Escape") event.stopPropagation();
+        }}
+      >
         <h2>{reviewLabel}</h2>
         <div>
+          <dl>
+            <dt>{c.to}</dt>
+            <dd>{email}</dd>
+            {sending && (
+              <>
+                <dt>{c.from}</dt>
+                <dd>{from.email.trim()}</dd>
+              </>
+            )}
+          </dl>
           <section>
             <strong>{draft.subject || c.noSubject}</strong>
             <p>{draft.body}</p>
-            {sending && <small>{from.email}</small>}
           </section>
         </div>
         <footer>
@@ -579,7 +606,7 @@ export function Compose({
         )}
       </div>
 
-      {phase === "compose" && <Typewriter subject={draft.subject} body={draft.body} />}
+      {phase === "compose" && <Typewriter subject={draft.subject} body={draft.body} caret={caret} />}
       <div className="app-contact-stagecol">
         <MailStage
           ref={stageRef}
@@ -713,6 +740,7 @@ export function Compose({
               className="app-contact-input"
               type="text"
               name="subject"
+              onSelect={(e) => trackCaret(e.currentTarget)}
               autoComplete="off"
               enterKeyHint="next"
               maxLength={160}
@@ -720,6 +748,7 @@ export function Compose({
               placeholder={c.subjectPlaceholder}
               readOnly={busy}
               onChange={(e) => {
+                trackCaret(e.currentTarget);
                 update({ subject: e.target.value });
                 typing(e.timeStamp);
               }}
@@ -769,12 +798,14 @@ export function Compose({
               id={`${uid}-body`}
               className="app-contact-textarea"
               name="body"
+              onSelect={(e) => trackCaret(e.currentTarget)}
               rows={9}
               maxLength={sending ? LETTER_MAX : undefined}
               value={draft.body}
               placeholder={placeholder}
               readOnly={busy}
               onChange={(e) => {
+                trackCaret(e.currentTarget);
                 update({ body: e.target.value });
                 typing(e.timeStamp);
                 scrollsInside(e.currentTarget);

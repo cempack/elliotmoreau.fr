@@ -140,6 +140,7 @@ export function WritingApp({ catalog }: { catalog: GhostPost[] | null }) {
             <button
               key={n}
               onClick={() => {
+                if (mode !== n) blip("select");
                 view(n);
                 setTopic("");
                 setQuery("");

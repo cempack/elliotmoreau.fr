@@ -2,6 +2,7 @@
 
 import "./studio.css";
 import "./desktop-theme.css";
+import "./surfaces.css";
 import type { SiteData } from "@/lib/data";
 import { PaletteProvider } from "@/components/ui/palette";
 import { SmoothScroll } from "@/components/motion/SmoothScroll";

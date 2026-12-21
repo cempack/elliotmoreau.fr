@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useSound } from "@/lib/sound";
 import "./picker.css";
 import { createPortal } from "react-dom";
 import { PixelGlyph, type Cells } from "@/components/glyphs";
@@ -51,6 +52,7 @@ export function Picker<T extends string>({
   describedBy?: string;
   invalid?: boolean;
 }) {
+  const { blip } = useSound();
   const listId = useId();
   const btn = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -66,7 +68,8 @@ export function Picker<T extends string>({
     if (!b) return null;
     const r = b.getBoundingClientRect();
     const vh = window.innerHeight;
-    const want = Math.min(options.length * 42 + 12, 446);
+    // Ten complete rows and the list's padding and border.
+    const want = Math.min(options.length, 10) * 44 + 12;
     const below = vh - r.bottom - GAP - EDGE;
     const above = r.top - GAP - EDGE;
     const up = below < want && above > below;
@@ -82,6 +85,7 @@ export function Picker<T extends string>({
   const show = () => {
     const p = measure();
     if (!p) return;
+    blip("menu");
     setPlace(p);
     setActive(current >= 0 ? current : 0);
     setOpen(true);

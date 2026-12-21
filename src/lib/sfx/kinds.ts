@@ -1,12 +1,4 @@
-/**
- * Every sound emOS can make, by name. The OS's own voice (soft plucks in
- * the startup chord's C major) for the things every app shares; and for
- * each lit object on the site, the sound that object would make if it were
- * real and small: the typewriter's keys and bell, the cassette turning on
- * its turntable, the dome's glass, the 404's shards, a split-flap row, a
- * record sleeve, a rubber stamp, a brick of the wall.
- */
-
+/** All interaction sounds use the shared gate and output bus. */
 export type SoundKind =
   /* ── the OS ── */
   /** the softest touch: a tab, a segmented choice, a small button */
@@ -23,7 +15,7 @@ export type SoundKind =
   /** a panel, sheet or menu coming up, and going away */
   | "open"
   | "close"
-  /** an app opening (each app has its own three notes: pass its id as the variant) */
+  /** an app opening (each app has its own mechanical cue: pass its id as the variant) */
   | "launch"
   /** something worked: saved, subscribed, unlocked */
   | "success"
@@ -39,7 +31,7 @@ export type SoundKind =
   | "snap"
   /** a page turning: a post opening or closing */
   | "page"
-  /** emOS turning off: the startup chord, falling */
+  /** emOS turning off: the startup phrase, winding down */
   | "shutdown"
   /** a context menu blooming under the pointer */
   | "menu"

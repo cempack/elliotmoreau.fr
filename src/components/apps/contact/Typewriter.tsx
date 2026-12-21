@@ -1,25 +1,27 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { CELL, pixelLoop } from "@/lib/pixel3d";
+import { pixelLoop } from "@/lib/pixel3d";
 import { useReduced } from "@/hooks/env";
 import { spun, useSound } from "@/lib/sound";
 import { markAt } from "./postmark";
-import { letterLines, makeTypewriter } from "./typewriter/scene";
+import { makeTypewriter } from "./typewriter/scene";
+import { letterSheet, type Caret } from "./typewriter/paper";
 
 /**
  * The typewriter beside the letter: once it is in view it feeds a sheet,
- * types today's date (the postmark's, in Toulouse), then follows the
+ * shows today's date (the postmark's, in Toulouse), then follows the
  * subject and the message as they are written, and sounds like one: a
  * typebar striking for each letter, the spacebar, the margin bell near the
  * end of a line, the carriage thrown back. Drag it to turn it. Decorative: the letter itself is the form beside it.
  */
-export function Typewriter({ subject, body }: { subject: string; body: string }) {
+export function Typewriter({ subject, body, caret }: { subject: string; body: string; caret?: Caret }) {
   const reduced = useReduced();
   const { blip } = useSound();
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const latest = useRef({ subject, body });
+  const inkRef = useRef<HTMLCanvasElement>(null);
+  const latest = useRef({ subject, body, caret });
   const sound = useRef(blip);
   /** it only sounds once the letter is the visitor's: the date and a restored draft go in quietly */
   const live = useRef(false);
@@ -34,33 +36,42 @@ export function Typewriter({ subject, body }: { subject: string; body: string })
   useEffect(() => {
     if (!first.current) live.current = true;
     first.current = false;
-    latest.current = { subject, body };
+    latest.current = { subject, body, caret };
     follow.current?.();
-  }, [subject, body]);
+  }, [subject, body, caret]);
 
   useEffect(() => {
     const host = hostRef.current;
     const canvas = canvasRef.current;
-    if (!host || !canvas) return;
+    const ink = inkRef.current;
+    const context = ink?.getContext("2d");
+    if (!host || !canvas || !ink || !context) return;
     const tw = makeTypewriter(reduced, (s) => {
       if (!live.current) return;
       const b = sound.current;
       if (s === "erase") b("space");
-      else if (s === "out") b("page");
-      else if (s === "in") b("fold");
       else b(s);
     });
+    // Keep the enamel and keys in pixel art. Only the ink needs display resolution.
+    const cell = 1.5;
     const loop = pixelLoop({
+      cell,
       host,
       canvas,
-      size: (w, h) => [Math.ceil(w / CELL), Math.ceil(h / CELL)],
-      frame: tw.frame,
+      size: (w, h) => {
+        const dpr = Math.min(window.devicePixelRatio || 1, 3);
+        ink.width = Math.ceil(w * dpr);
+        ink.height = Math.ceil(h * dpr);
+        context.setTransform(dpr * cell, 0, 0, dpr * cell, 0, 0);
+        return [Math.ceil(w / cell), Math.ceil(h / cell)];
+      },
+      frame: (raster, t, dt) => tw.frame(raster, t, dt, context),
     });
     const m = markAt(new Date());
     const date = `${m.dd}.${m.mo}.20${m.yy}`;
     const show = () => {
-      const { subject, body } = latest.current;
-      tw.show(letterLines(date, subject, body), loop.clock());
+      const { subject, body, caret } = latest.current;
+      tw.show(letterSheet(date, subject, body, caret), loop.clock());
       loop.wake();
     };
 
@@ -78,7 +89,7 @@ export function Typewriter({ subject, body }: { subject: string; body: string })
           follow.current = show;
           show();
         },
-        { threshold: 0.4 }
+        { threshold: 0.4 },
       );
       io.observe(host);
     }
@@ -124,6 +135,7 @@ export function Typewriter({ subject, body }: { subject: string; body: string })
   return (
     <div ref={hostRef} className="app-contact-card app-contact-tw" aria-hidden>
       <canvas ref={canvasRef} className="app-contact-tw-canvas" />
+      <canvas ref={inkRef} className="app-contact-tw-ink" />
     </div>
   );
 }

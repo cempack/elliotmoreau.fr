@@ -251,8 +251,31 @@ body .os-win .postal > .app-contact-tw {
   background: #080812aa;
 }
 .postal-review h2 {
-  font: 600 21px var(--font-sans);
-  letter-spacing: -0.035em;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 600 20px/1.3 var(--font-sans);
+}
+.postal-review h2::before {
+  content: "";
+  width: 32px;
+  height: 32px;
+  background: url(/desk/letter.png) center / contain no-repeat;
+  image-rendering: pixelated;
+}
+.postal-review dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 16px;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--panel);
+  font: 500 14px/1.5 var(--font-sans);
+  overflow-wrap: anywhere;
+}
+.postal-review dt {
+  color: var(--quiet);
 }
 .postal-review > div {
   overflow: auto;
@@ -268,11 +291,9 @@ body .os-win .postal > .app-contact-tw {
   margin: 10px 0;
   color: var(--cream);
 }
-.postal-review small {
-  color: var(--quiet);
-}
 .postal-review footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 6px;
@@ -296,4 +317,13 @@ body .os-win .postal > .app-contact-tw {
     padding-inline: 6px;
     font-size: 12px;
   }
+}
+
+.app-contact-tw-ink {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  image-rendering: auto;
 }

@@ -175,6 +175,7 @@ export function ProjectsApp() {
                 key={i}
                 aria-pressed={i === view}
                 onClick={() => {
+                  if (view !== i) blip("select");
                   setView(i);
                   setQuery("");
                   setLanguage("");

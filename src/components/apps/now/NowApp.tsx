@@ -206,6 +206,7 @@ export function NowApp({ pushes, day }: { pushes: PushHistory | null; day: DayDa
                 key={label}
                 aria-pressed={view === i}
                 onClick={() => {
+                  if (view !== i) blip("select");
                   setView(i);
                   setArrange(false);
                 }}

@@ -47,7 +47,7 @@
   flex: 1;
   min-height: 230px;
   overflow: hidden;
-  background: radial-gradient(ellipse at 46% 52%, #334453, #191d2a 66%, #121520);
+  background: var(--stage);
 }
 .earth {
   position: absolute;
@@ -81,7 +81,7 @@
   position: absolute;
   right: 18px;
   bottom: 18px;
-  background: #191c25db;
+  background: var(--field);
   border: 1px solid #fff2;
   border-radius: 10px;
   padding: 3px;
@@ -96,7 +96,7 @@
 .earth-scale button:hover,
 .atlas-turn button:hover,
 .expand-world:hover {
-  background: #353846;
+  background: var(--stage-light);
 }
 .earth-scale button:disabled {
   opacity: 0.42;
@@ -106,7 +106,7 @@
   bottom: 22px;
   left: 22px;
   font: 12px var(--font-mono);
-  color: #e2edfaad;
+  color: var(--quiet);
 }
 .expand-world {
   top: 18px;

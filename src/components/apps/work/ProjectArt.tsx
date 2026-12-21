@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useSound } from "@/lib/sound";
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import type { RepoDetail, RepoInfo, getReadme } from "@/lib/github";
@@ -103,6 +104,7 @@ export function Thumbnail({ repo }: { repo: RepoInfo }) {
 function ProjectPreview({ repo, doc }: { repo: RepoInfo; doc: Doc | undefined }) {
   const { lang } = useI18n();
   const fr = lang === "fr";
+  const { blip } = useSound();
   const [at, setAt] = useState(0);
   const [turn, setTurn] = useState(false);
   const [failed, setFailed] = useState<string[]>([]);
@@ -113,7 +115,11 @@ function ProjectPreview({ repo, doc }: { repo: RepoInfo; doc: Doc | undefined })
   const shots = (doc?.images ?? []).filter((s) => !failed.includes(s.url));
   const index = shots.length ? at % shots.length : 0;
   const shot = shots[index];
-  const step = (delta: number) => setAt((index + delta + shots.length) % shots.length);
+  function selectShot(next: number) {
+    if (next !== index) blip("card");
+    setAt(next);
+  }
+  const step = (delta: number) => selectShot((index + delta + shots.length) % shots.length);
   const caption = shot?.alt?.trim() || (fr ? "Capture" : "Screenshot");
   const showModel = turn || (!shot && doc !== undefined);
   useEffect(() => {
@@ -173,6 +179,7 @@ function ProjectPreview({ repo, doc }: { repo: RepoInfo; doc: Doc | undefined })
             className="repo-picture"
             aria-busy={loaded !== shot.url}
             onClick={() => {
+              blip("zoom");
               setExpanded(true);
               dialog.current?.showModal();
             }}
@@ -200,7 +207,7 @@ function ProjectPreview({ repo, doc }: { repo: RepoInfo; doc: Doc | undefined })
                     key={s.url}
                     aria-pressed={i === index}
                     aria-label={(fr ? "Capture " : "Screenshot ") + (i + 1)}
-                    onClick={() => setAt(i)}
+                    onClick={() => selectShot(i)}
                   >
                     <Image fill src={s.url} alt="" sizes="88px" />
                   </button>
@@ -211,7 +218,10 @@ function ProjectPreview({ repo, doc }: { repo: RepoInfo; doc: Doc | undefined })
           )}
           <dialog
             ref={dialog}
-            onClose={() => setExpanded(false)}
+            onClose={() => {
+              blip("close");
+              setExpanded(false);
+            }}
             onClick={(e) => {
               if (e.target === e.currentTarget) dialog.current?.close();
             }}

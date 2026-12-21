@@ -1,464 +1,457 @@
-/**
- * What each sound is made of (the instruments are in sfx/voices.ts).
- *
- * The OS speaks in soft plucks tuned to the startup chord's C major
- * (intro/chime.ts), so every shared sound belongs to one instrument. Each
- * lit object speaks for itself: it sounds like the small real thing it
- * draws, a toy-sized version heard from across a quiet room. Nothing is a
- * sample: every call is played fresh from a seed, so no two keystrokes,
- * flaps or shards are quite the same.
- */
 import type { SoundKind, SoundOpts } from "./kinds";
-import { BAR, BELL, GLASS, SHARD, bell, breath, click, motor, pluck, rng, thump, type Bus } from "./voices";
+import {
+  bell,
+  breath,
+  motor,
+  impact,
+  pluck,
+  rng,
+  thump,
+  GLASS,
+  BELL,
+  SHARD,
+  type Bus,
+  type Material,
+  type Partials,
+} from "./voices";
 
-/** the startup chord's notes, and a few around them */
-const N = {
-  F4: 349.23,
-  Gs4: 415.3,
-  G4: 392,
-  A4: 440,
-  C5: 523.25,
-  D5: 587.33,
-  E5: 659.25,
-  G5: 783.99,
-  A5: 880,
-  B5: 987.77,
-  C6: 1046.5,
-  D6: 1174.66,
-  E6: 1318.51,
-  G6: 1567.98,
-  A6: 1760,
-  C7: 2093,
-  D7: 2349.32,
-  E7: 2637.02,
+export type PlayOpts = SoundOpts & { gain?: number; seed?: number };
+
+// A felt hammer on a tine. The second mode beats against the first,
+// then the short metallic partials die away, leaving the fundamental.
+export const TINE: Partials = [
+  [1, 1, 1],
+  [1.006, 0.32, 0.82],
+  [2.017, 0.29, 0.49],
+  [3.96, 0.14, 0.19],
+  [6.23, 0.09, 0.13],
+];
+const BOWL: Partials = [
+  [1, 1, 1],
+  [1.49, 0.28, 0.8],
+  [2.03, 0.22, 0.36],
+  [3.71, 0.14, 0.28],
+];
+const SPRING: Partials = [
+  [1, 0.78, 1],
+  [1.122, 0.49, 0.79],
+  [1.96, 0.35, 0.34],
+  [3.42, 0.19, 0.25],
+];
+
+// Match perceived levels across the short transients and sustained notes.
+// The repeated keys and pointer sounds sit behind single confirmations.
+const TRIM: Partial<Record<SoundKind, number>> = {
+  tick: 1.55,
+  brick: 1.4,
+  tap: 1.26,
+  key: 1.17,
+  menu: 1.35,
+  lift: 1.35,
+  space: 1.3,
+  carriage: 0.68,
+  ding: 0.77,
+  dawn: 0.65,
+  dusk: 0.6,
+  shutdown: 0.56,
+  mend: 0.65,
+  error: 0.72,
+  chime: 0.77,
+  close: 0.83,
+  glass: 0.82,
 };
 
-/** each app's three notes as it opens: the same rise, a different colour */
-const LAUNCH: Record<string, readonly [number, number, number]> = {
-  home: [N.C5, N.E5, N.G5],
-  work: [N.G4, N.D5, N.G5],
-  writing: [N.A5, N.C6, N.E6],
-  atlas: [N.D5, N.A5, N.D6],
-  now: [N.E5, N.A5, N.E6],
-  contact: [N.G5, N.C6, N.E6],
-  admin: [N.C5, N.G5, N.D6],
-  terminal: [N.C5, N.D5, N.G5],
-};
-const LAUNCH_DEFAULT = [N.C5, N.G5, N.C6] as const;
-
-/**
- * The mix: each object's level against the OS's plucks, set on the meter
- * (every sound rendered offline and measured against the others). Small,
- * frequent sounds (a key, a flap) sit well under a pluck; the rare, big
- * ones (a seal, a tube waking) no louder than an app opening.
- */
-const MIX: Partial<Record<SoundKind, number>> = {
-  key: 0.6,
-  enter: 0.6,
-  type: 0.36,
-  space: 0.42,
-  brick: 0.45,
-  sleeve: 0.8,
-  card: 1.2,
-  flap: 1.25,
-  fold: 1.7,
-  carriage: 0.5,
-  seal: 0.42,
-  stamp: 0.4,
-  pin: 0.8,
-  seat: 0.8,
-  shutter: 0.85,
-  power: 0.35,
-  unlock: 0.62,
-  drop: 0.4,
-  stop: 0.6,
-  shatter: 0.6,
-  flip: 1.7,
-  spin: 1.6,
-  zoom: 2,
-  disk: 1.5,
-  lift: 1.4,
-  ding: 0.7,
-  chime: 0.8,
-};
-
-export type PlayOpts = SoundOpts & {
-  /** scales the whole sound (the gate quiets fast repeats and a tired ear) */
-  gain?: number;
-  /** seeds the variation: the same seed, the same sound */
-  seed?: number;
-};
-
-/**
- * Play one sound at `at` (the context's clock). Every recipe draws its
- * variation from the seed: a hair of pitch, a different grain of noise, a
- * stroke a little harder or softer.
- */
 export function play(b: Bus, kind: SoundKind, at: number, o: PlayOpts = {}) {
   const r = rng(o.seed ?? 0.5);
-  const gain = (o.gain ?? 1) * (MIX[kind] ?? 1);
-  const amount = Math.max(0, Math.min(1, o.amount ?? 0.5));
-  /** a level, scaled, with a little life in it */
-  const g = (v: number, life = 0.12) => v * gain * (1 - life / 2 + r() * life);
-  /** a pitch, nudged by up to ±cents */
-  const f = (v: number, cents = 8) => v * Math.pow(2, ((r() * 2 - 1) * cents) / 1200);
-  const off = () => r() * 0.5;
-
+  const pressure = Math.min(1, Math.max(0, o.amount ?? 0.5));
+  const volume = (o.gain ?? 1) * (TRIM[kind] ?? 1) * (0.93 + r() * 0.13);
+  const drift = 0.975 + r() * 0.05;
+  // Offsets and lengths in milliseconds. Pitch jitter is shared by the
+  // moving parts of the same object. Tuned notes stay in key.
+  const hit = (material: Material, ms: number, hz: number, level: number, length: number) =>
+    impact(b, material, at + ms / 1000, hz * drift, level * volume, length / 1000, r());
+  const note = (ms: number, hz: number, level: number, length: number, modes: Partials = TINE) =>
+    bell(b, {
+      at: at + ms / 1000,
+      f: hz,
+      level: level * volume,
+      decay: length / 1000,
+      partials: modes,
+      room: length > 200 ? 0.28 : 0,
+      cutoff: 4300,
+    });
+  const slide = (ms: number, from: number, to: number, level: number, length: number, peak = 0.35) =>
+    breath(b, {
+      at: at + ms / 1000,
+      dur: length / 1000,
+      f0: from * drift,
+      f1: to * drift,
+      level: level * volume,
+      peak,
+      offset: r(),
+    });
+  const roll = (ms: number, from: number, to: number, level: number, length: number) =>
+    motor(b, {
+      at: at + ms / 1000,
+      dur: length / 1000,
+      f0: from * drift,
+      f1: to * drift,
+      level: level * volume,
+      wobble: 0.024,
+      cutoff: 980,
+      type: "triangle",
+    });
+  const bass = (ms: number, hz: number, level: number, length: number) =>
+    thump(b, {
+      at: at + ms / 1000,
+      f: hz * drift,
+      level: level * volume,
+      decay: length / 1000,
+      drop: 0.51,
+      cutoff: 780,
+    });
+  const soft = (ms: number, hz: number, level: number, length: number) =>
+    pluck(b, {
+      at: at + ms / 1000,
+      f: hz,
+      level: level * volume,
+      attack: 0.019,
+      decay: length / 1000,
+      bright: 0.18,
+      cutoff: 1600,
+      room: 0.38,
+      type: "triangle",
+    });
+  const ratchet = (ms: number, count: number, spacing: number, hz: number, level: number) => {
+    for (let i = 0; i < count; i++) {
+      hit("steel", ms + i * spacing + r() * 2, hz * (1 - i * 0.035), level * (1 - (0.6 * i) / count), 23);
+    }
+  };
   switch (kind) {
-    /* ───────── the OS ───────── */
     case "tap":
-      pluck(b, { f: f(N.A6, 12), at, level: g(0.022), decay: 0.045, bright: 0.3 });
-      breath(b, { at, dur: 0.012, level: g(0.006), f0: 5200, type: "highpass", offset: off() });
+      hit("maple", 0, 515, 0.022, 49);
+      hit("felt", 12, 213, 0.016, 55);
       return;
     case "tick":
-      pluck(b, { f: f(N.E7, 14), at, level: g(0.013), decay: 0.022, type: "triangle", cutoff: 6000 });
+      hit("enamel", 0, 1080, 0.011, 24);
+      hit("maple", 7, 486, 0.009, 30);
       return;
     case "select":
-      pluck(b, { f: f(N.E6, 10), at, level: g(0.04), decay: 0.16, bright: 0.25, room: 0.25 });
+      hit("keycap", 0, 570, 0.018, 46);
+      note(12, 554.37, 0.012, 138, BOWL);
       return;
     case "toggle":
-      pluck(b, { f: f(N.G5), at, level: g(0.028), decay: 0.09, bright: 0.2 });
-      pluck(b, { f: f(N.C6), at: at + 0.045, level: g(0.03), decay: 0.12, bright: 0.2 });
+      hit("steel", 0, 972, 0.014, 32);
+      hit("enamel", 28, 468, 0.028, 72);
+      hit("felt", 39, 196, 0.021, 76);
       return;
     case "on":
-      // a little switch, then the light
-      click(b, { at, f: 2400, level: g(0.05), dur: 0.006, offset: off() });
-      pluck(b, { f: f(N.E6), at: at + 0.006, level: g(0.028), decay: 0.08, bright: 0.2 });
-      pluck(b, { f: f(N.A6), at: at + 0.056, level: g(0.03), decay: 0.14, bright: 0.2, room: 0.2 });
+      hit("keycap", 0, 645, 0.02, 43);
+      hit("steel", 27, 1010, 0.013, 39);
+      note(31, 739.99, 0.012, 205);
       return;
     case "off":
-      click(b, { at, f: 1700, level: g(0.045), dur: 0.006, offset: off() });
-      pluck(b, { f: f(N.A5), at: at + 0.006, level: g(0.024), decay: 0.08 });
-      pluck(b, { f: f(N.E5), at: at + 0.056, level: g(0.022), decay: 0.12 });
+      hit("steel", 0, 903, 0.012, 33);
+      hit("felt", 29, 233, 0.036, 95);
+      hit("maple", 38, 367, 0.015, 68);
       return;
     case "open":
-      breath(b, { at, dur: 0.18, level: g(0.014), f0: 700, f1: 2400, q: 0.7, room: 0.3, offset: off() });
-      pluck(b, { f: f(N.C5), at: at + 0.01, level: g(0.026), decay: 0.22, bright: 0.15 });
-      pluck(b, { f: f(N.G5), at: at + 0.06, level: g(0.028), decay: 0.26, bright: 0.15, room: 0.3 });
+      hit("enamel", 0, 363, 0.023, 50);
+      slide(1, 380, 1620, 0.029, 129);
+      note(32, 369.99, 0.018, 236);
+      hit("maple", 91, 786, 0.011, 39);
       return;
     case "close":
-      breath(b, { at, dur: 0.12, level: g(0.01), f0: 2200, f1: 700, q: 0.7, offset: off() });
-      pluck(b, { f: f(N.G5), at, level: g(0.022), decay: 0.12 });
-      pluck(b, { f: f(N.C5), at: at + 0.045, level: g(0.02), decay: 0.16 });
+      slide(0, 1290, 285, 0.028, 112);
+      hit("felt", 65, 230, 0.032, 115);
+      hit("keycap", 74, 538, 0.011, 36);
       return;
-    case "launch": {
-      const [a, m, top] = (o.variant && LAUNCH[o.variant]) || LAUNCH_DEFAULT;
-      breath(b, { at, dur: 0.2, level: g(0.008), f0: 900, f1: 3000, q: 0.8, offset: off() });
-      pluck(b, { f: f(a, 4), at, level: g(0.02), decay: 0.18, bright: 0.2 });
-      pluck(b, { f: f(m, 4), at: at + 0.035, level: g(0.022), decay: 0.2, bright: 0.15 });
-      pluck(b, { f: f(top, 4), at: at + 0.07, level: g(0.026), decay: 0.3, bright: 0.15, room: 0.35 });
-      return;
-    }
+    case "launch":
+      // The sound of each app's object coming to life.
+      hit("maple", 0, 292, 0.027, 80);
+      switch (o.variant) {
+        case "work":
+          roll(6, 88, 232, 0.015, 220);
+          ratchet(110, 3, 27, 950, 0.016);
+          note(185, 554.37, 0.011, 226);
+          return;
+        case "writing":
+          slide(8, 870, 3520, 0.031, 96);
+          slide(59, 2660, 510, 0.038, 147);
+          hit("maple", 153, 265, 0.022, 88);
+          note(172, 440, 0.012, 244, BOWL);
+          return;
+        case "atlas":
+          slide(5, 300, 1550, 0.032, 275);
+          note(18, 293.66, 0.018, 425, BOWL);
+          note(108, 659.25, 0.009, 345, GLASS);
+          return;
+        case "now":
+          hit("keycap", 34, 617, 0.023, 56);
+          roll(39, 112, 185, 0.018, 257);
+          note(110, 329.63, 0.016, 300);
+          note(137, 493.88, 0.01, 310);
+          return;
+        case "contact":
+          slide(11, 540, 2170, 0.04, 165);
+          ratchet(33, 5, 21, 860, 0.013);
+          hit("felt", 147, 174, 0.034, 111);
+          note(158, 987.77, 0.009, 300, BELL);
+          return;
+        case "terminal":
+          hit("keycap", 26, 702, 0.024, 52);
+          hit("keycap", 75, 468, 0.021, 45);
+          note(107, 369.99, 0.013, 154, SPRING);
+          return;
+        case "admin":
+          hit("steel", 17, 593, 0.025, 67);
+          slide(32, 1050, 380, 0.027, 120);
+          hit("enamel", 121, 293, 0.029, 96);
+          return;
+        default:
+          soft(12, 220, 0.023, 361);
+          note(53, 369.99, 0.015, 385);
+          note(137, 554.37, 0.012, 317);
+          return;
+      }
     case "success":
-      // the pixel accent: a little triangle arpeggio, rounded off
-      pluck(b, { f: f(N.E6, 4), at, level: g(0.026), decay: 0.1, type: "triangle", cutoff: 3200 });
-      pluck(b, { f: f(N.G6, 4), at: at + 0.06, level: g(0.026), decay: 0.1, type: "triangle", cutoff: 3200 });
-      pluck(b, { f: f(N.C7, 4), at: at + 0.12, level: g(0.03), decay: 0.34, type: "triangle", cutoff: 3600, room: 0.45 });
+      hit("maple", 0, 432, 0.019, 66);
+      note(4, 440, 0.018, 301);
+      note(72, 659.25, 0.013, 459);
+      soft(114, 554.37, 0.013, 363);
       return;
     case "copy":
-      pluck(b, { f: f(N.A6), at, level: g(0.024), decay: 0.05, bright: 0.3 });
-      pluck(b, { f: f(N.E7), at: at + 0.045, level: g(0.022), decay: 0.09, bright: 0.2 });
+      slide(0, 1280, 3020, 0.024, 75);
+      hit("keycap", 6, 810, 0.018, 42);
+      hit("maple", 49, 611, 0.023, 72);
       return;
     case "send":
-      breath(b, { at, dur: 0.34, level: g(0.02), f0: 500, f1: 3600, q: 1.1, room: 0.4, offset: off() });
-      pluck(b, { f: f(N.G6, 4), at: at + 0.27, level: g(0.026), decay: 0.3, bright: 0.2, room: 0.5 });
+      hit("felt", 0, 194, 0.037, 126);
+      slide(29, 440, 3400, 0.035, 277, 0.52);
+      note(184, 369.99, 0.014, 401);
+      note(244, 554.37, 0.013, 461);
       return;
     case "error":
-      // a soft "uh-uh": two low, dull notes, falling a little; never a buzzer
-      pluck(b, { f: f(N.Gs4, 4), at, level: g(0.034), decay: 0.14, type: "triangle", cutoff: 1400, glide: 0.94 });
-      pluck(b, { f: f(N.F4, 4), at: at + 0.1, level: g(0.03), decay: 0.22, type: "triangle", cutoff: 1200, glide: 0.96 });
+      hit("enamel", 0, 238, 0.028, 144);
+      note(6, 246.94, 0.014, 224, SPRING);
+      hit("felt", 96, 169, 0.037, 155);
       return;
     case "trash":
-      breath(b, { at, dur: 0.16, level: g(0.03), f0: 2600, f1: 600, q: 0.5, type: "lowpass", offset: off() });
-      pluck(b, { f: f(330), at, level: g(0.02), decay: 0.12, glide: 0.5, cutoff: 1500 });
+      slide(0, 920, 3710, 0.033, 83);
+      slide(28, 2630, 630, 0.035, 123);
+      hit("enamel", 109, 355, 0.021, 64);
+      hit("felt", 160, 154, 0.024, 84);
       return;
     case "snap":
-      pluck(b, { f: f(N.C5), at, level: g(0.034), decay: 0.07, glide: 0.5 });
-      breath(b, { at, dur: 0.012, level: g(0.01), f0: 4000, type: "highpass", offset: off() });
+      slide(0, 562, 1780, 0.028, 48);
+      hit("steel", 28, 572, 0.023, 61);
+      hit("felt", 35, 189, 0.031, 77);
       return;
     case "page":
-      breath(b, { at, dur: 0.1, level: g(0.02), f0: f(2600, 60), f1: 1300, q: 0.8, offset: off() });
-      breath(b, { at: at + 0.05, dur: 0.07, level: g(0.012), f0: f(3200, 60), f1: 1800, q: 0.8, offset: off() });
+      slide(0, 950, 3520, 0.038, 82, 0.6);
+      slide(45, 2650, 530, 0.047, 133, 0.18);
+      hit("felt", 134, 312, 0.017, 59);
       return;
     case "shutdown":
-      pluck(b, { f: N.G5, at, level: g(0.02, 0), decay: 0.55, bright: 0.15, room: 0.4 });
-      pluck(b, { f: N.E5, at: at + 0.08, level: g(0.02, 0), decay: 0.65, bright: 0.12, room: 0.4 });
-      pluck(b, { f: N.C5, at: at + 0.16, level: g(0.021, 0), decay: 0.8, room: 0.45 });
-      pluck(b, { f: N.G4, at: at + 0.24, level: g(0.022, 0), decay: 1.1, room: 0.5 });
+      soft(0, 369.99, 0.021, 660);
+      soft(116, 277.18, 0.016, 860);
+      note(198, 220, 0.017, 1120);
+      roll(254, 129, 54, 0.015, 957);
+      hit("enamel", 901, 321, 0.016, 99);
       return;
     case "menu":
-      // smaller than a panel: one pluck and a breath, up
-      breath(b, { at, dur: 0.07, level: g(0.008), f0: 1400, f1: 3400, q: 0.9, offset: off() });
-      pluck(b, { f: f(N.D6, 10), at, level: g(0.02), decay: 0.07, bright: 0.25 });
+      hit("maple", 0, 477, 0.021, 78);
+      hit("enamel", 17, 874, 0.012, 44);
+      slide(0, 471, 1420, 0.02, 101);
       return;
     case "lift":
-      // a light thing leaving the desk: a breath up and a high, small note
-      breath(b, { at, dur: 0.06, level: g(0.008), f0: 900, f1: 2600, q: 1, offset: off() });
-      pluck(b, { f: f(N.A6, 12), at: at + 0.01, level: g(0.012), decay: 0.05, type: "triangle", cutoff: 5000 });
+      hit("felt", 0, 246, 0.021, 57);
+      slide(0, 510, 2160, 0.033, 84, 0.27);
       return;
-    case "drop": {
-      // a felt-footed landing: a thud, the tap of an edge; thrown, a little bounce after
-      const k = 0.7 + amount * 0.6;
-      thump(b, { at, f: f(260, 40), level: g(0.06 * k), decay: 0.06, drop: 0.6, cutoff: 1400 });
-      click(b, { at, f: f(1500, 80), q: 1.2, level: g(0.05 * k), dur: 0.01, offset: off() });
-      if (amount > 0.6) thump(b, { at: at + 0.09, f: f(280, 40), level: g(0.025), decay: 0.04, drop: 0.7, cutoff: 1400 });
+    case "drop":
+      bass(0, 240, 0.021 + pressure * 0.021, 107);
+      hit("maple", 3, 394, 0.012 + pressure * 0.013, 70);
+      hit("felt", 43 + pressure * 15, 181, 0.01 + pressure * 0.012, 99);
       return;
-    }
     case "dawn":
-      // light coming up: a breath that opens, and a glass note for the sun
-      breath(b, { at, dur: 0.7, level: g(0.01), f0: 300, f1: 2600, q: 0.6, peak: 0.6, room: 0.4, offset: off() });
-      bell(b, { at: at + 0.32, f: f(N.E6, 4), level: g(0.012), decay: 1.1, partials: GLASS, room: 0.5, cutoff: 5000 });
-      bell(b, { at: at + 0.4, f: f(N.A6, 4), level: g(0.008), decay: 1, partials: GLASS, room: 0.5, cutoff: 5000 });
+      soft(0, 220, 0.02, 1175);
+      note(85, 329.63, 0.014, 984, BOWL);
+      note(248, 493.88, 0.012, 1100);
+      slide(16, 310, 1700, 0.012, 857);
       return;
     case "dusk":
-      // and going down: the breath closing, a low note under it
-      breath(b, { at, dur: 0.7, level: g(0.01), f0: 2400, f1: 300, q: 0.6, peak: 0.3, room: 0.4, offset: off() });
-      bell(b, { at: at + 0.18, f: f(N.G5, 4), level: g(0.01), decay: 1.1, partials: GLASS, room: 0.5, cutoff: 3000 });
-      pluck(b, { f: f(N.C5, 4), at: at + 0.3, level: g(0.016), decay: 0.8, cutoff: 1200, room: 0.4 });
+      note(0, 369.99, 0.012, 937, BOWL);
+      soft(89, 277.18, 0.018, 934);
+      soft(126, 164.81, 0.023, 1113);
+      slide(0, 1370, 345, 0.017, 757);
       return;
-
-    /* ───────── the terminal ───────── */
-    case "key": {
-      // a soft mechanical key: the click of the switch, the keycap bottoming out
-      const pitch = 1 + (r() - 0.5) * 0.3;
-      click(b, { at, f: 2600 * pitch, q: 1.5, level: g(0.09, 0.4), dur: 0.009, offset: off() });
-      thump(b, { at: at + 0.004, f: 300 * pitch, level: g(0.03, 0.4), decay: 0.025, drop: 0.6, cutoff: 1800 });
-      click(b, { at: at + 0.035 + r() * 0.01, f: 3400 * pitch, q: 2, level: g(0.025, 0.4), dur: 0.006, offset: off() });
+    case "key":
+      hit("felt", 0, 226, 0.014, 51);
+      hit("keycap", 3, 470 + r() * 146, 0.014, 42);
+      hit("keycap", 32 + r() * 9, 773, 0.006, 26);
       return;
-    }
     case "enter":
-      // the big key: deeper, with the rattle of its stabilizer bar
-      click(b, { at, f: f(1900, 30), q: 1.3, level: g(0.11), dur: 0.012, offset: off() });
-      thump(b, { at: at + 0.004, f: f(210, 30), level: g(0.045), decay: 0.04, drop: 0.55, cutoff: 1500 });
-      click(b, { at: at + 0.011, f: f(3000, 30), q: 3, level: g(0.04), dur: 0.007, offset: off() });
-      click(b, { at: at + 0.05, f: f(2400, 30), q: 2, level: g(0.03), dur: 0.008, offset: off() });
+      hit("keycap", 0, 315, 0.022, 66);
+      hit("steel", 4, 768, 0.009, 36);
+      hit("felt", 13, 152, 0.026, 72);
+      hit("keycap", 53, 441, 0.01, 33);
       return;
     case "complete":
-      // the word filling in: two quick steps up
-      pluck(b, { f: f(N.C7, 6), at, level: g(0.014), decay: 0.04, type: "triangle", cutoff: 6000 });
-      pluck(b, { f: f(N.E7, 6), at: at + 0.035, level: g(0.014), decay: 0.06, type: "triangle", cutoff: 6000 });
+      hit("keycap", 0, 485, 0.012, 33);
+      hit("keycap", 19, 691, 0.012, 31);
+      note(31, 739.99, 0.009, 83);
       return;
     case "chime":
-      // the metro reaching a station: three notes on a bar, falling
-      bell(b, { at, f: f(N.E6, 3), level: g(0.016), decay: 0.6, partials: BAR, cutoff: 5000, room: 0.3 });
-      bell(b, { at: at + 0.16, f: f(N.C6, 3), level: g(0.016), decay: 0.6, partials: BAR, cutoff: 5000, room: 0.3 });
-      bell(b, { at: at + 0.32, f: f(N.G5, 3), level: g(0.018), decay: 1, partials: BAR, cutoff: 5000, room: 0.45 });
+      note(0, 440, 0.017, 790, BOWL);
+      note(214, 554.37, 0.016, 890, BOWL);
+      soft(233, 277.18, 0.014, 960);
       return;
-
-    /* ───────── the typewriter ───────── */
-    case "type": {
-      // a typebar flying up and striking the platen through the ribbon, then falling back
-      const p = 1 + (r() - 0.5) * 0.25;
-      click(b, { at, f: 1400 * p, q: 0.9, level: g(0.1, 0.4), dur: 0.016, offset: off() });
-      thump(b, { at, f: 180 * p, level: g(0.05, 0.3), decay: 0.045, drop: 0.55, cutoff: 1200 });
-      click(b, { at: at + 0.002, f: 4200 * p, q: 3, level: g(0.035, 0.4), dur: 0.005, offset: off() });
-      // the escapement letting the carriage step on
-      click(b, { at: at + 0.028 + r() * 0.012, f: 2800 * p, q: 4, level: g(0.02, 0.4), dur: 0.005, offset: off() });
+    case "type":
+      // Key lever, metal slug, rubber platen, escapement.
+      hit("maple", 0, 341, 0.015, 53);
+      hit("steel", 8, 951 + r() * 160, 0.018, 62);
+      hit("felt", 10, 176, 0.025, 67);
+      hit("steel", 35 + r() * 7, 605, 0.009, 34);
       return;
-    }
     case "space":
-      // no letter: just the carriage stepping on, and the long bar knocking back
-      thump(b, { at, f: f(140, 40), level: g(0.04), decay: 0.05, drop: 0.6, cutoff: 900 });
-      click(b, { at: at + 0.003, f: f(900, 60), q: 1, level: g(0.05), dur: 0.014, offset: off() });
-      click(b, { at: at + 0.02, f: f(2800, 40), q: 4, level: g(0.022), dur: 0.005, offset: off() });
+      hit("maple", 0, 254, 0.017, 69);
+      hit("steel", 17, 672, 0.011, 43);
       return;
     case "ding":
-      // the margin bell: a small domed bell struck once by the carriage
-      click(b, { at, f: 5200, q: 2, level: g(0.03), dur: 0.004, offset: off() });
-      bell(b, { at, f: f(N.G6, 3), level: g(0.024), decay: 1.2, partials: BELL, cutoff: 7000, room: 0.4, detune: 4 });
+      hit("steel", 0, 1140, 0.012, 47);
+      note(3, 1244.51, 0.012, 1140, BELL);
+      note(8, 1237, 0.004, 674, GLASS);
       return;
-    case "carriage": {
-      // the return lever thrown: the ratchet running, the carriage sliding home, a clunk at the stop
-      const n = 7;
-      for (let i = 0; i < n; i++) {
-        const t = at + i * 0.026 * (1 - i * 0.04);
-        click(b, { at: t, f: f(3000, 80), q: 4, level: g(0.03 * (1 - i / (n * 1.6)), 0.3), dur: 0.004, offset: off() });
-      }
-      breath(b, { at: at + 0.02, dur: 0.2, level: g(0.012), f0: 600, f1: 1800, q: 1.4, offset: off() });
-      thump(b, { at: at + 0.22, f: f(150, 20), level: g(0.06), decay: 0.07, drop: 0.55, cutoff: 900 });
-      click(b, { at: at + 0.22, f: f(1200, 20), q: 1, level: g(0.06), dur: 0.016, offset: off() });
+    case "carriage":
+      hit("steel", 0, 664, 0.015, 65);
+      ratchet(9, 8, 13, 1423, 0.011);
+      slide(2, 1890, 420, 0.025, 155, 0.4);
+      hit("felt", 143, 194, 0.034, 98);
+      hit("enamel", 148, 426, 0.017, 74);
       return;
-    }
-    case "seal": {
-      // warm wax giving under the seal: a soft, damp press, a little crackle as it sets
-      thump(b, { at, f: f(150, 30), level: g(0.07), decay: 0.12, drop: 0.6, cutoff: 700 });
-      breath(b, { at, dur: 0.16, level: g(0.03), f0: 900, f1: 300, q: 0.7, type: "lowpass", offset: off() });
-      for (let i = 0; i < 4; i++) click(b, { at: at + 0.1 + r() * 0.22, f: 3000 + r() * 2500, q: 3, level: g(0.012, 0.6), dur: 0.004, offset: off() });
+    case "seal":
+      bass(0, 227, 0.038, 147);
+      hit("maple", 4, 296, 0.021, 92);
+      slide(115, 410, 2340, 0.027, 125, 0.78);
+      hit("felt", 221, 418, 0.014, 71);
       return;
-    }
     case "fold":
-      // paper creased: a quick slide, the snap of the fold
-      breath(b, { at, dur: 0.09, level: g(0.02), f0: f(1800, 80), f1: 3800, q: 1.1, offset: off() });
-      click(b, { at: at + 0.075, f: f(4400, 80), q: 1.5, level: g(0.022), dur: 0.008, offset: off() });
+      slide(0, 776, 3260, 0.043, 88, 0.56);
+      slide(47, 2950, 1350, 0.02, 66);
+      hit("maple", 86, 630, 0.012, 32);
       return;
-
-    /* ───────── the cassette, the turntables ───────── */
     case "flip":
-      // a half turn of the turntable: a soft rush of air, the bearing under it
-      breath(b, { at, dur: 0.42, level: g(0.012), f0: 500, f1: 1700, q: 0.8, peak: 0.5, offset: off() });
-      motor(b, { at, dur: 0.42, f0: 70, f1: 92, level: g(0.004), type: "triangle", cutoff: 400, rise: 0.4 });
-      click(b, { at, f: f(2200, 40), q: 2, level: g(0.03), dur: 0.006, offset: off() });
+      hit("keycap", 0, 357, 0.018, 82);
+      ratchet(53, 4, 24, 1389, 0.012);
+      roll(5, 150, 355, 0.013, 218);
+      hit("enamel", 216, 332, 0.022, 126);
       return;
     case "seat":
-      // the shell settling on its new side: two plastic knocks, the second softer
-      click(b, { at, f: f(2400, 50), q: 1.6, level: g(0.06), dur: 0.01, offset: off() });
-      thump(b, { at, f: f(420, 30), level: g(0.03), decay: 0.03, drop: 0.7, cutoff: 2400 });
-      click(b, { at: at + 0.05, f: f(2700, 50), q: 1.8, level: g(0.025), dur: 0.008, offset: off() });
+      hit("keycap", 0, 489, 0.027, 54);
+      hit("felt", 9, 195, 0.03, 85);
+      hit("steel", 33, 1100, 0.008, 54);
       return;
     case "brake":
-      // a hand on the record: the motor dragged down, a whisper of the groove under the finger
-      motor(b, { at, dur: 0.16, f0: 95, f1: 40, level: g(0.012), cutoff: 600, rise: 0.05 });
-      breath(b, { at, dur: 0.12, level: g(0.012), f0: 2400, f1: 900, q: 1.4, offset: off() });
+      roll(0, 366, 68, 0.027, 149);
+      slide(2, 2810, 498, 0.024, 136);
+      hit("felt", 120, 142, 0.023, 68);
       return;
     case "whirl":
-      // let go: the platter spinning back up to speed (harder throws, higher)
-      motor(b, { at, dur: 0.5, f0: 45, f1: 80 + amount * 50, level: g(0.008), cutoff: 700, rise: 0.4, wobble: 0.01 });
-      breath(b, { at, dur: 0.4, level: g(0.005), f0: 1200, f1: 2600, q: 1.2, peak: 0.5, offset: off() });
+      roll(0, 77, 267, 0.021, 372);
+      slide(40, 310, 2030, 0.024, 456);
+      hit("steel", 38, 627, 0.011, 49);
       return;
     case "sleeve":
-      // cardboard flicking past cardboard: a dry brush and the soft knock of the next sleeve
-      breath(b, { at, dur: 0.05, level: g(0.03, 0.4), f0: f(1500, 150), f1: 900, q: 1.2, offset: off() });
-      thump(b, { at: at + 0.03, f: f(320, 60), level: g(0.025, 0.3), decay: 0.03, drop: 0.7, cutoff: 1600 });
+      slide(0, 2200, 640, 0.033, 76, 0.18);
+      hit("maple", 11, 673, 0.01, 33);
       return;
-    case "flap": {
-      // a split-flap row turning over: a little flurry of plastic leaves, slowing as it lands
-      const n = 3 + Math.floor(r() * 3);
-      let t = at;
-      for (let i = 0; i < n; i++) {
-        click(b, { at: t, f: f(3200, 120), q: 2.4, level: g(0.035 * (1 - i * 0.12), 0.3), dur: 0.006, offset: off() });
-        t += 0.022 + i * 0.006 + r() * 0.006;
-      }
-      thump(b, { at: t - 0.006, f: f(900, 40), level: g(0.012), decay: 0.02, drop: 0.8 });
+    case "flap":
+      hit("keycap", 0, 625, 0.012, 38);
+      hit("keycap", 26 + r() * 9, 428, 0.014, 54);
+      hit("felt", 49 + r() * 9, 254, 0.01, 47);
       return;
-    }
-
-    /* ───────── the Projects machine ───────── */
     case "power":
-      // a tube waking: the soft thoom of the coil, a breath of static as the picture opens
-      thump(b, { at, f: 90, level: g(0.07), decay: 0.28, drop: 0.7, cutoff: 400 });
-      click(b, { at, f: 1800, q: 1, level: g(0.04), dur: 0.01, offset: off() });
-      breath(b, { at: at + 0.02, dur: 0.3, level: g(0.008), f0: 3000, f1: 6000, type: "highpass", peak: 0.15, offset: off() });
-      pluck(b, { f: f(N.C7, 3), at: at + 0.14, level: g(0.004), decay: 0.4, attack: 0.08 });
+      hit("enamel", 0, 321, 0.022, 83);
+      bass(16, 202, 0.039, 176);
+      slide(28, 4240, 960, 0.019, 264);
+      roll(42, 95, 147, 0.012, 488);
       return;
-    case "disk": {
-      // a little drive finding the files: a few seeks, a spindle under them
-      motor(b, { at, dur: 0.42, f0: 110, f1: 118, level: g(0.004), type: "triangle", cutoff: 500, rise: 0.25 });
-      let t = at + 0.03;
-      for (let i = 0; i < 5; i++) {
-        click(b, { at: t, f: 1600 + r() * 1400, q: 5, level: g(0.03, 0.5), dur: 0.005, offset: off() });
-        t += 0.035 + r() * 0.06;
-      }
+    case "disk":
+      roll(0, 177, 212, 0.01, 366);
+      ratchet(14, 3, 17, 985, 0.013);
+      ratchet(103, 2, 14, 730, 0.014);
+      hit("steel", 218, 527, 0.013, 80);
       return;
-    }
     case "zoom":
-      // leaning in (amount 1) or back (0): a soft rush of air either way
-      breath(b, {
-        at,
-        dur: 0.32,
-        level: g(0.009),
-        f0: amount > 0.5 ? 500 : 2200,
-        f1: amount > 0.5 ? 2200 : 500,
-        q: 0.7,
-        peak: 0.5,
-        offset: off(),
-      });
+      slide(0, 315, 1440, 0.029, 185, 0.51);
+      roll(0, 208, 383, 0.012, 178);
+      hit("felt", 135, 178, 0.026, 112);
       return;
-
-    /* ───────── pieces you can turn ───────── */
-    case "spin": {
-      // a turntable thrown round: the rush of the throw, the bearing whirring under it
-      const k = 0.4 + amount * 0.6;
-      breath(b, { at, dur: 0.3 + amount * 0.3, level: g(0.012 * k), f0: 500 + amount * 400, f1: 1500 + amount * 1500, q: 0.8, peak: 0.25, offset: off() });
-      motor(b, { at, dur: 0.5 + amount * 0.4, f0: 60 + amount * 50, f1: 45, level: g(0.004 * k), type: "triangle", cutoff: 500, rise: 0.15 });
+    case "spin":
+      roll(0, 153 + pressure * 178, 83, 0.009 + 0.011 * pressure, 224 + pressure * 593);
+      slide(0, 860 + pressure * 1720, 495, 0.02, 213 + pressure * 640, 0.12);
+      for (let i = 0; i < 4; i++)
+        hit("enamel", i * i * 29, 788 - i * 70, (0.011 - i * 0.002) * (0.5 + pressure), 39);
       return;
-    }
     case "stop":
-      // a turn reaching its end: a small, dull bump
-      thump(b, { at, f: f(200, 30), level: g(0.04), decay: 0.05, drop: 0.6, cutoff: 900 });
+      hit("felt", 0, 179, 0.034, 77);
+      hit("enamel", 9, 470, 0.018, 43);
       return;
-
-    /* ───────── the Blog dome ───────── */
     case "glass":
-      // a fingertip on the dome: a wine-glass note and its fifth, ringing out under the sky
-      click(b, { at, f: 6000, q: 2, level: g(0.012), dur: 0.003, offset: off() });
-      bell(b, { at, f: f(N.C6, 3), level: g(0.016), decay: 1.6, partials: GLASS, room: 0.5, cutoff: 6000, detune: 3 });
-      bell(b, { at: at + 0.05, f: f(N.G6, 3), level: g(0.008), decay: 1.2, partials: GLASS, room: 0.5, cutoff: 6000, detune: 3 });
+      hit("maple", 0, 899, 0.012, 33);
+      note(2, 880, 0.013, 1410, GLASS);
+      note(10, 885.1, 0.005, 1058, BOWL);
       return;
-
     case "shutter":
-      // the long exposure closing: the first curtain's snap, the second's, a breath of the mirror
-      click(b, { at, f: f(2200, 40), q: 1.4, level: g(0.06), dur: 0.01, offset: off() });
-      thump(b, { at, f: f(380, 20), level: g(0.025), decay: 0.03, drop: 0.7, cutoff: 2000 });
-      breath(b, { at: at + 0.01, dur: 0.05, level: g(0.008), f0: 1800, f1: 900, q: 1, offset: off() });
-      click(b, { at: at + 0.085, f: f(2700, 40), q: 1.6, level: g(0.045), dur: 0.008, offset: off() });
+      hit("steel", 0, 1331, 0.016, 42);
+      slide(0, 3170, 1080, 0.036, 71);
+      hit("keycap", 51, 385, 0.023, 62);
+      hit("steel", 63, 897, 0.014, 44);
       return;
-
-    /* ───────── Atlas ───────── */
     case "pin":
-      // a push pin into cork: the tiny snap of the point, a muffled push, a little ring of "here"
-      click(b, { at, f: f(4600, 60), q: 3, level: g(0.03), dur: 0.004, offset: off() });
-      thump(b, { at: at + 0.004, f: f(520, 40), level: g(0.04), decay: 0.035, drop: 0.7, cutoff: 1800 });
-      pluck(b, { f: f(N.E6, 4), at: at + 0.04, level: g(0.012), decay: 0.25, bright: 0.2, room: 0.35 });
+      slide(0, 1110, 2860, 0.026, 42);
+      hit("felt", 22, 216, 0.024, 99);
+      note(27, 739.99, 0.011, 228, SPRING);
       return;
     case "stamp":
-      // a rubber stamp: the rock onto the card, the slap of rubber, the card's papery give
-      thump(b, { at, f: f(120, 30), level: g(0.08), decay: 0.09, drop: 0.55, cutoff: 700 });
-      click(b, { at: at + 0.002, f: f(800, 50), q: 0.8, level: g(0.09), dur: 0.022, offset: off() });
-      breath(b, { at: at + 0.01, dur: 0.06, level: g(0.012), f0: 2400, f1: 1400, q: 0.9, offset: off() });
+      bass(1, 270, 0.035, 106);
+      hit("maple", 4, 447, 0.026, 82);
+      slide(5, 1920, 517, 0.028, 79);
       return;
     case "card":
-      // a card turned over: the flick of its edge, the air under it
-      click(b, { at, f: f(3600, 80), q: 1.2, level: g(0.03, 0.3), dur: 0.008, offset: off() });
-      breath(b, { at: at + 0.005, dur: 0.06, level: g(0.02, 0.3), f0: 4000, f1: 2200, q: 1, offset: off() });
+      slide(0, 880, 3540, 0.029, 64);
+      hit("keycap", 26, 801, 0.012, 47);
       return;
-
-    /* ───────── the 404 ───────── */
-    case "shatter": {
-      // the page breaking: a dull crack, then shards of glass, high and scattered, falling quiet
-      thump(b, { at, f: 160, level: g(0.05), decay: 0.06, drop: 0.5, cutoff: 900 });
-      breath(b, { at, dur: 0.07, level: g(0.02), f0: 3500, type: "highpass", offset: off() });
-      const n = 7;
-      for (let i = 0; i < n; i++) {
-        const t = at + 0.012 + Math.pow(r(), 1.6) * 0.32;
-        bell(b, { at: t, f: 1900 + r() * 2600, level: g(0.008 * (1 - (t - at) * 1.6)), decay: 0.12 + r() * 0.12, partials: SHARD, cutoff: 7000 });
-      }
+    case "shatter":
+      hit("enamel", 0, 874, 0.023, 73);
+      for (let i = 0; i < 6; i++)
+        note(i * 23 + r() * 17, 795 + r() * 1600, 0.009 - i * 0.0009, 212 - i * 13, SHARD);
+      slide(16, 3820, 830, 0.02, 244);
       return;
-    }
-    case "mend": {
-      // the shards finding each other: tinks drawing closer and rising, closing on a glass chord
-      const steps = [N.G5, N.C6, N.E6, N.G6, N.C7];
-      steps.forEach((s, i) => {
-        const t = at + i * (0.07 - i * 0.008);
-        bell(b, { at: t, f: f(s, 6), level: g(0.008 + i * 0.001), decay: 0.12, partials: SHARD, cutoff: 7000 });
-      });
-      bell(b, { at: at + 0.3, f: f(N.C6, 3), level: g(0.012), decay: 1.4, partials: GLASS, room: 0.5, cutoff: 6000 });
-      bell(b, { at: at + 0.31, f: f(N.E6, 3), level: g(0.009), decay: 1.3, partials: GLASS, room: 0.5, cutoff: 6000 });
-      bell(b, { at: at + 0.32, f: f(N.G6, 3), level: g(0.007), decay: 1.2, partials: GLASS, room: 0.5, cutoff: 6000 });
+    case "mend":
+      slide(0, 361, 2971, 0.025, 430, 0.88);
+      for (let i = 0; i < 5; i++) note(i * 73, 1620 - i * 225, 0.005 + i * 0.001, 282, SHARD);
+      hit("enamel", 363, 428, 0.017, 90);
+      note(375, 554.37, 0.015, 1221, GLASS);
+      soft(414, 369.99, 0.017, 857);
       return;
-    }
-
-    /* ───────── the Desktop ───────── */
     case "brick":
-      // a fired-clay brick knocked with a knuckle: a short, woody tok
-      thump(b, { at, f: f(640, 60), level: g(0.04, 0.3), decay: 0.03, drop: 0.85, cutoff: 2400 });
-      click(b, { at, f: f(1700, 120), q: 2.4, level: g(0.03, 0.3), dur: 0.007, offset: off() });
+      hit("maple", 0, 468, 0.012, 49);
+      hit("enamel", 5, 817, 0.011, 42);
       return;
     case "hour":
-      // an hour passing as you scrub the day: one soft strike of a small clock
-      bell(b, { at, f: f(N.C7, 3), level: g(0.008), decay: 0.3, partials: BAR, cutoff: 6000 });
-      click(b, { at, f: 3800, q: 3, level: g(0.012), dur: 0.004, offset: off() });
+      hit("steel", 0, 733, 0.009, 42);
+      note(10, 493.88, 0.01, 284, BOWL);
       return;
     case "unlock":
-      // the lock giving: a key turning two wards, the bolt drawn back, a small bright latch
-      click(b, { at, f: f(3200, 40), q: 3, level: g(0.04), dur: 0.006, offset: off() });
-      click(b, { at: at + 0.07, f: f(2600, 40), q: 3, level: g(0.045), dur: 0.007, offset: off() });
-      breath(b, { at: at + 0.09, dur: 0.12, level: g(0.012), f0: 1400, f1: 2600, q: 2, offset: off() });
-      thump(b, { at: at + 0.21, f: f(380, 20), level: g(0.04), decay: 0.04, drop: 0.7, cutoff: 2000 });
-      click(b, { at: at + 0.21, f: f(4200, 30), q: 2, level: g(0.04), dur: 0.006, offset: off() });
+      hit("steel", 0, 896, 0.017, 74);
+      ratchet(39, 3, 21, 731, 0.014);
+      slide(79, 1700, 415, 0.031, 126);
+      hit("enamel", 156, 312, 0.028, 113);
+      hit("felt", 203, 202, 0.021, 89);
       return;
   }
 }
-
 /** how long each sound rings (for offline rendering and tests) */
 export const LENGTH: Record<SoundKind, number> = {
   tap: 0.08,

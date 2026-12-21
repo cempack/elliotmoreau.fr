@@ -1,8 +1,4 @@
-/**
- * The emOS startup chord: a soft Cmaj9 that blooms open, synthesized on
- * the spot (no assets). Bell-ish voices (sine + a quiet octave triangle)
- * are strummed 45ms apart through a low-pass that opens as they ring,
- * with a short echo for air. Peaks well under the UI blips' loudness.
+/** A felt bass and a pair of electric piano tines, resolving the flight in A.
  *
  * Called from inside a user gesture (or with `onlyIfAllowed`, wherever the
  * browser still lets the page play sound). A touch `pointerdown` isn't
@@ -11,66 +7,45 @@
  */
 import { ambientAudio } from "@/lib/sfx/gate";
 
-const NOTES = [261.63, 329.63, 392.0, 493.88, 587.33];
-const ROOT = 130.81;
-
-/** The chord itself, scheduled at `t0` into `dest` (any context: the arrival's clip renders it offline). */
+/** Works with a live context and with the offline recorder. */
 export function chord(ctx: BaseAudioContext, dest: AudioNode, t0: number) {
-  const master = ctx.createGain();
-  master.gain.setValueAtTime(0.0001, t0);
-  master.gain.exponentialRampToValueAtTime(0.085, t0 + 0.05);
-  master.gain.setTargetAtTime(0.0001, t0 + 0.9, 0.42);
-  master.connect(dest);
-
-  const tone = ctx.createBiquadFilter();
-  tone.type = "lowpass";
-  tone.Q.value = 0.5;
-  tone.frequency.setValueAtTime(700, t0);
-  tone.frequency.exponentialRampToValueAtTime(3800, t0 + 0.45);
-  tone.connect(master);
-
-  // a little room: one echo tap with soft feedback
-  const delay = ctx.createDelay(1);
-  delay.delayTime.value = 0.21;
-  const feedback = ctx.createGain();
-  feedback.gain.value = 0.26;
-  const wet = ctx.createGain();
-  wet.gain.value = 0.2;
-  tone.connect(delay);
-  delay.connect(feedback);
-  feedback.connect(delay);
-  delay.connect(wet);
-  wet.connect(master);
-
-  const voice = (freq: number, at: number, level: number, decay: number) => {
-    const env = ctx.createGain();
-    env.gain.setValueAtTime(0.0001, at);
-    env.gain.exponentialRampToValueAtTime(level, at + 0.014);
-    env.gain.exponentialRampToValueAtTime(0.0001, at + decay);
-    env.connect(tone);
-
-    const body = ctx.createOscillator();
-    body.type = "sine";
-    body.frequency.value = freq;
-    body.connect(env);
-
-    const shine = ctx.createOscillator();
-    const shineGain = ctx.createGain();
-    shine.type = "triangle";
-    shine.frequency.value = freq * 2;
-    shine.detune.value = 4;
-    shineGain.gain.value = 0.18;
-    shine.connect(shineGain);
-    shineGain.connect(env);
-
-    for (const o of [body, shine]) {
-      o.start(at);
-      o.stop(at + decay + 0.05);
+  const damp = ctx.createBiquadFilter();
+  damp.type = "lowpass";
+  damp.frequency.setValueAtTime(1100, t0);
+  damp.frequency.exponentialRampToValueAtTime(3800, t0 + 0.23);
+  damp.frequency.exponentialRampToValueAtTime(910, t0 + 1.65);
+  damp.connect(dest);
+  // A short pitch drop on contact and a slightly stretched second
+  // harmonic give each strike a bright attack and a soft, beating tail.
+  for (const [at, hz, volume, length] of [
+    [0, 110, 0.024, 1.86],
+    [0.018, 220, 0.014, 1.62],
+    [0.065, 329.63, 0.018, 1.52],
+    [0.193, 554.37, 0.014, 1.28],
+    [0.32, 493.88, 0.009, 1.58],
+  ]) {
+    for (const [ratio, weight, ring] of [
+      [1, 1, 1],
+      [1.004, 0.27, 0.87],
+      [2.013, 0.29, 0.45],
+      [4.12, 0.1, 0.18],
+    ]) {
+      const start = t0 + at;
+      const end = start + length * ring;
+      const source = ctx.createOscillator();
+      const amp = ctx.createGain();
+      source.frequency.setValueAtTime(hz * ratio * 1.013, start);
+      source.frequency.exponentialRampToValueAtTime(hz * ratio, start + 0.044);
+      amp.gain.value = 0;
+      amp.gain.setValueAtTime(0, start);
+      amp.gain.linearRampToValueAtTime(volume * weight, start + 0.007);
+      amp.gain.exponentialRampToValueAtTime(0.00001, end);
+      source.connect(amp);
+      amp.connect(damp);
+      source.start(start);
+      source.stop(end + 0.008);
     }
-  };
-
-  voice(ROOT, t0, 0.42, 2.2);
-  NOTES.forEach((f, i) => voice(f, t0 + 0.02 + i * 0.045, 0.3 - i * 0.03, 1.9 - i * 0.12));
+  }
 }
 
 /**
@@ -81,7 +56,8 @@ export function chord(ctx: BaseAudioContext, dest: AudioNode, t0: number) {
  */
 export async function openAudio(): Promise<AudioContext | null> {
   const AC =
-    window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AC) return null;
   let ctx: AudioContext;
   try {
@@ -101,7 +77,8 @@ export async function openAudio(): Promise<AudioContext | null> {
 
 export function playStartupChord({ onlyIfAllowed = false }: { onlyIfAllowed?: boolean } = {}) {
   const AC =
-    window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AC) return;
   let ctx: AudioContext;
   try {

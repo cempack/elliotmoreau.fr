@@ -1,7 +1,7 @@
 /**
  * The instruments every recipe (sfx/recipes.ts) is played on: a few small
  * physical voices, synthesized on the spot, each a sketch of something
- * real rather than a beep. A plucked tone (the OS's own voice), a breath of
+ * real rather than a beep. A resonant impact, a plucked tone, a breath of
  * filtered noise (paper, air, a sheet sliding), a click (two hard things
  * meeting), a thump (the body behind a click), a bell (struck metal or
  * glass: partials that don't line up), and a motor (a fan, a tape drive
@@ -199,12 +199,20 @@ export function breath(b: Bus, n: Breath) {
   send(b, env, n.room);
   const len = b.noise.duration;
   // long breaths loop the grain; short ones start somewhere in it
-  if (n.dur + 0.05 > len - 0.2) src.loop = true;
-  src.start(n.at, ((n.offset ?? 0) % 0.4 + 0.4) % 0.4);
+  if (n.dur + 0.05 > len - 0.4) src.loop = true;
+  src.start(n.at, (((n.offset ?? 0) % 0.4) + 0.4) % 0.4);
   src.stop(n.at + n.dur + 0.02);
 }
 
-export type Click = { at: number; f: number; level: number; q?: number; dur?: number; offset?: number; room?: number };
+export type Click = {
+  at: number;
+  f: number;
+  level: number;
+  q?: number;
+  dur?: number;
+  offset?: number;
+  room?: number;
+};
 
 /** a click: a few milliseconds of tuned noise, two hard things meeting */
 export function click(b: Bus, c: Click) {
@@ -225,11 +233,20 @@ export function click(b: Bus, c: Click) {
   f.connect(env);
   env.connect(b.out);
   send(b, env, c.room);
-  src.start(c.at, ((c.offset ?? 0) % 0.5 + 0.5) % 0.5);
+  src.start(c.at, (((c.offset ?? 0) % 0.5) + 0.5) % 0.5);
   src.stop(c.at + dur + 0.01);
 }
 
-export type Thump = { at: number; f: number; level: number; decay: number; drop?: number; cutoff?: number; room?: number; type?: OscillatorType };
+export type Thump = {
+  at: number;
+  f: number;
+  level: number;
+  decay: number;
+  drop?: number;
+  cutoff?: number;
+  room?: number;
+  type?: OscillatorType;
+};
 
 /** a thump: a tone whose pitch falls at once, the body behind a click (a key bottoming out, a stamp landing) */
 export function thump(b: Bus, t: Thump) {
@@ -289,7 +306,16 @@ export const SHARD: Partials = [
   [2.98, 0.18, 0.3],
 ];
 
-export type Bell = { at: number; f: number; level: number; decay: number; partials?: Partials; room?: number; cutoff?: number; detune?: number };
+export type Bell = {
+  at: number;
+  f: number;
+  level: number;
+  decay: number;
+  partials?: Partials;
+  room?: number;
+  cutoff?: number;
+  detune?: number;
+};
 
 /** a struck bell, glass or bar: partials that don't line up, each fading at its own pace */
 export function bell(b: Bus, p: Bell) {
@@ -373,4 +399,87 @@ export function motor(b: Bus, m: Motor) {
   send(b, env, m.room);
   osc.start(m.at);
   osc.stop(m.at + m.dur + 0.02);
+}
+
+/** Impact on a small object. Each row describes the shell's resonances
+ * (frequency ratio, amplitude, ring time relative to the fundamental).
+ * Render a short impulse into one buffer instead of scheduling a bank of
+ * oscillators for every keystroke. */
+const materials = {
+  maple: [
+    [1, 1, 1],
+    [1.53, 0.39, 0.61],
+    [2.72, 0.34, 0.49],
+    [4.32, 0.19, 0.27],
+  ],
+  felt: [
+    [1, 1, 1],
+    [1.25, 0.31, 0.52],
+    [2.84, 0.16, 0.29],
+  ],
+  keycap: [
+    [1, 0.7, 1],
+    [1.72, 0.58, 0.9],
+    [3.6, 0.38, 0.43],
+    [6.71, 0.19, 0.36],
+  ],
+  enamel: [
+    [1, 0.68, 0.74],
+    [1.19, 0.47, 1],
+    [2.83, 0.24, 0.63],
+    [5.16, 0.22, 0.52],
+  ],
+  steel: [
+    [1, 0.56, 1],
+    [1.42, 0.51, 0.75],
+    [2.25, 0.33, 0.68],
+    [3.8, 0.22, 0.34],
+    [5.8, 0.11, 0.21],
+  ],
+} as const;
+export type Material = keyof typeof materials;
+export function impact(
+  b: Bus,
+  material: Material,
+  at: number,
+  hz: number,
+  level: number,
+  duration: number,
+  grain: number,
+) {
+  const { ctx } = b;
+  const rate = ctx.sampleRate;
+  const n = Math.ceil(rate * duration);
+  const buffer = ctx.createBuffer(1, n, rate);
+  const data = buffer.getChannelData(0);
+  for (const [ratio, amp, ring] of materials[material]) {
+    const frequency = hz * ratio;
+    if (frequency > rate * 0.45) continue;
+    const omega = (2 * Math.PI * frequency) / rate;
+    const damp = Math.exp(-7 / (n * ring));
+    // Damped harmonic oscillator, excited once at contact.
+    const a = 2 * damp * Math.cos(omega);
+    const d = damp * damp;
+    let prev = 0;
+    let value = Math.sin(omega) * amp;
+    for (let i = 0; i < n; i++) {
+      data[i] += value;
+      const next = a * value - d * prev;
+      prev = value;
+      value = next;
+    }
+  }
+  const noise = b.noise.getChannelData(0);
+  const offset = Math.floor(grain * noise.length * 0.8);
+  const attack = rate * 0.00065;
+  const contact = material === "felt" ? 0.06 : material === "steel" ? 0.52 : 0.3;
+  for (let i = 0; i < n; i++) {
+    const grit = i < rate * 0.006 ? contact * noise[offset + i] * Math.exp(-i / (rate * 0.0015)) : 0;
+    data[i] = (data[i] + grit) * level * Math.min(1, i / attack, (n - i) / attack);
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  src.connect(b.out);
+  src.start(at);
+  src.stop(at + duration);
 }

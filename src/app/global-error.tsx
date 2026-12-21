@@ -27,19 +27,19 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
           minHeight: "100svh",
           display: "grid",
           placeItems: "center",
-          background: "#111329",
-          color: "#ffebc6",
+          background: "#191a22",
+          color: "#f6f1e9",
           font: "15px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif",
         }}
       >
-        <main style={{ maxWidth: 340, padding: 32, background: "#1b1e38", border: "1px solid #555675", borderRadius: 10, textAlign: "center" }}>
-          <p style={{ margin: 0, color: "#86e2bd", font: "500 11px/1 ui-monospace, SFMono-Regular, monospace", letterSpacing: "0.12em", textTransform: "uppercase" }}>
+        <main style={{ maxWidth: 340, padding: 32, background: "#1c1c23", border: "1px solid #ffffff26", borderRadius: 10, textAlign: "center" }}>
+          <p style={{ margin: 0, color: "#ffc08d", font: "600 15px/1.4 ui-monospace, SFMono-Regular, monospace" }}>
             emOS
           </p>
           <h1 style={{ margin: "14px 0 8px", font: "600 19px/1.3 ui-sans-serif, system-ui, -apple-system, sans-serif", letterSpacing: "-0.012em" }}>
             {fr ? "emOS s’est arrêté" : "emOS stopped"}
           </h1>
-          <p style={{ margin: "0 0 22px", color: "#d4d1dc" }}>{fr ? "Quelque chose s’est cassé. Rechargez pour le relancer." : "Something broke. Reload to start it again."}</p>
+          <p style={{ margin: "0 0 22px", color: "#b8b7c1" }}>{fr ? "Rechargez la page pour rouvrir le bureau." : "Reload the page to reopen the desktop."}</p>
           <button
             type="button"
             onClick={() => window.location.reload()}
@@ -48,8 +48,8 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
               padding: "0 22px",
               border: 0,
               borderRadius: 6,
-              background: "#ffac70",
-              color: "#111329",
+              background: "#ffc08d",
+              color: "#191a22",
               font: "600 14px/1 ui-sans-serif, system-ui, -apple-system, sans-serif",
               cursor: "pointer",
             }}

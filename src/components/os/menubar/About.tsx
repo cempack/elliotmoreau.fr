@@ -16,14 +16,13 @@ import { DeskMark } from "../DeskMark";
 
 /** the theme's colours, as one strip */
 const SWATCHES = [
+  "var(--stage-light)",
   "var(--color-ink-600)",
-  "var(--color-label-3)",
-  "var(--color-label)",
-  "var(--color-signal)",
-  "var(--color-ion)",
-  "var(--color-lilac)",
-  "var(--color-ember)",
-  "var(--color-flare)",
+  "var(--quiet)",
+  "var(--cream)",
+  "var(--accent)",
+  "var(--sage)",
+  "var(--danger)",
 ];
 
 export function AboutPanel() {

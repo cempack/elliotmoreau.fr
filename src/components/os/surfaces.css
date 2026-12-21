@@ -1,0 +1,367 @@
+/* Windows and portals share the desktop palette. Keep artwork, console
+   ANSI output and the wallpaper independent of the UI colour mapping. */
+body
+  :is(
+    .os-win,
+    .os-menubar,
+    .os-menubar-panel,
+    .os-toast-stack,
+    .os-ctx-layer,
+    .os-picker,
+    .os-ov,
+    .os-dock,
+    .os-tabbar,
+    .os-term,
+    .os-off,
+    .os-crash,
+    .em-palette,
+    .em-sheet,
+    .app-admin-picker,
+    .app-nf,
+    .st-tip
+  ) {
+  --color-label: var(--cream);
+  --color-label-2: var(--quiet);
+  --color-label-3: var(--quiet);
+  --color-ink-950: var(--stage);
+  --color-ink-900: var(--night);
+  --color-ink-800: var(--panel);
+  --color-ink-700: var(--stage-light);
+  --color-ink-600: #484852;
+  --color-ink-500: #61616e;
+  --color-signal: var(--accent);
+  --color-signal-deep: #b77748;
+  --color-ember: var(--accent);
+  --color-ion: var(--accent);
+  --color-lilac: var(--sage);
+  --color-flare: var(--danger);
+  --color-yellow: var(--accent);
+  --color-cursor: var(--accent);
+  --color-selection-bg: var(--accent);
+  --color-selection-fg: var(--night);
+  --color-border-active: var(--accent);
+  --color-border-inactive: var(--field-edge);
+  --hairline: var(--rule);
+  --radius-card: 10px;
+  --radius-control: 7px;
+  --radius-window: 14px;
+}
+body
+  :is(
+    .os-menubar-panel.glass-thick,
+    .os-toast.glass-thick,
+    .os-ctx,
+    .os-picker,
+    .app-admin-picker,
+    .em-palette-panel,
+    .postal-review,
+    .os-crash,
+    .app-nf-alert-glass,
+    .os-term-win,
+    .em-sheet.os-more,
+    .app-atlas-sheet-glass
+  ) {
+  background: var(--night);
+  color: var(--cream);
+  border: var(--popup-edge);
+  border-radius: var(--popup-radius);
+  box-shadow: var(--popup-shadow);
+  backdrop-filter: none;
+}
+body :is(.app-atlas-sheet-glass, .app-nf-alert-glass) > .os-glass-pane {
+  display: none;
+}
+body .os-menubar-panel[data-sheet],
+body .em-sheet.os-more,
+body .app-atlas-sheet-glass {
+  border-radius: 16px 16px 0 0;
+}
+body
+  :is(
+    .os-toast,
+    .os-ctx,
+    .os-picker,
+    .app-admin-picker,
+    .os-menubar-panel,
+    .em-sheet,
+    .em-palette,
+    .postal-review
+  ) {
+  font-family: var(--font-sans);
+}
+body :is(.os-ctx-item, .os-picker-opt, .app-admin-picker-opt, .em-palette-option, .os-more-row) {
+  border-radius: 7px;
+}
+body
+  :is(
+    .os-ctx-item[data-active],
+    .os-picker-opt[data-active],
+    .app-admin-picker-opt[aria-selected="true"],
+    .os-more-row[aria-current="page"],
+    .em-palette-hl
+  ) {
+  background: var(--highlight);
+}
+body
+  :is(
+    .os-ctx-item[data-active],
+    .os-picker-opt[aria-selected="true"],
+    .app-admin-picker-opt[aria-selected="true"],
+    .os-more-row[aria-current="page"],
+    .em-palette-option[aria-selected="true"]
+  ) {
+  color: var(--accent);
+}
+body
+  :is(
+    .os-toast,
+    .os-ctx,
+    .os-picker,
+    .app-admin-picker,
+    .os-menubar-panel,
+    .em-sheet,
+    .em-palette,
+    .postal-review,
+    .os-win
+  )
+  :is(button, a, summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+body :is(.os-menubar-panel, .os-toast, .os-win, .em-sheet, .os-crash, .app-nf, .em-palette) :is(h1, h2, h3) {
+  text-wrap: balance;
+}
+body :is(.os-menubar-panel, .os-toast, .os-win, .em-sheet, .os-crash, .app-nf, .em-palette) p {
+  text-wrap: pretty;
+}
+body
+  :is(
+    .os-week,
+    .os-toast-when,
+    .os-menubar-note-when,
+    .os-about-specs,
+    .em-palette-count,
+    .st-tip,
+    .app-atlas-stats-list
+  ) {
+  font-variant-numeric: tabular-nums;
+}
+body
+  :is(.os-menubar-panel, .os-toast, .em-sheet, .em-palette, .os-ctx, .os-picker, .app-admin-picker, .os-win)
+  ::selection {
+  color: var(--night);
+  background: var(--accent);
+}
+
+/* The launcher, including the empty search and the result preview. */
+body .em-palette .em-palette-field {
+  background: var(--panel);
+  border-bottom: 1px solid var(--rule);
+}
+body .em-palette .em-palette-field input {
+  font: 480 16px/1.45 var(--font-sans);
+  color: var(--cream);
+}
+body .em-palette .em-palette-group {
+  font: 600 13px/1.4 var(--font-sans);
+  text-transform: none;
+  color: var(--quiet);
+}
+body .em-palette .em-palette-option:not([data-custom]) {
+  min-height: 40px;
+  color: var(--cream);
+}
+body .em-palette .em-palette-option[aria-selected="true"] .em-palette-label {
+  color: var(--accent);
+}
+body .em-palette :is(.em-palette-hint, .em-palette-preview-meta, .em-dead-note, .em-palette-foot) {
+  font: 450 13px/1.45 var(--font-sans);
+  color: var(--quiet);
+}
+body .em-palette .em-palette-preview {
+  background: var(--stage);
+}
+body .em-palette .em-palette-foot {
+  background: var(--night);
+  border-color: var(--rule);
+}
+body .em-palette :is(.em-palette-field, .em-palette-foot) kbd,
+body .os-ctx-kbd {
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  color: var(--quiet);
+  padding: 2px 6px;
+  font: 500 12px/1.25 var(--font-mono);
+  box-shadow: none;
+}
+body .em-palette .em-palette-field kbd {
+  background: var(--night);
+}
+body .os-ctx-item[data-active] .os-ctx-kbd {
+  color: var(--cream);
+}
+body .os-toast-icon {
+  border-radius: 7px;
+  box-shadow: none;
+  background: var(--panel);
+  color: var(--accent);
+}
+body .os-toast-title {
+  font: 600 14px/1.3 var(--font-sans);
+}
+body .os-toast-text {
+  line-height: 1.45;
+}
+body .os-toast-close {
+  box-shadow: none;
+}
+body .os-toast-close:hover {
+  background: var(--stage-light);
+  color: var(--cream);
+}
+body .os-menubar-panel :is(.os-menubar-note, .os-about-card summary) {
+  border-radius: 7px;
+}
+body .os-menubar-panel .os-menubar-note:hover {
+  background: var(--over);
+}
+body .os-menubar-panel .os-about-card summary {
+  padding-inline: 7px;
+}
+body .os-menubar-panel .os-about-card[open] summary {
+  color: var(--accent);
+}
+body .os-menubar-panel .os-about-specs {
+  background: var(--panel);
+  border-radius: 8px;
+  padding: 12px;
+  margin: 0 0 12px;
+}
+body .os-menubar-panel :is(.os-about-made, .os-menubar-nc-day, .os-about-row, .os-ticket-url) {
+  line-height: 1.45;
+}
+body .os-menubar-panel .os-menubar-note-title {
+  font: 560 14px/1.4 var(--font-sans);
+}
+body .os-menubar-panel :is(.os-menubar-note-sub, .os-menubar-tile-sub, .os-menubar-toggle-text) {
+  font: 450 13px/1.35 var(--font-sans);
+}
+body .os-menubar-panel .os-menubar-note-when {
+  font: 12px/1.4 var(--font-mono);
+}
+body .os-menubar-panel .os-menubar-note-main {
+  min-width: 0;
+}
+body .os-more :is(.os-more-hint, .os-more-name) {
+  line-height: 1.4;
+}
+body .os-more .os-more-title {
+  font:
+    normal 24px/1.35 EmPixel,
+    var(--font-sans);
+  color: var(--cream);
+}
+body :is(.os-dock-tip, .map-pin span, .app-atlas-globe-tip, .st-tip) {
+  border: var(--popup-edge);
+  background: var(--field);
+  color: var(--cream);
+  border-radius: 7px;
+  box-shadow: 0 3px 10px #0003;
+  font: 500 13px/1.4 var(--font-sans);
+}
+body .os-term-titlebar,
+body .os-term-sheethead {
+  background: var(--night);
+  border-color: var(--rule);
+}
+body .os-term-scroll {
+  background: var(--stage);
+}
+body .os-term .os-term-dim {
+  color: var(--quiet);
+}
+body :is(.os-term-win, .os-term-sheet) {
+  --color-ion: var(--sage);
+}
+@media (pointer: coarse) {
+  body :is(.os-picker-opt, .app-admin-picker-opt, .em-palette-option:not([data-custom])) {
+    min-height: 44px;
+  }
+}
+
+/* Secondary labels and feedback in app windows. */
+body
+  .os-win
+  :is(
+    .app-atlas-places-h,
+    .app-atlas-fact dt,
+    .app-atlas-stat-k,
+    .app-atlas-side-h,
+    .app-atlas-sheet-h,
+    .map-title small,
+    .map-route small,
+    .app-contact-eyebrow,
+    .app-contact-label,
+    .app-contact-live-k,
+    .app-contact-dl dt,
+    .app-contact-letter-state,
+    .app-now-w-title,
+    .app-writing-article-sample,
+    .app-admin-legend,
+    .app-admin-who-h
+  ) {
+  font: 560 14px/1.4 var(--font-sans);
+  text-transform: none;
+  letter-spacing: normal;
+}
+body
+  .os-win
+  :is(
+    .app-contact-profile-note,
+    .app-contact-live-desc,
+    .app-contact-sent-note,
+    .app-contact-lead,
+    .app-atlas-note,
+    .app-writing-empty-body,
+    .app-now-hint,
+    .repo-help
+  ) {
+  color: var(--quiet);
+  font: 450 14px/1.5 var(--font-sans);
+}
+body
+  .os-win
+  :is(
+    .app-writing-news-status,
+    .app-admin-error,
+    .app-admin-hint,
+    .app-admin-lock-error,
+    .app-admin-savebar-msg
+  ) {
+  font: 500 14px/1.45 var(--font-sans);
+  overflow-wrap: anywhere;
+}
+body .os-win :is(.app-admin-error, .app-admin-lock-error, .app-writing-news-status[data-tone="bad"]) {
+  color: var(--danger);
+}
+body .app-admin-picker-opt[data-active] {
+  background: var(--highlight);
+}
+body .app-nf .app-nf-title {
+  font: 600 20px/1.3 var(--font-sans);
+}
+body .app-nf .app-nf-text {
+  color: var(--quiet);
+  font: 450 15px/1.5 var(--font-sans);
+}
+body .app-nf .app-nf-btn {
+  border-radius: 7px;
+}
+body .app-nf .app-nf-btn--primary {
+  background: var(--accent);
+  color: var(--night);
+}
+body .app-nf .app-nf-btn--primary:hover {
+  background: var(--cream);
+}

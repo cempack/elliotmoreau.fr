@@ -11,7 +11,7 @@
 }
 
 .os-ctx {
-  --ctx-hl: #ffc08d18;
+  --ctx-hl: var(--highlight);
   position: fixed;
   top: 0;
   left: 0;
@@ -21,12 +21,8 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 6px;
-  border:1px solid var(--field-edge);
-  border-radius:11px;
-  background:var(--night);
-  box-shadow:0 12px 38px #08071866;
   color:var(--cream);
-  font: 450 13.5px/1 var(--font-sans);
+  font: 480 14px/1.35 var(--font-sans);
   letter-spacing: -0.003em;
   outline: none;
   pointer-events: auto;
@@ -58,7 +54,7 @@
   flex: none;
   place-items: center;
   width: 12px;
-  color: var(--color-label);
+  color: var(--accent);
 }
 .os-ctx[data-checks] .os-ctx-check {
   display: grid;
@@ -71,7 +67,7 @@
 }
 .os-ctx-kbd {
   flex: none;
-  margin-left: 22px;
+  margin-left: 16px;
   color: var(--quiet);
   font: 500 11.5px/1 var(--font-mono);
   letter-spacing: 0.02em;

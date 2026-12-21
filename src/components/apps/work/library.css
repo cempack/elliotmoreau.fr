@@ -276,11 +276,10 @@
 .repo-film,
 .repo-gallery dialog .project-exit {
   position: absolute;
-  color: #fff4e8;
-  background: #13121bcc;
-  border-radius: 6px;
-  border: 1px solid #fff3;
-  backdrop-filter: blur(8px);
+  color: var(--cream);
+  background: var(--night);
+  border-radius: 8px;
+  border: var(--popup-edge);
 }
 .repo-picture > span {
   padding: 8px;
@@ -304,7 +303,9 @@
   margin: auto;
   position: fixed;
   inset: 0;
-  background: #111119;
+  background: var(--stage);
+  border: var(--popup-edge);
+  box-shadow: var(--popup-shadow);
   width: 94vw;
   height: 89dvh;
   border-radius: 12px;
