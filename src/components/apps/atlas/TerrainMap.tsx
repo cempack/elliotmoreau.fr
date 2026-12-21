@@ -1,49 +1,59 @@
 "use client";
-import { Out, Chevron } from "@/components/Out";
-import { useEffect, useRef, useState, useMemo, type CSSProperties } from "react";
+import { m, useIsPresent } from "motion/react";
+import { Chevron } from "@/components/Out";
+import { useEffect, useLayoutEffect, useRef, useState, useMemo, type CSSProperties } from "react";
 import { useAtlas } from "./useAtlas";
 import { useI18n } from "@/i18n/client";
 import type { PlaceRow } from "@/lib/content";
 import type { ReliefData } from "./relief/scene";
 import { loadRelief } from "./relief/load";
 import { useReduced } from "@/hooks/env";
-import { routes, terrain, type Stop } from "./terrain";
+import { tripStops, terrain, interpolate, overview, type Camera } from "./terrain";
 import "./terrain.css";
 
-export function TerrainMap({
-  place,
-  select,
-  globe,
-}: {
-  place: PlaceRow;
-  select: (id: string) => void;
-  globe: () => void;
-}) {
-  const { t, lang } = useI18n(),
-    fr = lang === "fr",
-    a = t.atlas;
-  const { ordered } = useAtlas();
+export function TerrainMap({ place, globe }: { place: PlaceRow; globe: () => void }) {
+  const { lang } = useI18n();
+  const fr = lang === "fr";
+  const present = useIsPresent();
+  const island = place.id === "ireland" || place.id === "northern-ireland";
+  const { byId } = useAtlas();
+  const north = byId("northern-ireland"),
+    south = byId("ireland");
+
   const [data, setData] = useState<ReliefData | null>();
   const [size, resize] = useState([960, 580]);
   const [angle, turn] = useState(0.32),
-    [zoom, scale] = useState(1),
+    [camera, setCamera] = useState(overview),
     [active, follow] = useState(-1);
   const canvas = useRef<HTMLCanvasElement>(null);
   const drag = useRef<number | null>(null);
   const reduced = useReduced();
-  const [flight, fly] = useState<{ from: number; zoom: number; t: number }>();
+  const [flying, fly] = useState(false);
   const frame = useRef(0);
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
   const [moving, move] = useState(false);
   useEffect(() => {
     let valid = true;
-    loadRelief(place).then((r) => {
-      if (valid) setData(r);
-    });
+    async function read(): Promise<ReliefData | null> {
+      if (place.id === "canada" && place.iso === "CA") {
+        const { default: tile } = await import("./relief/canada.json");
+        return tile as ReliefData;
+      }
+      if (island && north?.iso === "GB" && south?.iso === "IE") {
+        const { default: tile } = await import("./relief/ireland.json");
+        return tile as ReliefData;
+      }
+      return loadRelief(place);
+    }
+    read()
+      .catch(() => null)
+      .then((r) => {
+        if (valid) setData(r);
+      });
     return () => {
       valid = false;
     };
-  }, [place]);
+  }, [place, island, north, south]);
   useEffect(() => {
     const node = canvas.current;
     if (!node) return;
@@ -55,48 +65,81 @@ export function TerrainMap({
     return () => ob.disconnect();
   }, []);
   const [w, h] = size,
-    ratio = Math.min(1, Math.sqrt((moving || flight ? 125000 : 850000) / (w * h)));
+    ratio = Math.min(1, Math.sqrt((moving || flying ? 158000 : 710000) / (w * h)));
   const width = Math.round(w * ratio),
     height = Math.round(h * ratio);
-  const stops = useMemo<Stop[]>(
-    () => routes[place.id] ?? [[place.name[lang], place.lon, place.lat]],
-    [lang, place],
+  const stops = useMemo(
+    () =>
+      island &&
+      (!north || !south || north.home || south.home || north.status !== "been" || south.status !== "been")
+        ? []
+        : tripStops(place, fr),
+    [place, fr, island, north, south],
   );
-  const startStop = place.id === "japan" ? 1 : 0;
   const model = useMemo(
-    () => data && terrain(data, stops, width, height, angle, zoom, active, flight),
-    [data, stops, width, height, angle, zoom, active, flight],
+    () => data && terrain(data, stops, width, height, angle, camera, ratio),
+    [data, stops, width, height, angle, camera, ratio],
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     const ctx = canvas.current?.getContext("2d");
     if (model && ctx) model.draw(ctx);
   }, [model]);
-  function go(n: number) {
+  function glide(end: Camera, ms: number) {
     cancelAnimationFrame(frame.current);
-    if (!reduced && n !== active) {
-      let start: number | undefined;
-      const advance = (now: number) => {
-        start ??= now;
-        const t = Math.max(0, Math.min(1, (now - start) / 430));
-        if (t === 1) {
-          fly(undefined);
-          return;
-        }
-        fly({ from: active, zoom, t: t * t * (3 - 2 * t) });
-        frame.current = requestAnimationFrame(advance);
-      };
-      fly({ from: active, zoom, t: 0 });
-      frame.current = requestAnimationFrame(advance);
-    } else fly(undefined);
+    if (reduced) {
+      setCamera(end);
+      fly(false);
+      return;
+    }
+    let start: number | undefined;
+    fly(true);
+    function tick(now: number) {
+      start ??= now;
+      const t = Math.max(0, Math.min(1, (now - start) / ms));
+      if (t === 1) {
+        setCamera(end);
+        fly(false);
+        return;
+      }
+      setCamera(interpolate(camera, end, t));
+      frame.current = requestAnimationFrame(tick);
+    }
+    frame.current = requestAnimationFrame(tick);
+  }
+  function go(n: number) {
+    const zoom = place.id === "canada" ? (w < h ? 13 : 9) : 1.9;
+    glide(
+      n < 0 ? { ...overview, stop: camera.stop } : { stop: n, focus: 1, zoom },
+      active < 0 || n < 0 ? 920 : 660 + 70 * Math.abs(camera.stop - n),
+    );
     follow(n);
-    scale(n < 0 ? 1 : 2.25);
+  }
+  function scale(factor: number) {
+    glide(
+      {
+        stop: active < 0 ? camera.stop : active,
+        focus: active < 0 ? 0 : 1,
+        zoom: Math.min(active >= 0 ? 16 : 4, Math.max(0.65, camera.zoom * factor)),
+      },
+      260,
+    );
   }
   function release() {
     drag.current = null;
     move(false);
   }
   return (
-    <div className="terrain-map" data-route={active >= 0} data-place={place.id}>
+    <m.div
+      className="terrain-map"
+      inert={!present}
+      initial={reduced ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: reduced ? 0 : 0.32 }}
+      data-ready={!!model}
+      data-route={active >= 0}
+      data-place={place.id}
+    >
       <canvas
         ref={canvas}
         width={width}
@@ -120,6 +163,16 @@ export function TerrainMap({
       />
       {model?.points.map(
         ({ x, y }, n) =>
+          (active >= 0 || n === 0) &&
+          (!island || n !== (active === 3 ? 0 : 3)) &&
+          (n === active ||
+            !model.points.some(
+              (p, i) =>
+                (i === active || i < n) &&
+                (!island || i !== (active === 3 ? 0 : 3)) &&
+                i !== n &&
+                Math.hypot(p.x - x, p.y - y) < 26 * ratio,
+            )) &&
           x > 0 &&
           x < width &&
           y > 0 &&
@@ -136,7 +189,7 @@ export function TerrainMap({
               }
               data-below={(y / height) * h < 58 || undefined}
               aria-label={stops[n][0]}
-              data-featured={active < 0 && n === startStop}
+              data-featured={active < 0 && n === 0}
               aria-pressed={n === active}
               onClick={() => go(n)}
             >
@@ -150,7 +203,9 @@ export function TerrainMap({
         {active < 0 ? (
           <>
             <p>{place.note?.[lang]}</p>
-            {model && <button onClick={() => go(startStop)}>{fr ? "Explorer" : "Explore route"}</button>}
+            {model && stops.length > 0 && (
+              <button onClick={() => go(0)}>{fr ? "Voir le voyage" : "Follow trip"}</button>
+            )}
           </>
         ) : (
           <button onClick={() => go(-1)}>
@@ -158,75 +213,71 @@ export function TerrainMap({
           </button>
         )}
       </div>
-      {!model && (
+      {data === undefined && (
+        <span className="map-loading" role="status">
+          {fr ? "Chargement du relief…" : "Loading terrain…"}
+        </span>
+      )}
+      {data === null && (
         <button className="map-error" onClick={globe}>
-          {data === null ? (fr ? "Relief indisponible · Globe" : "Terrain unavailable · Globe") : "…"}
+          {fr ? "Relief indisponible · Globe" : "Terrain unavailable · Globe"}
         </button>
       )}
       <div className="map-controls">
-        <select
-          className="studio-field"
-          value={place.id}
-          aria-label={a.placesLabel}
-          onChange={(e) => select(e.target.value)}
-        >
-          {ordered.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name[lang]} · {a.status[p.home ? "home" : p.status]}
-            </option>
-          ))}
-        </select>
         {model && (
           <div>
             <button aria-label={fr ? "Tourner" : "Rotate"} onClick={() => turn(angle + 0.4)}>
               ↻
             </button>
-            <button
-              aria-label={fr ? "Réduire" : "Zoom out"}
-              onClick={() => scale(Math.max(0.65, zoom - 0.4))}
-            >
+            <button aria-label={fr ? "Réduire" : "Zoom out"} onClick={() => scale(0.8)}>
               −
             </button>
-            <button aria-label={fr ? "Agrandir" : "Zoom in"} onClick={() => scale(Math.min(4, zoom + 0.4))}>
+            <button aria-label={fr ? "Agrandir" : "Zoom in"} onClick={() => scale(1.25)}>
               +
             </button>
           </div>
         )}
       </div>
-      {active >= 0 && (
+      {active >= 0 && stops[active] && (
         <div className="map-route">
-          <div>
+          <div aria-live="polite" aria-atomic="true">
             <small>
-              {fr ? "Itinéraire suggéré" : "Suggested route"}　{active + 1} / {stops.length}
+              {fr ? "Tracé indicatif" : "Approximate route"} · {active + 1}/{stops.length}
             </small>
-            <strong>{stops[active][0]}</strong>
-            <a
-              href={
-                "https://www.openstreetmap.org/?mlat=" +
-                stops[active][2] +
-                "&mlon=" +
-                stops[active][1] +
-                "#map=12/" +
-                stops[active][2] +
-                "/" +
-                stops[active][1]
-              }
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {fr ? "Plan de ville" : "Street map"} <Out />
-            </a>
+            <strong key={active}>{stops[active][0]}</strong>
           </div>
-          <div>
+          <div className="map-stops">
             {stops.map(([name], i) => (
               <button key={i} aria-pressed={active === i} onClick={() => go(i)}>
                 {name}
               </button>
             ))}
           </div>
-          <button onClick={() => go((active + 1) % stops.length)}>{fr ? "Étape" : "Next stop"}</button>
+          <div className="trip-steps">
+            <button
+              disabled={active === 0}
+              aria-label={fr ? "Étape précédente" : "Previous stop"}
+              onClick={() => go(active - 1)}
+            >
+              <Chevron back />
+            </button>
+            <button
+              aria-label={
+                active === stops.length - 1
+                  ? fr
+                    ? "Terminer"
+                    : "Finish"
+                  : fr
+                    ? "Étape suivante"
+                    : "Next stop"
+              }
+              onClick={() => go(active === stops.length - 1 ? -1 : active + 1)}
+            >
+              {active === stops.length - 1 ? fr ? "Fin" : "Done" : <Chevron />}
+            </button>
+          </div>
         </div>
       )}
-    </div>
+    </m.div>
   );
 }

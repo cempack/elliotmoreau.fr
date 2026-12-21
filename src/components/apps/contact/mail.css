@@ -512,34 +512,6 @@ html[data-mail-hash] .app-contact-sendtool {
     grid-column: 2;
   }
 }
-/* the postmark, struck in the sheet's corner */
-.app-contact-postmark {
-  position: absolute;
-  top: 0.625rem;
-  right: 0.875rem;
-  z-index: 1;
-  width: 5.5rem;
-  color: color-mix(in oklab, var(--color-lilac) 70%, var(--color-label-3));
-  opacity: 0.7;
-  rotate: -7deg;
-  pointer-events: none;
-}
-.app-contact-postmark svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.app-contact-row--to {
-  padding-right: 7rem;
-}
-@container app-contact (max-width: 30rem) {
-  .app-contact-postmark {
-    display: none;
-  }
-  .app-contact-row--to {
-    padding-right: 0.75rem;
-  }
-}
 /* keyboard focus and scrollIntoView keep fields clear of the title bar and the Dock */
 .app-contact-card :is(input, textarea, button, a) {
   scroll-margin-top: calc(var(--menubar-bottom) + 5rem);
@@ -784,11 +756,7 @@ html[data-mail-hash] .app-contact-sendtool {
     text-align: right;
   }
 }
-/* phones: Send is in the sheet header; the footer keeps the status */
 @media (max-width: 767px) {
-  .app-contact-send {
-    display: none;
-  }
   .app-contact-foot {
     flex-direction: row;
     min-height: 3.25rem;

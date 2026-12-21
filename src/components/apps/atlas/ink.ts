@@ -1,5 +1,5 @@
 /* The Atlas globe's inks, on their own so the pixel scenes that share the
-   palette (pixel3d, the room) don't pull the planet and its landmass in. */
+   palette (pixel3d) don't pull the planet and its landmass in. */
 
 export type RGB = [number, number, number];
 

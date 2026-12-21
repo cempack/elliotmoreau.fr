@@ -62,7 +62,7 @@ const homes = () => c.getPlaces().filter((p) => p.home);
 describe("seed", () => {
   test("an empty database is filled from the seed files", () => {
     assert.deepEqual(c.getPlaces(), seed.seedPlaces());
-    assert.equal(c.getPlaces().length, 11);
+    assert.equal(c.getPlaces().length, 10);
     assert.deepEqual(c.getStatus(), seed.seedStatus());
     assert.deepEqual(c.getNowContent(), seed.seedNow());
     assert.deepEqual(c.getLive(), seed.seedLive());
@@ -74,13 +74,34 @@ describe("seed", () => {
     assert.equal(ps[0].home, true);
     assert.deepEqual(
       ps.map((p) => p.status),
-      ["been", "been", "been", "been", "been", "been", "want", "want", "want", "want", "want"]
+      ["been", "been", "been", "been", "been", "want", "want", "want", "want", "want"]
     );
     const ni = ps.find((p) => p.id === "northern-ireland")!;
     assert.equal(ni.iso, "GB");
     assert.equal(ni.continent, "europe");
     assert.equal(ps.find((p) => p.id === "canaries")!.iso, "ES");
     assert.equal(ps.find((p) => p.id === "japan")!.note?.fr, "En tête de liste : les trains, la cuisine, les villes.");
+  });
+
+  test("the Canaries replace the old mainland entry without losing edited notes", () => {
+    const db = core.db();
+    const up = schema.contentMigrations.find((m) => m.id === "content-004")!.up;
+    assert.ok(typeof up === "function");
+    db.exec("SAVEPOINT old_places");
+    try {
+      c.upsertPlace(place({ id: "spain", iso: "ES", status: "been" }));
+      db.exec("UPDATE places SET note_fr = 'Mon texte', note_en = 'Big skies and long drives.' WHERE id='canada'");
+      up(db);
+      up(db);
+      const places = c.getPlaces();
+      assert.deepEqual(places.filter((p) => p.iso === "ES").map((p) => p.id), ["canaries"]);
+      assert.ok(db.prepare("SELECT 1 FROM kv WHERE key='archive.places.spain'").get());
+      const note = places.find((p) => p.id === "canada")?.note;
+      assert.equal(note?.fr, "Mon texte");
+      assert.match(note!.en, /Toronto/);
+    } finally {
+      db.exec("ROLLBACK TO old_places; RELEASE old_places");
+    }
   });
 
   test("Russia has both notes and the migration respects edits and deletions", () => {
@@ -169,10 +190,10 @@ describe("upsertPlace", () => {
 
   test("a new home takes the flag from the old one; home can't be un-homed", () => {
     rejects(() => c.upsertPlace({ ...c.getPlaces()[0], home: false }), "home");
-    const spain = c.getPlaces().find((p) => p.id === "spain")!;
-    c.upsertPlace({ ...spain, home: true });
-    assert.deepEqual(homes().map((p) => p.id), ["spain"]);
-    assert.equal(ids()[0], "spain");
+    const canada = c.getPlaces().find((p) => p.id === "canada")!;
+    c.upsertPlace({ ...canada, home: true });
+    assert.deepEqual(homes().map((p) => p.id), ["canada"]);
+    assert.equal(ids()[0], "canada");
     const france = c.getPlaces().find((p) => p.id === "france")!;
     c.upsertPlace({ ...france, home: true });
     assert.deepEqual(homes().map((p) => p.id), ["france"]);
@@ -189,7 +210,7 @@ describe("deletePlace", () => {
     c.deletePlace("iceland");
     assert.equal(ids().includes("iceland"), false);
     c.deletePlace("nowhere");
-    assert.equal(ids().length, 11);
+    assert.equal(ids().length, 10);
   });
 
   test("an away pointing at it keeps its city, or ends", () => {
@@ -256,9 +277,9 @@ describe("reorderPlaces", () => {
     c.reorderPlaces(["norway", "japan"]);
     const want = c.getPlaces().filter((p) => p.status === "want").map((p) => p.id);
     assert.deepEqual(want, ["norway", "japan", "usa", "south-africa", "russia"]);
-    c.reorderPlaces(["spain", "canada"]);
+    c.reorderPlaces(["canaries", "canada"]);
     const been = c.getPlaces().filter((p) => p.status === "been" && !p.home).map((p) => p.id);
-    assert.deepEqual(been, ["spain", "canada", "ireland", "northern-ireland", "canaries"]);
+    assert.deepEqual(been, ["canaries", "canada", "ireland", "northern-ireland"]);
     // home stays first whatever its sort
     assert.equal(ids()[0], "france");
   });

@@ -5,7 +5,7 @@ import "../menubar-panels.css";
 import { useI18n } from "@/i18n/client";
 import { timeAgo } from "@/lib/format";
 import type { SpotifyStatus, TrackInfo } from "@/lib/spotify";
-import { ArrowUpRight } from "./glyphs";
+import { Out } from "@/components/Out";
 import { Cassette } from "./Cassette";
 
 export type Music = { status: SpotifyStatus | null; track: TrackInfo | null; playing: boolean };
@@ -38,7 +38,7 @@ export function MusicPanel({ music }: { music: Music }) {
           track?.url && (
             <a className="os-menubar-action os-tape-open" href={track.url} target="_blank" rel="noopener noreferrer">
               <span>{p.openSpotify}</span>
-              <ArrowUpRight />
+              <Out />
             </a>
           )
         }

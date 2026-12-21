@@ -5,8 +5,8 @@ import { SNAPSHOT_THEME } from "@/lib/theme";
 /**
  * emOS as an installable app. The icons are generated under [lang] (the
  * locale proxy sends extension-less paths there), so they're listed by
- * their English URLs. They're the lime field edge to edge; on the 512
- * the letter sits inside the maskable safe circle, so it's both.
+ * their English URLs. The 512px tile keeps the
+ * computer inside the maskable safe circle.
  */
 export default function manifest(): MetadataRoute.Manifest {
   const t = getDict("en").meta;

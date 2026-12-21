@@ -189,7 +189,7 @@ const RAD = Math.PI / 180;
 /** summits looked at closely for the readout's highest ground */
 const PEAKS = 6;
 
-export async function bake(polys: Poly[]): Promise<Relief> {
+export async function bake(polys: Poly[], resolution = N): Promise<Relief> {
   let x0 = Infinity;
   let x1 = -Infinity;
   let y0 = Infinity;
@@ -209,8 +209,8 @@ export async function bake(polys: Poly[]): Promise<Relief> {
   const kx = Math.cos(((y0 + y1) / 2) * RAD);
   const w = (x1 - x0) * kx;
   const h = y1 - y0;
-  const W = w >= h ? N : Math.max(8, Math.round((N * w) / h));
-  const H = w >= h ? Math.max(8, Math.round((N * h) / w)) : N;
+  const W = w >= h ? resolution : Math.max(8, Math.round((resolution * w) / h));
+  const H = w >= h ? Math.max(8, Math.round((resolution * h) / w)) : resolution;
 
   // the land, 4×4 samples a cell, half of them in for a cell to count
   const S = 4;

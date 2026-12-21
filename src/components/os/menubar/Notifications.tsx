@@ -5,7 +5,6 @@ import "../menubar-panels.css";
 import { useI18n } from "@/i18n/client";
 import { timeAgo } from "@/lib/format";
 import { useSiteData } from "../SiteData";
-import { GLYPH_COMMIT, GLYPH_NOTE, GLYPH_PAGE, Pixels } from "./glyphs";
 import type { Music } from "./Music";
 import { useElliotsDay } from "./day";
 import { fill, fmtLongDate, fmtShortDate, useNow } from "./util";
@@ -28,8 +27,7 @@ export function ClockTrigger({ time }: { time: string | null }) {
 
 type Note = {
   id: string;
-  glyph: readonly (readonly [number, number])[];
-  accent: string;
+  art: string;
   when: string;
   at: number;
   title: string;
@@ -47,9 +45,12 @@ function useNotes(music: Music, nowMs: number | null): Note[] {
   if (track) {
     out.push({
       id: "music",
-      glyph: GLYPH_NOTE,
-      accent: "var(--color-signal)",
-      when: playing ? t.shell.player.nowPlaying : track.playedAt ? timeAgo(track.playedAt, lang) : t.shell.player.lastPlayed,
+      art: "tape",
+      when: playing
+        ? t.shell.player.nowPlaying
+        : track.playedAt
+          ? timeAgo(track.playedAt, lang)
+          : t.shell.player.lastPlayed,
       at: playing ? (nowMs ?? 0) : track.playedAt ? new Date(track.playedAt).getTime() : 0,
       title: track.title,
       sub: track.artist,
@@ -59,8 +60,7 @@ function useNotes(music: Music, nowMs: number | null): Note[] {
   if (activity) {
     out.push({
       id: "push",
-      glyph: GLYPH_COMMIT,
-      accent: "var(--color-ion)",
+      art: "crt",
       when: timeAgo(activity.createdAt, lang),
       at: new Date(activity.createdAt).getTime(),
       title: activity.message,
@@ -72,8 +72,7 @@ function useNotes(music: Music, nowMs: number | null): Note[] {
   if (post) {
     out.push({
       id: "post",
-      glyph: GLYPH_PAGE,
-      accent: "var(--color-ember)",
+      art: "books",
       when: timeAgo(post.published_at, lang),
       at: new Date(post.published_at).getTime(),
       title: post.title,
@@ -93,9 +92,11 @@ function Feed({ music, nowMs }: { music: Music; nowMs: number | null }) {
       {notes.map((note) => (
         <li key={note.id}>
           <a className="os-menubar-note" href={note.href} target="_blank" rel="noopener noreferrer">
-            <span className="os-menubar-note-icon" style={{ background: note.accent }} aria-hidden>
-              <Pixels cells={note.glyph} size={12} />
-            </span>
+            <span
+              className="os-menubar-note-icon"
+              style={{ backgroundImage: `url(/desk/${note.art}.png)` }}
+              aria-hidden
+            />
             <span className="os-menubar-note-main">
               <span className="os-menubar-note-title">{note.title}</span>
               <span className="os-menubar-note-sub">{note.sub}</span>
@@ -119,7 +120,28 @@ export function NotificationPanel({ music }: { music: Music }) {
         <h2 className="os-menubar-nc-date">{now ? fmtLongDate(now, lang) : " "}</h2>
         {elliot && <p className="os-menubar-nc-day">{elliot.sentence}</p>}
       </header>
+      {now && <Week now={now} lang={lang} />}
       <Feed music={music} nowMs={now ? now.getTime() : null} />
     </div>
+  );
+}
+
+/** Use a calendar date in Toulouse even if the visitor is in another time zone. */
+function Week({ now, lang }: { now: Date; lang: string }) {
+  const date = new Date(now.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }) + "T12:00:00Z");
+  const current = (date.getUTCDay() + 6) % 7;
+  const weekday = new Intl.DateTimeFormat(lang, { weekday: "short", timeZone: "UTC" });
+  return (
+    <ol className="os-week" aria-hidden>
+      {Array.from({ length: 7 }, (_, i) => {
+        const d = new Date(date.getTime() + (i - current) * 86400000);
+        return (
+          <li key={i} data-today={i === current || undefined}>
+            {weekday.format(d).replace(".", "")}
+            <b>{d.getUTCDate()}</b>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

@@ -19,341 +19,125 @@
 .os-win .app-contact-tab > svg {
   display: none;
 }
-.os-win-main:has(.app-contact-view:not([data-off]) > .postal[data-phase="compose"]) {
-  background: radial-gradient(ellipse at 40% 50%, #384449, #262c36 60%, var(--stage));
-}
-.os-win .app-contact-views:has(.postal[data-front="true"]) {
-  min-height: 100%;
-}
-.os-win .app-contact-views:has([data-view="compose"]:not([data-off]) .postal[data-front="true"]) {
-  padding: 0;
-  height: 100%;
-}
-[data-view="compose"]:has(.postal[data-front="true"]) {
-  height: 100%;
-}
-body .os-win .app-contact-compose.postal[data-phase="compose"] {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 14px;
-  max-width: 980px;
-}
-body .os-win .postal[data-front="true"][data-phase="compose"] {
-  max-width: none;
-  height: 100%;
-}
-body .os-win .app-contact-compose.postal[data-phase="compose"][data-front="true"] > [hidden] {
-  display: none;
-}
-.postal-counter {
-  flex: none;
-  height: 100%;
-  min-height: 430px;
-  display: flex;
-  align-items: center;
-  justify-content: space-evenly;
-  container-type: size;
-  color: var(--cream);
-  overflow: hidden;
-}
-.postal-stack {
-  position: relative;
-  width: min(46cqw, 90cqh);
-  aspect-ratio: 1.55;
-  margin-right: 2%;
-}
 .postal-print {
   background: center/cover no-repeat;
-  border: clamp(7px, 1cqw, 15px) solid #fff2d6;
-  box-shadow:
-    0 2px #c5baa4,
-    0 4px #d2c8ab,
-    0 12px 22px #101f1acd;
-  transform-origin: 20% 85%;
-  color: #fff2cd;
-  text-align: center;
-  text-shadow: 0 2px 6px #241d2c;
-  padding: 3% 0;
-  font:
-    italic 24px/1 Georgia,
-    serif;
+  aspect-ratio: 1.65;
+  border-radius: 9px;
   image-rendering: pixelated;
-  container-type: inline-size;
-  aspect-ratio: 1.55;
 }
-.postal-print strong {
-  display: block;
-  font:
-    normal 11cqw/1 Georgia,
-    serif;
-  letter-spacing: 0.08em;
-  margin-top: 1%;
-}
-.postal-print i {
-  font-size: 4cqw;
-}
-.postal-stack .postal-print {
-  position: absolute;
-  inset: 0;
-}
-.postal-stack .postal-print:first-child {
-  transform: translate(6%, 12%) rotate(-13deg);
-}
-.postal-stack .postal-print:nth-child(2) {
-  transform: translate(-1%, 5%) rotate(-6deg);
-}
-.postal-stack .postal-print:last-child {
-  transform: translate(-1%, 3%) rotate(4deg);
-}
-.postal-stack:hover .postal-print:last-child {
-  transform: translate(0, -2%) rotate(6deg);
-}
-.postal-copy {
-  width: 34%;
+.mail-photo-info,
+.mail-photo label {
   display: flex;
-  flex-direction: column;
-  gap: clamp(12px, 3cqh, 24px);
-  align-items: start;
+  align-items: center;
+  gap: 8px;
 }
-.postal-copy h2 {
-  font: 500 clamp(32px, min(4.5cqw, 8cqh), 56px) / 1.07 EmPixel;
-  letter-spacing: -0.04em;
-  text-wrap: balance;
+.mail-photo-info {
+  justify-content: space-between;
+  margin: 12px 0 6px;
+  flex-wrap: wrap;
 }
-.postal-copy > div {
+.mail-photo h3 {
+  font: 600 16px var(--font-sans);
+  letter-spacing: -0.03em;
+}
+.mail-views {
   display: flex;
-  gap: 6px;
+  gap: 2px;
+  padding: 3px;
+  background: var(--panel);
+  border-radius: 8px;
 }
-.postal-copy > div button {
-  font-size: 14px;
-  border: 1px solid var(--field-edge);
+.mail-views button {
+  font: 500 12px var(--font-sans);
   border-radius: 6px;
-  padding: 8px 14px;
+  padding: 7px 10px;
+  color: var(--quiet);
 }
-.postal-copy button[aria-pressed="true"] {
-  border-color: var(--accent);
+.mail-views button[aria-pressed="true"] {
+  background: #ffc08d1f;
   color: var(--accent);
 }
-.postal-action {
-  font: 600 14px/1.3 var(--font-sans);
-  color: var(--night);
-  background: var(--accent);
-  border-radius: 6px;
-  padding: 11px 22px;
+.mail-views button:hover {
+  color: var(--cream);
 }
-.postal-action:hover {
-  background: var(--cream);
-}
-.postal-copy > button:last-child,
-.postal-return {
+.mail-photo label {
   font-size: 14px;
-  color: var(--quiet);
-  text-underline-offset: 4px;
+  cursor: pointer;
+  min-height: 36px;
 }
-.postal-return {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  text-align: left;
-  align-self: start;
+.mail-photo input {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
 }
 .postal-review {
-  width: min(90vw, 850px);
-  padding: clamp(19px, 4vw, 36px);
-  background: #212128;
-  color: #fff4df;
-  box-shadow: 0 22px 70px #0007;
-  border-radius: 14px;
+  width: min(520px, 92vw);
+  max-height: 84dvh;
   margin: auto;
+  padding: 22px;
+  color: var(--cream);
+  background: var(--night);
+  border: 1px solid var(--field-edge);
+  border-radius: 16px;
+  box-shadow: 0 12px 48px #0006;
+}
+.postal-review[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 .postal-review::backdrop {
-  background: #0b0b16ce;
+  background: #080812aa;
 }
 .postal-review h2 {
-  font: 600 24px var(--font-sans);
-  letter-spacing: -0.045em;
+  font: 600 21px var(--font-sans);
+  letter-spacing: -0.035em;
 }
 .postal-review > div {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
-  align-items: center;
-  gap: 20px;
-  margin-block: 22px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.postal-review .postal-print {
+  max-height: 160px;
+  width: 100%;
+  margin-bottom: 14px;
 }
 .postal-review section {
-  padding: 22px;
-  min-width: 0;
-  background: #f8efd9;
-  color: #292933;
   overflow-wrap: anywhere;
-  max-height: 44vh;
-  overflow: auto;
+  line-height: 1.55;
+  font-size: 16px;
 }
 .postal-review p {
   white-space: pre-wrap;
-  margin-block: 14px;
-  font:
-    17px/1.5 Georgia,
-    serif;
+  margin: 10px 0;
+  color: var(--cream);
+}
+.postal-review small {
+  color: var(--quiet);
 }
 .postal-review footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 6px;
+  border-top: 1px solid var(--rule);
+  padding-top: 16px;
 }
-body .os-win .postal[data-phase="compose"] > .app-contact-intro {
-  order: 3;
-  max-width: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 0;
+.postal-review footer button {
+  font: 560 14px var(--font-sans);
+  padding: 11px 12px;
+  border-radius: 7px;
 }
-.postal .app-contact-head,
-.postal .app-contact-lead {
-  display: none;
+.postal-action {
+  background: var(--accent);
+  color: var(--night);
 }
-.postal .app-contact-habits {
-  font-size: 13px;
-  color: #dddacf;
-  margin: 0;
-}
-.postal .app-contact-sheet .app-contact-send {
-  display: flex;
-}
-body .os-win .postal[data-phase="compose"] > .app-contact-sheet {
-  order: 1;
-  max-width: none;
-  width: 100%;
-  padding: 2%;
-}
-.postal .app-contact-sheet .app-contact-textarea {
-  font:
-    19px/32px Georgia,
-    serif;
-  background: repeating-linear-gradient(transparent 0 31px, #5d706c41 31px 32px);
-  max-height: 295px;
-}
-.postal .app-contact-foot {
-  position: static;
-}
-.postal .app-contact-kbd {
-  color: #fff3dc;
-  background: #ffffff20;
-}
-.postal[data-card="day"] {
-  --card-art: url(/studio/day.png);
-}
-.postal[data-card="sunset"] {
-  --card-art: url(/studio/sunset.png);
-}
-.postal[data-card="night"] {
-  --card-art: url(/studio/night.png);
-}
-html body .os-win .postal .app-contact-sheet .app-contact-row--to:after {
-  background-image: var(--card-art);
-}
-.postal[data-plain="true"] :is(.app-contact-row--to:after, .app-contact-postmark) {
-  display: none;
-}
-@container app-contact (min-width:820px) {
-  .os-win .postal[data-plain="false"][data-phase="compose"] .app-contact-sheet {
-    display: grid;
-    grid-template-columns: 56% minmax(0, 1fr);
-  }
-  .postal[data-plain="false"] .app-contact-sheet > * {
-    grid-column: 1/-1;
-  }
-  .postal[data-plain="false"] .app-contact-sheet .app-contact-row--to {
-    grid-column: 2;
-    grid-row: 1/4;
-    display: block;
-    padding: 146px 12px 24px 32px;
-  }
-  .postal[data-plain="false"]
-    .app-contact-sheet
-    :is(.app-contact-row--subject, .app-contact-body, .app-contact-chips) {
-    grid-column: 1;
-    grid-row: auto;
-  }
-  .postal[data-plain="false"] .app-contact-sheet .app-contact-row--subject {
-    grid-row: 1;
-  }
-  .postal[data-plain="false"] .app-contact-sheet .app-contact-chips {
-    grid-row: 2;
-    flex-wrap: wrap;
-  }
-  .postal[data-plain="false"] .app-contact-sheet .app-contact-body {
-    grid-row: 3;
-  }
-  .postal[data-plain="false"] .app-contact-to {
-    margin-top: 12px;
-  }
-  .postal[data-plain="false"] .app-contact-sheet .app-contact-postmark {
-    top: 45px;
-    right: 110px;
-  }
-}
-@container app-contact (max-width:779px) {
-  .postal-counter {
-    flex-direction: column;
-    min-height: 545px;
-    gap: 15px;
-    justify-content: center;
-  }
-  .postal-stack {
-    width: min(72cqw, 54cqh);
-    margin: 0 0 5cqh;
-  }
-  .postal-copy {
-    text-align: center;
-    width: 92%;
-    align-items: center;
-    gap: 13px;
-  }
-  .postal-copy h2 {
-    font-size: clamp(27px, 7.4cqw, 42px);
-  }
-  .postal .app-contact-kbd {
-    display: none;
-  }
-  .postal .app-contact-foot {
-    gap: 4px;
-    padding: 8px;
-  }
-  .postal .app-contact-foot button {
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
+.postal-action:hover {
+  background: var(--cream);
 }
 @media (max-width: 767px) {
   .os-win .app-contact-tab {
+    padding-inline: 6px;
     font-size: 12px;
-    padding: 0 7px;
-    height: 34px;
   }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .postal-stack .postal-print {
-    transition: transform 0.32s;
-  }
-  .postal .app-contact-sheet {
-    animation: flip-card 0.34s ease-out;
-  }
-}
-@keyframes flip-card {
-  from {
-    transform: perspective(900px) rotateY(-46deg);
-    opacity: 0.2;
-  }
-}
-
-.postal-copy > button:last-child:hover,
-.postal-return:hover {
-  color: var(--cream);
-  text-decoration: underline;
-}
-.postal-copy > div button:hover {
-  background: #fff1;
 }

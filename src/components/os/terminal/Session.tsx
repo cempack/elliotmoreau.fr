@@ -7,6 +7,7 @@ import { useSiteData } from "@/components/os/SiteData";
 import { useSpotifyStatus } from "@/hooks/useSpotifyStatus";
 import { useToast } from "@/components/Toasts";
 import { useSound } from "@/lib/sound";
+import { DeskMark } from "../DeskMark";
 import { appForPath } from "../apps";
 import { useSky } from "../sky";
 import { rebootOS } from "../Intro";
@@ -111,7 +112,10 @@ export function Session({
   const submit = (raw: string) => {
     const line = raw.replace(/\s+$/, "");
     if (line.trim()) session.remember(line.trim());
-    const out = runCommand(line, { ...ctx, history: line.trim() ? [...session.history, line.trim()] : session.history });
+    const out = runCommand(line, {
+      ...ctx,
+      history: line.trim() ? [...session.history, line.trim()] : session.history,
+    });
     if (out !== SILENT) session.append({ cwd, input: line, node: out });
     reset();
   };
@@ -149,7 +153,7 @@ export function Session({
   }, [term.open]);
   const actionsValue = useMemo<Actions>(
     () => ({ run: (c) => actions.current.run(c), fill: (c) => actions.current.fill(c) }),
-    []
+    [],
   );
 
   // focus the prompt on open; on touch screens focus the window/sheet
@@ -321,20 +325,24 @@ export function Session({
               <EntryView key={e.id} entry={e} />
             ))}
           </div>
-          {!mobile && line}
         </div>
-        {mobile && (
-          <div className="os-term-dockline">
-            <div className="os-term-chips" role="group" aria-label={t.system.term.suggestions} data-lenis-prevent>
+        <div className="os-term-dockline">
+          {mobile && (
+            <div
+              className="os-term-chips"
+              role="group"
+              aria-label={t.system.term.suggestions}
+              data-lenis-prevent
+            >
               {CHIPS.map((c) => (
                 <button key={c} type="button" className="os-term-chip" onClick={() => submit(c)}>
                   {c}
                 </button>
               ))}
             </div>
-            {line}
-          </div>
-        )}
+          )}
+          {line}
+        </div>
       </div>
     </ActionsCtx.Provider>
   );
@@ -372,32 +380,37 @@ export function Welcome({ last }: { last: string | null }) {
   const [before, after = ""] = s.welcome.split("{help}");
   return (
     <div className="os-term-welcome">
-      {when && <p className="os-term-dim">{fill(s.lastLogin, { date: when })}</p>}
-      <p>
-        {before}
-        <HelpChip />
-        {after}
-      </p>
+      <header>
+        <DeskMark size={48} />
+        <div>
+          <h2>
+            elliot<span>@</span>emOS
+          </h2>
+          {when && <p className="os-term-dim">{fill(s.lastLogin, { date: when })}</p>}
+        </div>
+      </header>
       <ActionsCtx.Consumer>
-        {(actions) => <div className="studio-commands">
-          {["whoami","projects","posts","neofetch"].map(command=>
-            <button type="button" className="os-term-cmdlink" key={command} onClick={()=>actions.run(command)}>{command}</button>
-          )}
-        </div>}
+        {(actions) => (
+          <>
+            <div className="term-launch" role="group" aria-label={s.suggestions}>
+              {(["whoami", "projects", "posts", "now", "contact", "neofetch"] as const).map((command) => (
+                <button type="button" key={command} onClick={() => actions.run(command)}>
+                  <span>{command}</span>
+                  {s.help.cmds[command]}
+                </button>
+              ))}
+            </div>
+            <p>
+              {before}
+              <button type="button" className="os-term-cmdlink" onClick={() => actions.run("help")}>
+                help
+              </button>
+              {after}
+            </p>
+          </>
+        )}
       </ActionsCtx.Consumer>
     </div>
-  );
-}
-
-function HelpChip() {
-  return (
-    <ActionsCtx.Consumer>
-      {(a) => (
-        <button type="button" className="os-term-cmdlink" onClick={() => a.run("help")}>
-          help
-        </button>
-      )}
-    </ActionsCtx.Consumer>
   );
 }
 

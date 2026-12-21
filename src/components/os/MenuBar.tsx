@@ -13,7 +13,7 @@ import { usePalette } from "@/components/ui/palette";
 import { APPS, appForPath, type AppDef, type PublicAppId } from "./apps";
 import Image from "next/image";
 import { objects } from "./dock/objects";
-import { DeskMark } from "./menubar/StatusArt";
+import { DeskMark } from "./DeskMark";
 import { deskOf, getHomeDesk, openWorkspace, useDesks, useWorkspaces } from "./workspaces";
 import { useSiteData } from "./SiteData";
 import { MenuItem, MenuProvider, useMenu, type Align, type PanelId } from "./menubar/Panel";
@@ -41,10 +41,10 @@ const NotificationPanel = dynamic(() => import("./menubar/Notifications").then((
  */
 
 const PANELS: Record<PanelId, { width: number; align: Align }> = {
-  about: { width: 520, align: "start" },
+  about: { width: 420, align: "start" },
   music: { width: 380, align: "center" },
-  control: { width: 344, align: "end" },
-  notifications: { width: 348, align: "center" },
+  control: { width: 380, align: "end" },
+  notifications: { width: 388, align: "center" },
 };
 
 export function MenuBar() {

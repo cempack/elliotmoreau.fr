@@ -22,50 +22,7 @@ function bitmap(rows: string[]): Cells {
   return out;
 }
 
-/**
- * emOS mark: a 9×9 pixel tile with corners knocked off and a lowercase
- * "e" cut out of it, so the ink behind shows through the letter. Lime,
- * the brand colour, is the tile; the letter is the void.
- */
-const MARK_E = bitmap([
-  ".........",
-  ".........",
-  "...###...",
-  "..#...#..",
-  "..#####..",
-  "..#......",
-  "...####..",
-  ".........",
-  ".........",
-]);
-const MARK_TILE = (() => {
-  const e = new Set(MARK_E.map(([x, y]) => `${x},${y}`));
-  const out: [number, number][] = [];
-  for (let y = 0; y < 9; y++)
-    for (let x = 0; x < 9; x++) {
-      const corner = (x === 0 || x === 8) && (y === 0 || y === 8);
-      if (!corner && !e.has(`${x},${y}`)) out.push([x, y]);
-    }
-  return out;
-})();
-
-export function EmosMark({ size = 18, className = "" }: { size?: number; className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 9 9"
-      width={size}
-      height={size}
-      shapeRendering="crispEdges"
-      className={className}
-      aria-hidden
-      focusable="false"
-    >
-      <g fill="currentColor">
-        <path d={pxPath(MARK_TILE.map(([x, y]) => ({ x, y })), 0.02)} />
-      </g>
-    </svg>
-  );
-}
+export { DeskMark as EmosMark } from "../DeskMark";
 
 export function Pixels({
   cells,

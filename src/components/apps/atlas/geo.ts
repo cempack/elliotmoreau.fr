@@ -105,6 +105,7 @@ export function angleBetween(a: Vec3, b: Vec3) {
     route through the centre of an orthographic view is a straight line).
     Home looks a little south-west of itself, so the routes out bow too. */
 export function focusFor(p: PlaceRow, home: PlaceRow) {
+  if (p.status === "want") return { lat: p.lat, lon: p.lon };
   if (p.home || p.id === home.id) return { lat: p.lat - 4, lon: p.lon - 9 };
   const a = toVec(home.lat, home.lon);
   const b = toVec(p.lat, p.lon);

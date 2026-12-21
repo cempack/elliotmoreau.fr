@@ -5,7 +5,7 @@ import { useI18n } from "@/i18n/client";
 import { rpc } from "../api";
 import { useSave } from "../useSave";
 import { Btn, Field, SaveBar, Section, Text, Toggle, fill } from "../ui";
-import { Picker } from "../Picker";
+import { Picker } from "@/components/Picker";
 
 type Flat = Record<string, string>;
 type Copy = { en: Flat; fr: Flat };

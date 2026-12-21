@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import "./picker.css";
 import { createPortal } from "react-dom";
 import { PixelGlyph, type Cells } from "@/components/glyphs";
 
@@ -15,7 +16,7 @@ const G_CHECK: Cells = [
   [2, 5],
 ];
 
-type Opt<T> = { value: T; label: string };
+type Opt<T> = { value: T; label: string; detail?: string };
 type Place = { left: number; width: number; top?: number; bottom?: number; maxH: number };
 
 /** room kept between the list and the screen's edges */
@@ -23,7 +24,7 @@ const EDGE = 8;
 const GAP = 6;
 
 /**
- * The admin's dropdown: a button showing the choice, and a list in the
+ * Shared emOS dropdown: a button showing the choice, and a list in the
  * right-click menu's material that opens under it (above when there's no
  * room), never the browser's own popup (white on some systems, unreadable
  * with the panel's colours). The select-only combobox pattern: focus stays
@@ -33,13 +34,17 @@ const GAP = 6;
  */
 export function Picker<T extends string>({
   id,
+  label,
+  className,
   value,
   options,
   onChange,
   describedBy,
   invalid,
 }: {
-  id: string;
+  id?: string;
+  label?: string;
+  className?: string;
   value: T;
   options: readonly Opt<T>[];
   onChange: (v: T) => void;
@@ -61,12 +66,15 @@ export function Picker<T extends string>({
     if (!b) return null;
     const r = b.getBoundingClientRect();
     const vh = window.innerHeight;
-    const want = Math.min(options.length * 36 + 12, 320);
+    const want = Math.min(options.length * 42 + 12, 446);
     const below = vh - r.bottom - GAP - EDGE;
     const above = r.top - GAP - EDGE;
-    const up = below < Math.min(want, 180) && above > below;
+    const up = below < want && above > below;
     const maxH = Math.max(96, Math.min(want, up ? above : below));
-    const width = Math.min(Math.max(r.width, 200), window.innerWidth - 2 * EDGE);
+    const width = Math.min(
+      Math.max(r.width, options.some((o) => o.detail) ? 272 : 204),
+      window.innerWidth - 2 * EDGE,
+    );
     const left = Math.min(Math.max(EDGE, r.left), window.innerWidth - EDGE - width);
     return up ? { left, width, bottom: vh - r.top + GAP, maxH } : { left, width, top: r.bottom + GAP, maxH };
   };
@@ -111,11 +119,15 @@ export function Picker<T extends string>({
         e.preventDefault();
         if (e.altKey || e.key === "Enter" || e.key === " ") return show();
         // closed: the arrows step through the choices in place, like a native select
-        const next = Math.min(n - 1, Math.max(0, (current < 0 ? 0 : current) + (e.key === "ArrowDown" ? 1 : -1)));
+        const next = Math.min(
+          n - 1,
+          Math.max(0, (current < 0 ? 0 : current) + (e.key === "ArrowDown" ? 1 : -1)),
+        );
         if (next !== current) onChange(options[next].value);
         return;
       }
       if (typing) {
+        e.stopPropagation();
         const i = seek(e.key, current < 0 ? -1 : current, e.timeStamp);
         if (i >= 0 && i !== current) onChange(options[i].value);
       }
@@ -154,6 +166,7 @@ export function Picker<T extends string>({
         return hide(false);
     }
     if (typing) {
+      e.stopPropagation();
       const i = seek(e.key, active, e.timeStamp);
       if (i >= 0) setActive(i);
     }
@@ -168,7 +181,8 @@ export function Picker<T extends string>({
   // a press elsewhere, a scroll behind it or the window changing size: it closes, as a native select does
   useEffect(() => {
     if (!open) return;
-    const inside = (t: EventTarget | null) => t instanceof Node && (btn.current?.contains(t) || list.current?.contains(t));
+    const inside = (t: EventTarget | null) =>
+      t instanceof Node && (btn.current?.contains(t) || list.current?.contains(t));
     const down = (e: PointerEvent) => !inside(e.target) && setOpen(false);
     const scroll = (e: Event) => !inside(e.target) && setOpen(false);
     const resize = () => setOpen(false);
@@ -186,10 +200,13 @@ export function Picker<T extends string>({
     <>
       <button
         ref={btn}
-        id={id}
+        id={id ?? listId + "-trigger"}
+        aria-label={label}
         type="button"
         role="combobox"
-        className="app-admin-input app-admin-select"
+        className={
+          label ? "studio-field studio-picker " + (className ?? "") : "app-admin-input app-admin-select"
+        }
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
@@ -200,9 +217,24 @@ export function Picker<T extends string>({
         onClick={() => (open ? hide() : show())}
         onKeyDown={onKeyDown}
       >
-        <span className="app-admin-select-value">{shown}</span>
-        <svg className="app-admin-select-chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden focusable="false">
-          <path d="M2 3.75 5 6.75l3-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        <span className="os-picker-value">{shown}</span>
+        {options[current]?.detail && <small>{options[current].detail}</small>}
+        <svg
+          className="os-picker-chev"
+          width="10"
+          height="10"
+          viewBox="0 0 10 10"
+          aria-hidden
+          focusable="false"
+        >
+          <path
+            d="M2 3.75 5 6.75l3-3"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         </svg>
       </button>
       {open &&
@@ -212,10 +244,17 @@ export function Picker<T extends string>({
             ref={list}
             id={listId}
             role="listbox"
-            aria-labelledby={id}
-            className="app-admin-picker"
+            aria-labelledby={id ?? listId + "-trigger"}
+            data-lenis-prevent=""
+            className="os-picker"
             data-up={place.bottom != null || undefined}
-            style={{ left: place.left, width: place.width, top: place.top, bottom: place.bottom, maxHeight: place.maxH }}
+            style={{
+              left: place.left,
+              width: place.width,
+              top: place.top,
+              bottom: place.bottom,
+              maxHeight: place.maxH,
+            }}
             // a press inside never takes focus off the button
             onPointerDown={(e) => e.preventDefault()}
           >
@@ -227,18 +266,19 @@ export function Picker<T extends string>({
                 aria-selected={i === current}
                 data-i={i}
                 data-active={i === active || undefined}
-                className="app-admin-picker-opt"
-                onPointerMove={() => i !== active && setActive(i)}
+                className="os-picker-opt"
+                onPointerMove={(e) => e.pointerType === "mouse" && i !== active && setActive(i)}
                 onClick={() => pick(i)}
               >
-                <span className="app-admin-picker-check" aria-hidden>
+                <span className="os-picker-check" aria-hidden>
                   {i === current && <PixelGlyph cells={G_CHECK} size={11} />}
                 </span>
-                <span className="app-admin-picker-label">{o.label}</span>
+                <span className="os-picker-label">{o.label}</span>
+                {o.detail && <small>{o.detail}</small>}
               </li>
             ))}
           </ul>,
-          document.body
+          document.body,
         )}
     </>
   );

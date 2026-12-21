@@ -10,7 +10,6 @@ import { clamp, project, rubberband, spring, springFrom } from "@/lib/motion";
 import { useSound } from "@/lib/sound";
 import { appForPath } from "../apps";
 import { WinIcon } from "../window/WinIcon";
-import { AppIcon } from "../icons";
 import { menubarBottom } from "../window/dock";
 // the traffic lights are the app windows' own (one OS, one set of lights)
 import "../window.css";
@@ -49,7 +48,7 @@ function dockPoint() {
  */
 function defaultRect(): WinRect {
   const w = Math.min(720, vw() - 48);
-  const h = Math.min(468, Math.max(280, vh() - menubarBottom() - DOCK_ROOM - 40));
+  const h = Math.min(508, Math.max(280, vh() - menubarBottom() - DOCK_ROOM - 40));
   const top = menubarBottom() + 14;
   const bottom = vh() - DOCK_ROOM - 12 - h;
   return {
@@ -263,6 +262,7 @@ export function DesktopWindow({
                 if (!(e.target as HTMLElement).closest("button")) toggleZoom();
               }}
             >
+              <TitleHeading cwd={cwd} />
               <div className="os-win-lights">
                 <button
                   type="button"
@@ -282,7 +282,6 @@ export function DesktopWindow({
                   <WinIcon kind="close" />
                 </button>
               </div>
-              <TitleHeading cwd={cwd} />
             </div>
             {children}
           </m.div>
@@ -297,7 +296,7 @@ function TitleHeading({ cwd }: { cwd: string }) {
   const { t } = useI18n();
   return (
     <div className="os-win-heading os-term-heading">
-      <AppIcon app="terminal" size={20} live={false} />
+      <span aria-hidden className="term-app-mark" />
       <p className="os-win-title">{t.system.term.title}</p>
       <span className="os-win-sub os-win-sub--path">
         elliot@emos<span className="os-term-heading-sep">:</span>

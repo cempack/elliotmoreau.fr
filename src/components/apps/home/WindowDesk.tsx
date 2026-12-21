@@ -5,7 +5,6 @@ import { useI18n } from "@/i18n/client";
 import { useFinePointer } from "@/hooks/env";
 import { useSound } from "@/lib/sound";
 import { SunHandle } from "./desktop/SunHandle";
-import { LitWindow, Room } from "./room/Room";
 import "./window-desk.css";
 
 export function WindowDesk() {
@@ -34,8 +33,6 @@ export function WindowDesk() {
         <p>{t.home.role}</p>
       </div>
       {fine && <SunHandle />}
-      <LitWindow windowDesk />
-      <Room />
     </section>
   );
 }

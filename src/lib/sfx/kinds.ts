@@ -123,17 +123,11 @@ export type SoundKind =
   /** and the shards finding each other again */
   | "mend"
 
-  /* ── the Desktop and the room ── */
+  /* ── the Desktop ── */
   /** a brick of the wall under the finger: terracotta */
   | "brick"
   /** an hour passing while you scrub through the day */
   | "hour"
-  /** through the lit window, into the room */
-  | "inside"
-  /** and back out to the city */
-  | "outside"
-  /** a thing in the room, touched (the variant is the thing) */
-  | "thing"
   /** the admin's lock: a latch, a bolt drawn back */
   | "unlock";
 
@@ -141,7 +135,7 @@ export type SoundKind =
 export type SoundOpts = {
   /** how hard (0…1): a throw's speed, a heavier landing */
   amount?: number;
-  /** which version of the sound (an app's id, a thing in the room) */
+  /** which version of the sound (an app's id) */
   variant?: string;
   /** where on screen it happened (client x), for a hair of stereo */
   x?: number;

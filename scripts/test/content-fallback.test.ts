@@ -33,7 +33,7 @@ test("reads fall back to the seed, logging once", () => {
     assert.deepEqual(c.getNowContent(), seed.seedNow());
     assert.deepEqual(c.getLive(), seed.seedLive());
     assert.equal(c.currentAway(), null);
-    assert.equal(c.getSiteContent().places.length, 11);
+    assert.equal(c.getSiteContent().places.length, 10);
   } finally {
     console.error = orig;
   }

@@ -52,14 +52,6 @@ function TabFace({ app, label }: { app: IconId; label: string }) {
   );
 }
 
-function Chevron() {
-  return (
-    <svg className="os-more-chev" width="8" height="14" viewBox="0 0 8 14" aria-hidden focusable="false">
-      <path d="M1.5 1.5 6.5 7l-5 5.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 /** fields that bring up the on-screen keyboard */
 const KBD_FIELDS =
   'input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="color"], [type="file"]), textarea, [contenteditable="true"]';
@@ -276,13 +268,12 @@ function MoreList({ full, active, afterRef }: { full: boolean; active: AppId; af
                 }}
               >
                 <span data-dock-bounce>
-                  <DockArt app={id} size={24} />
+                  <DockArt app={id} size={28} />
                 </span>
                 <span className="os-more-text">
                   <span className="os-more-name">{t.shell.apps[app.label]}</span>
                   <span className="os-more-hint">{id === "atlas" ? t.dock.atlasHint : id === "contact" ? t.dock.mailHint : t.dock.nowHint}</span>
                 </span>
-                <Chevron />
               </Link>
             </li>
           );
@@ -296,22 +287,20 @@ function MoreList({ full, active, afterRef }: { full: boolean; active: AppId; af
             aria-pressed={term.open}
             onClick={() => thenClose(() => term.setOpen(true))}
           >
-            <DockArt app="terminal" size={24} />
+            <DockArt app="terminal" size={28} />
             <span className="os-more-text">
               <span className="os-more-name">{t.shell.apps.terminal}</span>
               <span className="os-more-hint">{t.dock.terminalHint}</span>
             </span>
-            <Chevron />
           </button>
         </li>
         <li>
           <button type="button" className="os-more-row" onClick={() => thenClose(openOverview)}>
-            <DockArt app="overview" size={24} />
+            <DockArt app="overview" size={28} />
             <span className="os-more-text">
               <span className="os-more-name">{t.dock.windows}</span>
               <span className="os-more-hint">{t.dock.windowsHint}</span>
             </span>
-            <Chevron />
           </button>
         </li>
         <li>
@@ -325,12 +314,11 @@ function MoreList({ full, active, afterRef }: { full: boolean; active: AppId; af
               dismiss();
             }}
           >
-            <DockArt app="spotlight" size={24} />
+            <DockArt app="spotlight" size={28} />
             <span className="os-more-text">
               <span className="os-more-name">{t.dock.search}</span>
               <span className="os-more-hint">{t.dock.searchHint}</span>
             </span>
-            <Chevron />
           </button>
         </li>
       </ul>

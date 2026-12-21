@@ -24,10 +24,10 @@
   gap: 6px;
   pointer-events: auto;
 }
-.city-heading :is(input, select) {
+.city-heading :is(input, .studio-picker) {
   width: clamp(135px, 15cqw, 190px);
 }
-.city-heading select {
+.city-heading .studio-picker {
   width: 118px;
 }
 .city-plane {
@@ -331,7 +331,7 @@
   .city-heading > div {
     flex-direction: column;
   }
-  .city-heading :is(input, select) {
+  .city-heading :is(input, .studio-picker) {
     padding: 6px;
   }
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import { Chevron } from "@/components/Out";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { m } from "motion/react";
 import { useI18n } from "@/i18n/client";
@@ -18,8 +17,7 @@ import { useStatus } from "@/components/os/SiteData";
 import { markAt, type Mark } from "./postmark";
 import { ReadEstimate } from "./ReadEstimate";
 import { MailStage, type StageHandle } from "./MailStage";
-import { Postmark } from "./Postmark";
-import { Postcard, Postcards, views } from "./Postcard";
+import { Postcard, PhotoChoice, views } from "./Postcard";
 import { SITE_URL } from "@/i18n/config";
 import { G_ARROW, G_OPEN } from "./glyphs";
 import {
@@ -135,18 +133,11 @@ export function Compose({
 }) {
   const { t, lang } = useI18n();
   const c = t.contact;
-  const [front, showFront] = useState(true);
-  const [plain, setPlain] = useState(false);
+  const [plain, setPlain] = useState(true);
   const [view, setView] = useState(1);
   const review = useRef<HTMLDialogElement>(null);
   const fr = lang === "fr";
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    if (params.has("subject") || params.has("body"))
-      queueMicrotask(() => {
-        showFront(false);
-        setPlain(true);
-      });
     try {
       const id = views.indexOf(localStorage.getItem("emos.card") ?? "");
       if (id >= 0) queueMicrotask(() => setView(id));
@@ -219,7 +210,7 @@ export function Compose({
   const suffix = plain ? "" : "\n\n— Toulouse · " + SITE_URL + "/studio/" + views[view] + ".png";
   const outgoing = { ...draft, body: draft.body + suffix };
   const href = mailtoHref(SITE_MAILTO, outgoing);
-  const reviewLabel = fr ? "Vérifier la lettre" : "Review letter";
+  const reviewLabel = fr ? "Relire" : "Review message";
   const words = wordCount(draft.body);
   const wordsLabel = plural(lang, words, c.wordOne, c.words);
   const empty = !draft.subject.trim() && !draft.body.trim();
@@ -255,7 +246,6 @@ export function Compose({
   // arriving from Spotlight's dead letter: straight to the message
   useEffect(() => {
     if (!takeBodyFocus()) return;
-    queueMicrotask(() => showFront(false));
     // after the window has opened (and anything restoring focus has run)
     const ids = [420, 900].map((ms) =>
       window.setTimeout(() => {
@@ -433,14 +423,14 @@ export function Compose({
 
   // Every submission path goes through the same review, including the keyboard shortcut.
   const send = () => {
-    if (phase !== "compose" || front || checking || (sending && outgoing.body.length > LETTER_MAX)) return;
+    if (phase !== "compose" || checking || (sending && outgoing.body.length > LETTER_MAX)) return;
     if (blocker !== null) onRefuse();
     else review.current?.showModal();
   };
 
   /** the postmark goes on, and off it goes */
   const onStrike = () => {
-    if (phase !== "compose" || front || checking || (sending && outgoing.body.length > LETTER_MAX)) return;
+    if (phase !== "compose" || checking || (sending && outgoing.body.length > LETTER_MAX)) return;
     setMark(markAt(new Date()));
     // the franking machine's postmark, struck
     blip("stamp");
@@ -554,41 +544,7 @@ export function Compose({
     <div
       className="app-contact-compose postal"
       data-phase={phase}
-      data-front={front}
-      data-plain={plain}
-      data-card={views[view]}
     >
-      {front && (
-        <Postcards
-          view={view}
-          hasDraft={!empty}
-          choose={(i) => {
-            setView(i);
-            blip("page");
-            try {
-              localStorage.setItem("emos.card", views[i]);
-            } catch {}
-          }}
-          write={(p) => {
-            setPlain(p);
-            showFront(false);
-            blip("page");
-            requestAnimationFrame(() => subjectRef.current?.focus({ preventScroll: true }));
-          }}
-        />
-      )}
-      {!front && phase === "compose" && (
-        <button
-          type="button"
-          className="postal-return"
-          onClick={() => {
-            showFront(true);
-            blip("page");
-          }}
-        >
-          <Chevron back /> {fr ? "Cartes postales" : "Postcards"}
-        </button>
-      )}
       <dialog ref={review} aria-label={reviewLabel} className="postal-review">
         <h2>{reviewLabel}</h2>
         <div>
@@ -615,7 +571,19 @@ export function Compose({
           </button>
         </footer>
       </dialog>
-      <div className="app-contact-intro" hidden={front}>
+      <div className="app-contact-intro">
+        <PhotoChoice
+          view={view}
+          included={!plain}
+          toggle={() => setPlain(!plain)}
+          choose={(i) => {
+            setView(i);
+            blip("page");
+            try {
+              localStorage.setItem("emos.card", views[i]);
+            } catch {}
+          }}
+        />
         <header className="app-contact-head">
           <h2 className="app-contact-title">{c.composeTitle}</h2>
         </header>
@@ -651,7 +619,6 @@ export function Compose({
         <m.form
           key="compose"
           id={formId}
-          hidden={front}
           className="app-contact-card app-contact-sheet"
           aria-label={c.composeLabel}
           aria-busy={busy || undefined}
@@ -670,7 +637,6 @@ export function Compose({
             }
           }}
         >
-          <Postmark className="app-contact-postmark" />
           <div className="app-contact-row app-contact-row--to">
             <span className="app-contact-row-label" id={`${uid}-to`}>
               {c.to}
@@ -678,7 +644,7 @@ export function Compose({
             <div className="app-contact-to" role="group" aria-labelledby={`${uid}-to`}>
               <span className="app-contact-to-chip">
                 <span className="app-contact-avatar" aria-hidden>
-                  <EmosMark size={14} />
+                  <EmosMark size={24} />
                 </span>
                 <span className="app-contact-to-name">{c.me}</span>
                 <span className="app-contact-to-addr">{email}</span>
@@ -814,7 +780,7 @@ export function Compose({
 
           {sending && outgoing.body.length > LETTER_MAX && (
             <p role="alert">
-              {fr ? "Message trop long pour une carte." : "Message too long for a postcard. Use plain email."}
+              {fr ? "Retirez le lien de l’image ou raccourcissez le message." : "Remove the image link or shorten your message."}
             </p>
           )}
           <div className="app-contact-body">

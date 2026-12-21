@@ -731,9 +731,7 @@ html[data-sky="dusk"] .app-home-icon:not([data-selected]) .app-home-icon-label {
 
 /* ── phones: an iOS home screen that fits above the tab bar ──
    iOS spacing: 20px gutters (the notch's insets when held sideways), 16px
-   between widgets, a section's breath between the widgets and the icons.
-   The widgets and the icons stand above the lit window's door, so a
-   window they reach down to never pokes its plate through them. */
+   between widgets, a section's breath between the widgets and the icons. */
 @media (max-width: 767px), (pointer: coarse) and (max-height: 520px) {
   .app-home-scene {
     --app-home-gutter: 20px;
@@ -882,8 +880,7 @@ html[data-sky="dusk"] .app-home-icon:not([data-selected]) .app-home-icon-label {
   }
 }
 /* shorter phones (Safari with its toolbars): smaller widgets, a shorter
-   breath between the widgets and the icons, so the row stays clear of the
-   lit window on the quay */
+   breath between the widgets and the icons */
 @media (max-width: 767px) and (max-height: 760px) {
   .app-home-scene {
     gap: 20px;

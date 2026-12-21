@@ -1,4 +1,5 @@
 "use client";
+import { Picker } from "@/components/Picker";
 import { Bookmark, Chevron } from "@/components/Out";
 
 import "./writing.css";
@@ -185,17 +186,18 @@ export function WritingApp({ catalog }: { catalog: GhostPost[] | null }) {
           <>
             <div className="shelf-head">
               <h2>{mode === 0 ? (fr ? "Bibliothèque" : "Library") : labels[mode]}</h2>
-              <select
-                className="studio-field"
-                aria-label={fr ? "Sujet" : "Topic"}
+              <Picker
+                label={fr ? "Sujet" : "Topic"}
                 value={topic}
-                onChange={(e) => setTopic(e.target.value)}
-              >
-                <option value="">{fr ? "Tous les sujets" : "All topics"}</option>
-                {Array.from(new Set(posts.flatMap((p) => p.tags.map((t) => t.name)))).map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
+                onChange={setTopic}
+                options={[
+                  { value: "", label: fr ? "Tous les sujets" : "All topics" },
+                  ...Array.from(new Set(posts.flatMap((p) => p.tags.map((t) => t.name)))).map((t) => ({
+                    value: t,
+                    label: t,
+                  })),
+                ]}
+              />
               <input
                 className="studio-field"
                 type="search"

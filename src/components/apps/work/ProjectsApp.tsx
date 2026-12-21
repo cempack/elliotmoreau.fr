@@ -1,4 +1,5 @@
 "use client";
+import { Picker } from "@/components/Picker";
 import { Bookmark, Out, Chevron } from "@/components/Out";
 
 import "./work.css";
@@ -278,22 +279,16 @@ export function ProjectsApp() {
                   placeholder={search}
                 />
               </label>
-              <select
-                className="studio-field"
+              <Picker
+                label={fr ? "Catégorie" : "Category"}
                 value={category}
-                aria-label={fr ? "Catégorie" : "Category"}
-                onChange={(e) => {
+                onChange={(v) => {
                   back();
-                  setCategory(e.target.value);
+                  setCategory(v);
                   if (view === 3) setView(1);
                 }}
-              >
-                {cats.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.title} ({c.count})
-                  </option>
-                ))}
-              </select>
+                options={cats.map((c) => ({ value: c.id, label: c.title, detail: String(c.count) }))}
+              />
               <button
                 className="sort-projects"
                 aria-pressed={alpha}

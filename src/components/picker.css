@@ -1,0 +1,103 @@
+.studio-picker {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  cursor: pointer;
+}
+.studio-picker:hover {
+  border-color: #ffffff50;
+}
+.studio-picker[data-open] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px #ffc08d24;
+}
+.os-picker-value {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.os-picker-chev {
+  color: var(--quiet);
+  flex: none;
+}
+[data-open] > .os-picker-chev {
+  rotate: 180deg;
+  color: var(--accent);
+}
+.os-picker {
+  position: fixed;
+  z-index: 10000;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 5px;
+  list-style: none;
+  user-select: none;
+  background: var(--stage);
+  color: var(--cream);
+  border: 1px solid var(--field-edge);
+  border-radius: 11px;
+  box-shadow:
+    inset 0 1px #ffffff08,
+    0 3px 8px #0003,
+    0 14px 36px #09091566;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff40 transparent;
+  font: 480 14px/1.35 var(--font-sans);
+}
+.os-picker-opt {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  min-height: 42px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.os-picker-opt[data-active] {
+  background: var(--stage-light);
+}
+.os-picker-opt[aria-selected="true"] {
+  color: var(--accent);
+}
+.os-picker-check {
+  display: grid;
+  place-items: center;
+  flex: 0 0 12px;
+}
+.os-picker-label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.os-picker small,
+.studio-picker small {
+  color: var(--quiet);
+  font: 12px var(--font-mono);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .os-picker-chev {
+    transition: rotate 0.16s ease;
+  }
+  .os-picker {
+    animation: picker-in 0.14s ease-out;
+  }
+  .os-picker[data-up] {
+    --slide: 4px;
+  }
+  @keyframes picker-in {
+    from {
+      opacity: 0;
+      transform: translateY(var(--slide, -4px));
+    }
+  }
+}
+@media (forced-colors: active) {
+  .os-picker-opt[data-active] {
+    outline: 1px solid Highlight;
+  }
+}

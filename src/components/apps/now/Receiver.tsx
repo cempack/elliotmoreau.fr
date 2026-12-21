@@ -13,7 +13,7 @@ import type { DayData } from "@/lib/data";
 import { useSound } from "@/lib/sound";
 import "./receiver.css";
 
-type Signal = { title: string; body: string; url: string; at?: string };
+type Signal = { image?: string; title: string; body: string; url: string; at?: string };
 export function Receiver({
   listen,
   day,
@@ -32,6 +32,7 @@ export function Receiver({
   const music: Signal[] = day.tracks.map((t) => ({ ...t, body: t.artist }));
   if (track && music[0]?.url !== track.url)
     music.unshift({
+      image: track.image,
       title: track.title,
       body: [track.artist, track.album].filter(Boolean).join("　/　"),
       url: track.url,
@@ -115,41 +116,19 @@ export function Receiver({
     <div
       className="radio-bench"
       onKeyDown={(e) => {
-        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        if (!e.altKey && !e.metaKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
           e.preventDefault();
           step(e.key === "ArrowLeft" ? -1 : 1);
         }
       }}
     >
       <div className="receiver" data-channel={channel}>
-        {[0, 1, 2, 3].map((i) => (
-          <i
-            key={i}
-            className="rivet"
-            style={{
-              left: i % 2 ? "auto" : "2%",
-              right: i % 2 ? "2%" : "auto",
-              top: i < 2 ? "4%" : "auto",
-              bottom: i < 2 ? "auto" : "4%",
-            }}
-          />
-        ))}
-        <div className="rx-id">
-          <b>emOS / Receiver</b>
-          <div className="speaker" />
-        </div>
         <div className="display">
           <div className="rx-state">
             <span>
-              <i className="green" /> {label}
+              <i className="rx-lamp" /> {label}
             </span>
-          </div>
-          <div className="rx-track" aria-live="polite">
-            <div>
-              <h2>{current?.title || (fr ? "Aucun signal" : "No signal")}</h2>
-              <p>{current?.body || (fr ? "Aucune mise à jour disponible." : "No updates available.")}</p>
-            </div>
-            {channel === 0 ? (
+            {channel === 0 && current && (
               <div aria-hidden className="rx-meter" data-live={!!playing && !at}>
                 {Array.from({ length: 32 }, (_, i) => (
                   <i
@@ -165,6 +144,32 @@ export function Receiver({
                     }}
                   />
                 ))}
+              </div>
+            )}
+          </div>
+          <div className="rx-track" aria-live="polite">
+            <div>
+              <h2>{current?.title || (fr ? "Aucun signal" : "No signal")}</h2>
+              <p>{current?.body || (fr ? "Aucune mise à jour disponible." : "No updates available.")}</p>
+            </div>
+            {channel === 0 ? (
+              <div className="rx-album" aria-hidden>
+                <div className="rx-vinyl" data-spin={!!playing && !at} />
+                <div className="rx-sleeve">
+                  {current?.image && (
+                    // Spotify supplies a new cover URL for each release.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      key={current.image}
+                      src={current.image}
+                      alt=""
+                      referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        e.currentTarget.hidden = true;
+                      }}
+                    />
+                  )}
+                </div>
               </div>
             ) : (
               count > 1 && (
@@ -221,11 +226,15 @@ export function Receiver({
                 blip("toggle");
               }}
             >
-              <small>0{i + 1}</small>
+              <span
+                className="rx-icon"
+                aria-hidden
+                style={{ backgroundImage: `url(/desk/${["tape", "crt", "books", "house"][i]}.png)` }}
+              />
               {name}
             </button>
           ))}
-          <div className="vents" />
+
           <div className="rx-tuning">
             <button
               className="dial"

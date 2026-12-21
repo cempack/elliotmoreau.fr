@@ -7,6 +7,9 @@ import { lenisRef } from "@/lib/lenisRef";
 import { spring } from "@/lib/motion";
 import { claimSurface } from "@/components/os/surface";
 import { useMedia, useReduced } from "@/hooks/env";
+import { SearchIcon } from "../os/menubar/glyphs";
+import { DeskMark } from "../os/DeskMark";
+import { useI18n } from "@/i18n/client";
 import { DeparturesBoard, type BoardRow } from "./Departures";
 
 export type Command = {
@@ -83,6 +86,7 @@ export function CommandPalette({
   arrivals?: string;
   children: React.ReactNode;
 }) {
+  const fr = useI18n().lang === "fr";
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [visible, setVisible] = useState(false);
@@ -315,7 +319,7 @@ export function CommandPalette({
         >
           <div className="em-palette-field">
             <span className="em-palette-prompt" aria-hidden>
-              ❯
+              <SearchIcon size={20} />
             </span>
             <input
               ref={inputRef}
@@ -420,20 +424,20 @@ export function CommandPalette({
                   {preview.body && <p className="em-palette-preview-body">{preview.body}</p>}
                 </>
               ) : (
-                <span className="em-palette-preview-none">❯</span>
+                <span className="em-palette-preview-none"><DeskMark size={48} /></span>
               )}
             </aside>
           )}
           <div className="em-palette-foot" aria-hidden>
             <span>
               <kbd>↑</kbd>
-              <kbd>↓</kbd> select
+              <kbd>↓</kbd> {fr ? "choisir" : "select"}
             </span>
             <span>
-              <kbd>↵</kbd> open
+              <kbd>{fr ? "Entrée" : "Enter"}</kbd> {fr ? "ouvrir" : "open"}
             </span>
             <span>
-              <kbd>esc</kbd> close
+              <kbd>esc</kbd> {fr ? "fermer" : "close"}
             </span>
             <span className="em-palette-count">{results.length}</span>
           </div>

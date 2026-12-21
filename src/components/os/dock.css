@@ -160,18 +160,13 @@ html:active-view-transition .os-dock-solid {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 7px 6px 12px;
-  border-radius: 999px;
-  font: 500 13px/1 var(--font-sans);
-  letter-spacing: -0.003em;
-  color: var(--color-label);
+  padding: 7px 8px 7px 12px;
+  border-radius: 8px;
+  font: 520 13px/1 var(--font-sans);
+  color: var(--cream);
   white-space: nowrap;
-  background: rgb(21 25 22 / 0.66);
-  backdrop-filter: blur(10px) blur(8px) saturate(1.7);
-  box-shadow:
-    inset 0 1px 0 var(--glass-rim),
-    inset 0 0 0 1px var(--hairline),
-    0 12px 28px -12px rgb(0 0 0 / 0.75);
+  background: var(--night);
+  box-shadow: inset 0 0 0 1px var(--rule),0 6px 16px #08071850;
   opacity: 0;
   transform: translateY(5px) scale(0.94);
   transform-origin: 50% 100%;
@@ -474,8 +469,8 @@ html:active-view-transition .os-tabbar-list {
    the text does */
 .em-sheet.os-more {
   --sheet-radius: var(--radius-window);
-  background: var(--color-ink-900);
-  border: 2px solid color-mix(in srgb, var(--color-border-active) 30%, transparent);
+  background: var(--night);
+  border: 1px solid var(--rule);
   border-bottom: 0;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -486,7 +481,7 @@ html:active-view-transition .os-tabbar-list {
 .os-more-title {
   margin: 0 4px 14px;
   color: var(--color-label);
-  font: 700 1.375rem/1.2 var(--font-sans);
+  font: 520 30px/1.15 EmPixel,monospace;
   letter-spacing: -0.015em;
 }
 .os-more-list {
@@ -494,7 +489,7 @@ html:active-view-transition .os-tabbar-list {
   padding: 0;
   overflow: hidden;
   border-radius: 14px;
-  background: color-mix(in srgb, var(--color-label) 5%, transparent);
+  background: var(--panel);
   list-style: none;
 }
 .os-more-list + .os-more-list {
@@ -515,7 +510,7 @@ html:active-view-transition .os-tabbar-list {
 }
 .os-more-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 14px;
   width: 100%;
@@ -561,9 +556,7 @@ html:active-view-transition .os-tabbar-list {
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
-.os-more-chev {
-  color: var(--color-label-3);
-}
+.os-more-row .os-system-glyph { color:var(--accent); }
 
 /* ── preferences ──────────────────────────────────────────────────── */
 

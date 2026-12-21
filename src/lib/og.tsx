@@ -1,4 +1,5 @@
 import "server-only";
+import { DeskMark } from "@/components/os/DeskMark";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
@@ -14,9 +15,8 @@ import { getTheme } from "@/lib/theme-source";
  * stepped ridges; the pixel wordmark in its laser bands and voxel relief
  * (the same geometry as the site's pixel wordmark, lib/pixelword); each app's 16×16 Dock glyph on its
  * tinted squircle; and the emOS mark. Everything pixel is integer-sized
- * rects with crisp edges, so nothing blurs. Every colour is the live
- * theme's (the same tones as the site's pixel art): each card and icon
- * reads it first (withTheme), so a theme change recolours them too.
+ * rects with crisp edges, so nothing blurs. The scenery follows the site
+ * theme. The computer uses the same fixed colors as the menu bar.
  */
 
 export const OG_SIZE = { width: 1200, height: 630 };
@@ -28,7 +28,7 @@ const H = OG_SIZE.height;
 /** the theme's pixel-art tones: the snapshot until withTheme() has read the live theme */
 const C = { ...artPalette(SNAPSHOT_THEME.tokens) };
 
-/** read the live theme into C (every card and icon starts here) */
+/** read the live theme into C (every card starts here) */
 async function withTheme() {
   try {
     Object.assign(C, artPalette((await getTheme()).tokens));
@@ -308,54 +308,6 @@ function Wordmark({
       {rects(near, "n")}
       {rects(faces, "c")}
       {rects(lips, "l")}
-    </svg>
-  );
-}
-
-/* ───────────────────────────── the mark ───────────────────────────── */
-
-/** The emOS mark on a 16 grid (the menu bar's 9×9 tile, with two-pixel
-    strokes): "#" the accent tile, "e" the letter, "." transparent corner. */
-export const MARK16 = [
-  "..############..",
-  ".##############.",
-  "################",
-  "#####eeeeee#####",
-  "#####eeeeee#####",
-  "###ee######ee###",
-  "###ee######ee###",
-  "###eeeeeeeeee###",
-  "###eeeeeeeeee###",
-  "###ee###########",
-  "###ee###########",
-  "#####eeeeeeee###",
-  "#####eeeeeeee###",
-  "################",
-  ".##############.",
-  "..############..",
-];
-
-function markRects(cell: number, ox = 0, oy = 0, letter: string = C.ink950, tile: string = C.signal): Rect[] {
-  const out: Rect[] = [];
-  MARK16.forEach((row, y) => {
-    let x = 0;
-    while (x < 16) {
-      const ch = row[x];
-      let w = 1;
-      while (x + w < 16 && row[x + w] === ch) w++;
-      if (ch !== ".") out.push({ x: ox + x * cell, y: oy + y * cell, w: w * cell, h: cell, fill: ch === "#" ? tile : letter });
-      x += w;
-    }
-  });
-  return out;
-}
-
-function Mark({ size }: { size: number }) {
-  const cell = Math.max(1, Math.floor(size / 16));
-  const s = cell * 16;
-  return (
-    <svg width={s} height={s} viewBox={`0 0 ${s} ${s}`} shapeRendering="crispEdges" style={{ display: "flex" }}>
-      {rects(markRects(cell), "m")}
     </svg>
   );
 }
@@ -706,7 +658,7 @@ export async function homeCard(lang: Locale) {
         <TopBar
           left={
             <>
-              <Mark size={32} />
+              <DeskMark size={32} />
               <span style={{ marginLeft: 16, color: C.paper }}>emOS</span>
               <span style={{ marginLeft: 12 }}>26</span>
             </>
@@ -818,60 +770,25 @@ export function cardAlt(lang: Locale, app?: OgApp) {
 
 /* ───────────────────────────── icons ───────────────────────────── */
 
-/** Browser-tab icon: the mark in the theme's accent, full bleed, its letter in ink so it
-    reads on light and dark tab strips alike. */
-/** The browser tab's icon (and favicon.ico, cut from it): the home-screen
-    icon's colours at tab size, the tile in night ink with its "e" in the
-    accent. The bare accent tile read as the old icon, and the home-screen
-    icon's tile-in-a-field is too small to read at 16px. */
-export async function markIcon(size: number) {
-  await withTheme();
-  const cell = Math.max(1, Math.floor(size / 16));
-  const s = cell * 16;
-  const off = Math.floor((size - s) / 2);
-  return new ImageResponse(
-    (
-      <div style={{ display: "flex", width: size, height: size }}>
-        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges">
-          {rects(markRects(cell, off, off, C.signal, mix(C.ink800, C.night, 0.5)), "m")}
-        </svg>
-      </div>
-    ),
-    { width: size, height: size }
-  );
+/** Two device pixels per cell at 32px, one per cell in the tab strip. */
+export function markIcon(size: number) {
+  return new ImageResponse(<DeskMark size={size} small />, { width: size, height: size });
 }
 
-/** Home-screen icon (Apple touch, manifest): the menu bar's mark as it sits
-    on the dark bar, the accent tile with its "e" cut through to the night,
-    on a full-bleed ink field (iOS and Android cut their own corners). At
-    ~52% the mark sits inside the maskable safe circle, so the 512 serves
-    as both `any` and `maskable`. */
-export async function tileIcon(size: number, letter = 0.62) {
-  await withTheme();
-  const cell = Math.max(1, Math.round((size * letter) / 16));
-  const s = cell * 16;
-  const o = Math.round((size - s) / 2);
-  const mark = markRects(cell, o, o, mix(C.ink950, C.ink900, 0.5));
-  // a one-cell bevel under the tile: the pixel art's own depth
-  const drop = mark
-    .filter((r) => r.fill === C.signal)
-    .map((r) => ({ ...r, y: r.y + Math.max(1, Math.round(cell / 2)), fill: C.signalDeep, o: 0.6 }));
+/** Home screen tiles keep the art on whole pixels inside the device mask. */
+export function tileIcon(size: number, fraction = 0.75) {
+  const width = Math.round((size * fraction) / 24) * 24;
   return new ImageResponse(
-    (
-      <div
-        style={{
-          display: "flex",
-          width: size,
-          height: size,
-          backgroundImage: `linear-gradient(180deg, ${mix(C.ink800, C.night, 0.5)} 0%, ${C.ink950} 100%)`,
-        }}
-      >
-        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges">
-          {rects(drop, "d")}
-          {rects(mark, "m")}
-        </svg>
-      </div>
-    ),
-    { width: size, height: size }
+    <div style={{
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: "#1c1c23",
+      width: size,
+      height: size,
+    }}>
+      <DeskMark size={width} />
+    </div>,
+    { width: size, height: size },
   );
 }

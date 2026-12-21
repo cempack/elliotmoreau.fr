@@ -1,7 +1,25 @@
+.atlas-terrain {
+  position: relative;
+  height: 100%;
+  min-height: 388px;
+  container-type: size;
+  background: #283545;
+  overflow: hidden;
+}
+.atlas-terrain > .studio-picker {
+  position: absolute;
+  bottom: 4%;
+  z-index: 4;
+  width: min(240px, 53%);
+}
+.atlas-terrain:has([data-route="true"]:not([inert])) > .studio-picker {
+  bottom: calc(5% + 94px);
+}
 .terrain-map {
   background: radial-gradient(ellipse at 58% 55%, #476576, #2d3e50 65%, #21232f);
   color: var(--cream);
-  position: relative;
+  position: absolute;
+  inset: 0;
   overflow: hidden;
   height: 100%;
   min-height: 388px;
@@ -39,7 +57,7 @@
 .map-route small {
   font: clamp(11px, 1.15cqw, 14px) var(--font-mono);
   text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.035em;
 }
 .map-title h2 {
   font: 540 clamp(35px, 5.2cqw, 68px) / 1 EmPixel;
@@ -55,7 +73,6 @@
     0 1px 4px #00212a;
 }
 .map-title button,
-.map-route > button,
 .map-error {
   pointer-events: auto;
   background: var(--accent);
@@ -70,7 +87,7 @@
   gap: 5px;
 }
 .map-title button:hover,
-.map-route > button:hover {
+.trip-steps button:hover:not(:disabled) {
   background: var(--cream);
 }
 .map-controls > *,
@@ -138,7 +155,7 @@
   bottom: 4%;
   z-index: 3;
 }
-.map-controls select {
+.atlas-terrain > .studio-picker {
   left: 4%;
   max-width: 53%;
   font-size: 13px;
@@ -149,12 +166,12 @@
   border-radius: 7px;
   border: 1px solid var(--field-edge);
 }
-.map-controls button {
+.map-controls div button {
   width: 37px;
   height: 36px;
   font-size: 19px;
 }
-.map-controls button:hover {
+.map-controls div button:hover {
   background: #ffffff20;
 }
 [data-route="true"] .map-title h2 {
@@ -167,10 +184,10 @@
   display: flex;
   position: absolute;
   inset: auto 4% 4%;
-  min-height: 95px;
+  min-height: 82px;
   align-items: center;
   justify-content: space-between;
-  padding: 15px 2%;
+  padding: 12px 2%;
   z-index: 3;
   gap: 12px;
 }
@@ -182,38 +199,81 @@
   font: 600 22px var(--font-sans);
   letter-spacing: -0.04em;
 }
-.map-route > div:nth-child(2) {
+
+.map-stops,
+.trip-steps {
   display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
 }
-.map-route button {
+.map-stops button {
   font: 500 13px var(--font-sans);
-  padding: 8px;
+  padding: 10px 7px;
+  border-radius: 6px;
+  color: var(--quiet);
 }
-.map-route button[aria-pressed="true"] {
+.map-stops button:hover {
+  background: #ffffff0b;
+}
+.map-stops button[aria-pressed="true"] {
   color: var(--accent);
-  box-shadow: inset 0 -2px var(--accent);
+  background: #ffc08d14;
 }
-.map-route > button {
-  margin: 0;
-  color: var(--night);
+.trip-steps button {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  height: 40px;
+  border-radius: 7px;
+  background: var(--stage-light);
+  font: 600 13px var(--font-sans);
+}
+.trip-steps button:disabled {
+  opacity: 0.35;
+}
+.trip-steps button:last-child {
   background: var(--accent);
-  white-space: nowrap;
-  padding: 10px 14px;
+  color: var(--night);
+  padding: 0 10px;
 }
-@container (width<900px) {
-  .map-route > div:nth-child(2) {
+.trip-steps button:hover:not(:disabled) {
+  color: var(--night);
+}
+[data-route="true"] .map-controls > * {
+  bottom: calc(5% + 94px);
+}
+@container (width<1010px) {
+  .map-stops {
     display: none;
+  }
+}
+@container (width<650px) {
+  .atlas-terrain > .studio-picker small {
+    display: none;
+  }
+  .map-controls div button {
+    width: 32px;
+  }
+  .map-route {
+    inset-inline: 3%;
+    gap: 6px;
+    padding: 10px 12px;
+  }
+  .map-route small {
+    letter-spacing: 0;
+    font-size: 10px;
+  }
+  .map-route strong {
+    font-size: 19px;
   }
 }
 @container (aspect-ratio<1/1) {
   .map-title {
     top: 4%;
-    width: 90%;
+    width: 92%;
   }
   .map-title h2 {
-    font-size: 46px;
+    font-size: clamp(35px, 10.5cqw, 46px);
   }
   .map-title button {
     margin-top: 10px;
@@ -221,32 +281,47 @@
   .map-title p {
     max-width: 38ch;
   }
-  .map-route {
-    padding: 10px 15px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .terrain-map[data-ready="true"] canvas {
+    animation: terrain-in 0.55s cubic-bezier(0.15, 0.7, 0.25, 1);
   }
-  .map-controls select {
-    font-size: 12px;
-    max-width: 55%;
+  .map-title,
+  .map-route strong {
+    animation: caption-in 0.32s ease-out;
   }
-  .map-route small {
-    letter-spacing: 0;
-    font-size: 10px;
+  .map-pin::before {
+    transition:
+      inset 0.2s,
+      background 0.2s;
   }
-  .map-controls button {
-    width: 33px;
+  .map-pin span {
+    animation: caption-in 0.22s ease-out;
+  }
+  @keyframes terrain-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.93);
+    }
+  }
+  @keyframes caption-in {
+    from {
+      opacity: 0;
+      translate: 0 6px;
+    }
   }
 }
-.map-route a {
-  font-size: 12px;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+
+.map-loading {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  font: 13px var(--font-mono);
+  opacity: 0;
+  animation: show-loading 0.15s 0.4s forwards;
 }
-[data-route="true"] .map-controls > * {
-  bottom: calc(5% + 110px);
-}
-.map-route a svg {
-  display: inline-block;
-  vertical-align: middle;
-  width: 1em;
-  height: 1em;
+@keyframes show-loading {
+  to {
+    opacity: 1;
+  }
 }

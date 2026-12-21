@@ -33,7 +33,7 @@
   color: var(--accent);
 }
 .observatory[data-expanded="true"] > aside,
-.atlas-mobile {
+.studio-picker.atlas-mobile {
   display: none;
 }
 .atlas-focus {
@@ -199,8 +199,8 @@
   .expand-world {
     display: none;
   }
-  .atlas-mobile {
-    display: block;
+  .studio-picker.atlas-mobile {
+    display: flex;
     position: absolute;
     top: 12px;
     left: 12px;
@@ -208,9 +208,8 @@
     padding: 6px 12px;
     max-width: 65%;
     border-radius: 8px;
-    background: #141720e6;
-    color: #fffbef;
-    border: 1px solid #ffffff36;
+    background: var(--field);
+    color: var(--cream);
     z-index: 2;
   }
   .atlas-focus {

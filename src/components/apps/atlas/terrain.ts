@@ -1,71 +1,77 @@
+import type { PlaceRow } from "@/lib/content";
 import type { ReliefData } from "./relief/scene";
 
+// City centres anchor the illustration. The curves between them are schematic.
 export type Stop = [string, number, number];
-// Suggested routes. These are geographic waypoints, not claims about past visits.
-export const routes: Record<string, Stop[]> = {
-  japan: [
-    ["Sapporo", 141.35, 43.06],
-    ["Tokyo", 139.69, 35.67],
-    ["Nagoya", 136.91, 35.18],
-    ["Kyoto", 135.77, 35.01],
-    ["Fukuoka", 130.4, 33.6],
-  ],
-  france: [
-    ["Toulouse", 1.44, 43.6],
-    ["Bordeaux", -0.58, 44.84],
-    ["Paris", 2.35, 48.86],
-    ["Lyon", 4.84, 45.76],
-  ],
-  russia: [
-    ["Москва", 37.62, 55.75],
-    ["Казань", 49.12, 55.79],
-    ["Иркутск", 104.28, 52.29],
-    ["Владивосток", 131.88, 43.12],
-  ],
-  canada: [
-    ["Vancouver", -123.12, 49.28],
-    ["Calgary", -114.07, 51.05],
-    ["Toronto", -79.38, 43.65],
-    ["Montréal", -73.57, 45.5],
-  ],
-  ireland: [
-    ["Dublin", -6.26, 53.35],
-    ["Cork", -8.47, 51.9],
-    ["Galway", -9.05, 53.27],
-  ],
-  "northern-ireland": [
-    ["Belfast", -5.93, 54.6],
-    ["Antrim", -6.21, 54.72],
-    ["Derry", -7.32, 55],
-  ],
-  spain: [
-    ["Barcelona", 2.17, 41.39],
-    ["Madrid", -3.7, 40.42],
-    ["Sevilla", -5.98, 37.39],
-  ],
-  canaries: [
-    ["Arrecife", -13.55, 28.96],
-    ["Las Palmas", -15.43, 28.12],
-    ["Santa Cruz", -16.25, 28.46],
-  ],
-  usa: [
-    ["Seattle", -122.33, 47.61],
-    ["San Francisco", -122.42, 37.77],
-    ["Denver", -104.99, 39.74],
-    ["New York", -74, 40.71],
-  ],
-  "south-africa": [
-    ["Cape Town", 18.42, -33.92],
-    ["Durban", 31.02, -29.86],
-    ["Johannesburg", 28.05, -26.2],
-  ],
-  norway: [
-    ["Oslo", 10.75, 59.91],
-    ["Bergen", 5.32, 60.39],
-    ["Trondheim", 10.4, 63.43],
-    ["Tromsø", 18.96, 69.65],
-  ],
-};
+export function tripStops(place: Pick<PlaceRow, "home" | "id" | "status">, fr = false): Stop[] {
+  if (place.home || place.status !== "been") return [];
+  switch (place.id) {
+    case "canada":
+      return [
+        ["Toronto", -79.38, 43.65],
+        [fr ? "Chutes du Niagara" : "Niagara Falls", -79.08, 43.09],
+        ["Kingston", -76.48, 44.23],
+        ["Ottawa", -75.7, 45.42],
+        ["Montréal", -73.57, 45.5],
+        [fr ? "Québec" : "Québec City", -71.21, 46.81],
+      ];
+    case "ireland":
+    case "northern-ireland":
+      return [
+        ["Dublin", -6.26, 53.35],
+        ["Newcastle", -5.89, 54.21],
+        ["Belfast", -5.93, 54.6],
+        [fr ? "Retour à Dublin" : "Back to Dublin", -6.26, 53.35],
+      ];
+    default:
+      return [];
+  }
+}
+
+const cache = new WeakMap<ReliefData, Uint8Array>();
+function decode(data: ReliefData) {
+  let heights = cache.get(data);
+  if (!heights) {
+    heights = Uint8Array.from(atob(data.d), (v) => v.charCodeAt(0));
+    cache.set(data, heights);
+  }
+  return heights;
+}
+
+// The left and right extremes of each row are sufficient to frame the
+// rotated map. Scan the tile once, not on every frame of a flight.
+const edges = new WeakMap<ReliefData, number[]>();
+function outline(data: ReliefData) {
+  const cached = edges.get(data);
+  if (cached) return cached;
+  const heights = decode(data);
+  const rows: number[] = [];
+  for (let i = 0; i < heights.length; i += data.W) {
+    let left = i,
+      right = i + data.W - 1;
+    while (left <= right && !heights[left]) left++;
+    if (left > right) continue;
+    while (!heights[right]) right--;
+    rows.push(left, right);
+  }
+  edges.set(data, rows);
+  return rows;
+}
+
+export type Camera = { zoom: number; stop: number; focus: number };
+export const overview: Camera = { zoom: 1, stop: 0, focus: 0 };
+export function interpolate(start: Camera, end: Camera, progress: number): Camera {
+  if (progress <= 0) return start;
+  if (progress >= 1) return end;
+  const t = progress * progress * (3 - 2 * progress);
+  const mix = (a: number, b: number) => a + (b - a) * t;
+  const pullBack = start.focus * end.focus * Math.min(0.42, Math.abs(start.stop - end.stop) * 0.15);
+  return {
+    zoom: Math.exp(mix(Math.log(start.zoom), Math.log(end.zoom))) * (1 - pullBack * 4 * t * (1 - t)),
+    stop: start.focus === 0 ? end.stop : mix(start.stop, end.stop),
+    focus: mix(start.focus, end.focus),
+  };
+}
 
 const palette = [
   0xe7c99b, 0xcac995, 0xacc192, 0x88af86, 0x719b80, 0x5d8979, 0x47756b, 0x416461, 0x6b8176, 0x9ea89f,
@@ -83,12 +89,11 @@ export function terrain(
   width: number,
   height: number,
   angle: number,
-  zoom: number,
-  active: number,
-  flight?: { from: number; zoom: number; t: number },
+  camera: Camera,
+  ratio = 1,
 ) {
   const { W, H, b } = data;
-  const heights = Uint8Array.from(atob(data.d), (v) => v.charCodeAt(0));
+  const heights = decode(data);
   function value(x: number, y: number) {
     if (x < 0 || y < 0 || x >= W - 1 || y >= H - 1) return 0;
     const i = x | 0,
@@ -112,8 +117,7 @@ export function terrain(
     right = -Infinity,
     top = Infinity,
     bottom = -Infinity;
-  heights.forEach((v, n) => {
-    if (!v) return;
+  outline(data).forEach((n) => {
     const x = n % W,
       y = Math.floor(n / W),
       px = x * cos - y * sin,
@@ -124,25 +128,29 @@ export function terrain(
     bottom = Math.max(bottom, py);
   });
   const mobile = width < height;
-  const t = flight?.t ?? 1;
-  const blend = (from: number, to: number) => from + (to - from) * t;
-  const magnification = blend(flight?.zoom ?? zoom, zoom);
+  const { zoom: magnification, focus, stop } = camera;
+  const blend = (a: number, b: number) => a + (b - a) * focus;
   const scale =
     Math.min(
-      (width * (mobile ? 0.94 : 0.87)) / Math.max(1, right - left),
+      (width * (mobile ? 0.94 : 0.73)) / Math.max(1, right - left),
       (height * (mobile ? 0.49 : 0.76)) / Math.max(1, (bottom - top) * tilt),
     ) * magnification;
-  function centre(index: number) {
-    if (index < 0) return [(left + right) / 2, (top + bottom) / 2, mobile ? 0.5 : 0.54, mobile ? 0.57 : 0.55];
-    const [x, y] = pos(stops[index]);
-    return [x * cos - y * sin, x * sin + y * cos, 0.5, mobile ? 0.57 : 0.49];
-  }
-  const start = centre(flight?.from ?? active);
-  const [mx, my, fx, fy] = centre(active).map((v, i) => blend(start[i], v));
-  const dx = width * fx,
-    dy = height * fy;
-  const rise = Math.min(width * 0.12, height * 0.17, 85) * Math.sqrt(magnification);
-  const lift = (v: number) => (v <= 2 ? 0 : Math.round(4 + rise * (v / 255) ** 2));
+  const index = Math.floor(stop);
+  const midX = (left + right) / 2,
+    midY = (top + bottom) / 2;
+  const centre = (n: number) => {
+    if (!stops[n]) return [midX, midY];
+    const [x, y] = pos(stops[n]);
+    return [x * cos - y * sin, x * sin + y * cos];
+  };
+  const [x0, y0] = centre(index),
+    [x1, y1] = centre(index + 1);
+  const mx = blend(midX, x0 + (x1 - x0) * (stop - index));
+  const my = blend(midY, y0 + (y1 - y0) * (stop - index));
+  const dx = width * blend(mobile ? 0.5 : 0.605, 0.5);
+  const dy = height * blend(mobile ? 0.6 : 0.53, mobile ? 0.48 : 0.45);
+  const rise = Math.min(width * 0.12, height * 0.17, 85 * ratio) * Math.sqrt(magnification);
+  const lift = (v: number) => (v <= 2 ? 0 : Math.round(4 * ratio + rise * (v / 255) ** 2));
   const points = stops.map((s) => {
     const [x, y] = pos(s);
     return {
@@ -153,8 +161,7 @@ export function terrain(
   function draw(ctx: CanvasRenderingContext2D) {
     const img = ctx.createImageData(width, height),
       pixels = new Uint32Array(img.data.buffer);
-    let seed = 144;
-    const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+
     for (let y = 0; y < height + rise + 8; y++) {
       const v = (y - dy) / (scale * tilt) + my;
       for (let x = 0; x < width; x++) {
@@ -168,7 +175,10 @@ export function terrain(
           continue;
         }
         const peak = y - lift(a);
-        const bright = 0.96 + (value(i - 0.22, j - 0.27) - value(i + 0.22, j + 0.27)) * 0.009 + rand() * 0.08;
+        // Grain and trees are tied to the terrain, so panning doesn't make them sparkle.
+        const hash = Math.imul(Math.floor(i * 10), 374761393) + Math.imul(Math.floor(j * 10), 668265263);
+        const noise = (Math.imul(hash ^ (hash >>> 13), 1274126177) >>> 0) / 4294967296;
+        const bright = 0.96 + (value(i - 0.22, j - 0.27) - value(i + 0.22, j + 0.27)) * 0.009 + noise * 0.08;
         const base = palette[Math.min(11, Math.floor(a / 21))];
         const light = tint(base, bright),
           edge = tint(base, 0.68 * bright);
@@ -183,25 +193,58 @@ export function terrain(
                   : k > y
                     ? 0xff463529
                     : 0xff362f27;
-        if (a > 38 && a < 165 && rand() < 0.036 && peak > 6) {
-          const h = 2 + Math.floor(rand() * 5);
+        if (a > 38 && a < 165 && noise < 0.024 && peak > 6) {
+          const h = 2 + Math.floor(noise * 200);
           for (let k = 0; k < h; k++) pixels[(peak - k) * width + x] = 0xff414d33;
         }
       }
     }
     ctx.putImageData(img, 0, 0);
-    if (active >= 0 && points.length > 1) {
+    if (!focus || points.length < 2) return;
+    ctx.save();
+    ctx.globalAlpha = focus;
+    ctx.lineCap = "round";
+    for (let n = 1; n < points.length; n++) {
+      const a = points[n - 1],
+        b = points[n];
+      // Bow inland around Lake Ontario. The Irish return leg naturally
+      // bends away from the outbound leg as its direction reverses.
+      const bend = stops[0][0] === "Toronto" && n > 1 ? -0.29 : 0.25;
+      const cx = (a.x + b.x) / 2 - (b.y - a.y) * bend;
+      const cy = (a.y + b.y) / 2 + (b.x - a.x) * bend;
       ctx.beginPath();
-      for (const p of points) ctx.lineTo(p.x, p.y);
-      ctx.strokeStyle = "#173e46";
-      ctx.lineWidth = 5;
+      ctx.moveTo(a.x, a.y);
+      ctx.quadraticCurveTo(cx, cy, b.x, b.y);
+      ctx.strokeStyle = "#172432bb";
+      ctx.lineWidth = 5 * ratio;
       ctx.stroke();
-      ctx.setLineDash([6, 5]);
-      ctx.strokeStyle = "#ffc08d";
-      ctx.lineWidth = 2;
+      ctx.setLineDash([5 * ratio, 6 * ratio]);
+      ctx.strokeStyle = n <= stop ? "#ffc08d" : "#f5f2dd";
+      ctx.lineWidth = 2 * ratio;
       ctx.stroke();
       ctx.setLineDash([]);
+      if (stop > n - 1 && stop < n) {
+        const t = stop - n + 1,
+          r = 1 - t;
+        const x = r * r * a.x + 2 * t * r * cx + t * t * b.x;
+        const y = r * r * a.y + 2 * t * r * cy + t * t * b.y;
+        // The travelled portion shares the curve and dash phase of the base path.
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.quadraticCurveTo(r * a.x + t * cx, r * a.y + t * cy, x, y);
+        ctx.setLineDash([5 * ratio, 6 * ratio]);
+        ctx.strokeStyle = "#ffc08d";
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.arc(x, y, 6 * ratio, 0, Math.PI * 2);
+        ctx.strokeStyle = "#1c1c23";
+        ctx.stroke();
+        ctx.fillStyle = "#ffc08d";
+        ctx.fill();
+      }
     }
+    ctx.restore();
   }
   return { draw, points };
 }

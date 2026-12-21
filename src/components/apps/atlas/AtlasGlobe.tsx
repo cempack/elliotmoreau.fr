@@ -25,8 +25,8 @@ import { worldGrid } from "./land";
  *   the middle of the route from home, so the whole great-circle arc is on
  *   the near side, and zooms in until the route spans a good part of the
  *   disc (a hop between two near places pulls out a little on the way, as
- *   a flight would); the arc then draws itself out of France; home shows
- *   every route at once, a small flight network;
+ *   a flight would); the arc then draws itself out of France; home and upcoming
+ *   destinations show the planet without a route;
  * - the zoom is a loupe: the planet grows inside the resting disc, so the
  *   silhouette, its limb, halo and orbit stay where they are and a zoomed
  *   view costs no more than the whole globe;
@@ -47,11 +47,10 @@ import { worldGrid } from "./land";
 
 const LIME: RGB = [198, 255, 94];
 const EMBER: RGB = [255, 177, 86];
-const ION: RGB = [139, 233, 255];
 const PAPER = "#EBE9E1";
 
 type RGB = [number, number, number];
-type Arc = { to: PlaceRow; pts: Vec3[]; lift: number[]; cols: string[]; want: boolean; delay: number };
+type Arc = { to: PlaceRow; pts: Vec3[]; lift: number[]; cols: string[]; delay: number };
 
 const RAD = Math.PI / 180;
 const LAT_MIN = -55 * RAD;
@@ -217,6 +216,7 @@ export function AtlasGlobe({
     /** how far in to frame a place's route: short hops fill the disc */
     const zoomFor = (p: PlaceRow) => {
       if (p.home || p.id === HOME.id) return 1;
+      if (p.status === "want") return 1.24;
       const ang = angleBetween(homeV, toVec(p.lat, p.lon));
       return Math.min(ZOOM_MAX, Math.max(1, ZOOM_FRAME / Math.max(1e-3, ang)));
     };
@@ -450,7 +450,7 @@ export function AtlasGlobe({
       const { places: ps, selectedId: sel } = live.current;
       shownFor = sel;
       arcs = ps
-        .filter((p) => !p.home && p.id !== HOME.id)
+        .filter((p) => p.id === sel && !p.home && p.id !== HOME.id && p.status === "been")
         .map((p, i) => {
           const v = toVec(p.lat, p.lon);
           const ang = angleBetween(homeV, v);
@@ -459,14 +459,14 @@ export function AtlasGlobe({
           const lift: number[] = [];
           const cols: string[] = [];
           const peak = 0.03 + 0.1 * (ang / Math.PI);
-          const end = p.status === "want" ? ION : EMBER;
+
           for (let k = 0; k <= n; k++) {
             const t = k / n;
             pts.push(slerp(homeV, v, t));
             lift.push(Math.sin(Math.PI * t) * peak);
-            cols.push(mix(LIME, end, t));
+            cols.push(mix(LIME, EMBER, t));
           }
-          return { to: p, pts, lift, cols, want: p.status === "want", delay: i * 0.07 };
+          return { to: p, pts, lift, cols, delay: i * 0.07 };
         });
       arcClock = reduced ? 99 : 0;
     };
@@ -701,7 +701,7 @@ export function AtlasGlobe({
         }
         return;
       }
-      // idle drift over home's flight network
+      // idle drift over home
       const homeView = live.current.selectedId === HOME.id;
       // drift in whole planet cells (one art pixel at the centre)
       if (ambientOn() && !coarse && homeView && t - lastInteract > 6) {
@@ -730,16 +730,15 @@ export function AtlasGlobe({
         if (!focused && prog <= 0) continue;
         const n = a.pts.length - 1;
         const upto = focused ? Math.floor(eased * n) : n;
-        const stride = a.want ? 2 : 1;
         if (staticPart) {
           ctx.fillStyle = "#0a0c0b";
-          for (let k = 0; k <= upto; k += stride) {
+          for (let k = 0; k <= upto; k++) {
             const p = project(a.pts[k], a.lift[k]);
             if (!p.vis) continue;
             ctx.globalAlpha = strength * 0.55;
             ctx.fillRect(Math.round(p.x / 2) * 2 - 2, Math.round(p.y / 2) * 2 - 2, 4, 4);
           }
-          for (let k = 0; k <= upto; k += stride) {
+          for (let k = 0; k <= upto; k++) {
             const p = project(a.pts[k], a.lift[k]);
             if (!p.vis) continue;
             ctx.globalAlpha = strength * (0.6 + 0.4 * Math.max(0, p.z));

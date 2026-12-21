@@ -1,4 +1,6 @@
 "use client";
+import { AnimatePresence } from "motion/react";
+import { Picker } from "@/components/Picker";
 import { Chevron, Expand } from "@/components/Out";
 
 import "./atlas.css";
@@ -26,7 +28,7 @@ export function AtlasApp() {
   const { blip } = useSound();
   const [mode, setMode] = useState(1);
   const [expanded, setExpanded] = useState(false);
-  const initial = byId("japan")?.id ?? home.id;
+  const initial = byId("canada")?.id ?? home.id;
   const [selectedId, setSelectedId] = useState(initial);
   const [recenter, setRecenter] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -70,6 +72,7 @@ export function AtlasApp() {
       } catch {
         return;
       }
+      if (id === "spain" && !byId(id)) id = "canaries";
       if (byId(id)) setSelectedId(id);
     };
     queueMicrotask(read);
@@ -126,12 +129,19 @@ export function AtlasApp() {
   return (
     <AppWindow app="atlas" toolbar={toolbar}>
       {mode === 1 ? (
-        <div ref={rootRef} style={{ height: "100%" }}>
-          <TerrainMap
-            key={place.id + ":" + recenter}
-            place={place}
-            select={select}
-            globe={() => setMode(0)}
+        <div ref={rootRef} className="atlas-terrain">
+          <AnimatePresence initial={false}>
+            <TerrainMap key={place.id + ":" + recenter} place={place} globe={() => setMode(0)} />
+          </AnimatePresence>
+          <Picker
+            label={a.placesLabel}
+            value={place.id}
+            onChange={select}
+            options={ordered.map((p) => ({
+              value: p.id,
+              label: p.name[lang],
+              detail: a.status[p.home ? "home" : p.status],
+            }))}
           />
         </div>
       ) : (
@@ -196,18 +206,17 @@ export function AtlasApp() {
                 </button>
               </div>
             </div>
-            <select
+            <Picker
               className="atlas-mobile"
+              label={a.placesLabel}
               value={place.id}
-              aria-label={a.placesLabel}
-              onChange={(e) => select(e.target.value)}
-            >
-              {ordered.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name[lang]} · {a.status[p.home ? "home" : p.status]}
-                </option>
-              ))}
-            </select>
+              onChange={select}
+              options={ordered.map((p) => ({
+                value: p.id,
+                label: p.name[lang],
+                detail: a.status[p.home ? "home" : p.status],
+              }))}
+            />
           </div>
         </div>
       )}

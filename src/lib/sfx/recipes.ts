@@ -437,7 +437,7 @@ export function play(b: Bus, kind: SoundKind, at: number, o: PlayOpts = {}) {
       return;
     }
 
-    /* ───────── the Desktop and the room ───────── */
+    /* ───────── the Desktop ───────── */
     case "brick":
       // a fired-clay brick knocked with a knuckle: a short, woody tok
       thump(b, { at, f: f(640, 60), level: g(0.04, 0.3), decay: 0.03, drop: 0.85, cutoff: 2400 });
@@ -448,22 +448,6 @@ export function play(b: Bus, kind: SoundKind, at: number, o: PlayOpts = {}) {
       bell(b, { at, f: f(N.C7, 3), level: g(0.008), decay: 0.3, partials: BAR, cutoff: 6000 });
       click(b, { at, f: 3800, q: 3, level: g(0.012), dur: 0.004, offset: off() });
       return;
-    case "inside":
-      // through the lit window: the city's hush falling away, the room's warmth coming up
-      breath(b, { at, dur: 0.6, level: g(0.012), f0: 2400, f1: 500, q: 0.6, peak: 0.35, room: 0.3, offset: off() });
-      pluck(b, { f: f(N.C5, 3), at: at + 0.18, level: g(0.018), decay: 0.6, cutoff: 1800, room: 0.35, attack: 0.03 });
-      pluck(b, { f: f(N.E5, 3), at: at + 0.24, level: g(0.014), decay: 0.6, cutoff: 1800, room: 0.35, attack: 0.03 });
-      pluck(b, { f: f(N.A5, 3), at: at + 0.3, level: g(0.012), decay: 0.7, cutoff: 2200, room: 0.4, attack: 0.03 });
-      return;
-    case "outside":
-      // and back out: the air of the street opening up again
-      breath(b, { at, dur: 0.45, level: g(0.01), f0: 500, f1: 2400, q: 0.6, peak: 0.5, room: 0.3, offset: off() });
-      pluck(b, { f: f(N.A5, 3), at, level: g(0.012), decay: 0.3, cutoff: 2200, attack: 0.02 });
-      pluck(b, { f: f(N.E5, 3), at: at + 0.06, level: g(0.012), decay: 0.4, cutoff: 1800, attack: 0.02 });
-      return;
-    case "thing":
-      thing(b, o.variant, at, g, f, off);
-      return;
     case "unlock":
       // the lock giving: a key turning two wards, the bolt drawn back, a small bright latch
       click(b, { at, f: f(3200, 40), q: 3, level: g(0.04), dur: 0.006, offset: off() });
@@ -472,50 +456,6 @@ export function play(b: Bus, kind: SoundKind, at: number, o: PlayOpts = {}) {
       thump(b, { at: at + 0.21, f: f(380, 20), level: g(0.04), decay: 0.04, drop: 0.7, cutoff: 2000 });
       click(b, { at: at + 0.21, f: f(4200, 30), q: 2, level: g(0.04), dur: 0.006, offset: off() });
       return;
-  }
-}
-
-type Lvl = (v: number, life?: number) => number;
-type Hz = (v: number, cents?: number) => number;
-
-/** each thing in the room has its own small voice, touched */
-function thing(b: Bus, which: string | undefined, at: number, g: Lvl, f: Hz, off: () => number) {
-  switch (which) {
-    case "laptop":
-      // two keys pressed, and the little chime of a laptop waking
-      click(b, { at, f: f(2600, 80), q: 1.5, level: g(0.06), dur: 0.008, offset: off() });
-      click(b, { at: at + 0.07, f: f(2300, 80), q: 1.5, level: g(0.05), dur: 0.008, offset: off() });
-      pluck(b, { f: N.C6, at: at + 0.15, level: g(0.014), decay: 0.4, bright: 0.2, room: 0.35 });
-      pluck(b, { f: N.G6, at: at + 0.15, level: g(0.008), decay: 0.35, room: 0.35 });
-      return;
-    case "turntable":
-      // the needle set down: a soft drop, then the crackle of the run-in groove
-      thump(b, { at, f: 180, level: g(0.03), decay: 0.05, drop: 0.6, cutoff: 900 });
-      breath(b, { at, dur: 0.4, level: g(0.004), f0: 2200, f1: 1800, q: 0.5, peak: 0.2, offset: off() });
-      for (let i = 0; i < 6; i++) click(b, { at: at + 0.04 + i * 0.05 + off() * 0.04, f: 2500 + off() * 5000, q: 3, level: g(0.02, 0.8), dur: 0.003, offset: off() });
-      return;
-    case "shelf":
-      // a book drawn half out: cloth on wood, the soft knock of its spine
-      breath(b, { at, dur: 0.2, level: g(0.016), f0: 500, f1: 1200, q: 1.1, type: "bandpass", peak: 0.4, offset: off() });
-      thump(b, { at: at + 0.18, f: f(240, 30), level: g(0.035), decay: 0.05, drop: 0.7, cutoff: 1400 });
-      return;
-    case "board":
-      // a pin pulled from the cork: a small, dry pop
-      click(b, { at, f: f(900, 40), q: 1, level: g(0.06), dur: 0.012, offset: off() });
-      pluck(b, { f: f(N.G6, 4), at: at + 0.02, level: g(0.01), decay: 0.12, bright: 0.2 });
-      return;
-    case "tray":
-      // the letter lifted off the tray: paper, and the rustle of the sheet under it
-      breath(b, { at, dur: 0.14, level: g(0.02), f0: 2200, f1: 3600, q: 1.1, offset: off() });
-      breath(b, { at: at + 0.08, dur: 0.1, level: g(0.01), f0: 3000, f1: 1800, q: 1.1, offset: off() });
-      return;
-    case "window":
-      // a knuckle on the pane: glass, and the latch
-      bell(b, { at, f: f(N.D6, 4), level: g(0.01), decay: 0.6, partials: GLASS, cutoff: 5000, room: 0.4 });
-      click(b, { at: at + 0.12, f: f(3000, 40), q: 3, level: g(0.03), dur: 0.006, offset: off() });
-      return;
-    default:
-      pluck(b, { f: f(N.E6, 10), at, level: g(0.03), decay: 0.16, bright: 0.25, room: 0.25 });
   }
 }
 
@@ -573,8 +513,5 @@ export const LENGTH: Record<SoundKind, number> = {
   mend: 1.8,
   brick: 0.05,
   hour: 0.33,
-  inside: 1.05,
-  outside: 0.5,
-  thing: 0.65,
   unlock: 0.3,
 };

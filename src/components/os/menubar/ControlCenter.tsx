@@ -13,7 +13,7 @@ import { useSound } from "@/lib/sound";
 import { spring } from "@/lib/motion";
 import { skySound, useSky, type SkyMode } from "../sky";
 import { SkyView } from "./SkyArt";
-import { ChevronRight, GLYPH_MOON, GLYPH_MUTE, GLYPH_SPEAKER, Pixels, SKY_GLYPH } from "./glyphs";
+import { GLYPH_MOON, GLYPH_MUTE, GLYPH_SPEAKER, Pixels, SKY_GLYPH } from "./glyphs";
 import { useMenu } from "./Panel";
 import { fill } from "./util";
 
@@ -180,7 +180,7 @@ function FocusTile() {
       </span>
       <span className="os-menubar-focus-cta">
         {c.availableCta}
-        <ChevronRight />
+
       </span>
     </Link>
   );
@@ -194,11 +194,8 @@ export function ControlCenterPanel() {
   return (
     <div className="os-menubar-cc">
       <SkyTile />
-      <div className="os-menubar-cc-row">
-        <SoundTile />
-        <LanguageTile />
-      </div>
-      <div className="os-menubar-cc-row studio-desks">
+
+      <div className="studio-desks">
         <button type="button" aria-pressed={!classic} onClick={() => classic && toggleClassic()}>
           <svg width="48" height="32" viewBox="0 0 24 16" aria-hidden shapeRendering="crispEdges">
             <path fill="#755883" d="M0 0h24v13H0z" />
@@ -221,6 +218,8 @@ export function ControlCenterPanel() {
           {c.classicDesktop}
         </button>
       </div>
+      <SoundTile />
+      <LanguageTile />
       <FocusTile />
     </div>
   );

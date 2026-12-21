@@ -177,7 +177,7 @@ export function PlaceCard({
       <AnimatePresence mode="popLayout" initial={false}>
         <m.div key={place.id} className="app-atlas-card-body" {...swap}>
           <p className="app-atlas-note" data-sheet-half="">
-            {isHome ? [note, a.card.homeLine].filter(Boolean).join(" ") : note}
+            {note || (isHome ? a.card.homeLine : "")}
           </p>
           {compact && (
             <dl className="app-atlas-facts app-atlas-facts--details">

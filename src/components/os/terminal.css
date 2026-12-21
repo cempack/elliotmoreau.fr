@@ -46,28 +46,136 @@
     0 40px 90px -40px rgba(0, 0, 0, 0.8),
     0 18px 36px -24px rgba(0, 0, 0, 0.6);
 }
-/* the app windows' tint, nearly opaque, with one blur (they take two):
-   it floats over an app, and its open and close (a scale) shouldn't
-   re-blur extra passes every frame. The border is Hyprland's: inactive
-   while the Terminal is in the background, the active colour while it
-   has focus, the way the window manager it borrows from marks the window
-   your keys go to. */
+.os-term {
+  --color-label: var(--cream);
+  --color-label-2: var(--quiet);
+  --color-label-3: var(--quiet);
+  --color-signal: var(--accent);
+  --color-ion: var(--sage);
+  --os-term-pad: 24px;
+  background: var(--night);
+  border: 1px solid #ffffff27;
+  overflow: hidden;
+}
 .os-term-glass {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: color-mix(in srgb, var(--color-ink-900) 94%, transparent);
-  backdrop-filter: blur(18px) saturate(1.3);
-  box-shadow: inset 0 0 0 var(--win-border, 1px) var(--color-border-inactive);
-  transition: box-shadow 0.25s var(--ease-out-quint);
+  display: none;
 }
-.os-term:focus-within .os-term-glass {
-  box-shadow: inset 0 0 0 var(--win-border, 1px) color-mix(in srgb, var(--color-border-active) 42%, transparent);
+.term-app-mark {
+  width: 28px;
+  height: 28px;
+  background: url(/desk/console.png) center/contain no-repeat;
+  image-rendering: pixelated;
 }
-.os-term-win > :not(.os-term-glass),
-.os-term-sheet > :not(.os-term-glass) {
-  position: relative;
+.os-term .os-win-heading {
+  gap: 9px;
+}
+.os-term .os-win-title {
+  font: 600 17px/1.2 var(--font-sans);
+  letter-spacing: -0.03em;
+}
+.os-term .os-win-light {
+  width: 33px;
+  height: 32px;
+  color: var(--quiet);
+  border-radius: 5px;
+}
+.os-term .os-win-light:hover {
+  background: var(--field-edge);
+  color: var(--cream);
+}
+.os-term .os-win-light--close:hover {
+  background: #ad413a;
+}
+.os-term .os-win-lights {
+  gap: 2px;
+}
+.os-term-titlebar,
+.os-term-sheethead {
+  border-bottom: 1px solid var(--rule);
+}
+.os-term-win .os-term-titlebar {
+  height: 54px;
+  padding-inline: 16px 10px;
+}
+.os-term .os-win-sub--path {
+  font: 12px var(--font-mono);
+  color: var(--quiet);
+  margin-left: 10px;
+}
+.os-term .os-term-dockline {
+  background: var(--field);
+}
+.os-term-win .os-term-line {
+  padding: 17px var(--os-term-pad);
+  font-size: 15px;
+}
+.os-term-win .os-term-scroll {
+  mask-image: none;
+  padding-block: 22px;
+}
+.os-term .os-term-welcome {
+  gap: 18px;
+  font: 14px/1.55 var(--font-sans);
+}
+.os-term-welcome header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.os-term-welcome h2 {
+  font:
+    550 31px/1.1 EmPixel,
+    monospace;
+  letter-spacing: -0.04em;
+  color: var(--cream);
+}
+.os-term-welcome h2 span,
+.term-launch button span {
+  color: var(--accent);
+}
+.os-term-welcome header p {
+  font: 12px/1.5 var(--font-mono);
+  margin-top: 5px;
+}
+.term-launch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px 18px;
+}
+.term-launch button {
+  padding: 11px 6px;
+  display: grid;
+  grid-template-columns: 10ch 1fr;
+  gap: 9px;
+  align-items: baseline;
+  color: var(--quiet);
+  font-size: 13px;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+}
+.term-launch button span {
+  font: 550 14px/1.5 var(--font-mono);
+}
+.term-launch button:hover {
+  background: var(--panel);
+  color: var(--cream);
+}
+.os-term-welcome .os-term-cmdlink {
+  font-family: var(--font-mono);
+}
+@container (width<595px) {
+  .term-launch {
+    grid-template-columns: 1fr;
+  }
+  .term-launch button {
+    padding-block: 9px;
+  }
+  .os-term-welcome h2 {
+    font-size: 25px;
+  }
+  .os-term-welcome header svg {
+    flex: none;
+  }
 }
 
 /* ───────── title bar ───────── */
@@ -83,16 +191,6 @@
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-}
-/* the app windows' hairline: fading out before the edges */
-.os-term-titlebar::after,
-.os-term-sheethead::after {
-  content: "";
-  position: absolute;
-  inset: auto var(--os-term-pad) 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--hairline) 12%, var(--hairline) 88%, transparent);
-  pointer-events: none;
 }
 .os-term-win.is-dragging .os-term-titlebar {
   cursor: var(--cursor-grabbing, grabbing);
@@ -734,8 +832,8 @@
   height: 36px;
   padding: 0 14px;
   border: 0;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.07);
+  border-radius: 6px;
+  background: var(--night);
   box-shadow: inset 0 0 0 1px var(--hairline);
   color: var(--color-label);
   font: 500 13px/36px var(--font-mono);
@@ -926,7 +1024,10 @@
   translate: -50% 0;
   cursor: var(--cursor-pointer, pointer);
   /* transfers pass behind the names */
-  text-shadow: 0 0 2px var(--color-ink-950), 0 0 4px var(--color-ink-950), 0 0 6px var(--color-ink-950);
+  text-shadow:
+    0 0 2px var(--color-ink-950),
+    0 0 4px var(--color-ink-950),
+    0 0 6px var(--color-ink-950);
 }
 .os-metro-label[data-on],
 .os-metro-row[data-on] {

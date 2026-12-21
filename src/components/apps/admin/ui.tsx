@@ -3,7 +3,7 @@
 import { useId } from "react";
 import type { L10n } from "@/lib/content";
 import { useI18n } from "@/i18n/client";
-import { Picker } from "./Picker";
+import { Picker } from "@/components/Picker";
 
 /**
  * The admin panel's form kit: labelled fields, EN/FR pairs, toggles,

@@ -1,19 +1,18 @@
 "use client";
 
 import "../menubar-panels.css";
-import "../intro.css";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
 import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
 import { useTheme } from "@/hooks/useTheme";
-import { ArrowUpRight, FullscreenIcon, GithubIcon, PowerIcon, RestartIcon } from "./glyphs";
+import { ChevronRight, FullscreenIcon, GithubIcon, PowerIcon, RestartIcon } from "./glyphs";
 import { useFullscreen } from "@/lib/fullscreen";
 import { SITE_REPO, replayArrival, restartOS } from "./util";
 import { shutdownOS } from "../Intro";
 import { PhoneTicket } from "./PhoneTicket";
 import { useSiteData } from "../SiteData";
-import { Wordmark } from "../intro/Wordmark";
+import { DeskMark } from "../DeskMark";
 
 /** the theme's colours, as one strip */
 const SWATCHES = [
@@ -27,34 +26,6 @@ const SWATCHES = [
   "var(--color-flare)",
 ];
 
-/** The boot's own wordmark, drawn at twice this size and scaled down to fit the panel. */
-const MARK = { w: 832, h: 208 };
-
-function AboutMark({ label }: { label: string }) {
-  const fitRef = useRef<HTMLDivElement>(null);
-  // the live field lays its 8px cells over MARK; the box shrinks it to the panel's width
-  useEffect(() => {
-    const el = fitRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => el.style.setProperty("--k", String(el.clientWidth / MARK.w)));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return (
-    <div ref={fitRef} className="os-about-mark" role="img" aria-label={label}>
-      <div className="os-about-mark-box" style={{ width: MARK.w, height: MARK.h }}>
-        <Wordmark desk={MARK} phone={MARK} live />
-      </div>
-    </div>
-  );
-}
-
-/**
- * About this site: the name as the boot draws it (the same living pixel
- * field, at the panel's size), one line on what this is, the few facts
- * worth knowing, a QR code to carry the page to a phone, and the power
- * buttons.
- */
 export function AboutPanel() {
   const { t, lang } = useI18n();
   const a = t.shell.about;
@@ -75,7 +46,13 @@ export function AboutPanel() {
     [a.keys.host, a.values.host],
     [
       a.keys.theme,
-      <a key="theme" className="os-about-link" href={`https://github.com/${meta.repo}`} target="_blank" rel="noopener noreferrer">
+      <a
+        key="theme"
+        className="os-about-link"
+        href={`https://github.com/${meta.repo}`}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
         {meta.name}
         {meta.sha ? <span className="os-about-dim"> · {meta.sha}</span> : null}
       </a>,
@@ -85,8 +62,17 @@ export function AboutPanel() {
   if (Number.isFinite(updated)) {
     rows.push([
       a.keys.updated,
-      <a key="updated" className="os-about-link" href={`${SITE_REPO}/commits`} target="_blank" rel="noopener noreferrer">
-        {new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", { dateStyle: "long", timeZone: "Europe/Paris" }).format(updated)}
+      <a
+        key="updated"
+        className="os-about-link"
+        href={`${SITE_REPO}/commits`}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", {
+          dateStyle: "long",
+          timeZone: "Europe/Paris",
+        }).format(updated)}
       </a>,
     ]);
   }
@@ -94,22 +80,29 @@ export function AboutPanel() {
   return (
     <div className="os-about">
       <header className="os-about-head">
-        <AboutMark label={a.name} />
-        <p className="os-about-tagline">{a.tagline}</p>
-        <p className="os-about-made">
-          {a.name} · {a.made}
-        </p>
+        <DeskMark size={72} />
+        <div>
+          <h2>{a.name}</h2>
+          <p>{a.tagline}</p>
+          <p className="os-about-made">{a.made}</p>
+        </div>
       </header>
-
-      <button type="button" className="studio-replay" onClick={replayArrival}>
-        <svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor" aria-hidden>
-          <path d="M0 0h2v2h4v2h3v2h3v2H9v2H6v2H2v2H0z" />
-        </svg>
-        {t.shell.spotlight.arrival}
-      </button>
-
+      <div className="os-about-links">
+        <button type="button" className="studio-replay" onClick={replayArrival}>
+          <svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor" aria-hidden>
+            <path d="M1 1v12l10-6z" />
+          </svg>
+          {t.shell.spotlight.arrival}
+        </button>
+        <a href={SITE_REPO} target="_blank" rel="noopener noreferrer" aria-label={a.sourceLabel}>
+          <GithubIcon size={16} /> {a.source}
+        </a>
+      </div>
       <details className="os-about-card">
-        <summary>{a.details}</summary>
+        <summary>
+          {a.details}
+          <ChevronRight size={16} />
+        </summary>
         <dl className="os-about-specs">
           {rows.map(([k, v]) => (
             <div key={k} className="os-about-row">
@@ -128,16 +121,10 @@ export function AboutPanel() {
       <PhoneTicket />
 
       <div className="os-about-actions">
-        <a className="os-menubar-action" href={SITE_REPO} target="_blank" rel="noopener noreferrer" aria-label={a.sourceLabel}>
-          <GithubIcon />
-          <span>{a.source}</span>
-          <ArrowUpRight />
-        </a>
-        <span className="os-about-gap" aria-hidden />
         {fs.supported && (
           <button
             type="button"
-            className="os-menubar-action os-menubar-action--ghost os-about-fs"
+            className="os-about-fs"
             aria-pressed={fs.active}
             onClick={() => {
               blip("tap");
@@ -150,7 +137,6 @@ export function AboutPanel() {
         )}
         <button
           type="button"
-          className="os-menubar-action os-menubar-action--ghost"
           onClick={() => {
             blip("shutdown");
             shutdownOS();
@@ -161,7 +147,6 @@ export function AboutPanel() {
         </button>
         <button
           type="button"
-          className="os-menubar-action os-menubar-action--ghost"
           onClick={() => {
             blip("tap");
             restartOS();

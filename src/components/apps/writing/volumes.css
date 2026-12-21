@@ -20,7 +20,7 @@
 .shelf-head input {
   width: clamp(170px, 18cqw, 240px);
 }
-.shelf-head select {
+.shelf-head .studio-picker {
   max-width: 170px;
 }
 .book-room .shelf-head {
@@ -256,7 +256,7 @@
   .shelf-head input {
     flex: 1;
   }
-  .shelf-head select {
+  .shelf-head .studio-picker {
     max-width: 46%;
   }
   .book-room .shelf-head {

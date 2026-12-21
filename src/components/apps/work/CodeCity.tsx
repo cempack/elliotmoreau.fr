@@ -1,4 +1,5 @@
 "use client";
+import { Picker } from "@/components/Picker";
 import { EmptyResults } from "../EmptyResults";
 import { Chevron } from "@/components/Out";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -60,20 +61,18 @@ export function CodeCity({
               if (e.key === "Enter" && current) pick(current.name);
             }}
           />
-          <select
-            className="studio-field"
+          <Picker
+            label={fr ? "Langage" : "Language"}
             value={language}
-            aria-label={fr ? "Langage" : "Language"}
-            onChange={(e) => {
-              filter(e.target.value);
+            onChange={(v) => {
+              filter(v);
               setFocus("");
             }}
-          >
-            <option value="">{fr ? "Langage" : "Language"}</option>
-            {languages.map((l) => (
-              <option key={l}>{l}</option>
-            ))}
-          </select>
+            options={[
+              { value: "", label: fr ? "Langage" : "Language" },
+              ...languages.map((l) => ({ value: l, label: l })),
+            ]}
+          />
         </div>
       </div>
       {!current ? (

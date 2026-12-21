@@ -78,14 +78,72 @@ export const contentMigrations: Migration[] = [
     // recreate a deleted place or overwrite a translation from the editor.
     id: "content-003",
     up: (d) => {
-      d.prepare(`
+      d.prepare(
+        `
         UPDATE places
         SET note_en = CASE WHEN trim(coalesce(note_en, '')) = '' THEN ? ELSE note_en END,
             note_fr = CASE WHEN trim(coalesce(note_fr, '')) = '' THEN ? ELSE note_fr END,
             updated_at = ?
         WHERE id = 'russia' AND iso = 'RU' AND status = 'want'
           AND (trim(coalesce(note_en, '')) = '' OR trim(coalesce(note_fr, '')) = '')
-      `).run(RUSSIA_NOTE.en, RUSSIA_NOTE.fr, new Date().toISOString());
+      `,
+      ).run(RUSSIA_NOTE.en, RUSSIA_NOTE.fr, new Date().toISOString());
+    },
+  },
+  {
+    id: "content-004",
+    up: (d) => {
+      // Keep the former mainland entry recoverable, without counting Spain twice.
+      const spain = d
+        .prepare(
+          `
+        SELECT * FROM places WHERE id = 'spain' AND iso = 'ES'
+        AND status = 'been' AND home = 0 AND trip_from IS NULL
+        AND EXISTS (SELECT 1 FROM places WHERE id = 'canaries' AND iso = 'ES' AND status = 'been')
+      `,
+        )
+        .get();
+      const now = new Date().toISOString();
+      if (spain) {
+        d.prepare("INSERT INTO kv (key,value,updated_at) VALUES (?,?,?)").run(
+          "archive.places.spain",
+          JSON.stringify(spain),
+          now,
+        );
+        d.prepare("DELETE FROM places WHERE id = 'spain'").run();
+      }
+      // Move only the original country-centre markers to the cities visited.
+      const move = d.prepare("UPDATE places SET lat=?,lon=?,updated_at=? WHERE id=? AND lat=? AND lon=?");
+      move.run(43.65, -79.38, now, "canada", 56.1304, -106.3468);
+      move.run(53.35, -6.26, now, "ireland", 53.1424, -7.6921);
+      move.run(54.6, -5.93, now, "northern-ireland", 54.7877, -6.4923);
+      // Only replace the old seed copy. Keep edits in either language.
+      const previous: Record<string, string[]> = {
+        canada: ["Big skies and long drives.", "De grands ciels et de longues routes."],
+        ireland: [
+          "Green everywhere, and weather that changes every hour.",
+          "Du vert partout, et une météo qui change toutes les heures.",
+        ],
+        "northern-ireland": [
+          "The Causeway Coast, and a lot of wind.",
+          "La Chaussée des Géants, et beaucoup de vent.",
+        ],
+        canaries: [
+          "Volcanic landscapes and sun in winter.",
+          "Des paysages volcaniques et du soleil en hiver.",
+        ],
+      };
+      const update = d.prepare(`
+        UPDATE places SET note_en = CASE WHEN note_en = ? THEN ? ELSE note_en END,
+          note_fr = CASE WHEN note_fr = ? THEN ? ELSE note_fr END, updated_at = ?
+        WHERE id = ? AND iso = ? AND (note_en = ? OR note_fr = ?)
+      `);
+      for (const p of seedPlaces()) {
+        const before = previous[p.id];
+        if (!before || !p.note) continue;
+        const [en, fr] = before;
+        update.run(en, p.note.en, fr, p.note.fr, now, p.id, p.iso, en, fr);
+      }
     },
   },
 ];

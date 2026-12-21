@@ -1,19 +1,6 @@
 import { useSky } from "../sky";
 import { useWeather } from "../weather";
 
-export function DeskMark() {
-  return (
-    <svg aria-hidden width="24" height="22" viewBox="0 0 24 22" shapeRendering="crispEdges">
-      <path fill="#ba7861" d="M3 2h19v1h1v14h-1v1h-8v2h5v2H5v-2h5v-2H3z" />
-      <path fill="#ffce91" d="M2 1h18v1h1v14H2v-1H1V2h1zM9 17h4v2h5v1H5v-1h4z" />
-      <path fill="#fff3cd" d="M2 1h18v1H2zM1 2h1v12H1z" />
-      <path fill="#231c29" d="M4 3h14v1h1v8h-1v1H4v-1H3V4h1z" />
-      <path fill="#aeefd2" d="M7 5h2v3H7zM13 5h2v3h-2zM8 9h1v1h4V9h1v1h-1v1H9v-1H8z" />
-      <path fill="#985135" d="M15 14h4v1h-4z" />
-    </svg>
-  );
-}
-
 // The sky follows the same phase and weather as the city. No second weather request.
 export function LocalSky() {
   const { phase } = useSky();

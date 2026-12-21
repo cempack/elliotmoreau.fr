@@ -39,7 +39,7 @@
 .repo-filters input {
   flex: 1;
 }
-.repo-filters select,
+.repo-filters .studio-picker,
 .sort-projects {
   height: 32px;
   font-size: 13px;
@@ -48,13 +48,13 @@
   border-radius: 6px;
   padding: 0 6px;
 }
-.repo-filters select {
+.repo-filters .studio-picker {
   background: var(--field);
   border: 1px solid var(--field-edge);
   height: 38px;
   cursor: pointer;
 }
-[data-view="0"] .repo-filters select {
+[data-view="0"] .repo-filters .studio-picker {
   flex: 1;
 }
 .sort-projects {
@@ -508,7 +508,7 @@
   .repo-filters label {
     flex-basis: 100%;
   }
-  .repo-filters select {
+  .repo-filters .studio-picker {
     flex: 1;
   }
   [data-view="2"] .repo-row button[data-repo] {

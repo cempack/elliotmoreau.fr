@@ -63,73 +63,12 @@ html:has(.window-desk) {
   font: 500 clamp(13px, 1.08vw, 18px) / 1.4 var(--font-mono);
   margin-top: clamp(14px, 2.5vh, 26px);
 }
-.window-desk .app-home-door[data-floating] {
-  top: 46%;
-  right: 6vw;
-  width: auto;
-  translate: 0 -50%;
-}
-.window-desk .app-home-door[data-floating] .app-home-door-tag {
-  position: static;
-  translate: none;
-}
-.window-desk .app-home-door[data-floating] .app-home-door-frame,
-.window-desk .app-home-door[data-floating] .app-home-door-tag::after {
-  display: none;
-}
-.window-desk .app-home-door-tag {
-  pointer-events: auto;
-  cursor: pointer;
-}
-.window-desk .app-home-door-tag::after {
-  height: clamp(12px, 4dvh, 44px);
-  background: #ffdc9b;
-}
-.window-desk .app-home-door-label {
-  background: #141513dd;
-  color: #fff0d4;
-  font-size: 13px;
-  padding: 0.65em 0.94em;
-  border: 1px solid #ffe6ba50;
-  border-radius: 7px;
-}
-.window-desk .app-home-door-frame {
-  --c: #ffde98;
-}
-.window-desk .app-home-door-frame::after {
-  content: "";
-  position: absolute;
-  inset: 28%;
-  background: #ffdc8d;
-  box-shadow: 0 0 14px 5px #ff982fb0;
-}
 
 @media (max-aspect-ratio: 6/5), (max-width: 760px) {
   .wd-heading .wd-wordmark { width: min(76vw, 52dvh); }
   .wd-heading p { font-size: clamp(13px, 3.5vw, 18px); }
   .wd-garland {height: 5dvh}
   .wd-garland i:nth-child(even) {display:none}
-}
-@media (max-aspect-ratio: 6/5), (max-width: 760px), (max-height: 520px) {
-  .window-desk .app-home-door {
-    left: auto !important;
-    right: 6vw;
-    top: 46% !important;
-    width: auto;
-    translate: 0 -50%;
-  }
-  .window-desk .app-home-door-tag {
-    display: block;
-    position: static;
-    translate: none;
-  }
-  .window-desk .app-home-door-tag::after,
-  .window-desk .app-home-door-frame {
-    display: none;
-  }
-  .window-desk .app-home-door-label {
-    display: block;
-  }
 }
 
 @media (max-height: 520px) and (orientation: landscape) {
@@ -152,8 +91,4 @@ html:has(.window-desk) {
     filter: none;
     background: none;
   }
-}
-.window-desk .app-home-door:is(:hover, :focus-visible) .app-home-door-label {
-  background: #ffe2a6;
-  color: #381c1a;
 }
