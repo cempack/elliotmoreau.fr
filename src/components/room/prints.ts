@@ -196,6 +196,10 @@ export async function tag(spot: string, name: string) {
   g.font = `${size}px ${FONT}`;
   g.textAlign = "center";
   g.textBaseline = "middle";
+  // a heavier line: it is read from across the room
+  g.strokeStyle = ink;
+  g.lineWidth = size * 0.09;
+  g.strokeText(name, 80, 166);
   g.fillText(name, 80, 166);
   return texture(c);
 }

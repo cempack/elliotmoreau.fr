@@ -98,8 +98,6 @@ export function Prints() {
   const names = t.shell.apps;
   useRoomEffect(
     (r) => {
-      // they come out of the workshop in English
-      if (lang !== "fr") return;
       let dead = false;
       import("./prints").then(({ tag }) => {
         for (const app of ["work", "writing", "contact", "now", "atlas"] as const) {
@@ -111,7 +109,7 @@ export function Prints() {
         dead = true;
       };
     },
-    [lang, names]
+    [names]
   );
   return null;
 }

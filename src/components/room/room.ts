@@ -111,6 +111,9 @@ const smooth = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 const c01 = (v: number) => Math.min(1, Math.max(0, v));
 const toward = (v: number, to: number, rate: number, dt: number) => v + (to - v) * (1 - Math.exp(-rate * dt));
 
+/** Poupie naps a little further up the rug than where the model has them, clear of the Dock */
+const NAP = -0.3;
+
 export class Room {
   readonly gl: WebGLRenderer;
   readonly scene = new Scene();
@@ -652,13 +655,13 @@ export class Room {
     const down = pop(1 - this.pose * 2);
     // on a phone Poupie waits by the desk, where the first view looks
     const by = upright(this.W / this.H) ? 1.42 : 0;
-    const place = (g: Group, v: number, x: number, z: number, dx: number, squash: number) => {
+    const place = (g: Group, v: number, x: number, z: number, dx: number, squash: number, dz = 0) => {
       g.visible = v > 0.01;
       g.scale.set(2 - Math.min(v, 1) > 1.6 ? 1.6 : 1 + (1 - v) * 0.3, Math.max(0.01, v) * squash, 1 + (1 - v) * 0.3);
-      g.position.set(x * (1 - g.scale.x) + dx, 0.012 * (1 - g.scale.y), z * (1 - g.scale.z));
+      g.position.set(x * (1 - g.scale.x) + dx, 0.012 * (1 - g.scale.y), z * (1 - g.scale.z) + dz);
     };
     place(this.awake, up, 0.1, 2.5, by, 1);
-    place(this.curled, down, 0.78, 2.62, by * 0.5, 1 + Math.sin(now * 0.0014) * 0.018);
+    place(this.curled, down, 0.78, 2.62, by * 0.72, 1 + Math.sin(now * 0.0014) * 0.018, NAP);
     if (was !== this.pose || this.by !== by) {
       this.gl.shadowMap.needsUpdate = true;
       this.by = by;
@@ -887,8 +890,8 @@ export class Room {
 
   /** Poupie isn't always in the same spot */
   private basket(): readonly number[] {
-    const at = this.pose > 0.5 ? SPOTS.poupie : [0.48, 0.02, 2.4, 1.06, 0.26, 2.96];
-    const x = this.by * (this.pose > 0.5 ? 1 : 0.5);
+    const at = this.pose > 0.5 ? SPOTS.poupie : [0.48, 0.02, 2.4 + NAP, 1.06, 0.26, 2.96 + NAP];
+    const x = this.by * (this.pose > 0.5 ? 1 : 0.72);
     return [at[0] + x, at[1], at[2], at[3] + x, at[4], at[5]];
   }
 
