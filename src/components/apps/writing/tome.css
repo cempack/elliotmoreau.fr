@@ -406,11 +406,10 @@
 @media (min-width: 1024px) {
   .os-win:has(.tome) .os-bare-tools {
     flex-direction: column;
-    align-items: flex-end;
-    right: max(8px, calc((100vw - min(100vw - 24px, 1120px, 152svh)) / 4 - 66px));
+    right: max(8px, calc((100vw - min(100vw - 24px, 1120px, 152svh)) / 4 - 30px));
   }
 }
-@media (min-width: 1024px) and (max-width: 1420px) {
+@media (min-width: 1024px) {
   .os-win:has(.tome) .os-bare-tools .os-bare-word {
     padding: 0;
     width: 32px;
@@ -420,6 +419,8 @@
     position: absolute;
     clip-path: inset(50%);
   }
+}
+@media (min-width: 1024px) and (max-width: 1420px) {
   .tome {
     width: min(100% - 100px, 1120px, 152svh);
   }

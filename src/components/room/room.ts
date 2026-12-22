@@ -52,7 +52,7 @@ export type Clear = [number, number, number, number];
 const SHOTS: Record<Place, Shot> = {
   home: { eye: [0.1, 1.66, 7.5], look: [0.02, 1.33, 0], fov: 37, lean: 1 },
   work: { eye: [1.99, 1.17, 1.5], look: [2.08, 1.08, 0.3], fov: 36, lean: 0.25, gain: 1.1 },
-  blog: { eye: [-1.95, 1.62, 1.75], look: [-1.95, 1.56, 0.2], fov: 42, lean: 0.12, gain: 1.3 },
+  blog: { eye: [-2.04, 1.62, 1.75], look: [-2.04, 1.56, 0.2], fov: 42, lean: 0.12, gain: 1.3 },
   now: { eye: [-0.7, 1.19, 1.38], look: [-2.5, 0.912, 1.38], fov: 33, lean: 0.12, gain: 2.1 },
   atlas: { eye: [1.35, 1.42, 4.0], look: [2.5, 0.8, 1.98], fov: 38, lean: 0.35, gain: 1.45 },
   contact: { eye: [0.98, 1.46, 2.2], look: [1.13, 1.09, 0.4], fov: 38, lean: 0.3, gain: 1.4 },
@@ -88,7 +88,7 @@ export const SPOTS = {
   // the front of the receiver, the row of records, and the bare wall over the turntable
   amp: [-2.52, 0.664, 1.444, -2.52, 0.782, 2.076],
   row: [-2.54, 0.645, 0.699, -2.54, 0.954, 1.391],
-  wall: [-2.99, 1.125, 1.675, -2.99, 1.361, 2.035],
+  wall: [-2.99, 1.13, 1.7, -2.99, 1.356, 1.99],
   book0: [-2.714, 1.49, 0.2, -2.476, 1.82, 0.24],
   book1: [-2.389, 1.49, 0.2, -2.151, 1.82, 0.24],
   book2: [-2.064, 1.49, 0.2, -1.826, 1.82, 0.24],
@@ -101,6 +101,7 @@ const APART = 0.106;
 
 /** the longitude the globe was modelled facing the visitor with */
 const FRONT = -55;
+const DUSK = new Vector3(0.36, 0.31, 0.25);
 const LAMPS: Lamp[] = ["lantern", "shelf", "desk", "neon"];
 const LAMP_LEVEL: Record<Lamp, number> = { lantern: 0.62, shelf: 1.1, desk: 0.95, neon: 1.1 };
 
@@ -459,7 +460,7 @@ export class Room {
     g.setAttribute("uv1", new BufferAttribute(uv, 2));
     const m = new MeshStandardMaterial({ map: t, roughness: 0.92, metalness: 0, alphaTest: 0.5, lightMap: this.mix.target.texture, lightMapIntensity: 0 });
     // the wall's light is warm from the plaster; the paper is not plaster
-    m.color.setRGB(1.42, 1.58, 1.9);
+    m.color.setRGB(1.35, 1.5, 1.8);
     dress(m, this.shared, this.file.groups.length, { mapped: true, print: true });
     this.pinned = new Mesh(g, m);
     this.pinned.receiveShadow = true;
@@ -687,13 +688,17 @@ export class Room {
     return h == null ? this.auto(l) : h ? 1 : 0;
   }
 
+  /** how far the visitor is at the bookcase, where the evening is lifted enough to see into the shelves */
+  private browsing = 0;
   private relight() {
     const { file, hour: h, weights } = this;
     const up = smooth(this.wake);
     file.groups.forEach((g, i) => {
       const w = weights[i];
-      if (g === "sky" || g === "flat" || g === "sun") w.copy(h.weight[g]).multiplyScalar(up);
-      else w.setScalar(this.lampOn[g as Lamp] * LAMP_LEVEL[g as Lamp] * (g === "neon" ? 1 : up));
+      if (g === "sky" || g === "flat" || g === "sun") {
+        w.copy(h.weight[g]).multiplyScalar(up);
+        if (g === "flat") w.addScaledVector(DUSK, this.browsing * h.evening * up);
+      } else w.setScalar(this.lampOn[g as Lamp] * LAMP_LEVEL[g as Lamp] * (g === "neon" ? 1 : up));
     });
     const day = h.weight.flat.clone().multiplyScalar(0.5).addScaledVector(h.weight.sky, 0.32).multiplyScalar(up);
     this.sun.color.copy(h.direct).multiplyScalar(up);
@@ -867,7 +872,7 @@ export class Room {
       at.x += -0.013 * Math.max(0, d) + gone * 0.05;
       at.z -= APART * Math.max(0, d);
       at.y -= gone * gone * 0.62;
-      const m = new Matrix4().compose(at, lean.clone().multiply(tip.setFromAxisAngle(side, gone * 1.5)), new Vector3().setScalar(n < 0 || n >= this.count || gone > 0.97 ? 0.0001 : 1));
+      const m = new Matrix4().compose(at, lean.clone().multiply(tip.setFromAxisAngle(side, gone * 1.5 - (((n * 5) % 3) + 3) % 3 * 0.012)), new Vector3().setScalar(n < 0 || n >= this.count || gone > 0.97 ? 0.0001 : 1));
       j.group.matrix.copy(m).multiply(j.pivot.clone().invert());
       j.group.matrixWorldNeedsUpdate = true;
     }
@@ -977,6 +982,12 @@ export class Room {
         if (Math.abs(to - this.lampOn[l]) <= 0.004) this.lampOn[l] = to;
         changed = true;
       }
+    }
+    const browsing = this.at === "blog" ? 1 : 0;
+    if (this.browsing !== browsing) {
+      const v = toward(this.browsing, browsing, 4, dt);
+      this.browsing = calm || Math.abs(browsing - v) < 0.004 ? browsing : v;
+      changed = true;
     }
     if (this.fault && Math.random() < dt * 5) {
       this.lampOn.neon = Math.random() < 0.3 ? 0.35 + Math.random() * 0.65 : 0.04;

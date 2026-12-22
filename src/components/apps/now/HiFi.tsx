@@ -285,14 +285,14 @@ export function HiFi(sources: Sources) {
                   <i key={i} />
                 ))}
               </span>
-              {!sounding && onAir && progress != null && record?.durationMs ? <span>{`${fmtMs(progress)} / ${fmtMs(record.durationMs)}`}</span> : null}
+              {!sounding && onAir && progress != null && record?.durationMs ? <span className="hifi-num">{`${fmtMs(progress)} / ${fmtMs(record.durationMs)}`}</span> : null}
             </p>
             <h2 key={record?.title}>
               <span>{record?.title ?? h.silence}</span>
             </h2>
             <p className="hifi-by">
               <span>{record?.body ?? h.silenceBody}</span>
-              {count > 1 && <span aria-hidden>{`${front + 1}/${count}`}</span>}
+              {count > 1 && <span className="hifi-num" aria-hidden>{`${front + 1}/${count}`}</span>}
             </p>
             <span className="sr-only" aria-live="polite">
               {record ? `${record.title}, ${record.body}. ${says}` : h.silence}

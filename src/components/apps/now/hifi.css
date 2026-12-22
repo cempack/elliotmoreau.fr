@@ -29,10 +29,10 @@
 }
 .hifi:not([data-panel]) .hifi-note dl > div {
   position: absolute;
-  left: 7%;
-  right: 7%;
-  top: 32%;
-  height: 26%;
+  left: 11%;
+  right: 11%;
+  top: 31%;
+  height: 24%;
 }
 .hifi:not([data-panel]) .hifi-note dl > div + div {
   top: 60%;
@@ -138,6 +138,10 @@
   font: normal clamp(19px, 25cqh, 32px) / 1.12 EmPixel, monospace;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+/* the pixel letters' 2, 5 and 8 are too alike for a clock */
+.hifi-num {
+  font: 560 0.9em/1.3 var(--font-mono);
 }
 .hifi-bars {
   height: 1em;
@@ -250,24 +254,33 @@
   top: auto;
   opacity: 1;
 }
-.hifi[data-panel] .hifi-note h2 {
-  display: none;
+/* the same sheet of printer paper as on the wall */
+.hifi[data-panel] .hifi-note[data-over] {
+  height: auto;
 }
 .hifi[data-panel] .hifi-note {
+  padding: 13px 40px 12px;
   color: #2e2130;
-  background: #fbecba;
-  box-shadow: 0 1px 1px #1c101233, 0 12px 18px -9px #1c101299;
+  background:
+    linear-gradient(90deg, transparent 25px, #b9b19f 25px 26px, transparent 26px calc(100% - 26px), #b9b19f calc(100% - 26px) calc(100% - 25px), transparent calc(100% - 25px)),
+    repeating-linear-gradient(#fffdf4 0 22px, #dcedda 22px 44px);
+  mask:
+    radial-gradient(circle at 13px 11px, transparent 4px, #000 4.6px) 0 0 / 100% 22px,
+    radial-gradient(circle at calc(100% - 13px) 11px, transparent 4px, #000 4.6px) 0 0 / 100% 22px;
+  mask-composite: intersect;
+}
+.hifi[data-panel] .hifi-note h2 {
+  font: normal 19px/1.2 EmPixel, monospace;
 }
 .hifi[data-panel] .hifi-note dt {
   font: 500 13px/1.4 var(--font-sans);
-  color: #75563f;
+  color: #4c4a48;
 }
 .hifi[data-panel] .hifi-note dl {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
-  padding: 11px 16px 13px;
-  border-radius: 2px;
+  margin-top: 4px;
 }
 .hifi[data-panel] .hifi-note dl > div {
   margin: 0;

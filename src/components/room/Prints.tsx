@@ -19,7 +19,8 @@ export function Prints() {
   const { track, playing } = useSpotifyStatus(data.spotify);
   const typed = useSyncExternalStore(draft.subscribe, draft.get, () => EMPTY);
   const { posts } = data;
-  const soon = lang === "fr" ? "Bientôt" : "Coming soon";
+  // with nothing out yet, the three covers say so together
+  const soon = lang === "fr" ? "Premier article bientôt" : "First post soon";
   // a visitor who listens has their own record on
   const { song, state } = useListening();
   const heard = state === "playing";
@@ -32,14 +33,15 @@ export function Prints() {
       let dead = false;
       import("./prints").then(async ({ cover }) => {
         const blank = [
-          { title: soon, topic: "Elliot Moreau", cloth: "#24334b", art: "/studio/scene-0-1.png" },
-          { title: "", topic: "", cloth: "#1f5058", art: "/studio/scene-7-0.png" },
-          { title: "", topic: "", cloth: "#6b2f45", art: "/studio/scene-3-0.png" },
+          { cloth: "#1f5058", art: "/studio/scene-7-0.png" },
+          { cloth: "#24334b", art: "/studio/scene-0-1.png" },
+          { cloth: "#6b2f45", art: "/studio/scene-3-0.png" },
         ];
+        const words = soon.split(" ");
         // the newest in the middle, where the eye goes first
         SLOTS.forEach(async (slot, i) => {
           const p = posts[i];
-          const tex = await cover(p ? { title: p.title, topic: p.tags[0]?.name ?? "", cloth: clothOf(p), art: printOf(p) } : blank[i]);
+          const tex = await cover(p ? { title: p.title, topic: p.tags[0]?.name ?? "", cloth: clothOf(p), art: printOf(p) } : { ...blank[slot], title: posts.length ? words[2] : words[slot], topic: "", big: true });
           if (!dead) r.show(`cover${slot}`, tex);
         });
       });

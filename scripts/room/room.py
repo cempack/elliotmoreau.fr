@@ -253,19 +253,12 @@ def library():
         b.sheet(0, -0.0008, 0.1435, 0.2, 0.28, picture(f"cover{i}", art.book(i, cloth, title, scene), 0.5))
     # and what gathers between them
     v = t.child("things", (0, 0, 0))
-    v.lathe(C + 0.16, y, 1.108, [(0.04, 0), (0.062, 0.03), (0.07, 0.08), (0.045, 0.15), (0.022, 0.19), (0.028, 0.215)], "terracotta")
+    prop("vintage_video_camera", (C + 0.16, -d + 0.13, 1.108), 0.5, 1.35, t.root, ratio=0.3)
     stack(v, Q - 0.1, -d + 0.13, 0.768, 5, 5, w=0.17, spines=QUIET)
     stack(v, C - 0.15, -d + 0.14, 1.108, 3, 8, spines=QUIET)
-    v.lathe(C - 0.15, -d + 0.14, 1.2, [(0.0, 0), (0.036, 0), (0.04, 0.01), (0.012, 0.03), (0.012, 0.06), (0.05, 0.1), (0.055, 0.14), (0.05, 0.14), (0.0, 0.105)], "brass")
-    # an old plane on the shelf above
-    p = v.child("plane", (L + 0.13, -d + 0.15, 1.99), (0, 0, 0.5))
-    p.lathe(0, 0, 0, [(0, -0.09), (0.02, -0.085), (0.026, -0.04), (0.02, 0.05), (0.006, 0.1), (0, 0.102)], "red", 16, turn=(math.pi / 2, 0, 0))
-    p.box(0, -0.035, 0.012, 0.23, 0.045, 0.006, "cream")
-    p.box(0, 0.088, 0.0, 0.08, 0.022, 0.004, "cream")
-    p.box(0, 0.09, 0.002, 0.004, 0.024, 0.036, "cream")
-    p.box(0, -0.094, -0.034, 0.012, 0.003, 0.068, "oak", turn=(0, 0.5, 0))
-    p.rod((0, 0, -0.062), (0, 0, -0.01), 0.003, "brass")
-    p.cyl(0, 0, -0.062, 0.035, 0.008, "walnut")
+    prop("portable_cassette_player", (C - 0.15, -d + 0.13, 1.2), 0.2, 1.1, t.root, ratio=0.35)
+    # someone has to be told about the bug
+    prop("rubber_duck_toy", (L + 0.14, -d + 0.15, 1.928), 0.35, 0.5, t.root, ratio=0.5)
     fr = v.child("frame", (C + 0.42, -d + 0.12, 1.93), (-0.12, 0, -0.15))
     fr.box(0, 0, 0, 0.17, 0.016, 0.22, "brass", bevel=0.004)
     fr.sheet(0, -0.0095, 0.11, 0.14, 0.19, picture("fuji", f"{REPO}/public/studio/scene-8-0.png", 0.4))
@@ -572,16 +565,16 @@ def records():
         q.lathe(0, -0.123, 0.115, [(0.078, 0), (0.08, 0.006), (0.07, 0.008), (0.062, 0.002), (0.03, -0.018), (0.026, -0.008), (0, -0.002)], "rubber", 36, turn=(math.pi / 2, 0, 0))
         q.lathe(0, -0.123, 0.115, [(0.079, 0.004), (0.083, 0.006), (0.083, 0.001)], "brass", 36, turn=(math.pi / 2, 0, 0))
         q.lathe(0, -0.123, 0.247, [(0.036, 0), (0.038, 0.005), (0.026, 0.004), (0.012, 0.006), (0, 0.01)], "cream", 28, turn=(math.pi / 2, 0, 0))
-    # the last records played, leaning on the speakers, the newest in front; a mushroom lamp behind
+    # the last records played, leaning on the speakers, the newest in front; a mushroom lamp over them
     for i in range(5):
         c = t.child(f"lp{i}", (0.265 + i * 0.106, -0.178 + i * 0.013, h + 0.002))
         c.root.rotation_euler = (-0.13, 0, 0)
         for x, z, lw, lh in ((0, 0, 0.312, 0.003), (0, 0.309, 0.312, 0.003), (-0.1545, 0, 0.003, 0.312), (0.1545, 0, 0.003, 0.312)):
-            c.box(x, 0, z, lw, 0.005, lh, "white", bevel=0)
-        c.sheet(0, 0.0022, 0.156, 0.31, 0.31, "white", turn=(0, 0, math.pi), n=6)
-        c.sheet(0, -0.0026, 0.156, 0.311, 0.311, picture(f"lp{i}", art.sleeve(i), 0.42), n=6)
-    l = t.child("mushroom", (0.485, 0.085, h + 0.002))
-    l.root.scale = (1.3,) * 3
+            c.box(x, 0, z, lw, 0.009, lh, "paper", bevel=0)
+        c.sheet(0, 0.0042, 0.156, 0.31, 0.31, "paper", turn=(0, 0, math.pi), n=6)
+        c.sheet(0, -0.0046, 0.156, 0.311, 0.311, picture(f"lp{i}", art.sleeve(i), 0.42), n=6)
+    l = t.child("mushroom", (0.73, 0.085, h + 0.322))
+    l.root.scale = (1.05,) * 3
     l.lathe(0, 0, 0, [(0.07, 0), (0.078, 0.01), (0.05, 0.05), (0.026, 0.12), (0.022, 0.2), (0.03, 0.215)], "coral", 36)
     l.lathe(0, 0, 0.2, [(0.03, 0.0), (0.12, -0.012), (0.126, -0.008)] + [(0.128 * math.cos(k * math.pi / 32), 0.112 * math.sin(k * math.pi / 32)) for k in range(17)], "lampglow", 112)
     # three prints over it

@@ -48,8 +48,14 @@ export function Library({ catalog }: { catalog: GhostPost[] | null }) {
   const r = useRoom();
   useEffect(() => {
     if (!r || !root.current) return;
+    const el = root.current;
     const links = Array.from(root.current.querySelectorAll<HTMLElement>("[data-slot]"));
+    let lip = "";
     return r.onFrame(() => {
+      // where the posts' shelf ends: on a phone a short card hangs from it
+      const shelf = r.at === "blog" && !r.moving ? r.rect("book1") : null;
+      const y = shelf ? `${Math.round(shelf.y + shelf.h - el.getBoundingClientRect().top)}px` : lip;
+      if (y !== lip) el.style.setProperty("--lip", (lip = y));
       for (const el of links) {
         const b = r.at === "blog" && !r.moving ? r.rect(`book${el.dataset.slot as "0" | "1" | "2"}`) : null;
         el.style.visibility = b ? "visible" : "hidden";

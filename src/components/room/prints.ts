@@ -80,7 +80,7 @@ export async function letter(subject: string, body: string, greeting: string) {
 }
 
 /** a post as a cloth-bound book */
-export async function cover(o: { title: string; topic: string; cloth: string; art: string }) {
+export async function cover(o: { title: string; topic: string; cloth: string; art: string; /** one word, set as large as the cover takes */ big?: boolean }) {
   await ready();
   const { c, g } = sheet(500, 700);
   g.fillStyle = o.cloth;
@@ -105,7 +105,7 @@ export async function cover(o: { title: string; topic: string; cloth: string; ar
   g.font = `28px ${FONT}`;
   g.fillText(o.topic, 52, 80);
   g.fillStyle = "#fff5e3";
-  const size = o.title.length > 60 ? 42 : o.title.length > 34 ? 50 : 60;
+  const size = o.big ? 96 : o.title.length > 60 ? 42 : o.title.length > 34 ? 50 : 60;
   g.font = `${size}px ${FONT}`;
   wrap(g, o.title, 400)
     .slice(0, 5)
@@ -144,36 +144,42 @@ export async function sleeve(src: string | null | undefined, seed: string, px = 
 /** the note taped up by the turntable: a heading, then what it says as pairs of a small line and a big one */
 export async function note(title: string, lines: [string, string][]) {
   await ready();
-  const { c, g } = sheet(640, 420);
+  const { c, g } = sheet(616, 480);
   const sans = getComputedStyle(document.body).fontFamily;
   g.imageSmoothingEnabled = true;
-  g.fillStyle = "#ffe481";
-  g.fillRect(12, 20, 616, 384);
-  // it curls a little at the foot
-  const curl = g.createLinearGradient(0, 300, 0, 404);
-  curl.addColorStop(0, "#fff2b000");
-  curl.addColorStop(0.7, "#fff2b088");
-  curl.addColorStop(1, "#c9a95a44");
-  g.fillStyle = curl;
-  g.fillRect(12, 300, 616, 104);
+  g.fillStyle = "#fffdf4";
+  g.fillRect(8, 18, 600, 454);
+  // printer paper: a green band every other line, and the holes that fed it through
+  g.fillStyle = "#cfe6cf";
+  for (let y = 140; y < 460; y += 96) g.fillRect(8, y, 600, 48);
+  g.fillStyle = "#b9b19f";
+  for (const x of [48, 567]) for (let y = 18; y < 472; y += 12) g.fillRect(x, y, 2, 6);
+  g.globalCompositeOperation = "destination-out";
+  for (const x of [28, 588])
+    for (let y = 46; y < 470; y += 48) {
+      g.beginPath();
+      g.arc(x, y, 8, 0, Math.PI * 2);
+      g.fill();
+    }
+  g.globalCompositeOperation = "source-over";
   g.fillStyle = ink;
-  g.font = `62px ${FONT}`;
-  g.fillText(title, 44, 108);
+  g.font = `58px ${FONT}`;
+  g.fillText(title, 72, 106);
   lines.slice(0, 2).forEach(([k, v], i) => {
-    const y = 164 + i * 120;
-    g.fillStyle = "#5c4028";
-    g.font = `560 34px ${sans}`;
-    g.fillText(k, 44, y);
+    const y = 186 + i * 140;
+    g.fillStyle = "#4c4a48";
+    g.font = `560 33px ${sans}`;
+    g.fillText(k, 72, y);
     g.fillStyle = ink;
-    g.font = `660 48px ${sans}`;
+    g.font = `680 48px ${sans}`;
     let s = v;
-    while (g.measureText(s).width > 552 && s.length > 4) s = s.slice(0, -2).trimEnd() + "…";
-    g.fillText(s, 44, y + 50);
-    g.fillStyle = "#ad352188";
-    g.fillRect(44, y + 60, g.measureText(s).width, 3);
+    while (g.measureText(s).width > 470 && s.length > 4) s = s.slice(0, -2).trimEnd() + "…";
+    g.fillText(s, 72, y + 52);
+    g.fillStyle = "#ad3521aa";
+    g.fillRect(72, y + 62, g.measureText(s).width, 3);
   });
-  g.fillStyle = "#e6d6ae";
-  g.fillRect(230, 0, 180, 46);
+  g.fillStyle = "#e3cf9c";
+  g.fillRect(222, 0, 172, 42);
   const t = texture(c);
   t.magFilter = LinearFilter;
   return t;

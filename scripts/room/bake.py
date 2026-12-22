@@ -192,7 +192,7 @@ def aim(o, to):
 
 
 bulbs = [
-    light("POINT", "mushroom", 24, WARM, (-2.805, -1.015, 0.99), shadow_soft_size=0.07),
+    light("POINT", "mushroom", 24, WARM, (-2.805, -0.77, 1.235), shadow_soft_size=0.07),
     aim(light("SPOT", "map", 24, WARM, (2.72, -1.24, 2.3), shadow_soft_size=0.05, spot_size=1.7, spot_blend=0.8), (2.98, -1.3, 1.5)),
     aim(light("SPOT", "globe", 26, WARM, (1.95, -2.75, 2.45), shadow_soft_size=0.08, spot_size=0.62, spot_blend=0.9), (2.38, -2.0, 0.8)),
     aim(light("SPOT", "desk", 34, WARM, (1.62, -0.42, 1.38), shadow_soft_size=0.03, spot_size=1.9, spot_blend=0.7), (1.3, -0.5, 0.78)),

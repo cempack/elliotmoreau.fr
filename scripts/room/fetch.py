@@ -3,7 +3,7 @@ import concurrent.futures as cf, json, os, subprocess, sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cache")
 MATERIALS = ["herringbone_parquet", "medieval_red_brick", "large_red_bricks", "painted_plaster_wall", "oak_veneer_01", "rosewood_veneer1", "rough_linen", "velour_velvet", "ribbed_corduroy"]
-PROPS = ["mid_century_lounge_chair", "desk_lamp_arm_01", "Camera_01", "potted_plant_02", "potted_plant_04", "throw_pillows_01", "croissant", "wicker_basket_01", "ceramic_vase_01"]
+PROPS = ["mid_century_lounge_chair", "desk_lamp_arm_01", "Camera_01", "potted_plant_02", "potted_plant_04", "throw_pillows_01", "croissant", "wicker_basket_01", "ceramic_vase_01", "portable_cassette_player", "vintage_video_camera", "rubber_duck_toy"]
 
 
 def get(url, path):

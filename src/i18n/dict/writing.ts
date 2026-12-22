@@ -59,7 +59,7 @@ const en = {
   blog: "Blog",
   openBlog: "Open blog.elliotmoreau.fr in a new tab",
   /* states */
-  noneTitle: "No posts yet",
+  noneTitle: "Read it first",
   /** the title on the blank book, while the shelf is empty */
   firstBook: "Volume one",
   noneBody: "Leave your email and the first post comes to you when it’s out.",
@@ -124,7 +124,7 @@ const fr: typeof en = {
   rss: "Flux RSS",
   blog: "Blog",
   openBlog: "Ouvrir blog.elliotmoreau.fr dans un nouvel onglet",
-  noneTitle: "Pas encore d’articles",
+  noneTitle: "En avant-première",
   firstBook: "Premier tome",
   noneBody: "Laissez votre e-mail et le premier article viendra à vous dès sa sortie.",
   offlineTitle: "Le blog ne répond pas",
