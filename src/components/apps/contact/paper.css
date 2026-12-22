@@ -14,6 +14,8 @@
   height: 100%;
   font: 16px/24px var(--font-type), "Courier New", monospace;
   color: var(--ink);
+  /* a cloth ribbon never prints quite sharp */
+  text-shadow: 0 0 0.7px color-mix(in srgb, currentColor 55%, transparent);
   color-scheme: light;
 }
 /* the sheet is placed against the window: an animation on what holds it, even
@@ -72,7 +74,7 @@ body:has(.room-layer) .os-win.os-win[data-app="contact"]:has(.tw) {
   display: flex;
   flex-wrap: wrap;
   gap: 0 20px;
-  margin-bottom: 20px;
+  margin-bottom: 26px;
   padding-right: 176px;
   font-size: 14px;
 }
@@ -226,21 +228,37 @@ details.tw-small {
 /* Send is the air mail label, stuck where the stamp goes */
 .tw-air {
   position: absolute;
-  top: 20px;
-  right: 24px;
+  top: 25px;
+  right: 26px;
   display: flex;
   align-items: center;
   gap: 14px;
-  min-height: 46px;
-  padding: 5px 16px 5px 12px;
-  border-radius: 3px;
+  min-height: 52px;
+  padding: 0 20px 0 17px;
   color: #fdf6e6;
-  background: #24508f;
-  outline: 1px solid #fdf6e6cc;
-  outline-offset: -5px;
-  box-shadow: 0 1px 2px #2b18144d;
+  filter: drop-shadow(0 1px 1px #2b181466);
   rotate: 1.6deg;
-  transition: rotate 0.18s, translate 0.18s, box-shadow 0.18s, background 0.18s;
+  transition: rotate 0.18s, translate 0.18s, filter 0.18s;
+}
+/* torn off along its holes, then the blue printed inside */
+.tw-air::before,
+.tw-air::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+}
+.tw-air::before {
+  background: #fbf4e2;
+  mask:
+    linear-gradient(#000 0 0) center / calc(100% - 5px) calc(100% - 5px) no-repeat,
+    radial-gradient(circle 2.3px, #0000 96%, #000) -3.5px -3.5px / 7px 7px round;
+}
+.tw-air::after {
+  inset: 5px;
+  background: linear-gradient(170deg, #2b5ca3, #1f4783);
+  box-shadow: inset 0 0 0 1.5px #1f4783, inset 0 0 0 2.5px #fdf6e6b0;
+  transition: background 0.18s;
 }
 .tw-air span {
   display: grid;
@@ -252,14 +270,16 @@ details.tw-small {
   font: 700 19px/1 var(--font-type), monospace;
 }
 .tw-air:hover:not(:disabled) {
-  background: #2b61ad;
   rotate: -0.6deg;
   translate: 0 -2px;
-  box-shadow: 0 6px 10px #2b181440;
+  filter: drop-shadow(0 6px 5px #2b181459);
+}
+.tw-air:hover:not(:disabled)::after {
+  background: #2f68b8;
 }
 .tw-air:active:not(:disabled) {
   translate: 0 1px;
-  box-shadow: none;
+  filter: none;
 }
 .tw-air:disabled {
   opacity: 0.6;
@@ -562,14 +582,14 @@ details.tw-small {
     --base: max(calc(var(--top) + 300px), calc(100svh - 82px - var(--w) * 0.4));
   }
   .os-win .tw-sheet.tw-sheet {
-    padding: 20px 18px 12px;
+    padding: 22px 22px 12px;
   }
   .tw-nav a {
     min-height: 32px;
     align-items: center;
   }
   .tw-nav {
-    margin-bottom: 6px;
+    margin-bottom: 10px;
   }
   .tw-line {
     height: 38px;
@@ -604,10 +624,10 @@ details.tw-small {
     font-size: 13px;
   }
   .tw-air {
-    top: 14px;
-    right: 14px;
-    min-height: 40px;
-    padding: 0 16px;
+    top: 20px;
+    right: 18px;
+    min-height: 44px;
+    padding: 0 18px;
   }
   .tw-air span {
     display: none;

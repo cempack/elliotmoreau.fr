@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CatmullRomCurve3, DoubleSide, Euler, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Texture, Vector3, type Scene } from "three";
+import { BufferAttribute, BufferGeometry, CatmullRomCurve3, DoubleSide, Euler, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, ShaderMaterial, Texture, Vector2, Vector3, type IUniform, type Scene } from "three";
 import type { RoomFile } from "./load";
 import { dart, WING } from "./dart";
 import { SHEET_L, SHEET_W } from "./sheet";
@@ -21,6 +21,8 @@ const LONG = 0.27;
 const ACROSS = 0.33;
 const SCALE = 1.34;
 const ARC = R * (TILT + 0.9);
+/** the sheet in strips: round the roller, straight up, and the part that leans back */
+const [COLS, ROLL, FLAT, BEND] = [20, 8, 6, 14];
 /** the keys, from the row nearest you; the letters as they're printed on them */
 const ROWS = ["⇧WXCVBN,;:!", "QSDFGHJKLM%", "AZERTYUIOP^", "1234567890"];
 const SPACE = 43;
@@ -71,7 +73,9 @@ export class Machine {
   private readonly held = new Float32Array(SPACE + 1);
   private readonly toMachine = new Matrix4();
 
-  private readonly paper: { at: BufferAttribute; back: Matrix4; pivot: Matrix4; x: Float32Array; s: Float32Array }[] = [];
+  private paper: { at: BufferAttribute; uv: BufferAttribute; geometry: BufferGeometry; pivot: Matrix4 } | null = null;
+  private readonly size: IUniform<Vector2> = { value: new Vector2(SHEET_W, LONG * SCALE) };
+  private shade: Mesh<PlaneGeometry, ShaderMaterial> | null = null;
   private long = LONG * SCALE;
   private guideTo = 0;
   private guideX = 0;
@@ -210,28 +214,87 @@ export class Machine {
   private findPaper() {
     const j = this.h.joint("letter");
     if (!j) return;
+    const mesh = this.h.part("letter")[0];
+    if (!mesh) return;
     const back = j.pivot.clone().invert();
     const v = new Vector3();
-    for (const m of this.h.part("letter")) {
-      const at = m.geometry.getAttribute("position") as BufferAttribute;
-      const x = new Float32Array(at.count);
-      const s = new Float32Array(at.count);
-      const uv = new Float32Array(at.count * 2);
-      for (let i = 0; i < at.count; i++) {
-        v.fromBufferAttribute(at, i).applyMatrix4(back);
-        x[i] = v.x;
-        // along the sheet: round the roller first, then straight up
-        const along = (v.y - 0.018 - R * Math.sin(TILT)) * Math.cos(TILT) - (v.z - R * Math.cos(TILT)) * Math.sin(TILT);
-        s[i] = along > 1e-4 ? ARC + along : ARC + R * (Math.atan2(v.y - 0.018, v.z) - TILT);
-        uv[i * 2] = v.x / ACROSS + 0.5;
-        uv[i * 2 + 1] = c01((s[i] - ARC) / LONG);
-      }
-      m.geometry.setAttribute("uv", new BufferAttribute(uv, 2));
-      this.even(m.geometry, uv, s);
-      // it changes length: let nothing cull it by its old size
-      m.frustumCulled = false;
-      this.paper.push({ at, back, pivot: j.pivot, x, s });
+    const from = mesh.geometry;
+    const old = from.getAttribute("position");
+    const s = new Float32Array(old.count);
+    const uv = new Float32Array(old.count * 2);
+    for (let i = 0; i < old.count; i++) {
+      v.fromBufferAttribute(old, i).applyMatrix4(back);
+      // along the sheet: round the roller first, then straight up
+      const along = (v.y - 0.018 - R * Math.sin(TILT)) * Math.cos(TILT) - (v.z - R * Math.cos(TILT)) * Math.sin(TILT);
+      s[i] = along > 1e-4 ? ARC + along : ARC + R * (Math.atan2(v.y - 0.018, v.z) - TILT);
+      uv[i * 2] = v.x / ACROSS + 0.5;
+      uv[i * 2 + 1] = c01((s[i] - ARC) / LONG);
     }
+    this.even(from, uv, s);
+    // the modelled sheet is a few flat strips; this one is fine enough to bend
+    const g = new BufferGeometry();
+    const n = (COLS + 1) * (ROLL + FLAT + BEND + 1);
+    const at = new BufferAttribute(new Float32Array(n * 3), 3);
+    const skin = new BufferAttribute(new Float32Array(n * 2), 2);
+    g.setAttribute("position", at);
+    g.setAttribute("normal", new BufferAttribute(new Float32Array(n * 3), 3));
+    g.setAttribute("uv", skin);
+    for (let a = 0; ; a++) {
+      const light = from.getAttribute(`aLight${a}`);
+      if (!light) break;
+      const to = new Float32Array(n * 4);
+      for (let i = 0; i < n; i++) {
+        const row = Math.floor(i / (COLS + 1));
+        const u = (i % (COLS + 1)) / COLS;
+        if (row >= ROLL) for (let k = 0; k < 4; k++) to[i * 4 + k] = this.glow[a * 4 + k](u, row < ROLL + FLAT ? ((row - ROLL) / FLAT) * 0.86 : 0.86 + ((row - ROLL - FLAT) / BEND) * 0.14);
+        else {
+          let best = 0;
+          let far = 1e9;
+          for (let o = 0; o < s.length; o++) {
+            const d = (uv[o * 2] - u) ** 2 * 0.1 + ((s[o] - (ARC * row) / ROLL) * 20) ** 2;
+            if (d < far) [best, far] = [o, d];
+          }
+          for (let k = 0; k < 4; k++) to[i * 4 + k] = light.getComponent(best, k);
+        }
+      }
+      g.setAttribute(`aLight${a}`, new BufferAttribute(to, 4));
+    }
+    const index: number[] = [];
+    for (let y = 0; y < ROLL + FLAT + BEND; y++)
+      for (let x = 0; x < COLS; x++) {
+        const i = y * (COLS + 1) + x;
+        index.push(i, i + 1, i + COLS + 1, i + 1, i + COLS + 2, i + COLS + 1);
+      }
+    g.setIndex(index);
+    mesh.geometry = g;
+    from.dispose();
+    // it changes length: let nothing cull it by its old size
+    mesh.frustumCulled = false;
+    const m = mesh.material as MeshStandardMaterial;
+    m.side = DoubleSide;
+    dress(m, this.h.shared, this.h.file.groups.length, { mapped: false, paper: this.size });
+    m.needsUpdate = true;
+    this.paper = { at, uv: skin, geometry: g, pivot: j.pivot };
+    this.shade = this.makeShade();
+    this.h.scene.add(this.shade);
+    this.long = 0;
+    this.roll(LONG * SCALE);
+  }
+  /** the soft shadow it throws on whatever stands behind it */
+  private makeShade() {
+    const m = new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { uSheet: this.size, uDark: { value: 0.72 } },
+      vertexShader: "varying vec2 vAt; uniform vec2 uSheet; void main(){ vAt = position.xy*(uSheet + .16); gl_Position = projectionMatrix * modelViewMatrix * vec4(vAt, 0., 1.); }",
+      fragmentShader: `varying vec2 vAt; uniform vec2 uSheet; uniform float uDark;
+        float soft(vec2 p, vec2 half_, float by){ vec2 a = smoothstep(-by, by, half_ - abs(p)); return a.x*a.y; }
+        void main(){ float a = soft(vAt - vec2(-.016, -.014), uSheet*.5, .045)*.8 + soft(vAt - vec2(-.003, -.003), uSheet*.5, .009)*.45; gl_FragColor = vec4(.05, .015, .02, min(a, 1.)*uDark); }`,
+    });
+    const mesh = new Mesh(new PlaneGeometry(1, 1), m);
+    mesh.frustumCulled = false;
+    mesh.matrixAutoUpdate = false;
+    return mesh;
   }
   /**
    * The light on the sheet was baked at its corners, a little uneven from one
@@ -272,24 +335,51 @@ export class Machine {
     }
     if (Math.abs(long - this.long) < 1e-5) return false;
     this.long = long;
-    const k = Math.max(0.0001, long / SCALE / LONG);
+    const p = this.paper;
+    if (!p) return true;
+    const L = Math.max(0.0001, long / SCALE);
+    // the last few centimetres lean back, one corner more than the other: it came out of a pad
+    const bend = Math.min(0.042, L * 0.5);
+    const [sin, cos] = [Math.sin(TILT), Math.cos(TILT)];
     const v = new Vector3();
-    for (const p of this.paper) {
-      for (let i = 0; i < p.x.length; i++) {
-        const s = p.s[i];
-        if (s <= ARC) {
-          const a = s / R - 0.9;
-          v.set(p.x[i], 0.018 + R * Math.sin(a), R * Math.cos(a));
+    for (let row = 0, i = 0; row <= ROLL + FLAT + BEND; row++)
+      for (let col = 0; col <= COLS; col++, i++) {
+        const u = col / COLS;
+        const x = (u - 0.5) * ACROSS;
+        let up = 0;
+        if (row < ROLL) {
+          const a = (ARC * row) / ROLL / R - 0.9;
+          v.set(x, 0.018 + R * Math.sin(a), R * Math.cos(a));
         } else {
-          const d = (s - ARC) * k;
-          v.set(p.x[i], 0.018 + R * Math.sin(TILT) + Math.cos(TILT) * d, R * Math.cos(TILT) - Math.sin(TILT) * d);
+          let away = 0;
+          let d = 0;
+          if (row < ROLL + FLAT) d = up = ((L - bend) * (row - ROLL)) / FLAT;
+          else {
+            const t = (row - ROLL - FLAT) / BEND;
+            const turn = 0.62 + 0.42 * (1 - u) ** 2 + 0.16 * u ** 4;
+            up = L - bend + bend * t;
+            d = L - bend + (bend * Math.sin(turn * t)) / turn;
+            away = (bend * (1 - Math.cos(turn * t))) / turn;
+          }
+          // and the whole of it bows a little from side to side, more the further it is from the roller
+          const bow = Math.min(1, up / 0.1);
+          away += (u - 0.5) ** 2 * 0.022 * bow;
+          v.set(x * (1 - 0.006 * bow * (2 * u - 1) ** 2), 0.018 + R * sin + cos * d - sin * away, R * cos - sin * d - cos * away);
         }
         // nothing in the machine: the end of the sheet goes with it
         if (long < 0.002) v.y = 0.01;
         v.applyMatrix4(p.pivot);
         p.at.setXYZ(i, v.x, v.y, v.z);
+        p.uv.setXY(i, u, up / L);
       }
-      p.at.needsUpdate = true;
+    p.at.needsUpdate = p.uv.needsUpdate = true;
+    p.geometry.computeVertexNormals();
+    this.size.value.set(SHEET_W, Math.max(0.001, long));
+    if (this.shade) {
+      this.shade.visible = long > 0.02;
+      const mid = this.root.clone().addScaledVector(this.up, long / 2).addScaledVector(this.out, -0.03);
+      this.shade.matrix.makeBasis(this.right, this.up, this.out).setPosition(mid);
+      this.shade.matrixWorldNeedsUpdate = true;
     }
     return true;
   }
@@ -543,5 +633,7 @@ export class Machine {
     this.plane.geometry.dispose();
     this.plane.material.map?.dispose();
     this.plane.material.dispose();
+    this.shade?.geometry.dispose();
+    this.shade?.material.dispose();
   }
 }

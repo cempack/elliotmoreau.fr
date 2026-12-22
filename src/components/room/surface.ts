@@ -113,13 +113,13 @@ const lightDecl = (n: number) => {
   };
 };
 
-export type SurfaceOptions = { mapped: boolean; painted?: boolean; worn?: boolean; /** something to read: the sun may not bleach it */ print?: boolean };
+export type SurfaceOptions = { mapped: boolean; painted?: boolean; worn?: boolean; /** something to read: the sun may not bleach it */ print?: boolean; /** a sheet of writing paper: its width and length in metres */ paper?: IUniform };
 
 /** teaches a standard material the baked light and the bent reflections */
 export function dress(m: MeshStandardMaterial, shared: Shared, groups: number, o: SurfaceOptions) {
   m.envMapIntensity = 1;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared);
+    Object.assign(s.uniforms, shared, o.paper && { uSheet: o.paper });
     const l = lightDecl(groups);
     let v = s.vertexShader;
     let f = s.fragmentShader;
@@ -133,6 +133,22 @@ export function dress(m: MeshStandardMaterial, shared: Shared, groups: number, o
     if (o.print) f = f.replace("#include <lights_fragment_begin>", "#include <lights_fragment_begin>\nreflectedLight.directDiffuse *= .3; reflectedLight.directSpecular *= .2;");
     // nor may it burn out white paint
     if (o.painted) f = f.replace("#include <lights_fragment_begin>", "#include <lights_fragment_begin>\nfloat pale = smoothstep(.3, .6, min(vPaint.r, min(vPaint.g, vPaint.b))); reflectedLight.directDiffuse *= 1. - .72*pale; reflectedLight.directSpecular *= 1. - .8*pale;");
+    if (o.paper) {
+      v = v.replace("#include <common>", "#include <common>\nvarying vec2 vSheet;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvSheet = uv;");
+      f = f.replace("#include <common>", "#include <common>\nvarying vec2 vSheet; uniform vec2 uSheet;");
+      // how the light runs over a sheet that isn't flat: it leans back at the top, waves a little, and goes in behind the bar
+      f = f.replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        { vec2 p = vec2((vSheet.x - .5)*uSheet.x, (1. - vSheet.y)*uSheet.y); float foot = vSheet.y*uSheet.y; float side = uSheet.x*.5 - abs(p.x);
+          float back = 1. - smoothstep(0., .034 + .012*(.5 - vSheet.x), p.y);
+          float shade = 1. - .34*back*back + .05*smoothstep(.02, .045, p.y)*(1. - smoothstep(.045, .09, p.y));
+          shade *= 1. + .022*sin(p.x*17. + p.y*9. + .8) + .016*sin(p.y*31. - p.x*11.);
+          shade *= 1. - .16*(1. - smoothstep(0., .016, side))*(p.x < 0. ? 1. : .35);
+          shade *= 1. - .42*(1. - smoothstep(.001, .02, foot));
+          diffuseColor.rgb *= mix(vec3(shade), vec3(1.), .04) * mix(vec3(1.), vec3(1.02, .985, .95), clamp((1. - shade)*2.4, 0., 1.)); }`
+      );
+    }
     // the light picture is read once, above, for both kinds of light
     f = f.replace("#include <lights_fragment_maps>", "irradiance += PI * gBaked;\n#if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)\nradiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness);\n#endif");
     if (o.painted) {
@@ -145,7 +161,7 @@ export function dress(m: MeshStandardMaterial, shared: Shared, groups: number, o
     s.vertexShader = v;
     s.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => `room-${o.mapped}-${!!o.painted}-${!!o.worn}-${!!o.print}`;
+  m.customProgramCacheKey = () => `room-${o.mapped}-${!!o.painted}-${!!o.worn}-${!!o.print}-${!!o.paper}`;
   return m;
 }
 
@@ -190,6 +206,8 @@ export function surface(file: RoomFile, name: string, base: string, mapped: bool
   m.name = name;
   if (!plain) m.color.setRGB(...d.color);
   const o = { wrap: !!d.wrap, aniso };
+  // the printed discs lie on the keys: they win over the rim under them
+  if (name === "keys") Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
   if (d.map) m.map = picture(`${base}${d.map}.webp`, { ...o, srgb: true, pixel: !!d.pixel });
   if (d.normal) {
     m.normalMap = picture(`${base}${d.normal}.webp`, o);

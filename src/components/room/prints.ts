@@ -10,7 +10,6 @@ import { sleeveGrid } from "../apps/now/Cover";
 /** the folder of this build's files (next.config.ts) */
 const FILES = process.env.ROOM_FILES ?? "/room/";
 const FONT = "EmPixel";
-const cream = "#fbf3df";
 const ink = "#33203a";
 
 function sheet(w: number, h: number) {
@@ -58,31 +57,76 @@ function wrap(g: CanvasRenderingContext2D, text: string, width: number) {
 }
 
 /** a clean sheet of airmail paper, `w` by `h` CSS px: laid lines, and the stripes along its top edge */
+/** laid paper, close up: a cloudy pulp, fine lines from the mould, and here and there a fibre */
+let pulp: HTMLCanvasElement | null = null;
+function grain() {
+  if (pulp) return pulp;
+  const N = 512;
+  pulp = document.createElement("canvas");
+  pulp.width = pulp.height = N;
+  const g = pulp.getContext("2d")!;
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // three sizes of cloud, each tiling
+  const noise = [16, 64, 256].map((n) => ({ n, v: Float32Array.from({ length: n * n }, rnd) }));
+  const at = ({ n, v }: (typeof noise)[number], x: number, y: number) => {
+    const [fx, fy] = [(x / N) * n, (y / N) * n];
+    const [ix, iy] = [Math.floor(fx), Math.floor(fy)];
+    const [u, w] = [fx - ix, fy - iy].map((t) => t * t * (3 - 2 * t));
+    const p = (a: number, b: number) => v[((iy + b) % n) * n + ((ix + a) % n)];
+    return (p(0, 0) * (1 - u) + p(1, 0) * u) * (1 - w) + (p(0, 1) * (1 - u) + p(1, 1) * u) * w;
+  };
+  const d = g.createImageData(N, N);
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const v = 255 - 9 * at(noise[0], x, y) - 9 * at(noise[1], x, y) - 13 * at(noise[2], x, y) - (y % 8 < 2 ? 4 : 0) - (x % 128 < 2 ? 4 : 0);
+      const i = (y * N + x) * 4;
+      d.data[i] = v;
+      d.data[i + 1] = v - 1;
+      d.data[i + 2] = v - 5;
+      d.data[i + 3] = 255;
+    }
+  g.putImageData(d, 0, 0);
+  g.lineWidth = 1.2;
+  for (let k = 0; k < 46; k++) {
+    const [x, y, a] = [rnd() * N, rnd() * N, rnd() * 6.3];
+    g.strokeStyle = k % 4 ? "#a98d6a3d" : "#fffdf6b0";
+    g.beginPath();
+    g.moveTo(x, y);
+    g.quadraticCurveTo(x + Math.cos(a) * 9, y + Math.sin(a) * 9, x + Math.cos(a + 0.7) * (10 + rnd() * 12), y + Math.sin(a + 0.7) * (10 + rnd() * 12));
+    g.stroke();
+  }
+  return pulp;
+}
+
 export function sheetOf(w: number, h: number, scale: number, whole = false) {
   const c = document.createElement("canvas");
   c.width = Math.round(w * scale);
   c.height = Math.max(2, Math.round(h * scale));
   const g = c.getContext("2d")!;
   g.scale(scale, scale);
-  g.fillStyle = cream;
+  g.fillStyle = "#fbf5e6";
   g.fillRect(0, 0, w, h);
-  g.fillStyle = "#e9dcc028";
-  for (let y = 0; y < h; y += 6) g.fillRect(0, y, w, 1);
   // air mail all the way round: what's left of it on the wings is what makes the plane this letter
   const edge = (long: number) => {
-    const wide = 22;
+    const wide = 24;
+    const deep = 9;
     g.save();
+    // a clean corner where two edges meet
     g.beginPath();
-    g.rect(0, 0, long, 7);
+    g.moveTo(3, 3);
+    g.lineTo(long - 3, 3);
+    g.lineTo(long - 3 - deep, 3 + deep);
+    g.lineTo(3 + deep, 3 + deep);
     g.clip();
     for (let x = -wide, i = 0; x < long + wide; x += wide, i++) {
       if (i % 2) continue;
       g.fillStyle = i % 4 ? "#2f5d9e" : "#c23a2c";
       g.beginPath();
-      g.moveTo(x, 7);
-      g.lineTo(x + 7, 0);
-      g.lineTo(x + 7 + wide, 0);
-      g.lineTo(x + wide, 7);
+      g.moveTo(x, 3 + deep);
+      g.lineTo(x + deep, 3);
+      g.lineTo(x + deep + wide, 3);
+      g.lineTo(x + wide, 3 + deep);
       g.fill();
     }
     g.restore();
@@ -97,6 +141,14 @@ export function sheetOf(w: number, h: number, scale: number, whole = false) {
     edge(long);
     g.restore();
   }
+  // the grain goes over the printed edge too: ink sinks into paper
+  g.save();
+  g.globalCompositeOperation = "multiply";
+  const tile = g.createPattern(grain(), "repeat")!;
+  g.scale(0.5, 0.5);
+  g.fillStyle = tile;
+  g.fillRect(0, 0, w * 2, h * 2);
+  g.restore();
   return { c, g };
 }
 /** what's drawn on a sheet, for the sheet in the room */
