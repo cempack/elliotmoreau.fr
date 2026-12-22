@@ -12,11 +12,12 @@ import { isLand } from "@/components/apps/atlas/land";
 
 type View = { west: number; north: number; spanLon: number; spanLat: number };
 
-const SEA: [number, number, number] = [16, 19, 17];
-const SEA_GRID: [number, number, number] = [24, 29, 26];
-const LAND: [number, number, number] = [63, 72, 66];
-const LAND_HI: [number, number, number] = [86, 97, 89];
-const MARK = { home: "#b0cc86", been: "#e0bd6e", want: "#89b4a8", pin: "#e2786b" };
+// a printed chart, as in the Atlas
+const SEA: [number, number, number] = [169, 208, 207];
+const SEA_GRID: [number, number, number] = [148, 190, 191];
+const LAND: [number, number, number] = [226, 201, 150];
+const LAND_HI: [number, number, number] = [247, 230, 189];
+const MARK = { home: "#2e2130", been: "#2b6655", want: "#8d6a1f", pin: "#ad3521" };
 
 const WORLD: View = { west: -180, north: 90, spanLon: 360, spanLat: 180 };
 const round = (n: number) => Math.round(n * 100) / 100;
@@ -102,7 +103,7 @@ export function WorldPicker({
     if (loupe.current && value) paint(loupe.current, loupeView(value.lat, value.lon), places, value, selected);
   }, [places, value, selected]);
 
-  const pick = (view: View) => (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const pick = (view: View) => (e: React.MouseEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const fx = clamp((e.clientX - r.left) / r.width, 0, 1);
     const fy = clamp((e.clientY - r.top) / r.height, 0, 1);
@@ -120,12 +121,12 @@ export function WorldPicker({
   };
 
   return (
-    <div className="app-admin-map">
+    <div className="adm-map">
       <canvas
         ref={world}
         width={360}
         height={180}
-        className="app-admin-map-world"
+        className="adm-map-world"
         role="slider"
         tabIndex={0}
         aria-label={label}
@@ -133,7 +134,7 @@ export function WorldPicker({
         aria-valuemax={180}
         aria-valuenow={value?.lon ?? 0}
         aria-valuetext={value ? `${value.lat}, ${value.lon}` : undefined}
-        onPointerDown={pick(WORLD)}
+        onClick={pick(WORLD)}
         onKeyDown={onKey(1)}
       />
       {lv && (
@@ -141,7 +142,7 @@ export function WorldPicker({
           ref={loupe}
           width={240}
           height={120}
-          className="app-admin-map-loupe"
+          className="adm-map-loupe"
           role="slider"
           tabIndex={0}
           aria-label={label}
@@ -149,7 +150,7 @@ export function WorldPicker({
           aria-valuemax={180}
           aria-valuenow={value?.lon ?? 0}
           aria-valuetext={value ? `${value.lat}, ${value.lon}` : undefined}
-          onPointerDown={pick(lv)}
+          onClick={pick(lv)}
           onKeyDown={onKey(0.05)}
         />
       )}

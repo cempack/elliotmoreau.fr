@@ -4,24 +4,32 @@ import "./stats.css";
 import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { rpc, type Stats } from "../api";
-import { Btn, fill } from "../ui";
+import { useReason } from "../useSave";
+import { Btn, Waiting, fill } from "../ui";
 import { formats } from "./data";
 
-/**
- * The visitors on the Overview, in one card: today's, who's here now, the
- * last seven days as bars, and the way into Stats.
- */
+/** Today's visitors, who's here now, and the last seven days as bars. */
 export function StatsGlance({ onOpen }: { onOpen: () => void }) {
   const { t, lang } = useI18n();
   const s = t.admin.stats;
+  const reason = useReason();
   const [stats, setStats] = useState<Stats | null>(null);
-  const f = useMemo(() => formats(lang === "fr" ? "fr-FR" : "en-GB"), [lang]);
+  const [error, setError] = useState("");
+  const [again, setAgain] = useState(0);
+  const locale = lang === "fr" ? "fr-FR" : "en-GB";
+  const f = useMemo(() => formats(locale), [locale]);
+  const weekday = useMemo(() => new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }), [locale]);
 
   useEffect(() => {
     let dead = false;
     const load = () => {
       if (document.visibilityState === "hidden") return;
-      rpc<{ stats: Stats }>("stats", { range: 7 }).then((r) => !dead && r.ok && setStats(r.stats));
+      rpc<{ stats: Stats }>("stats", { range: 7 }).then((r) => {
+        if (dead) return;
+        if (!r.ok) return setError(reason(r));
+        setError("");
+        setStats(r.stats);
+      });
     };
     load();
     const id = window.setInterval(load, 60_000);
@@ -29,49 +37,40 @@ export function StatsGlance({ onOpen }: { onOpen: () => void }) {
       dead = true;
       window.clearInterval(id);
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `reason` is only words
+  }, [again]);
 
   const today = stats?.days[stats.days.length - 1];
   const peak = Math.max(1, ...(stats?.days.map((d) => d.visitors) ?? []));
   return (
-    <section className="st-card st-glance" aria-labelledby="st-glance-t">
-      <div className="st-glance-figures">
-        <p id="st-glance-t" className="st-title">
+    <section className="st-glance" aria-labelledby="st-glance-t">
+      <header className="adm-part-head">
+        <h2 id="st-glance-t" className="adm-h2">
           {s.glance}
-        </p>
-        <p className="st-glance-value">
-          <strong>{today ? f.count(today.visitors) : "–"}</strong> {s.glanceToday}
-        </p>
-        <p className="st-sub">
-          {stats
-            ? stats.live
-              ? stats.live === 1
-                ? s.liveOne
-                : fill(s.liveCount, { n: stats.live })
-              : s.liveNone
-            : s.loading}
-        </p>
-      </div>
-      {stats && (
-        <ol className="admin-week" aria-label={s.ranges["7"]}>
-          {stats.days.map(({ day, visitors }) => {
-            const label = day + " · " + f.count(visitors);
-            return (
-              <li
-                key={day}
-                style={{ height: (visitors / peak) * 100 + "%" }}
-                title={label}
-                data-empty={!visitors || undefined}
-              >
-                <span className="sr-only">{label}</span>
+        </h2>
+        <Btn onClick={onOpen}>{s.open}</Btn>
+      </header>
+      {!stats || !today ? (
+        <Waiting error={error} onRetry={() => setAgain((n) => n + 1)}>
+          {s.loading}
+        </Waiting>
+      ) : (
+        <>
+          <p className="st-glance-value">
+            <strong>{f.count(today.visitors)}</strong> {s.glanceToday}
+            <span>{stats.live ? (stats.live === 1 ? s.liveOne : fill(s.liveCount, { n: stats.live })) : s.liveNone}</span>
+          </p>
+          <ol className="st-glance-week" aria-label={s.ranges["7"]}>
+            {stats.days.map(({ day, visitors }) => (
+              <li key={day}>
+                <span className="st-glance-n">{f.count(visitors)}</span>
+                <i style={{ height: `${(visitors / peak) * 100}%` }} />
+                <span>{weekday.format(new Date(`${day}T12:00:00Z`))}</span>
               </li>
-            );
-          })}
-        </ol>
+            ))}
+          </ol>
+        </>
       )}
-      <Btn kind="plain" onClick={onOpen}>
-        {s.open}
-      </Btn>
     </section>
   );
 }

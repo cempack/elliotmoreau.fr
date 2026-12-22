@@ -3,165 +3,152 @@
 import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { loc, type Status } from "@/lib/content";
-import type { Overview } from "../api";
-import { useSave } from "../useSave";
-import { Btn, Section, Segmented, Select, Text, fill } from "../ui";
+import { rpc, type Overview, type Thread } from "../api";
+import { go } from "../route";
+import { useDraft, useReason, useSave } from "../useSave";
+import { Btn, Notice, Page, SaveBar, Segmented, Select, Text, Waiting, fill } from "../ui";
 import { StatsGlance } from "../stats/Glance";
+import { LetterRow } from "./MailPane";
 import { visitorLine, zones } from "./status";
 
 const OTHER = "__other";
+const SHOWN = 4;
 
 /**
- * Where the panel opens: what visitors are told right now, where you are
- * (home, or away somewhere until a date: one change, one save), the mail
- * waiting, then today's visitors at a glance (the rest is in Stats).
+ * Where the admin opens: Toulouse right now and what visitors are told,
+ * with the one switch that changes it (home, or away somewhere until a
+ * date); then the letters still waiting for an answer, and today's
+ * visitors.
  */
-export function OverviewPane({
-  data,
-  onSaved,
-  onMail,
-  onStats,
-}: {
-  data: Overview;
-  onSaved: () => void;
-  onMail: () => void;
-  onStats: () => void;
-}) {
+export function OverviewPane({ data, onSaved }: { data: Overview; onSaved: () => Promise<unknown> }) {
   const { t, lang } = useI18n();
   const o = t.admin.overview;
   const s = t.admin.status;
-  const [away, setAwayDraft] = useState<Status["away"]>(data.status.away);
+  const reason = useReason();
+  const saved = data.status.away ?? null;
+  const { draft: away, setDraft, dirty, revert, commit } = useDraft<Status["away"] | null>(saved);
   const save = useSave(onSaved);
-  const draft: Status = { ...data.status, away };
-  const dirty = JSON.stringify(away ?? null) !== JSON.stringify(data.status.away ?? null);
+  const [letters, setLetters] = useState<Thread[] | null>(null);
+  const [error, setError] = useState("");
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 60_000);
+    const timer = window.setInterval(() => setNow(new Date()), 15_000);
     return () => window.clearInterval(timer);
   }, []);
-  const { line } = visitorLine(draft, s, lang, now);
-  const timeZone = "Europe/Paris";
-  const time = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone });
-  const hour = Number(time.slice(0, 2));
+
+  const load = () =>
+    rpc<{ threads: Thread[] }>("mail.list", { status: "inbox" }).then((r) => {
+      if (!r.ok) return setError(reason(r));
+      setError("");
+      setLetters(r.threads.filter((x) => x.status === "open" || x.adminUnread));
+    });
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, and again on Try again
+  }, []);
+
+  const { line } = visitorLine({ ...data.status, away: away ?? null }, s, lang, now);
+  const time = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
   const places = data.places.filter((p) => !p.home);
   const placeChoice = away ? (away.placeId ?? OTHER) : "";
   const tzOptions = useMemo(() => zones().map((z) => ({ value: z, label: z.replace(/_/g, " ") })), []);
-  const setAway = (patch: Partial<NonNullable<Status["away"]>> | null) =>
-    setAwayDraft((a) => (patch === null ? null : { ...(a ?? {}), ...patch }));
-  const resolved = data.away
-    ? data.away.place
-      ? loc(data.away.place.name, lang)
-      : (data.away.city ?? "?")
-    : s.resolvedHome;
-  const unread = data.mail.unread;
+  const setAway = (patch: Partial<NonNullable<Status["away"]>>) => setDraft((a) => ({ ...(a ?? {}), ...patch }));
+  // a dated trip from Places can put Elliot away on its own
+  const trip = !saved && data.away ? (data.away.place ? loc(data.away.place.name, lang) : (data.away.city ?? "")) : "";
 
   return (
-    <Section title={o.title}>
-      <div className="admin-presence">
-        <div
-          className="admin-landscape"
-          data-sky={hour < 7 || hour > 20 ? "night" : hour > 17 ? "sunset" : "day"}
-        >
-          <div className="admin-clock">
-            <span>Toulouse</span> <time>{time}</time>
+    <Page title={o.title}>
+      <section className="adm-now" aria-label={o.where}>
+        <div className="adm-view" aria-hidden />
+        <div className="adm-now-card">
+          <p className="adm-clock">
+            Toulouse <time>{time}</time>
+          </p>
+          <div className="adm-told">
+            <h2 className="adm-label">{o.visitorsSee}</h2>
+            <p aria-live="polite">{line}</p>
           </div>
-        </div>
-        <div className="admin-location">
-          <p className="app-admin-card-title">{o.where}</p>
           <Segmented
             label={o.where}
             value={away ? "away" : "home"}
-            onChange={(v) =>
-              setAway(v === "home" ? null : { placeId: places[0]?.id, city: places[0] ? undefined : "" })
-            }
+            onChange={(v) => setDraft(v === "home" ? null : (saved ?? { placeId: places[0]?.id, city: places[0] ? undefined : "" }))}
             options={[
               { value: "home", label: o.home },
               { value: "away", label: o.away },
             ]}
           />
-          {away && (
-            <div className="app-admin-grid">
-              <Select
-                label={s.place}
-                value={placeChoice}
-                onChange={(v) =>
-                  v === OTHER
-                    ? setAway({ placeId: undefined, city: away.city ?? "" })
-                    : setAway({ placeId: v, city: undefined, tz: undefined })
-                }
-                options={[
-                  ...places.map((p) => ({ value: p.id, label: loc(p.name, lang) })),
-                  { value: OTHER, label: s.otherCity },
-                ]}
-                error={save.fieldError("away.placeId")}
-              />
-              {placeChoice === OTHER && (
-                <>
-                  <Text
-                    label={s.city}
-                    value={away.city ?? ""}
-                    onChange={(v) => setAway({ city: v })}
-                    error={save.fieldError("away.city")}
-                  />
-                  <Select
-                    label={s.tz}
-                    value={away.tz ?? data.status.workHours.tz}
-                    onChange={(v) => setAway({ tz: v })}
-                    options={tzOptions}
-                    error={save.fieldError("away.tz")}
-                  />
-                </>
-              )}
-              <Text
-                label={o.until}
-                hint={away.to ? undefined : o.untilOpen}
-                type="date"
-                value={away.to ?? ""}
-                onChange={(v) => setAway({ to: v || undefined })}
-                error={save.fieldError("away.to")}
-              />
-            </div>
-          )}
-          <div className="app-admin-hero">
-            <p className="app-admin-hero-label">{o.visitorsSee}</p>
-            <p className="app-admin-hero-line" aria-live="polite">
-              {line}
-            </p>
+        </div>
+        {trip && <p className="adm-hint adm-now-trip">{fill(o.trip, { place: trip })}</p>}
+        {away && (
+          <div className="adm-grid adm-now-away">
+            <Select
+              label={s.place}
+              value={placeChoice}
+              onChange={(v) =>
+                v === OTHER
+                  ? setAway({ placeId: undefined, city: away.city ?? "" })
+                  : setAway({ placeId: v, city: undefined, tz: undefined })
+              }
+              options={[...places.map((p) => ({ value: p.id, label: loc(p.name, lang) })), { value: OTHER, label: s.otherCity }]}
+              error={save.fieldError("away.placeId")}
+            />
+            {placeChoice === OTHER && (
+              <>
+                <Text label={s.city} value={away.city ?? ""} onChange={(v) => setAway({ city: v })} error={save.fieldError("away.city")} />
+                <Select
+                  label={s.tz}
+                  value={away.tz ?? data.status.workHours.tz}
+                  onChange={(v) => setAway({ tz: v })}
+                  options={tzOptions}
+                  error={save.fieldError("away.tz")}
+                />
+              </>
+            )}
+            <Text
+              label={o.until}
+              hint={away.to ? undefined : o.untilOpen}
+              type="date"
+              value={away.to ?? ""}
+              onChange={(v) => setAway({ to: v || undefined })}
+              error={save.fieldError("away.to")}
+            />
           </div>
-          {(dirty || data.away) && (
-            <div className="app-admin-card-foot">
-              <span className="app-admin-hint">{fill(s.resolved, { where: resolved })}</span>
-              {dirty && (
-                <span className="app-admin-card-actions">
-                  <Btn
-                    kind="ghost"
-                    onClick={() => (setAwayDraft(data.status.away), save.clear())}
-                    disabled={save.saving}
-                  >
-                    {t.admin.common.revert}
-                  </Btn>
-                  <Btn kind="primary" onClick={() => save.run("away.set", { away })} disabled={save.saving}>
-                    {save.saving ? t.admin.common.saving : o.apply}
-                  </Btn>
-                </span>
-              )}
-            </div>
+        )}
+      </section>
+
+      {!data.mail.health.smtp && <Notice>{t.admin.mail.noSmtp}</Notice>}
+
+      <div className="adm-duo">
+        <section aria-labelledby="adm-letters">
+          <header className="adm-part-head">
+            <h2 id="adm-letters" className="adm-h2">
+              {o.letters}
+            </h2>
+            <Btn onClick={() => go({ pane: "mail" })}>{o.openMail}</Btn>
+          </header>
+          {!letters ? (
+            <Waiting error={error} onRetry={load} />
+          ) : letters.length ? (
+            <ol className="adm-list">
+              {letters.slice(0, SHOWN).map((x) => (
+                <LetterRow key={x.id} letter={x} onOpen={() => go({ pane: "mail", id: x.id })} />
+              ))}
+            </ol>
+          ) : (
+            <p className="adm-quiet">{o.lettersNone}</p>
           )}
-          {save.error && <p className="app-admin-error">{save.error}</p>}
-        </div>
+          {letters && letters.length > SHOWN && <p className="adm-hint">{fill(o.lettersMore, { n: letters.length - SHOWN })}</p>}
+        </section>
+        <StatsGlance onOpen={() => go({ pane: "stats" })} />
       </div>
-      <div className="app-admin-duo">
-        <StatsGlance onOpen={onStats} />
-        <div className="app-admin-card app-admin-mailcard">
-          <p className="app-admin-card-title">{t.admin.nav.mail}</p>
-          <p className="app-admin-mailcard-count">
-            {unread ? (unread === 1 ? o.unreadOne : fill(o.unread, { n: unread })) : o.noUnread}
-          </p>
-          <Btn kind={unread ? "primary" : "plain"} onClick={onMail}>
-            {o.openMail}
-          </Btn>
-        </div>
-      </div>
-    </Section>
+
+      <SaveBar
+        dirty={dirty}
+        saving={save.saving}
+        error={save.error}
+        onRevert={() => (revert(), save.clear())}
+        onSave={() => commit(() => save.run("away.set", { away }))}
+      />
+    </Page>
   );
 }

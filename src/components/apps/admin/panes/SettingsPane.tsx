@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import type { Status } from "@/lib/content";
 import { rpc, type Overview } from "../api";
-import { useSave } from "../useSave";
-import { Field, Group, SaveBar, Section, Select, Text, Toggle } from "../ui";
+import { useDraft, useSave } from "../useSave";
+import { Field, Group, Page, SaveBar, Select, Text, Toggle, fill } from "../ui";
 import { visitorLine, zones } from "./status";
 
 type Posts = { slug: string; title: string; published: string }[];
@@ -13,10 +13,9 @@ type Draft = { workHours: Status["workHours"]; replyDays: number; pinnedPost: st
 
 /**
  * Settings: when you're online and how soon you reply (what Mail's read
- * estimate says), the post Writing opens on, whether the music shows, and
- * below, the keys to this window (passkeys, browsers, recovery, history).
+ * estimate says), the post Blog opens on, and whether the music shows.
  */
-export function SettingsPane({ data, onSaved }: { data: Overview; onSaved: () => void }) {
+export function SettingsPane({ data, onSaved }: { data: Overview; onSaved: () => Promise<unknown> }) {
   const { t, lang } = useI18n();
   const st = t.admin.settings;
   const s = t.admin.status;
@@ -30,7 +29,7 @@ export function SettingsPane({ data, onSaved }: { data: Overview; onSaved: () =>
     }),
     [data],
   );
-  const [draft, setDraft] = useState<Draft>(initial);
+  const { draft, setDraft, dirty, revert, commit } = useDraft<Draft>(initial);
   const [posts, setPosts] = useState<Posts | null>(null);
   const save = useSave(onSaved);
   const tzOptions = useMemo(() => zones().map((z) => ({ value: z, label: z.replace(/_/g, " ") })), []);
@@ -42,7 +41,7 @@ export function SettingsPane({ data, onSaved }: { data: Overview; onSaved: () =>
   const wh = draft.workHours;
   const setWh = (patch: Partial<Status["workHours"]>) =>
     setDraft((d) => ({ ...d, workHours: { ...d.workHours, ...patch } }));
-  const { line, est } = visitorLine({ ...data.status, workHours: wh, replyDays: draft.replyDays }, s, lang);
+  const { line } = visitorLine({ ...data.status, workHours: wh, replyDays: draft.replyDays }, s, lang);
 
   const statusDirty =
     JSON.stringify([draft.workHours, draft.replyDays]) !==
@@ -50,42 +49,26 @@ export function SettingsPane({ data, onSaved }: { data: Overview; onSaved: () =>
   const liveDirty = draft.pinnedPost !== initial.pinnedPost || draft.showSpotify !== initial.showSpotify;
 
   const onSave = () =>
-    save.run("settings.save", {
-      status: statusDirty ? { workHours: draft.workHours, replyDays: draft.replyDays } : {},
-      live: liveDirty ? { pinnedPost: draft.pinnedPost, showSpotify: draft.showSpotify } : {},
-    });
+    commit(() =>
+      save.run("settings.save", {
+        status: statusDirty ? { workHours: draft.workHours, replyDays: draft.replyDays } : {},
+        live: liveDirty ? { pinnedPost: draft.pinnedPost, showSpotify: draft.showSpotify } : {},
+      }),
+    );
+  const setDays = (n: number) => setDraft((d) => ({ ...d, replyDays: Math.max(1, Math.min(30, n)) }));
 
   const list = posts ?? [];
 
   return (
-    <Section title={st.title} lede={st.lede}>
-      <Group title={s.hours} hint={line}>
-        <div className="app-admin-grid">
-          <Text
-            label={s.start}
-            type="time"
-            value={wh.start}
-            onChange={(v) => setWh({ start: v })}
-            error={save.fieldError("workHours.start")}
-          />
-          <Text
-            label={s.end}
-            type="time"
-            value={wh.end}
-            onChange={(v) => setWh({ end: v })}
-            error={save.fieldError("workHours.end")}
-          />
-          <Select
-            label={s.tz}
-            value={wh.tz}
-            onChange={(v) => setWh({ tz: v })}
-            options={tzOptions}
-            error={save.fieldError("workHours.tz")}
-          />
+    <Page title={st.title}>
+      <Group title={s.hours} hint={st.hoursHint}>
+        <div className="adm-grid">
+          <Text label={s.start} type="time" value={wh.start} onChange={(v) => setWh({ start: v })} error={save.fieldError("workHours.start")} />
+          <Text label={s.end} type="time" value={wh.end} onChange={(v) => setWh({ end: v })} error={save.fieldError("workHours.end")} />
         </div>
         <Field label={s.days} error={save.fieldError("workHours.days")} wide>
           {(id) => (
-            <div className="app-admin-days" id={id} role="group">
+            <div className="adm-days" id={id} role="group" aria-label={s.days}>
               {s.dayNames.map((name, i) => {
                 const day = i + 1;
                 const on = wh.days.includes(day);
@@ -93,11 +76,9 @@ export function SettingsPane({ data, onSaved }: { data: Overview; onSaved: () =>
                   <button
                     key={day}
                     type="button"
-                    className="app-admin-day"
+                    className="adm-key"
                     aria-pressed={on}
-                    onClick={() =>
-                      setWh({ days: on ? wh.days.filter((x) => x !== day) : [...wh.days, day].sort() })
-                    }
+                    onClick={() => setWh({ days: on ? wh.days.filter((x) => x !== day) : [...wh.days, day].sort() })}
                   >
                     {name}
                   </button>
@@ -106,30 +87,23 @@ export function SettingsPane({ data, onSaved }: { data: Overview; onSaved: () =>
             </div>
           )}
         </Field>
-        <div className="app-admin-hours" aria-hidden>
-          {est.cells.map((c, h) => (
-            <span
-              key={h}
-              style={{ "--w": c } as React.CSSProperties}
-              data-now={Math.floor(est.nowHour) === h || undefined}
-            />
-          ))}
-        </div>
+        <Select label={s.tz} value={wh.tz} onChange={(v) => setWh({ tz: v })} options={tzOptions} error={save.fieldError("workHours.tz")} />
       </Group>
 
       <Group title={s.replyDays}>
-        <div className="app-admin-grid">
-          <Text
-            label={s.replyUnit}
-            type="number"
-            min={1}
-            max={30}
-            value={String(draft.replyDays)}
-            onChange={(v) =>
-              setDraft((d) => ({ ...d, replyDays: Math.max(1, Math.min(30, Math.round(Number(v) || 1))) }))
-            }
-            error={save.fieldError("replyDays")}
-          />
+        <div className="adm-step" role="group" aria-label={s.replyDays}>
+          <button type="button" className="adm-key adm-key-icon" aria-label={st.less} disabled={draft.replyDays <= 1} onClick={() => setDays(draft.replyDays - 1)}>
+            −
+          </button>
+          <output aria-live="polite">{draft.replyDays === 1 ? st.dayOne : fill(st.dayN, { n: draft.replyDays })}</output>
+          <button type="button" className="adm-key adm-key-icon" aria-label={st.more} disabled={draft.replyDays >= 30} onClick={() => setDays(draft.replyDays + 1)}>
+            +
+          </button>
+        </div>
+        {save.fieldError("replyDays") && <p className="adm-error">{save.fieldError("replyDays")}</p>}
+        <div className="adm-told">
+          <p className="adm-label">{t.admin.overview.visitorsSee}</p>
+          <p aria-live="polite">{line}</p>
         </div>
       </Group>
 
@@ -137,36 +111,22 @@ export function SettingsPane({ data, onSaved }: { data: Overview; onSaved: () =>
         <Select
           label={st.writing}
           hideLabel
-          wide
           value={draft.pinnedPost}
           onChange={(v) => setDraft((d) => ({ ...d, pinnedPost: v }))}
           options={[
             { value: "", label: l.latest },
             ...list.map((p) => ({ value: p.slug, label: p.title })),
-            ...(draft.pinnedPost && !list.some((p) => p.slug === draft.pinnedPost)
-              ? [{ value: draft.pinnedPost, label: draft.pinnedPost }]
-              : []),
+            ...(draft.pinnedPost && !list.some((p) => p.slug === draft.pinnedPost) ? [{ value: draft.pinnedPost, label: draft.pinnedPost }] : []),
           ]}
           error={save.fieldError("pinnedPost")}
         />
       </Group>
 
       <Group title={st.music}>
-        <Toggle
-          label={l.spotify}
-          hint={l.spotifyHint}
-          checked={draft.showSpotify}
-          onChange={(showSpotify) => setDraft((d) => ({ ...d, showSpotify }))}
-        />
+        <Toggle label={l.spotify} hint={l.spotifyHint} checked={draft.showSpotify} onChange={(showSpotify) => setDraft((d) => ({ ...d, showSpotify }))} />
       </Group>
 
-      <SaveBar
-        dirty={statusDirty || liveDirty}
-        saving={save.saving}
-        error={save.error}
-        onRevert={() => (setDraft(initial), save.clear())}
-        onSave={onSave}
-      />
-    </Section>
+      <SaveBar dirty={dirty} saving={save.saving} error={save.error} onRevert={() => (revert(), save.clear())} onSave={onSave} />
+    </Page>
   );
 }
