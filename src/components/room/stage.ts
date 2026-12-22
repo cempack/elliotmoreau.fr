@@ -13,6 +13,8 @@ import type { Room } from "./room";
 export const status = store<"wait" | "on" | "off">("wait");
 export const room = store<Room | null>(null);
 export const loaded = store(0);
+/** the letter being written in Mail: the typewriter in the room types it too */
+export const draft = store({ subject: "", body: "" });
 
 export const useRoom = () => useSyncExternalStore(room.subscribe, room.get, () => null);
 export const useRoomStatus = () => useSyncExternalStore(status.subscribe, status.get, () => "wait" as const);

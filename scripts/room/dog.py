@@ -184,4 +184,4 @@ def toy(t):
 
 
 def dog(t):
-    {"pixel": pixel}.get(os.environ.get("DOG"), toy)(t)
+    {"toy": toy}.get(os.environ.get("DOG"), pixel)(t)

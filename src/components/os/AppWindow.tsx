@@ -9,6 +9,7 @@ import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
 import { useReduced } from "@/hooks/env";
 import { viewTransitionActive } from "@/hooks/useSettled";
+import { useClassic } from "../apps/home/deskMode";
 import { appDef, type AppId } from "./apps";
 import { DockArt } from "./dock/DockArt";
 import { Glass } from "./Glass";
@@ -88,6 +89,8 @@ export function AppWindow({
   const router = useRouter();
   const { blip } = useSound();
   const reduced = useReduced();
+  // the room moves the camera itself; the window only has to follow
+  const inRoom = !useClassic();
   const [zoomed, setZoomed] = useState(getZoomPref);
   const [thrown, setThrown] = useState(false);
   const winRef = useRef<HTMLElement>(null);
@@ -247,8 +250,8 @@ export function AppWindow({
     // the ViewTransition must sit above any DOM node of the page, or React
     // never runs its enter/exit (nested boundaries only animate updates)
     <ViewTransition
-      enter={ENTER}
-      exit={thrown ? "none" : EXIT}
+      enter={inRoom ? "none" : ENTER}
+      exit={thrown ? "none" : inRoom ? "room-out" : EXIT}
       update={UPDATE}
       share="none"
       default="none"
@@ -260,7 +263,7 @@ export function AppWindow({
       }}
       onExit={(inst, types) => {
         const g = takeExitGeometry(app);
-        if (!g || thrown) return;
+        if (!g || thrown || inRoom) return;
         animateExit(inst as unknown as VtInstance, types.includes("app-close") ? "app-close" : types.includes("app-open") ? "app-leave" : "app-out", g, reduced);
       }}
     >

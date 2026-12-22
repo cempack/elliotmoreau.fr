@@ -15,6 +15,7 @@ import { AppWindow } from "@/components/os/AppWindow";
 import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
 import { useAtlas } from "./useAtlas";
+import { useRoomEffect } from "@/components/room/stage";
 import { PlacesList } from "./PlacesList";
 import { Stats } from "./Stats";
 import { Postcards } from "./Postcards";
@@ -35,6 +36,14 @@ export function AtlasApp() {
   const copy = useCopy();
   const place = byId(selectedId) ?? home;
   const fr = lang === "fr";
+  // the globe in the room turns to the same place
+  useRoomEffect(
+    (r) => {
+      r.face(place.lon);
+      return () => r.face(null);
+    },
+    [place.lon]
+  );
   const i = ordered.indexOf(place);
   const step = (delta: number) => {
     const p = ordered[(i + delta + ordered.length) % ordered.length];

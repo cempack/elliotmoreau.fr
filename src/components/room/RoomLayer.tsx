@@ -6,8 +6,9 @@ import { appForPath, type AppId } from "../os/apps";
 import { useSky } from "../os/sky";
 import { pinnedMs, sunScrub } from "../os/wallpaper/sunClock";
 import { publishSky } from "../os/wallpaper/publish";
-import type { Place, Room } from "./room";
+import type { Clear, Place, Room } from "./room";
 import { loaded, room, status, useRoom } from "./stage";
+import { Prints } from "./Prints";
 import "./room.css";
 
 /**
@@ -41,6 +42,14 @@ function able() {
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const PLACE: Record<AppId, Place> = { home: "home", work: "work", writing: "blog", atlas: "atlas", now: "now", contact: "contact", admin: "work" };
 /** sharpness, best first; a machine that can't keep up steps down */
+/** what each app leaves free for its object (theme.css puts the app in the rest) */
+function clearFor(place: Place): Clear {
+  const wide = window.innerWidth >= 1024 && window.innerHeight >= 560;
+  if (place === "home" || (place === "work" && wide)) return [0, 0, 1, 1];
+  if (!wide) return window.innerHeight >= 560 ? [0, 0.05, 1, 0.27] : [0, 0, 1, 1];
+  const app = Math.min(0.58, 1000 / window.innerWidth) + 0.03;
+  return place === "atlas" ? [app, 0, 1, 0.94] : [0, 0, 1 - app, 0.94];
+}
 const RATIOS = [2, 1.5, 1.1, 0.8];
 const BASE = "/room/";
 
@@ -91,7 +100,10 @@ export function RoomLayer() {
 
         const best = Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2);
         let step = Math.max(0, RATIOS.findIndex((v) => v <= best));
-        const fit = () => it.size(document.documentElement.clientWidth, window.innerHeight, Math.min(best, RATIOS[step]));
+        const fit = () => {
+          it.clear = clearFor(placeRef.current);
+          it.size(document.documentElement.clientWidth, window.innerHeight, Math.min(best, RATIOS[step]));
+        };
         fit();
         let timer = 0;
         const resized = () => {
@@ -129,7 +141,7 @@ export function RoomLayer() {
             }
           }
           last = now;
-          if (it.frame(now, Math.min(0.1, gap / 1000)) && ++shown === 3) {
+          if (it.frame(now, Math.min(0.1, gap / 1000)) && ++shown === (calm() ? 1 : 3)) {
             status.set("on");
             document.documentElement.dataset.room = "";
           }
@@ -196,12 +208,15 @@ export function RoomLayer() {
 
   useEffect(() => {
     placeRef.current = place;
-    r?.go(place);
+    if (!r) return;
+    r.clear = clearFor(place);
+    r.go(place);
   }, [r, place]);
 
   return (
     <div className="room-layer" data-place={place} aria-hidden>
       <div className="room-photo" />
+      <Prints />
       <canvas ref={canvas} className="room-canvas" />
     </div>
   );

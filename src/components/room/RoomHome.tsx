@@ -10,6 +10,7 @@ import { useSiteData } from "../os/SiteData";
 import { appDef, type AppId } from "../os/apps";
 import type { Lamp, Spot } from "./room";
 import { useRoom } from "./stage";
+import seats from "./seats.json";
 import "./room-home.css";
 
 /**
@@ -30,6 +31,15 @@ const SWITCHES: { spot: Extract<Spot, "lantern" | "neon">; lamp: Lamp; text: "la
   { spot: "lantern", lamp: "lantern", text: "lamp" },
   { spot: "neon", lamp: "neon", text: "neon" },
 ];
+
+/** where it stands on the photo, until the live room says so itself */
+function seat(spot: keyof typeof seats.wide) {
+  const names = ["x", "y", "w", "h"];
+  return Object.fromEntries([
+    ...seats.wide[spot].map((v, i) => [`--${names[i]}`, v]),
+    ...seats.tall[spot].map((v, i) => [`--t${names[i]}`, v]),
+  ]) as React.CSSProperties;
+}
 
 export function RoomHome() {
   const { t, path } = useI18n();
@@ -164,6 +174,7 @@ export function RoomHome() {
               transitionTypes={["app-open"]}
               className="room-spot room-door"
               data-spot={spot}
+              style={seat(spot)}
               data-over={over === spot ? "" : undefined}
               aria-label={w.open.replace("{app}", name).replace("{thing}", w.things[spot]).replace("{line}", lines[spot])}
               onPointerDown={() => router.prefetch(path(appDef(app).path))}
@@ -184,6 +195,8 @@ export function RoomHome() {
           type="button"
           ref={hold(spot)}
           className="room-spot room-switch"
+          data-spot={spot}
+          style={seat(spot)}
           aria-label={w[text]}
           onClick={(e) => {
             if (!r) return;
@@ -192,7 +205,7 @@ export function RoomHome() {
           }}
         />
       ))}
-      <button type="button" ref={hold("poupie")} className="room-spot room-switch" aria-label={w.dog} onClick={() => r?.pet()} onPointerEnter={() => r?.pet()} />
+      <button type="button" ref={hold("poupie")} className="room-spot room-switch" data-spot="poupie" style={seat("poupie")} aria-label={w.dog} onClick={() => r?.pet()} onPointerEnter={() => r?.pet()} />
     </section>
   );
 }

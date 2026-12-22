@@ -67,6 +67,8 @@ export const SPOTS = {
 } as const;
 export type Spot = keyof typeof SPOTS;
 
+/** the globe's turn that brings Greenwich round to the visitor */
+const FRONT = 0;
 const LAMPS: Lamp[] = ["lantern", "shelf", "desk", "neon"];
 const LAMP_LEVEL: Record<Lamp, number> = { lantern: 0.3, shelf: 1, desk: 1.05, neon: 1.15 };
 
@@ -382,22 +384,21 @@ export class Room {
   }
 
   /**
-   * How big the glass may be on screen, in CSS px, when Projects runs on it.
-   * Wide windows get the whole 4:3 tube; a phone gets as much as it can read.
+   * Where the glass lands on a wide window, in CSS px, when Projects runs
+   * on it: the same sums as theme.css, which puts the app there.
    */
   glass(): { x: number; y: number; w: number; h: number } {
     const top = 52;
-    const roomH = this.H - top - 40;
-    const wide = Math.min(this.W - 72, (roomH * this.tube.w) / this.tube.h);
-    const h = Math.min(roomH, (wide * this.tube.h) / this.tube.w);
-    const w = (h * this.tube.w) / this.tube.h;
+    const roomH = this.H - 144;
+    const h = Math.min(roomH, (this.W - 220) / 1.34);
+    const w = h * 1.34;
     return { x: (this.W - w) / 2, y: top + (roomH - h) / 2, w, h };
   }
 
   /** a shot, opened up or panned so the room fits this window */
   private frameShot(s: Shot): Shot {
     const a = this.W / this.H;
-    if (s === SHOTS.work) {
+    if (s === SHOTS.work && this.W >= 1024 && this.H >= 560) {
       // square to the glass, at the distance where it fills its place exactly
       const g = this.glass();
       const fov = 30;
@@ -634,17 +635,31 @@ export class Room {
         disc.turn.setFromEuler(new Euler(0, -this.spin, 0));
         disc.apply();
       }
-      const earth = this.joints.get("earth");
-      if (earth) {
-        earth.turn.setFromEuler(new Euler(0, now * 0.00004 + this.earthTurn, 0));
-        earth.apply();
-      }
     } else if (this.stale) this.poupie(0, 10);
+    const earth = this.joints.get("earth");
+    if (earth && (!calm || this.stale)) {
+      // idle it drifts; in Atlas it turns to the place that's open
+      if (this.facing == null) this.earthTurn += dt * 0.04;
+      else {
+        const d = this.facing - this.earthTurn;
+        this.earthTurn += (d - Math.round(d / (2 * Math.PI)) * 2 * Math.PI) * (1 - Math.exp(-2.2 * dt));
+      }
+      earth.turn.setFromEuler(new Euler(0, this.earthTurn, 0));
+      earth.apply();
+    }
     this.draw(now);
-    this.stale = false;
+    // reflections still to come: with nothing moving, ask for one more frame
+    this.stale = calm && this.envDue > 0;
     return true;
   }
-  earthTurn = 0;
+  private earthTurn = 0;
+  private facing: number | null = null;
+  /** turn the globe to a longitude; null lets it drift again */
+  face(lon: number | null) {
+    this.facing = lon == null ? null : FRONT - (lon * Math.PI) / 180;
+    if (this.o.calm && this.facing != null) this.earthTurn = this.facing;
+    this.stale = true;
+  }
 
   private pass(m: ShaderMaterial, to: WebGLRenderTarget | null) {
     this.quad.material = m;
