@@ -4,6 +4,7 @@ import {
   BoxGeometry,
   BufferGeometry,
   DirectionalLight,
+  DoubleSide,
   Group,
   HalfFloatType,
   LinearFilter,
@@ -12,6 +13,7 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
+  MeshStandardMaterial,
   NoBlending,
   OrthographicCamera,
   PCFShadowMap,
@@ -19,6 +21,7 @@ import {
   PlaneGeometry,
   PMREMGenerator,
   Quaternion,
+  RepeatWrapping,
   Euler,
   Scene,
   ShaderMaterial,
@@ -40,18 +43,18 @@ import { glass, LightMix, picture, surface, type Shared } from "./surface";
 
 export type Place = "home" | "work" | "blog" | "now" | "atlas" | "contact";
 export type Lamp = "lantern" | "shelf" | "desk" | "neon";
-type Shot = { eye: [number, number, number]; look: [number, number, number]; fov: number; lean?: number };
+type Shot = { eye: [number, number, number]; look: [number, number, number]; fov: number; lean?: number; /** how far the eye opens up close to it */ gain?: number };
 /** the part of the window a place leaves free for its object, as fractions: left, top, right, bottom */
 export type Clear = [number, number, number, number];
 
 /** where you stand for each app */
 const SHOTS: Record<Place, Shot> = {
   home: { eye: [0.1, 1.66, 7.5], look: [0.02, 1.33, 0], fov: 37, lean: 1 },
-  work: { eye: [1.99, 1.17, 1.5], look: [2.08, 1.08, 0.3], fov: 36, lean: 0.25 },
-  blog: { eye: [-2.1, 1.66, 2.5], look: [-2.26, 1.58, 0.2], fov: 42, lean: 0.4 },
-  now: { eye: [-1.72, 1.45, 2.25], look: [-2.76, 0.8, 1.62], fov: 42, lean: 0.35 },
-  atlas: { eye: [1.62, 1.32, 3.2], look: [2.5, 0.84, 1.98], fov: 38, lean: 0.35 },
-  contact: { eye: [1.05, 1.52, 1.55], look: [1.13, 1.0, 0.4], fov: 38, lean: 0.3 },
+  work: { eye: [1.99, 1.17, 1.5], look: [2.08, 1.08, 0.3], fov: 36, lean: 0.25, gain: 1.1 },
+  blog: { eye: [-2.0, 1.62, 3.7], look: [-2.3, 1.56, 0.2], fov: 40, lean: 0.4, gain: 1.55 },
+  now: { eye: [-1.2, 1.62, 2.75], look: [-2.8, 0.8, 1.5], fov: 42, lean: 0.35, gain: 1.7 },
+  atlas: { eye: [1.35, 1.42, 4.0], look: [2.5, 0.8, 1.98], fov: 38, lean: 0.35, gain: 1.45 },
+  contact: { eye: [0.98, 1.46, 2.2], look: [1.13, 1.09, 0.4], fov: 38, lean: 0.3, gain: 1.4 },
 };
 
 /** what can be opened, switched or petted: a box round each, in metres */
@@ -67,8 +70,8 @@ export const SPOTS = {
 } as const;
 export type Spot = keyof typeof SPOTS;
 
-/** the globe's turn that brings Greenwich round to the visitor */
-const FRONT = 0;
+/** the longitude the globe was modelled facing the visitor with */
+const FRONT = -55;
 const LAMPS: Lamp[] = ["lantern", "shelf", "desk", "neon"];
 const LAMP_LEVEL: Record<Lamp, number> = { lantern: 0.3, shelf: 1, desk: 1.05, neon: 1.15 };
 
@@ -121,6 +124,7 @@ export class Room {
   private envDue = 0;
   private envAt = -1e9;
   private exposure = 1;
+  private gain = 1;
 
   private rt!: WebGLRenderTarget;
   private bloom: WebGLRenderTarget[] = [];
@@ -220,13 +224,15 @@ export class Room {
     });
 
     this.crt = new ShaderMaterial({
-      uniforms: { uTex: { value: picture("/room/t-screen.webp", { srgb: true }) }, uTime: this.shared.uTime, uDay: { value: 0 } },
+      side: DoubleSide,
+      uniforms: { uTex: { value: picture("/room/t-screen.webp", { srgb: true }) }, uTime: this.shared.uTime, uDay: { value: 0 }, uUsed: { value: 0 } },
       vertexShader: "varying vec2 vUv; varying vec3 vN, vV; void main(){ vUv = uv; vec4 w = modelMatrix*vec4(position,1.); vN = normal; vV = cameraPosition - w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }",
-      fragmentShader: `uniform sampler2D uTex; uniform float uTime, uDay; varying vec2 vUv; varying vec3 vN, vV;
-        void main(){ vec3 c = texture2D(uTex, vUv).rgb; float line = .9 + .1*sin(vUv.y*3.14159*2.*192.);
-          float roll = smoothstep(.0, .1, fract(vUv.y + uTime*.11)) * smoothstep(1., .9, fract(vUv.y + uTime*.11));
+      fragmentShader: `uniform sampler2D uTex; uniform float uTime, uDay, uUsed; varying vec2 vUv; varying vec3 vN, vV;
+        void main(){ vec3 c = texture2D(uTex, vUv).rgb*(1. - uUsed); float line = .9 + .1*sin(vUv.y*3.14159*2.*192.);
+          float y = fract(vUv.y + uTime*.11); float roll = smoothstep(0., .1, y)*(1. - smoothstep(.9, 1., y));
           vec2 q = vUv - .5; c = (c*1.5 + vec3(.012,.03,.026))*line*(.96 + .04*roll)*(1. - dot(q,q)*.7);
-          vec3 r = reflect(-normalize(vV), normalize(vN)); c += uDay*vec3(.7,.85,1.)*smoothstep(.75, 1., r.z)*smoothstep(.2,.6,-r.x+.3)*.05;
+          // the window, faintly, across the bulge of the glass
+          vec3 r = reflect(-normalize(vV), gl_FrontFacing ? normalize(vN) : -normalize(vN)); c += uDay*vec3(.7,.85,1.)*smoothstep(.55, 1., r.y*.6 - r.x*.8)*.03;
           gl_FragColor = vec4(c, 1.); }`,
     });
     this.furnish(n);
@@ -309,6 +315,10 @@ export class Room {
       mesh.receiveShadow = lit;
       if (p.mat === "glass") mesh.renderOrder = 5;
       if (p.mat === "screen") this.measureTube(p.geometry);
+      if (p.node === "earth") {
+        this.earth = (m as MeshStandardMaterial).map;
+        if (this.earth) this.earth.wrapS = RepeatWrapping;
+      }
       parent(p.node).add(mesh);
       const list = this.parts.get(p.node) ?? [];
       list.push(mesh);
@@ -334,6 +344,7 @@ export class Room {
     this.scene.traverse((x) => {
       const m = (x as Mesh).material as { name?: string; map?: Texture; needsUpdate?: boolean } | undefined;
       if (m?.name === material && "map" in m) {
+        m.map?.dispose();
         m.map = t;
         m.needsUpdate = true;
       }
@@ -381,6 +392,8 @@ export class Room {
     }
     at.divideScalar(p.count);
     out.normalize();
+    // the glass was modelled inside out; it faces the visitor all the same
+    if (out.z < 0) out.negate();
   }
 
   /**
@@ -407,7 +420,7 @@ export class Room {
       const look = this.tube.at.clone();
       look.y += down;
       const eye = look.clone().addScaledVector(this.tube.out, far);
-      return { eye: eye.toArray(), look: look.toArray(), fov, lean: 0 };
+      return { ...s, eye: eye.toArray(), look: look.toArray(), fov, lean: 0 };
     }
     const home = s === SHOTS.home;
     // keep at least this much of the scene across
@@ -418,7 +431,7 @@ export class Room {
     if (!home) return { ...s, fov };
     // a phone held upright sees a third of the room: a swipe looks along it
     const x = this.panNow * 1.95;
-    return { eye: [s.eye[0] + x * 0.62, s.eye[1], s.eye[2]], look: [s.look[0] + x, s.look[1], s.look[2]], fov, lean: s.lean };
+    return { eye: [s.eye[0] + x * 0.62, s.eye[1], s.eye[2]], look: [s.look[0] + x, s.look[1], s.look[2]], fov, lean: s.lean, gain: s.gain };
   }
 
   go(p: Place, now = false) {
@@ -427,7 +440,7 @@ export class Room {
     const a = this.frameShot(this.from);
     const b = this.frameShot(this.to);
     const l = (u: number[], v: number[]) => u.map((q, i) => q + (v[i] - q) * k) as [number, number, number];
-    this.from = this.travel >= 1 ? this.to : { eye: l(a.eye, b.eye), look: l(a.look, b.look), fov: a.fov + (b.fov - a.fov) * k };
+    this.from = this.travel >= 1 ? this.to : { eye: l(a.eye, b.eye), look: l(a.look, b.look), fov: a.fov + (b.fov - a.fov) * k, gain: this.gain };
     this.at = p;
     this.to = SHOTS[p];
     this.travel = now || this.o.calm ? 1 : 0;
@@ -482,6 +495,9 @@ export class Room {
     this.hand[l] = on;
     this.stale = true;
     return on;
+  }
+  isOn(l: Lamp) {
+    return this.goal(l) > 0.5;
   }
   private auto(l: Lamp) {
     return l === "neon" ? 0.6 + 0.4 * this.hour.evening : this.hour.evening;
@@ -594,6 +610,7 @@ export class Room {
     const b = this.frameShot(this.to);
     const cam = this.camera;
     const lean = (a.lean ?? 0.4) + ((b.lean ?? 0.4) - (a.lean ?? 0.4)) * k;
+    this.gain = (a.gain ?? 1) + ((b.gain ?? 1) - (a.gain ?? 1)) * k;
     this.eye.fromArray(a.eye).lerp(new Vector3(...b.eye), k);
     this.look.fromArray(a.look).lerp(new Vector3(...b.look), k);
     // the way there bows a little, like a step rather than a zoom
@@ -601,7 +618,7 @@ export class Room {
     cam.position.copy(this.eye).add(new Vector3(this.lean.x * 0.34 * lean, this.lean.y * 0.13 * lean, 0));
     cam.fov = a.fov + (b.fov - a.fov) * k;
     // slide the picture so the object lands in the part of the window left clear
-    const c = this.at === "home" ? ([0, 0, 1, 1] as Clear) : this.clear;
+    const c = this.clear;
     const ox = ((c[0] + c[2]) / 2 - 0.5) * this.W;
     const oy = ((c[1] + c[3]) / 2 - 0.5) * this.H;
     if (calm || this.travel >= 1 && this.off.lengthSq() === 0) this.off.set(ox, oy);
@@ -612,6 +629,8 @@ export class Room {
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
 
+    // Projects takes over the old computer's screen once the camera is there
+    this.crt.uniforms.uUsed.value = this.at === "work" && this.W >= 1024 ? smooth(Math.min(1, Math.max(0, this.travel * 4 - 2.6))) : 0;
     const heat = this.shared.uHot;
     heat.value = calm ? (this.hot ? 1 : 0) : toward(heat.value, this.hot ? 1 : 0, 8, dt);
 
@@ -636,28 +655,26 @@ export class Room {
         disc.apply();
       }
     } else if (this.stale) this.poupie(0, 10);
-    const earth = this.joints.get("earth");
+    // the globe turns under light that stays put, so its map slides rather
+    // than the ball: idle it drifts, in Atlas it goes to the place that's open
+    const earth = this.earth;
     if (earth && (!calm || this.stale)) {
-      // idle it drifts; in Atlas it turns to the place that's open
-      if (this.facing == null) this.earthTurn += dt * 0.04;
+      if (this.facing == null) earth.offset.x += dt * 0.006;
       else {
-        const d = this.facing - this.earthTurn;
-        this.earthTurn += (d - Math.round(d / (2 * Math.PI)) * 2 * Math.PI) * (1 - Math.exp(-2.2 * dt));
+        const d = this.facing - earth.offset.x;
+        earth.offset.x += (d - Math.round(d)) * (calm ? 1 : 1 - Math.exp(-2.2 * dt));
       }
-      earth.turn.setFromEuler(new Euler(0, this.earthTurn, 0));
-      earth.apply();
     }
     this.draw(now);
     // reflections still to come: with nothing moving, ask for one more frame
     this.stale = calm && this.envDue > 0;
     return true;
   }
-  private earthTurn = 0;
+  private earth: Texture | null = null;
   private facing: number | null = null;
   /** turn the globe to a longitude; null lets it drift again */
   face(lon: number | null) {
-    this.facing = lon == null ? null : FRONT - (lon * Math.PI) / 180;
-    if (this.o.calm && this.facing != null) this.earthTurn = this.facing;
+    this.facing = lon == null ? null : (lon - FRONT) / 360;
     this.stale = true;
   }
 
@@ -703,7 +720,7 @@ export class Room {
     this.finish.uniforms.uTex.value = this.rt.texture;
     this.finish.uniforms.uBloom.value = src.texture;
     this.finish.uniforms.uSeed.value = this.o.calm ? 0 : (now % 1000) / 10;
-    gl.toneMappingExposure = this.exposure;
+    gl.toneMappingExposure = this.exposure * this.gain;
     this.pass(this.finish, null);
   }
   private readonly wide: WebGLRenderTarget[] = [];

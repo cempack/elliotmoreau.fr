@@ -200,9 +200,12 @@ body:has(.room-layer) .os-win[data-app="atlas"] {
   }
 }
 
-/* ── on wide screens the real thing stands beside the app, so its drawing steps out ── */
+/* ── the real things stand beside the apps, so their drawings step out ── */
+body:has(.room-layer) .os-win:not([data-zoomed]) .app-contact-tw {
+  display: none;
+}
 @media (min-width: 1024px) and (min-height: 560px) {
-  body:has(.room-layer) .os-win:not([data-zoomed]) :is(.app-contact-tw, .rx-deck) {
+  body:has(.room-layer) .os-win:not([data-zoomed]) .rx-deck {
     display: none;
   }
 }
@@ -235,4 +238,55 @@ body:has(.room-layer) .book-room {
 body:has(.room-layer) .book-room > canvas,
 body:has(.room-layer) .book-room > [class^="room"]:not(.shelf-head) {
   display: none;
+}
+
+/* the lamps, in Control Center */
+.os-menubar-cc .room-lamps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 6px 0;
+}
+.room-lamps button {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 10px 2px 8px;
+  border-radius: 7px;
+  color: var(--quiet);
+  font: 500 12px/1.2 var(--font-sans);
+}
+.room-lamps button:hover {
+  background: var(--over);
+}
+.room-lamps i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+.room-lamps button[aria-pressed="true"] {
+  color: var(--cream);
+}
+.room-lamps button[aria-pressed="true"] i {
+  background: #ffbf5e;
+  border-color: #c8671f;
+  box-shadow: 0 0 0 4px #ffbf5e4d;
+}
+
+/* the launcher dims the room rather than fogging it */
+body:has(.room-layer) .em-palette[data-visible]::backdrop {
+  background: rgb(20 11 14 / 0.6);
+  backdrop-filter: none;
+}
+
+/* phones: scenes run on under the tab bar instead of stopping short of it */
+@media (max-width: 767px) {
+  body:has(.room-layer) .os-win[data-app="writing"] .os-win-main {
+    background: var(--night);
+  }
+  body:has(.room-layer) .os-win[data-app="work"] .os-win-main {
+    background: #2a6f8c;
+  }
 }

@@ -64,11 +64,15 @@ export function Prints() {
   useRoomEffect(
     (r) => {
       let dead = false;
-      import("./prints")
-        .then(({ letter }) => letter(typed.subject, typed.body, greeting))
-        .then((tex) => !dead && r.show("letter", tex));
+      // a fast typist gets a new sheet a few times a second, not at every key
+      const id = window.setTimeout(async () => {
+        const { letter } = await import("./prints");
+        const tex = dead ? null : await letter(typed.subject, typed.body, greeting);
+        if (tex && !dead) r.show("letter", tex);
+      }, 60);
       return () => {
         dead = true;
+        window.clearTimeout(id);
       };
     },
     [typed, greeting]

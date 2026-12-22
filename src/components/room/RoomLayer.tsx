@@ -45,7 +45,9 @@ const PLACE: Record<AppId, Place> = { home: "home", work: "work", writing: "blog
 /** what each app leaves free for its object (theme.css puts the app in the rest) */
 function clearFor(place: Place): Clear {
   const wide = window.innerWidth >= 1024 && window.innerHeight >= 560;
-  if (place === "home" || (place === "work" && wide)) return [0, 0, 1, 1];
+  if (place === "work" && wide) return [0, 0, 1, 1];
+  // the Dock covers the foot of the picture
+  if (place === "home") return [0, 0, 1, wide ? 0.9 : 0.94];
   if (!wide) return window.innerHeight >= 560 ? [0, 0.05, 1, 0.27] : [0, 0, 1, 1];
   const app = Math.min(0.58, 1000 / window.innerWidth) + 0.03;
   return place === "atlas" ? [app, 0, 1, 0.94] : [0, 0, 1 - app, 0.94];
@@ -96,13 +98,15 @@ export function RoomLayer() {
         );
         if (dead) return;
         const it = (made = new Room(cv, file, layers, { base: BASE, small, calm: calm() }));
+        // held upright, start on the side with the name, the desk and Poupie
+        if (window.innerWidth < window.innerHeight) it.pan = 0.7;
         it.go(placeRef.current, true);
 
         const best = Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2);
         let step = Math.max(0, RATIOS.findIndex((v) => v <= best));
         const fit = () => {
           it.clear = clearFor(placeRef.current);
-          it.size(document.documentElement.clientWidth, window.innerHeight, Math.min(best, RATIOS[step]));
+          it.size(cv.clientWidth, cv.clientHeight, Math.min(best, RATIOS[step]));
         };
         fit();
         let timer = 0;
@@ -110,8 +114,10 @@ export function RoomLayer() {
           window.clearTimeout(timer);
           timer = window.setTimeout(fit, 120);
         };
-        window.addEventListener("resize", resized);
-        off.push(() => window.removeEventListener("resize", resized));
+        // (the window's own size, and a scrollbar coming or going)
+        const watch = new ResizeObserver(resized);
+        watch.observe(cv);
+        off.push(() => watch.disconnect());
 
         const fine = window.matchMedia("(hover: hover) and (pointer: fine)");
         const lean = (e: PointerEvent) => {

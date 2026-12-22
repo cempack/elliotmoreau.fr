@@ -304,8 +304,10 @@
     gap: 4px;
     font-size: 12px;
   }
+  /* (a height, not a min-height: cqh ignores the latter) */
   .book-room {
-    min-height: 500px;
+    height: max(440px, var(--os-win-view-h));
+    min-height: 0;
   }
   .shelf-head input.studio-field {
     font-size: 16px;

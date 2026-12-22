@@ -5,12 +5,12 @@ import { sunAt } from "@/lib/sun";
 
 type Key = { e: number; sky: [number, number, number, number]; flat: [number, number, number, number]; sun: [number, number, number, number]; exposure: number; view: number };
 const KEYS: Key[] = [
-  { e: -14, sky: [0.12, 0.22, 0.62, 0.95], flat: [0.5, 0.62, 1, 4], sun: [1, 0.5, 0.3, 0], exposure: 0.85, view: 0.62 },
-  { e: -6, sky: [0.36, 0.34, 0.75, 0.95], flat: [0.75, 0.7, 1, 9], sun: [1, 0.4, 0.2, 0], exposure: 0.75, view: 0.75 },
+  { e: -14, sky: [0.12, 0.22, 0.62, 0.95], flat: [0.5, 0.64, 1, 15], sun: [1, 0.5, 0.3, 0], exposure: 0.9, view: 0.62 },
+  { e: -6, sky: [0.36, 0.34, 0.75, 0.95], flat: [0.7, 0.7, 1, 22], sun: [1, 0.4, 0.2, 0], exposure: 0.75, view: 0.75 },
   { e: -1, sky: [0.86, 0.5, 0.6, 1.15], flat: [1, 0.72, 0.66, 32], sun: [1, 0.4, 0.18, 2], exposure: 0.55, view: 1 },
-  { e: 4, sky: [0.92, 0.66, 0.62, 1.6], flat: [1, 0.8, 0.68, 70], sun: [1, 0.46, 0.2, 11], exposure: 0.35, view: 1.15 },
-  { e: 12, sky: [0.75, 0.78, 0.9, 2.5], flat: [1, 0.9, 0.8, 120], sun: [1, 0.68, 0.42, 20], exposure: 0.15, view: 1.35 },
-  { e: 30, sky: [0.62, 0.79, 1, 3.2], flat: [1, 0.93, 0.84, 185], sun: [1, 0.86, 0.66, 26], exposure: 0.08, view: 1.5 },
+  { e: 4, sky: [0.92, 0.66, 0.62, 1.6], flat: [1, 0.82, 0.72, 110], sun: [1, 0.46, 0.2, 11], exposure: 0.35, view: 1.05 },
+  { e: 12, sky: [0.75, 0.78, 0.9, 2.5], flat: [1, 0.92, 0.84, 230], sun: [1, 0.68, 0.42, 20], exposure: 0.22, view: 1.05 },
+  { e: 30, sky: [0.62, 0.79, 1, 3.2], flat: [1, 0.95, 0.88, 330], sun: [1, 0.86, 0.66, 26], exposure: 0.16, view: 1.02 },
 ];
 
 /** what each layer was baked with: a weight of 1 gives exactly that back */
