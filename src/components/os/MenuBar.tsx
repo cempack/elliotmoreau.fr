@@ -97,7 +97,7 @@ function Beam() {
       </Trigger>
 
       <div className="beam-side beam-side--end">
-        <Trigger id="music" label={song} title={music.track ? `${music.track.title} · ${music.track.artist}` : undefined} className="beam-music">
+        <Trigger id="music" label={song} title={music.track ? `${music.track.title} · ${music.track.artist}` : undefined} className={music.track || music.status?.artists?.length ? "beam-music" : "beam-music beam-music--silent"}>
           <MusicFace music={music} />
         </Trigger>
         <Trigger id="control" label={s.menu.controlCenter} title={s.menu.controlCenter}>

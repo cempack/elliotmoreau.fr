@@ -97,7 +97,7 @@ export function restartOS() {
     return;
   }
   const veil = document.createElement("div");
-  veil.className = "os-menubar-restart";
+  veil.className = "beam-restart";
   veil.setAttribute("aria-hidden", "true");
   document.body.appendChild(veil);
   window.setTimeout(() => window.location.assign(home), 520);

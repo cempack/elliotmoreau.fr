@@ -1,7 +1,7 @@
 /* ─────────────────────────── the room's interface ───────────────────────────
    With the room behind the site, everything over it is made of what lies
-   around in it: paper with cut corners for whatever pops up, a strip of
-   card for the Dock, and each app on its own object. The classic desktop
+   around in it: paper with cut corners for whatever pops up, and each app
+   on its own object. The beam, the shelf and the menus have their own files. The classic desktop
    (no .room-layer) keeps its own look. */
 
 /* ── paper: every pop-up ── */
@@ -248,7 +248,7 @@ body:has(.room-layer) .em-palette[data-visible]::backdrop {
   backdrop-filter: none;
 }
 
-/* phones: scenes run on under the tab bar instead of stopping short of it */
+/* phones: scenes run on under the Dock instead of stopping short of it */
 @media (max-width: 767px) {
   body:has(.room-layer) .os-win[data-app="work"] .os-win-main {
     background: #2a6f8c;

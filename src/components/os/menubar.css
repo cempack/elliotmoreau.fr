@@ -108,8 +108,8 @@
   border-radius: 3px;
   font-size: 20px;
   line-height: 1;
-  letter-spacing: -0.04em;
-  text-shadow: 0 1px 0 rgb(255 244 200 / 0.7);
+  letter-spacing: -0.02em;
+  color: #241203;
 }
 /* its two screws */
 .beam-plate::before,
@@ -318,6 +318,10 @@
   .beam-tape {
     display: block !important;
   }
+  /* no song and no artist: nothing worth a place on so short a beam */
+  .beam-music--silent {
+    display: none;
+  }
 }
 /* phones: the language is on the switchboard; the clock moves over to make room */
 @media (max-width: 599px) {
@@ -503,7 +507,7 @@ html:active-view-transition .beam {
 
 /* ───────── restart: the display powers down ───────── */
 
-.os-menubar-restart {
+.beam-restart {
   position: fixed;
   inset: 0;
   z-index: 2147483600;

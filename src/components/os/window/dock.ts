@@ -12,7 +12,7 @@ type Point = { x: number; y: number };
 export function dockIconCenter(app: AppId, href: string): Point {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  // the visible Dock / tab bar slot, aimed at its icon (not the label)
+  // the visible place on the shelf, aimed at its icon (not the label)
   let el: HTMLElement | null = null;
   for (const slot of document.querySelectorAll<HTMLElement>(`[data-dock-launch="${app}"]`)) {
     if (!slot.getClientRects().length) continue;

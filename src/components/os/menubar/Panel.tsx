@@ -194,9 +194,10 @@ export function Trigger({
         pressed.current = true;
         menu.toggle(id);
       }}
-      onClick={() => {
-        if (pressed.current) pressed.current = false;
-        else menu.toggle(id);
+      onClick={(e) => {
+        // detail 0: from the keyboard, even after a press let go elsewhere
+        if (!pressed.current || e.detail === 0) menu.toggle(id);
+        pressed.current = false;
       }}
       onPointerEnter={(e) => e.pointerType === "mouse" && menu.hover(id)}
     >

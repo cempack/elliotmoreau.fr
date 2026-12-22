@@ -46,6 +46,8 @@
 
 .shelf-list {
   position: absolute;
+  /* over the tab once raised */
+  z-index: 1;
   inset: 0;
   display: flex;
   justify-content: center;
@@ -268,6 +270,7 @@
   height: 44px;
   translate: -50% 0;
   opacity: var(--down);
+  pointer-events: auto;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
@@ -421,13 +424,14 @@
   }
 }
 
-/* ── stepping aside: the keyboard, a sheet ── */
+/* ── stepping aside: the keyboard, a sheet, what hangs from the beam on a phone ── */
 @media (max-width: 767px), (max-height: 500px) {
   .shelf[data-typing] {
     translate: 0 calc(100% + 24px);
   }
 }
-html[data-sheet] .shelf {
+html[data-sheet] .shelf,
+body:has(.hang[data-low][data-down]) .shelf {
   translate: 0 calc(100% + 24px);
 }
 

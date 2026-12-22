@@ -51,7 +51,7 @@ export function Deck({ music }: { music: Music }) {
         {artists.length > 0 && (
           <ul aria-label={m.repeatLately}>
             {artists.map((a) => (
-              <li key={a.name}>{a.url ? <a href={a.url}>{a.name}</a> : a.name}</li>
+              <li key={a.name}>{a.name}</li>
             ))}
           </ul>
         )}

@@ -9,7 +9,7 @@
 .hang[data-hang="notifications"] {
   --cord: #c23a24;
   --cord-lo: #f3e4c8;
-  --hook: 58px;
+  --hook: 62px;
   --knob-x: 2px;
   --knob-y: 1px;
 }
@@ -24,7 +24,7 @@
   position: relative;
   z-index: 2;
   display: grid;
-  grid-template-columns: 74px 1fr 74px;
+  grid-template-columns: 80px 1fr 80px;
   align-items: center;
   height: 46px;
   border-radius: 6px 6px 2px 2px;
@@ -38,7 +38,8 @@
 }
 /* the eyelets the cords go through */
 .cal-top i {
-  justify-self: center;
+  justify-self: end;
+  margin-right: 8px;
   width: 16px;
   height: 16px;
   border: 4px solid;
@@ -47,8 +48,8 @@
   background: #1d1214;
 }
 .cal-top i:last-of-type {
-  /* the second one is under the knob's side: keep both level with the cords */
-  margin-right: 0;
+  justify-self: start;
+  margin: 0 0 0 8px;
 }
 .cal-pad {
   position: relative;
@@ -360,14 +361,14 @@
 
 .board-sky {
   position: relative;
-  height: 234px;
+  height: 238px;
 }
 .board-dial {
   position: absolute;
-  left: calc(50% - 66px);
-  top: 78px;
-  width: 132px;
-  height: 132px;
+  left: calc(50% - 76px);
+  top: 70px;
+  width: 152px;
+  height: 152px;
   border-radius: 50%;
   cursor: var(--cursor-grab, grab);
   touch-action: none;
@@ -400,10 +401,10 @@
 }
 .board-disc {
   position: absolute;
-  left: -77px;
-  top: -22px;
-  width: 264px;
-  height: 264px;
+  left: -85px;
+  top: -20px;
+  width: 300px;
+  height: 300px;
   transition: rotate 0.5s cubic-bezier(0.3, 0.9, 0.3, 1.04);
 }
 /* a red pointer riding on the rim */
@@ -425,7 +426,7 @@
 .board-hour {
   position: absolute;
   left: calc(50% - 32px);
-  top: calc(144px - 22px);
+  top: calc(146px - 22px);
   display: grid;
   gap: 4px;
   place-content: center;
@@ -436,7 +437,7 @@
   font: 700 14px/1 var(--font-type), monospace;
   text-shadow: 0 -1px 0 rgb(30 12 6 / 0.75);
   /* out along the dial's edge, the words kept upright */
-  transform: rotate(var(--a)) translateY(-114px) rotate(calc(-1 * var(--a)));
+  transform: rotate(var(--a)) translateY(-119px) rotate(calc(-1 * var(--a)));
   cursor: pointer;
   outline: none;
   touch-action: manipulation;
@@ -613,7 +614,7 @@
 /* the window the cassette sits behind */
 .deck-tape {
   position: relative;
-  aspect-ratio: 118 / 76;
+  aspect-ratio: 118 / 83;
   overflow: hidden;
   border-radius: 6px;
   background: radial-gradient(70% 60% at 50% 62%, #4b3335, #170d10);
@@ -853,7 +854,8 @@
 }
 .leaf-classic {
   display: block;
-  margin: 20px auto 0;
+  min-height: 44px;
+  margin: 6px auto -10px;
   font-size: 13px;
 }
 @media (max-width: 599px), (max-height: 500px) {
@@ -876,11 +878,56 @@
     flex-basis: 100%;
   }
 }
+/* held sideways: who and what on the left, the keys on the right */
 @media (max-height: 500px) {
   .leaf-tag {
-    padding-top: 30px;
+    display: grid;
+    grid-template: "head keys" auto "facts keys" 1fr "facts power" auto "made classic" auto / minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 0 24px;
+    padding: 26px 20px 8px;
   }
   .leaf-tag header {
-    justify-content: center;
+    grid-area: head;
+    gap: 12px;
+    padding: 0 0 12px;
+  }
+  .leaf-tag header svg {
+    width: 56px;
+  }
+  .leaf-tag h2 {
+    font-size: 24px;
+  }
+  .leaf-tag header p {
+    margin-top: 4px;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .leaf-keys {
+    grid-area: keys;
+    align-content: start;
+    margin: 4px 0 14px;
+    padding-top: 26px;
+  }
+  .leaf-tag dl {
+    grid-area: facts;
+    align-content: center;
+    font-size: 13px;
+  }
+  .leaf-power {
+    grid-area: power;
+  }
+  .leaf-power svg {
+    display: none;
+  }
+  .leaf-made {
+    grid-area: made;
+    align-self: center;
+    padding: 0;
+    font-size: 13px;
+    text-align: left;
+  }
+  .leaf-classic {
+    grid-area: classic;
+    margin: 0 auto;
   }
 }

@@ -22,8 +22,7 @@ import {
  * (aria-hidden): labels live on the button/link.
  *
  * The cell size snaps to whole or half CSS px for the tile size you ask
- * for, so the pixels stay square and even at 28 (menu bar, Spotlight),
- * 32 (tab bar), 48 (dock) and 64–72 (magnified).
+ * for, so the pixels stay square and even at 28 (Search) and up.
  */
 
 export type IconId = AppId | "terminal" | "spotlight";

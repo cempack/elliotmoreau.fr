@@ -43,7 +43,6 @@ function Moon({ phase }: { phase: number }) {
     <svg width="26" height="26" viewBox="0 0 13 13" shapeRendering="crispEdges" aria-hidden>
       <path fill="#2e2130" d={dark} />
       <path fill="#e9b04c" d={lit} />
-      {lit && <path fill="#ffe6a6" opacity="0.7" d={lit} transform="translate(0 -.2)" />}
     </svg>
   );
 }
