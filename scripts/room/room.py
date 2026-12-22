@@ -127,7 +127,9 @@ def window():
         for j in range(nz):
             for i in range(nx):
                 bm.faces.new((V[j][i], V[j][i + 1], V[j + 1][i + 1], V[j + 1][i]))
-        c.mesh(bm, "linen", smooth=80)
+        o = c.mesh(bm, "linen", smooth=80)
+        if sum(p.normal.y for p in o.data.polygons) > 0:
+            o.data.flip_normals()
         c.tube([(x - side * 0.05 + 0.13 * math.cos(q), -0.12 + 0.062 * math.sin(q), 1.0 - 0.02 * math.cos(q)) for q in (k / 12 * 2 * math.pi for k in range(12))], 0.01, "mustard", 8, closed=True)
 
 
@@ -170,7 +172,11 @@ def books(t, x0, x1, y, z, h, lean=True, seed=0):
         d = r.uniform(0.15, 0.2)
         m = r.choice(SPINES)
         tilt = r.uniform(-0.09, 0.09) if lean and r.random() < 0.08 else 0
-        t.box(x + w / 2, y + d / 2, z, w - 0.0015, d, bh, m, bevel=0.0035, turn=(0, tilt, 0))
+        o = t.box(x + w / 2, y + d / 2, z, w - 0.0015, d, bh, m, bevel=0.0035, turn=(0, tilt, 0))
+        # no two spines faded alike
+        k, h = r.uniform(0.55, 1.2), [r.uniform(0.82, 1.18) for _ in range(3)]
+        at = o.data.color_attributes.new("paint", "FLOAT_COLOR", "POINT")
+        at.data.foreach_set("color", [k * h[0], k * h[1], k * h[2], 1.0] * len(o.data.vertices))
         t.box(x + w / 2, y + d / 2 + 0.003, z + 0.004, w - 0.007, d - 0.002, bh - 0.002, "page", bevel=0)
         band = "brass" if m in ("navy", "green", "leather", "reddark") else "cream" if m != "cream" and m != "paper" else "navy"
         if r.random() < 0.7:
@@ -544,8 +550,8 @@ def records():
     l.lathe(0, 0, 0, [(0.07, 0), (0.078, 0.01), (0.05, 0.05), (0.026, 0.12), (0.022, 0.2), (0.03, 0.215)], "coral", 36)
     l.lathe(0, 0, 0.2, [(0.03, 0.0), (0.12, -0.012), (0.128, 0.0), (0.12, 0.045), (0.09, 0.085), (0.045, 0.107), (0, 0.112)], "lampglow", 40)
     # three prints over it
-    for i, (sc, m) in enumerate((("8-1", "oak"), ("7-1", "black"), ("2-0", "oak"))):
-        f = t.child(f"poster{i}", (-0.56 + i * 0.56, d / 2 + 0.03, 1.42))
+    for i, (sc, m) in enumerate((("7-1", "black"), ("8-1", "oak"))):
+        f = t.child(f"poster{i}", (0.02 + i * 0.6, d / 2 + 0.03, 1.4))
         f.box(0, 0, 0, 0.5, 0.02, 0.36, m, bevel=0.004)
         f.box(0, -0.006, 0.014, 0.472, 0.016, 0.332, "paper", bevel=0)
         f.sheet(0, -0.0145, 0.18, 0.4, 0.2167 * 1.0, picture(f"scene{sc}", f"{REPO}/public/studio/scene-{sc}.png", 0.5))
@@ -592,7 +598,8 @@ def globe():
     for z, w, d, h, m, a in ((0, 0.62, 0.42, 0.19, "leather", 0), (0.195, 0.52, 0.36, 0.16, "sage", 0.1)):
         q = s.child(f"case{m}", (0, 0, z), (0, 0, a - math.pi / 2))
         q.box(0, 0, 0.004, w, d, h, m, bevel=0.022, seg=4)
-        q.box(0, 0, 0.004 + h * 0.62, w + 0.003, d + 0.003, 0.006, "brass", bevel=0.001)
+        for pw, pd in ((w - 0.045, d + 0.003), (w + 0.003, d - 0.045)):
+            q.box(0, 0, 0.004 + h * 0.62, pw, pd, 0.006, "brass", bevel=0.001)
         for x in (-w * 0.3, w * 0.3):
             q.box(x, 0, 0.001, 0.03, d + 0.008, h + 0.006, "walnut" if m == "sage" else "black", bevel=0.004)
             q.box(x, -d / 2 - 0.006, h * 0.5, 0.036, 0.006, 0.03, "brass", bevel=0.002)
@@ -601,8 +608,8 @@ def globe():
 
 def travels():
     """Atlas, on the right wall: the relief map, a pin for every trip, a thread between them"""
-    t = Thing("map", (W2 - 0.005, -2.35, 1.12), -math.pi / 2)
-    w, h = 1.62, 1.02
+    t = Thing("map", (W2 - 0.005, -1.24, 1.2), -math.pi / 2)
+    w, h = 1.4, 0.88
     t.box(0, -0.014, 0, w + 0.08, 0.028, h + 0.08, "oak", bevel=0.006)
     t.sheet(0, -0.0285, h / 2 + 0.04, w, h, picture("relief", f"{REPO}/public/studio/earth.webp", 0.75, interpolation="Linear"))
     pts = [(-0.02, 0.8), (-0.05, 0.83), (-0.47, 0.76), (-0.36, 0.75), (0.32, 0.62)]
@@ -614,6 +621,8 @@ def travels():
             a = pts[0]
             q = (a[0] * w, -0.05, a[1] * h + 0.044)
             t.tube([q, ((q[0] + x) / 2, -0.05, max(q[2], z) - 0.03), (x, -0.05, z + 0.004)], 0.0016, "red", 5)
+    t.tube([(0, -0.02, h + 0.14), (0, -0.1, h + 0.21), (0, -0.2, h + 0.17)], 0.006, "brass", 8)
+    t.cyl(-0.19, -0.21, h + 0.155, 0.02, 0.38, "brass", turn=(0, math.pi / 2, 0))
     # a coat rail by the way out, with the bag that's always packed
     k = Thing("hooks", (W2, -3.75, 1.72), -math.pi / 2)
     k.box(0, -0.012, 0, 0.62, 0.024, 0.09, "oak", bevel=0.005)
@@ -637,7 +646,7 @@ def middle():
             bmesh.ops.create_cube(bm, size=1, matrix=q @ Matrix.Diagonal((0.056, 0.0055, 0.004, 1)))
     t.mesh(bm, "cream", smooth=None)
     # the dog in the patch of sun, on the rug
-    dogs = Thing("dog", (0.5, -2.72, 0.012), -0.55, 1.3)
+    dogs = Thing("dog", (0.52, -2.62, 0.012), -0.3, 1.12)
     dog(dogs)
     c = Thing("lounge", (-1.42, -1.55, 0), 0)
     prop("mid_century_lounge_chair", (0, 0, 0), 0.75, 1.0, c.root)
@@ -672,6 +681,16 @@ def lights():
     t.cyl(0, 0, H - 2.5 - 0.03, 0.04, 0.03, "brass")
 
 
+def tags():
+    """a luggage tag on a red string, on the five things that open: a sign, not a word"""
+    for n, at in (("blog", (-2.27, -0.352, 1.462)), ("work", (2.31, -0.63, 1.2)), ("contact", (1.44, -0.53, 1.05)), ("now", (-2.6, -2.385, 0.65)), ("atlas", (2.3, -2.425, 0.79))):
+        t = Thing(f"tag{n}", at, 0.0)
+        t.tube([(-0.004, 0, 0), (-0.007, -0.004, -0.035), (0, -0.005, -0.068), (0.007, -0.004, -0.035), (0.004, 0, 0)], 0.0016, "red", 6)
+        t.slab([(-0.026, -0.05), (0.026, -0.05), (0.043, -0.07), (0.043, -0.178), (-0.043, -0.178), (-0.043, -0.07)], 0.0022, "tagpaper", at=(0, -0.006, 0), bevel=0.0006)
+        t.lathe(0, -0.0068, -0.067, [(0.0045, 0), (0.0095, 0), (0.0095, 0.0012), (0.0045, 0.0012)], "coral", 20, turn=(math.pi / 2, 0, 0))
+        t.sheet(0, -0.0085, -0.128, 0.076, 0.076, picture(f"sign{n}", art.sign(n), 0.9))
+
+
 def view(sky="day"):
     """what's outside: the painted river, bright, a good way off"""
     t = Thing("view", (-0.2, 7.0, 1.0))
@@ -692,4 +711,5 @@ def build(sky="day"):
     travels()
     middle()
     lights()
+    tags()
     view(sky)

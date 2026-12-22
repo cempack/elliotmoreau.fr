@@ -16,7 +16,7 @@ import {
   MeshBasicMaterial,
   NoBlending,
   OrthographicCamera,
-  PCFSoftShadowMap,
+  PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
   PMREMGenerator,
@@ -161,7 +161,7 @@ export class Room {
     gl.outputColorSpace = "srgb";
     gl.toneMapping = AgXToneMapping;
     gl.shadowMap.enabled = true;
-    gl.shadowMap.type = PCFSoftShadowMap;
+    gl.shadowMap.type = PCFShadowMap;
     gl.shadowMap.autoUpdate = false;
     gl.info.autoReset = false;
 
@@ -310,7 +310,7 @@ export class Room {
     if (!at || node === "view" || node === "room") return;
     const j = new Joint(at);
     this.joints.set(node, j);
-    const up = /^(ear|eye|lid)/.test(node) ? "doghead" : node === "disc" || node === "arm" || node === "label" ? "turntable" : null;
+    const up = /^(ear|eye|lid)[LR]$/.test(node) ? "doghead" : node === "disc" || node === "arm" || node === "label" ? "turntable" : null;
     (up ? this.joint(up)!.group : this.scene).add(j.group);
     j.apply();
     return j;

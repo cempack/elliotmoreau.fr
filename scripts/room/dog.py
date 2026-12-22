@@ -1,204 +1,187 @@
-"""Elliot's Jack Russell, from a photo: white, black folded ears edged in tan, a white blaze, tan cheeks, big dark eyes.
+"""Poupie, Elliot's Jack Russell, simplified: black folded ears, a white blaze, tan cheeks, a collar with a gold tag.
 
-Lying down with the head up. The head, ears, eyelids and tail are their own nodes, so the page can have
-it look at you, blink, wag, and put its head on its paws to sleep.
+Sitting and facing the visitor. The head, ears and tail are their own nodes, so the page can move them.
+Two looks: `pixel`, built of cubes like the terrier that lived in the site's Dock, and `toy`, a smooth vinyl figure.
 """
-import math
+import math, os
 import bpy, bmesh
-from mathutils import Matrix, Vector, noise
-from kit import picture
-import art
+import numpy as np
+from mathutils import Matrix, Vector
+from PIL import Image
+from kit import CACHE, picture
 
-WHITE, CREAM, TAN, RUST, BLACK, PINK, GREY = [
-    tuple((v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4) for v in (int(h[i : i + 2], 16) / 255 for i in (0, 2, 4)))
-    for h in ("f6efe4", "ecdcc6", "cf9560", "a8632f", "211a19", "e2ab96", "b8aaa0")
-]
+INK, CREAM, WHITE, SHADE, TAN, RUST, NOSE = "dogink", "dogcream", "dogwhite", "dogshade", "dogtan", "dogrust", "dognose"
 
 
-def mix(a, b, k):
-    k = max(0.0, min(1.0, k))
-    return tuple(p + (q - p) * k for p, q in zip(a, b))
+# ── cubes ──
+class Cubes:
+    def __init__(self):
+        self.at = {}
+
+    def fill(self, x, y, z, m, both=True):
+        """ranges, end not included; x is one side only when `both`: the other side mirrors it"""
+        for i in range(*x):
+            for j in range(*y):
+                for k in range(*z):
+                    self.at[(i, j, k)] = m
+                    if both:
+                        self.at[(-1 - i, j, k)] = m
+        return self
+
+    def cut(self, x, y, z):
+        for i in range(*x):
+            for j in range(*y):
+                for k in range(*z):
+                    self.at.pop((i, j, k), None)
+                    self.at.pop((-1 - i, j, k), None)
+        return self
+
+    def build(self, t, s, off=(0, 0, 0)):
+        by = {}
+        for (i, j, k), m in self.at.items():
+            if all((i + a, j + b, k + c) in self.at for a, b, c in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))):
+                continue
+            by.setdefault(m, []).append((i, j, k))
+        for m, cells in by.items():
+            bm = bmesh.new()
+            for i, j, k in cells:
+                bmesh.ops.create_cube(bm, size=s * 0.985, matrix=Matrix.Translation(((i + 0.5 - off[0]) * s, (j + 0.5 - off[1]) * s, (k + 0.5 - off[2]) * s)))
+            bmesh.ops.bevel(bm, geom=bm.edges[:], offset=s * 0.09, segments=1, affect="EDGES")
+            t.mesh(bm, m, smooth=30)
 
 
-def step(a, b, v):
-    k = max(0.0, min(1.0, (v - a) / (b - a)))
-    return k * k * (3 - 2 * k)
+def pixel(t):
+    s = 0.0205
+    b = Cubes()
+    b.fill((0, 4), (-3, 3), (2, 10), WHITE).fill((0, 4), (2, 5), (1, 7), WHITE).fill((0, 3), (5, 6), (1, 5), WHITE)
+    b.fill((0, 3), (-2, 2), (10, 12), WHITE)
+    b.cut((3, 4), (-3, -2), (2, 10)).cut((3, 4), (4, 5), (1, 7)).cut((0, 4), (3, 5), (6, 7))
+    b.fill((3, 5), (0, 5), (0, 4), WHITE).fill((3, 5), (-3, 0), (0, 1), WHITE).cut((4, 5), (4, 5), (0, 4)).cut((4, 5), (0, 5), (3, 4))
+    b.fill((1, 3), (-4, -2), (0, 5), WHITE).fill((1, 3), (-5, -4), (0, 1), WHITE)
+    b.fill((0, 1), (-3, -2), (1, 3), SHADE)
+    # a patch on the rump, as in the Dock
+    b.fill((2, 5), (3, 5), (4, 5), WHITE)
+    b.build(t, s)
+    c = t.child("collar")
+    k = Cubes()
+    k.fill((0, 4), (-3, 3), (10, 11), "collar").cut((3, 4), (-3, -2), (10, 11)).cut((3, 4), (2, 3), (10, 11))
+    k.fill((0, 1), (-4, -3), (8, 10), "rosegold")
+    k.build(c, s)
+    w = t.child("tail", (0, 5.5 * s, 2 * s))
+    Cubes().fill((0, 1), (0, 1), (-1, 2), WHITE).fill((0, 1), (1, 2), (1, 5), WHITE).fill((0, 1), (2, 3), (4, 7), WHITE).build(w, s)
+    # the head turns on the neck, eleven cubes up
+    h = t.child("doghead", (0, 0, 11 * s))
+    q = Cubes()
+    q.fill((0, 5), (-5, 3), (0, 9), WHITE)
+    for z in ((0, 1), (8, 9)):
+        q.cut((4, 5), (-5, 3), z)
+    q.cut((4, 5), (-5, -4), (0, 9)).cut((4, 5), (2, 3), (0, 9))
+    q.fill((0, 3), (-8, -5), (0, 3), WHITE).cut((2, 3), (-8, -7), (0, 3)).cut((2, 3), (-7, -5), (2, 3))
+    # black round the ears, tan on the cheeks and over the eyes, the blaze left white
+    for (i, j, z), m in list(q.at.items()):
+        a = i if i >= 0 else -1 - i
+        if a >= 1 and -5 <= j < 2 and z >= 6:
+            q.at[(i, j, z)] = INK
+        if -5 <= j < 0 and 2 <= z < 6 and a >= (2 if z < 5 else 1):
+            q.at[(i, j, z)] = TAN
+        if a == 2 and j == -5 and z == 6:
+            q.at[(i, j, z)] = RUST
+        if a < 3 and j < -5 and z == 0:
+            q.at[(i, j, z)] = SHADE
+    q.fill((0, 1), (-9, -8), (2, 3), NOSE)
+    q.build(h, s)
+    # eyes: two dark cubes tall, a glint in the corner
+    for side, n in ((-1, "eyeL"), (1, "eyeR")):
+        e = h.child(n, (side * 2.5 * s, -5.05 * s, 4.4 * s))
+        e.box(0, 0, -s, s * 1.05, s * 0.36, s * 2, NOSE, bevel=0.0015)
+        e.box(-s * 0.24, -s * 0.2, s * 0.3, s * 0.44, s * 0.1, s * 0.44, WHITE, bevel=0)
+    # ears: a stub on the crown, folded over and hanging
+    for side, n in ((-1, "earL"), (1, "earR")):
+        e = h.child(n, (side * 4 * s, -1 * s, 8.6 * s))
+        k = Cubes()
+        put = lambda x, y, z, m: k.at.__setitem__((x if side > 0 else -1 - x, y, z), m)
+        for x in (-1, 0):
+            for y in range(-2, 2):
+                put(x, y, 0, INK)
+        for y in range(-3, 2):
+            for z in range(-4, 1):
+                if (z == -4 and y not in (-2, -1)) or (z == -3 and y == 1) or (z == 0 and y == -3):
+                    continue
+                put(1, y, z, RUST if z == -4 or (y == -3 and z < -1) else INK)
+        k.build(e, s)
 
 
-def skin(blobs, res):
-    """a smooth hide over balls: (x, y, z, radius, (sx, sy, sz), turn about x)"""
-    mb = bpy.data.metaballs.new("hide")
-    mb.resolution = mb.render_resolution = res
-    mb.threshold = 0.6
-    o = bpy.data.objects.new("hide", mb)
-    bpy.context.scene.collection.objects.link(o)
-    for x, y, z, r, s, turn in blobs:
-        e = mb.elements.new(type="ELLIPSOID")
-        e.co = (x, y, z)
-        e.radius = r * 1.62
-        e.size_x, e.size_y, e.size_z = s
-        e.rotation = Matrix.Rotation(turn, 3, "X").to_quaternion()
-    bpy.context.view_layer.update()
-    me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-    bpy.data.objects.remove(o)
+# ── vinyl ──
+def coat(name, shade, size=1024):
+    """paints a ball as seen all round; `shade(x, y, z)` gives a colour for each direction, in rows from the bottom"""
+    v, u = np.mgrid[0:size, 0 : size * 2]
+    th, ph = (v + 0.5) / size * math.pi, (u + 0.5) / (size * 2) * 2 * math.pi
+    d = np.stack([np.sin(th) * np.cos(ph), np.sin(th) * np.sin(ph), -np.cos(th)], -1)
+    im = Image.fromarray((np.clip(shade(d[..., 0], d[..., 1], d[..., 2])[::-1], 0, 1) * 255).astype(np.uint8)).resize((size, size // 2), Image.LANCZOS)
+    p = f"{CACHE}/art/{name}.png"
+    im.save(p)
+    return picture(name, p, 0.32, interpolation="Linear")
+
+
+def egg(t, x, y, z, r, scale, mat, nu=64, nv=40, shape=None):
     bm = bmesh.new()
-    bm.from_mesh(me)
-    for _ in range(3):
-        bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=0.4, use_axis_x=True, use_axis_y=True, use_axis_z=True)
-    return bm
+    uv = bm.loops.layers.uv.new("UVMap")
+    V = []
+    for j in range(nv + 1):
+        a = math.pi * j / nv
+        row = []
+        for i in range(nu + 1):
+            p = Vector((math.sin(a) * math.cos(2 * math.pi * i / nu), math.sin(a) * math.sin(2 * math.pi * i / nu), -math.cos(a)))
+            k = shape(p) if shape else 1
+            row.append(bm.verts.new((p.x * r * scale[0] * k, p.y * r * scale[1] * k, p.z * r * scale[2])))
+        V.append(row)
+    for j in range(nv):
+        for i in range(nu):
+            f = bm.faces.new((V[j][i], V[j][i + 1], V[j + 1][i + 1], V[j + 1][i]))
+            for l, (a, b) in zip(f.loops, ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))):
+                l[uv].uv = (a / nu, b / nv)
+    return t.mesh(bm, mat, (x, y, z), smooth=180, uv="own")
 
 
-def paint(ob, colour):
-    at = ob.data.color_attributes.new("paint", "FLOAT_COLOR", "POINT")
-    for i, v in enumerate(ob.data.vertices):
-        at.data[i].color = (*colour(v.co), 1)
+def toy(t):
+    rgb = lambda h: np.array([int(h[i : i + 2], 16) / 255 for i in (0, 2, 4)])
+    white, tan, black = rgb("fbf5ea"), rgb("dc9552"), rgb("241d20")
 
+    def face(x, y, z):
+        c = np.broadcast_to(white, x.shape + (3,)).copy()
+        a = np.abs(x)
+        front = y < 0.35
+        blaze = 0.1 + 0.16 * np.clip(-z + 0.25, 0, 1)
+        c[front & (a > blaze) & (((a - 0.42) / 0.36) ** 2 + ((z - 0.12) / 0.5) ** 2 < 1)] = tan
+        c[(a > 0.1 + 0.05 * (1 - z)) & (z > 0.3 + 0.22 * np.clip(0.55 - a, -0.5, 1)) & (y < 0.5)] = black
+        return c
 
-def body(p):
-    n = noise.noise(p * 26) * 0.5 + noise.noise(p * 60) * 0.25
-    c = mix(WHITE, CREAM, 0.35 + n)
-    # skin shows a little under the thin coat of the belly and legs; a few ticks on the back
-    c = mix(c, PINK, 0.32 * step(0.07, 0.02, p.z))
-    if p.z > 0.13:
-        for x, y in ((0.022, 0.05), (-0.03, 0.13), (0.012, 0.17), (-0.012, 0.0)):
-            c = mix(c, GREY, 0.75 * step(0.011, 0.004, math.hypot(p.x - x, p.y - y)))
-    return c
-
-
-def face(p):
-    ax = abs(p.x)
-    n = noise.noise(p * 95) * 0.006 + noise.noise(p * 260) * 0.003
-    c = mix(WHITE, CREAM, 0.3 + n * 40)
-    # tan over the cheeks and round the eyes, thinning towards the muzzle
-    tan = step(0.007, 0.0165, ax + n) * step(-0.098, -0.066, p.y + n) * step(-0.045, -0.018, p.z + n) * step(0.05, 0.03, p.y)
-    c = mix(c, mix(TAN, WHITE, 0.32 * step(-0.05, -0.09, p.y)), tan * 0.92)
-    # black over the sides of the head and up to the ears, either side of the blaze
-    black = step(0.0065, 0.0125, ax + n) * step(-0.052, -0.032, p.y + n - step(0.03, 0.0, p.z) * 0.012 + max(0, p.z - 0.022) * 1.1) * step(-0.012, 0.006, p.z + n) * step(0.058, 0.044, p.y + n)
-    c = mix(c, BLACK, black)
-    # the two tan thumbprints over the eyes
-    c = mix(c, TAN, 0.85 * step(0.013, 0.006, math.dist((ax, p.y, p.z), (0.023, -0.036, 0.047)) + n))
-    # dark rims round the eyes, and grey in the muzzle with the years
-    c = mix(c, BLACK, step(0.0185, 0.0135, math.dist((ax, p.y, p.z), (0.0325, -0.056, 0.012))))
-    c = mix(c, GREY, 0.35 * step(-0.1, -0.125, p.y) * step(-0.03, -0.01, p.z))
-    return c
-
-
-def ear(t, name, s):
-    """a flap that stands, then folds forward: black outside, tan at the edge and inside"""
-    e = t.child(name, (s * 0.041, 0.002, 0.05), (0.05, s * 0.26, s * 0.5))
-    bm = bmesh.new()
-    nu, nv = 14, 22
-    rows = []
-    edge = {}
-    for side in (0, 1):
-        g = []
-        for j in range(nv + 1):
-            v = j / nv
-            w = 0.0275 * (1 - v ** 2.6) ** 0.8 * (0.86 + 0.42 * math.sin(min(1, v * 1.7) * math.pi / 2))
-            # the spine of the ear: up and out, over the fold, down and forward
-            a = -0.25 + 2.75 * step(0.18, 0.56, v)
-            if j == 0:
-                y = z = 0.0
-            else:
-                y -= math.sin(a) * 0.094 / nv
-                z += math.cos(a) * 0.094 / nv
-            r = []
-            for i in range(nu + 1):
-                u = i / nu * 2 - 1
-                cup = (u * u) * 0.009 * (1 - v)
-                thick = 0.0016 * (1 - u * u) ** 0.5 * (1 if side == 0 else -1)
-                q = bm.verts.new((u * w + s * (0.012 * v), y - cup * math.cos(a) * -1 + thick * math.cos(a), z + cup * math.sin(a) + thick * math.sin(a)))
-                edge[q] = (max(abs(u), v ** 3), side)
-                r.append(q)
-            g.append(r)
-        rows.append(g)
-        for j in range(nv):
-            for i in range(nu):
-                f = (g[j][i], g[j][i + 1], g[j + 1][i + 1], g[j + 1][i])
-                bm.faces.new(f if side else f[::-1])
-    bm.verts.index_update()
-    how = {k.index: v for k, v in edge.items()}
-    ob = e.mesh(bm, "fur", smooth=180)
-    at = ob.data.color_attributes.new("paint", "FLOAT_COLOR", "POINT")
-    for i in range(len(ob.data.vertices)):
-        k, side = how.get(i, (0, 0))
-        c = mix(BLACK, RUST, step(0.8, 0.97, k))
-        if side == 1:
-            c = mix(mix(PINK, RUST, 0.55), BLACK, 0.25 * step(0.6, 0.2, k))
-        at.data[i].color = (*c, 1)
+    egg(t, 0, 0.01, 0.12, 0.12, (0.86, 0.9, 1.06), "dogvinyl", shape=lambda p: 1 - 0.24 * p.z)
+    for s in (-1, 1):
+        egg(t, s * 0.066, 0.02, 0.05, 0.058, (0.72, 1.12, 0.86), "dogvinyl", 32, 20)
+        egg(t, s * 0.075, -0.052, 0.02, 0.026, (0.95, 1.5, 0.78), "dogvinyl", 28, 16)
+        t.lathe(s * 0.036, -0.085, 0, [(0, 0), (0.021, 0.0), (0.026, 0.008), (0.024, 0.05), (0.022, 0.12), (0, 0.13)], "dogvinyl", 28, smooth=80)
+        egg(t, s * 0.036, -0.098, 0.018, 0.024, (1.0, 1.3, 0.76), "dogvinyl", 28, 16)
+    c = t.child("collar", (0, -0.004, 0.222), (0.12, 0, 0))
+    c.lathe(0, 0, 0, [(0.05, -0.011), (0.069, -0.012), (0.074, 0), (0.069, 0.012), (0.05, 0.011)], "collar", 48, smooth=80)
+    c.cyl(0, -0.082, -0.026, 0.017, 0.005, "rosegold", 32, turn=(math.pi / 2, 0, 0), bevel=0.002)
+    w = t.child("tail", (0, 0.1, 0.07))
+    w.tube([(0, 0, 0), (0, 0.045, 0.02), (0, 0.065, 0.06), (0, 0.062, 0.105)], 0.0145, "dogvinyl", 16)
+    w.ball(0, 0.062, 0.105, 0.0145, "dogvinyl", seg=16)
+    h = t.child("doghead", (0, -0.008, 0.245))
+    egg(h, 0, -0.012, 0.082, 0.112, (1.08, 0.98, 0.9), coat("dogface", face), shape=lambda p: 1 - 0.05 * p.z)
+    egg(h, 0, -0.112, 0.05, 0.05, (1.0, 0.95, 0.76), "dogvinyl", 40, 26)
+    egg(h, 0, -0.158, 0.068, 0.017, (1.15, 0.7, 0.85), NOSE, 28, 16)
+    for s, n in ((-1, "eyeL"), (1, "eyeR")):
+        e = h.child(n, (s * 0.05, -0.1085, 0.1), (0.0, 0, s * 0.42))
+        egg(e, 0, 0, 0, 0.0125, (0.92, 0.5, 1.2), NOSE, 24, 16)
+        e.ball(-0.004, -0.0056, 0.006, 0.0032, "dogvinyl", seg=10)
+    for s, n in ((-1, "earL"), (1, "earR")):
+        # folded at the top, the flap flying a little outwards
+        e = h.child(n, (s * 0.078, -0.012, 0.164), (-0.16, -s * 0.62, s * 0.5))
+        e.slab([(-0.036, 0.012), (0.036, 0.012), (0.046, -0.03), (0.012, -0.1), (-0.012, -0.1), (-0.046, -0.03)], 0.017, INK, at=(0, -0.028, 0), bevel=0.0083)
+        e.slab([(-0.024, -0.04), (0.024, -0.04), (0.008, -0.088), (-0.008, -0.088)], 0.0185, RUST, at=(0, -0.027, 0), bevel=0.006)
 
 
 def dog(t):
-    I = (1, 1, 1)
-    B = [
-        (0, -0.1, 0.135, 0.082, (0.92, 1, 1.05), 0), (0, -0.02, 0.122, 0.078, (0.95, 1.1, 0.95), 0),
-        (0, 0.07, 0.115, 0.069, (0.98, 1.15, 0.9), 0), (0, 0.155, 0.108, 0.08, (1, 1, 0.98), 0),
-        (0, -0.142, 0.19, 0.056, (0.95, 0.95, 1.2), -0.35), (0, -0.166, 0.235, 0.047, (0.95, 0.95, 1.15), -0.3),
-        (0, -0.155, 0.1, 0.05, (0.9, 0.8, 1.1), 0),
-    ]
-    for s in (-1, 1):
-        B += [
-            (s * 0.058, 0.15, 0.078, 0.067, (0.62, 1.15, 1.0), 0.4), (s * 0.072, 0.1, 0.045, 0.04, (0.8, 1.35, 0.85), 0),
-            (s * 0.082, 0.045, 0.021, 0.02, (0.95, 2.3, 0.85), 0), (s * 0.084, 0.0, 0.02, 0.021, (1.05, 1.3, 0.8), 0),
-            (s * 0.052, -0.115, 0.1, 0.046, (0.7, 0.95, 1.25), 0), (s * 0.06, -0.12, 0.042, 0.03, (0.85, 1.1, 1.1), 0),
-            (s * 0.058, -0.185, 0.026, 0.021, (0.95, 2.1, 0.95), 0), (s * 0.055, -0.25, 0.023, 0.0195, (0.95, 2.0, 0.92), 0),
-        ]
-        for k in range(4):
-            B.append((s * 0.053 + (k - 1.5) * 0.0112, -0.297 - (0.004 if k in (1, 2) else 0), 0.0155, 0.0098, (0.8, 1.55, 1.05), 0))
-    ob = t.mesh(skin(B, 0.0085), "fur", smooth=180)
-    paint(ob, body)
-    for s in (-1, 1):
-        for k in range(4):
-            t.ball(s * 0.053 + (k - 1.5) * 0.0112, -0.3155 - (0.004 if k in (1, 2) else 0), 0.0115, 0.0032, "claw", (0.75, 1.7, 1), 8)
-    # the grey collar, its rose-gold buckle and a tag
-    c = t.child("collar", (0, -0.152, 0.2), (0.42, 0, 0))
-    c.lathe(0, 0, 0, [(0.0565, -0.0075), (0.0605, -0.007), (0.0605, 0.007), (0.0565, 0.0075)], "collar", 48).scale = (0.97, 1.0, 1)
-    c.box(0.03, -0.0535, -0.0085, 0.016, 0.004, 0.017, "rosegold", bevel=0.0015, turn=(0, 0, 0.5))
-    g = c.child("tag", (0, -0.0655, -0.0085), (-0.2, 0, 0))
-    g.cyl(0, 0.001, -0.0165, 0.0145, 0.0022, "rosegold", 32, turn=(math.pi / 2, 0, 0), bevel=0.0006)
-    g.tube([(0.0035 * math.cos(q), 0, 0.0005 + 0.0035 * math.sin(q)) for q in (k * math.pi / 5 for k in range(10))], 0.0007, "steel", 6, closed=True)
-    g.sheet(0, -0.0014, -0.0165, 0.0194, 0.0194, picture("tag", art.tag("Poupie"), 0.35))
-    # the tail, short and never quite still
-    w = t.child("tail", (0, 0.222, 0.125), (0, 0, 0.35))
-    ob = w.mesh(skin([(0, 0.012 * k, 0.005 * k + 0.0011 * k * k, 0.0195 - 0.0008 * k, I, 0) for k in range(10)], 0.006), "fur", smooth=180)
-    paint(ob, lambda p: mix(WHITE, CREAM, 0.4))
-    # the head
-    h = t.child("doghead", (0, -0.166, 0.262), (0.04, 0.0, 0.0))
-    H = [
-        (0, 0.0, 0.018, 0.057, (1.04, 1.05, 0.92), 0), (0, -0.022, 0.02, 0.048, (1.05, 0.95, 0.9), 0),
-        (0, 0.02, -0.022, 0.044, (0.95, 1, 1.1), 0),
-        (0, -0.07, -0.013, 0.031, (0.92, 1.5, 0.88), 0.08), (0, -0.102, -0.017, 0.0245, (0.95, 1.2, 0.92), 0.05),
-        (0, -0.068, -0.034, 0.02, (0.85, 1.7, 0.7), 0.05),
-    ]
-    for s in (-1, 1):
-        H += [(s * 0.027, -0.03, -0.012, 0.031, (0.8, 1.1, 1.0), 0), (s * 0.02, -0.045, 0.028, 0.017, (1.1, 0.9, 0.7), 0), (s * 0.0115, -0.106, -0.0225, 0.0165, (0.9, 1.15, 0.9), 0)]
-    ob = h.mesh(skin(H, 0.0038), "fur", smooth=180)
-    paint(ob, face)
-    # where the hide really is in front of a point, so eyes and nose sit in it and not on it
-    from mathutils.bvhtree import BVHTree
-    bm = bmesh.new(); bm.from_mesh(ob.data)
-    tree = BVHTree.FromBMesh(bm)
-    out = lambda x, z: tree.ray_cast(Vector((x, -0.4, z)), Vector((0, 1, 0)))[0]
-    for s, n in ((-1, "eyeL"), (1, "eyeR")):
-        at = out(s * 0.0305, 0.0125)
-        e = h.child(n, (s * 0.0295, at.y + 0.0065, 0.0125), (0, 0, s * 0.38))
-        e.ball(0, -0.0018, 0, 0.0128, "eye", (1.05, 0.9, 1), 24)
-        e.ball(0, -0.0036, 0, 0.0113, "iris", (1.0, 0.86, 1), 20)
-        k = h.child(n.replace("eye", "lid"), (s * 0.0295, at.y + 0.0065, 0.0125), (0, 0, s * 0.38))
-        # a lid is the back half of a ball: turned over the top it closes the eye
-        bm2 = bmesh.new()
-        bmesh.ops.create_uvsphere(bm2, u_segments=20, v_segments=14, radius=0.0138, matrix=Matrix.Rotation(math.pi / 2, 4, "Y"))
-        bmesh.ops.delete(bm2, geom=[v for v in bm2.verts if v.co.y < -0.0005], context="VERTS")
-        k.root.location.y -= 0.0018
-        k.root.rotation_euler.x = 0.3
-        o = k.mesh(bm2, "fur", smooth=180)
-        paint(o, lambda p: mix(BLACK, TAN, 0.18))
-    nose = out(0, -0.008)
-    h.ball(0, nose.y + 0.002, -0.0085, 0.0122, "nose", (1.12, 0.8, 0.86), 20)
-    for s in (-1, 1):
-        h.ball(s * 0.0056, nose.y - 0.0068, -0.0098, 0.0029, "nostril", (1, 0.6, 0.8), 10)
-    mouth = [out(x, z) for x, z in ((-0.016, -0.031), (-0.0085, -0.0305), (0, -0.0265), (0.0085, -0.0305), (0.016, -0.031))]
-    if all(mouth):
-        h.tube([tuple(p + Vector((0, 0.0004, 0))) for p in mouth], 0.0011, "nostril", 6)
-    ear(h, "earL", -1)
-    ear(h, "earR", 1)
+    {"pixel": pixel}.get(os.environ.get("DOG"), toy)(t)

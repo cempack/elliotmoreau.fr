@@ -19,7 +19,7 @@ OUT = os.path.join(kit.CACHE, "bake")
 os.makedirs(OUT, exist_ok=True)
 GROUPS = ["sky", "flat", "sun", "lantern", "shelf", "desk", "neon"]
 # parts that move or change: each stays its own node
-LOOSE = ["disc", "arm", "earth", "post0", "post1", "post2", "screen", "letter", "carriage", "cover", "label", "sleeve", "dog", "doghead", "earL", "earR", "eyeL", "eyeR", "lidL", "lidR", "tail", "curtain", "view", "lantern", "neon", "mushroom", "turntable", "lid", "keyboard", "mouse", "typewriter", "monitor"]
+LOOSE = ["disc", "arm", "earth", "post0", "post1", "post2", "screen", "letter", "carriage", "cover", "label", "sleeve", "dog", "collar", "tagblog", "tagwork", "tagcontact", "tagnow", "tagatlas", "doghead", "earL", "earR", "eyeL", "eyeR", "lidL", "lidR", "tail", "curtain", "view", "lantern", "neon", "mushroom", "turntable", "lid", "keyboard", "mouse", "typewriter", "monitor"]
 t0 = time.time()
 
 
@@ -185,6 +185,7 @@ def aim(o, to):
 
 bulbs = [
     light("POINT", "mushroom", 9, WARM, (-2.69, -0.99, 0.93), shadow_soft_size=0.06),
+    aim(light("SPOT", "map", 24, WARM, (2.72, -1.24, 2.3), shadow_soft_size=0.05, spot_size=1.7, spot_blend=0.8), (2.98, -1.3, 1.5)),
     aim(light("SPOT", "desk", 34, WARM, (1.62, -0.42, 1.38), shadow_soft_size=0.03, spot_size=1.9, spot_blend=0.7), (1.3, -0.5, 0.78)),
     aim(light("SPOT", "shelf", 55, WARM, (-2.27, -0.62, 2.84), shadow_soft_size=0.05, spot_size=1.6, spot_blend=0.8), (-2.27, -0.2, 1.5)),
 ]
@@ -208,8 +209,8 @@ def setup(g):
     sun.hide_render = g != "sun"
     fill.hide_render = g != "flat"
     lantern_l.hide_render = g != "lantern"
-    for k, b in enumerate(bulbs):
-        b.hide_render = g != ("desk" if k == 1 else "shelf")
+    for b in bulbs:
+        b.hide_render = g != ("desk" if b.name == "desk" else "shelf")
     for o in lantern:
         o.visible_shadow = False
     emission({"neon": {"neon": 6.0}, "shelf": {"lampglow": 0.4}}.get(g, {}))
@@ -255,7 +256,7 @@ for g in which:
         at = o.data.color_attributes.get(g) or o.data.color_attributes.new(g, "FLOAT_COLOR", "POINT")
         o.data.color_attributes.active_color = at
     choose(verts)
-    C.samples = SAMPLES * 3
+    C.samples = max(16, SAMPLES * 2)
     S.render.bake.target = "VERTEX_COLORS"
     bpy.ops.object.bake(type="DIFFUSE", pass_filter={"INDIRECT"} | (set() if g == "sun" else {"DIRECT"}))
     say(g, "corners")

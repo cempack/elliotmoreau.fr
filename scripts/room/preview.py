@@ -15,7 +15,7 @@ SHOTS = {
     "records": ((-1.15, -1.75, 1.4), (-2.9, -1.62, 0.92), 48),
     "globe": ((1.1, -4.4, 1.45), (2.35, -2.4, 0.62), 45),
     "floor": ((0.3, -4.1, 1.1), (0.35, -2.5, 0.12), 40),
-    "dog": ((0.1, -4.0, 0.62), (0.4, -2.95, 0.3), 19),
+    "dog": ((0.1, -4.9, 0.9), (0.5, -2.7, 0.27), 17),
     "type": ((1.0, -1.6, 1.35), (1.14, -0.4, 0.95), 38),
 }
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -41,7 +41,7 @@ bg = w.node_tree.nodes["Background"]
 sky_c, sky_k, sun_c, sun_k, elev, az, lamps = {
     "day": ((0.62, 0.79, 1.0), 3.2, (1.0, 0.86, 0.66), 26, 36, 24, 0.12),
     "dusk": ((0.85, 0.5, 0.6), 1.1, (1.0, 0.45, 0.2), 9, 11, 20, 0.7),
-    "night": ((0.12, 0.22, 0.62), 0.9, (0.45, 0.62, 1.0), 2.2, 34, 26, 1.0),
+    "night": ((0.12, 0.22, 0.62), 1.1, (0.45, 0.62, 1.0), 1.8, 36, -12, 1.0),
 }[sky]
 bg.inputs[0].default_value = (*sky_c, 1)
 bg.inputs[1].default_value = sky_k
@@ -65,7 +65,7 @@ def lamp(x, y, z, k, c=(1, 0.62, 0.32), r=0.05):
     s.collection.objects.link(o)
 
 
-lamp(0.62, -2.3, 2.5, 15, r=0.2)
+lamp(0.62, -2.3, 2.5, 30, r=0.2)
 lamp(-2.69, -0.99, 0.92, 7, r=0.05)
 def spot(at, to, k, size, c=(1, 0.66, 0.36)):
     o = bpy.data.objects.new("spot", bpy.data.lights.new("spot", "SPOT"))
@@ -74,10 +74,11 @@ def spot(at, to, k, size, c=(1, 0.66, 0.36)):
     o.rotation_euler = (Vector(to) - Vector(at)).to_track_quat("-Z", "Y").to_euler()
     s.collection.objects.link(o)
 spot((1.62, -0.42, 1.38), (1.3, -0.5, 0.78), 34, 1.9)
+spot((2.72, -1.24, 2.3), (2.98, -1.3, 1.5), 24, 1.7)
 spot((-2.27, -0.62, 2.84), (-2.27, -0.2, 1.5), 55, 1.5)
 # the rest of the flat, behind the visitor: a big soft window's worth of light
 fill = bpy.data.objects.new("fill", bpy.data.lights.new("fill", "AREA"))
-fill.data.energy = {"day": 190, "dusk": 45, "night": 3}[sky]
+fill.data.energy = {"day": 190, "dusk": 45, "night": 9}[sky]
 fill.data.color = {"day": (1, 0.93, 0.84), "dusk": (1, 0.72, 0.6), "night": (0.5, 0.62, 1)}[sky]
 fill.data.size = 4.5
 fill.location = (0, -7.9, 2.0)
