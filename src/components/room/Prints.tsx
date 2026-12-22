@@ -56,8 +56,11 @@ export function Prints() {
     if (on) r.swap();
   }, [on]);
   useRoomEffect((r) => {
-    r.play(playing || heard, heard);
-  }, [playing, heard]);
+    // the visitor's record stops with their music, even while Elliot's goes on elsewhere
+    const turns = song ? heard : playing;
+    r.play(turns, heard);
+    if (!song && !playing) r.needle(null);
+  }, [playing, heard, !song]);
   useRoomEffect(
     (r) => {
       let dead = false;

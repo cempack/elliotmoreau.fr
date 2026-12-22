@@ -83,6 +83,14 @@ function subscribe(listener: () => void) {
   };
 }
 
+/** the player listening along hears of a new song first: everyone shows it at the same time */
+export function hearNow(now: SpotifyStatus["now"]) {
+  const was = live?.now;
+  if (!live || (was?.url === now?.url && was?.title === now?.title && was?.playing === now?.playing)) return;
+  live = { ...live, now, recent: now ? live.recent : (was ?? live.recent) };
+  listeners.forEach((l) => l());
+}
+
 /** Live now-playing, seeded from server data (`useSiteData().spotify`). */
 export function useSpotifyStatus(seed: SpotifyStatus | null) {
   const status = useSyncExternalStore(

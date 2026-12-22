@@ -3,7 +3,8 @@
 import "./listen.css";
 import { useI18n } from "@/i18n/client";
 import { Chevron, Out } from "@/components/Out";
-import { next, seat, stop } from "./player";
+import { SCREEN, next, seat, stop } from "./player";
+import { Television } from "./Television";
 import { useListening } from "./useListening";
 
 /**
@@ -11,12 +12,12 @@ import { useListening } from "./useListening";
  * is always in the page (moving a frame would start the song again), the card
  * around it only shows once there's something to hear.
  */
-export function ListenCard() {
+function Card() {
   const { t } = useI18n();
   const { song, following, state } = useListening();
   const l = t.shell.listen;
   return (
-    <section className="listen" data-state={state} aria-label={l.player} hidden={!song}>
+    <section className="listen" data-state={state} aria-label={l.card} hidden={!song}>
       <div className="listen-frame">
         <div ref={seat} hidden={state === "blocked"} />
         {state === "blocked" && song && (
@@ -41,3 +42,6 @@ export function ListenCard() {
     </section>
   );
 }
+
+/** Whatever plays the songs, for as long as the site is open. */
+export const ListenCard = SCREEN === "tv" ? Television : Card;

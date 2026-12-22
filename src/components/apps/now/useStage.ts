@@ -1,0 +1,73 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { plan, sleeveBox, spots, type Box, type Free, type Plan, type Spots } from "./places";
+
+/**
+ * Where Now's things are on this window: in the live room, or on the photo
+ * that stands in for it. The photos are taken in a window of a known size
+ * (scripts/room/stills.mjs) with nothing on the shelves, so the same sums say
+ * where to lay the records, the display and the keys.
+ */
+const PHOTO = { row: plan(2064, 960, { top: 40, bottom: 96, side: 0 }), stack: plan(399, 840, { top: 48, bottom: 84, side: 0 }) };
+/** a phone on its side looks at the middle of the wide photo (hifi.css says the same) */
+export const CLOSER = 2.05;
+
+export type Stage = Spots & {
+  plan: Plan;
+  free: Free;
+  /** a sleeve's outline, `d` places behind the front one */
+  sleeve: (d: number, watching: number) => Box;
+};
+
+function live(W: number, H: number, free: Free): Stage {
+  const p = plan(W, H, free);
+  return { ...spots(p), plan: p, free, sleeve: (d, w) => sleeveBox(p, d, w) };
+}
+function photo(W: number, H: number, free: Free): Stage {
+  const p = plan(W, H, free);
+  const of = p.kind === "stack" ? PHOTO.stack : PHOTO.row;
+  const there = spots(of);
+  let k = Math.max(W / of.W, H / of.H);
+  let [x, y] = [(W - of.W * k) / 2, (H - of.H * k) / 2];
+  if (p.kind === "near") {
+    k = (CLOSER * H) / of.H;
+    x = 10 - there.amp.x * k;
+    y = H - 90 - (there.amp.y + there.amp.h) * k;
+  }
+  const on = (b: Box): Box => ({ x: x + b.x * k, y: y + b.y * k, w: b.w * k, h: b.h * k });
+  let [tv, shell] = [on(there.tv), on(there.shell)];
+  if (p.kind === "near") ({ tv, shell } = spots(p));
+  // YouTube's player may not be smaller than this, however small the photo is
+  const more = 204 / tv.h;
+  if (more > 1) {
+    const [cx, foot] = [shell.x + shell.w / 2, shell.y + shell.h];
+    const grow = (b: Box): Box => ({ x: cx + (b.x - cx) * more, y: foot + (b.y - foot) * more, w: b.w * more, h: b.h * more });
+    [tv, shell] = [grow(tv), grow(shell)];
+  }
+  return { amp: on(there.amp), tv, shell, note: on(there.note), ledge: y + there.ledge * k, plan: p, free, sleeve: (d, w) => on(sleeveBox(of, d, w)) };
+}
+
+/** null until the page knows its size */
+export function useStage(room: boolean): Stage | null {
+  const [win, setWin] = useState<{ W: number; H: number; free: Free } | null>(null);
+  useEffect(() => {
+    // the bars' heights are in CSS, notches and all: ask an element that lies between them
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;width:1px;top:var(--menubar-bottom);bottom:calc(var(--dock-h) + env(safe-area-inset-bottom, 0px));left:max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))";
+    document.body.append(probe);
+    const read = () => {
+      const [W, H] = [window.innerWidth, window.innerHeight];
+      const b = probe.getBoundingClientRect();
+      const upright = W / H < 1.15;
+      setWin({ W, H, free: { top: Math.round(b.top) + (upright ? 6 : 2), bottom: Math.round(H - b.bottom), side: Math.round(b.left) } });
+    };
+    read();
+    window.addEventListener("resize", read);
+    return () => {
+      window.removeEventListener("resize", read);
+      probe.remove();
+    };
+  }, []);
+  return useMemo(() => win && (room ? live : photo)(win.W, win.H, win.free), [win, room]);
+}

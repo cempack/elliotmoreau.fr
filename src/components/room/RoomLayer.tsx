@@ -50,9 +50,8 @@ function clearFor(place: Place): Clear {
   if (place === "work" && wide) return [0, 0, 1, 1];
   // Mail's sheet is where the machine says it is
   if (place === "contact") return [0, 0, 1, 1];
-  // the hi-fi stands in front, to the right of the turntable
-  if (place === "now" && wide) return [0, 0, 1, 1];
-  if (place === "now") return [0, 0.05, 1, 0.42];
+  // Now has its own sums for every window (now/places.ts)
+  if (place === "now") return [0, 0, 1, 1];
   if (place === "blog" && wide) return [0, 0, 0.96, 1];
   if (place === "blog") return [0, 0.06, 1, 0.4];
   // the Dock covers the foot of the picture

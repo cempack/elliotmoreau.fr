@@ -89,19 +89,13 @@ export const SPOTS = {
   lantern: [0.41, 2.28, 2.09, 0.83, 2.72, 2.51],
   neon: [1.0, 2.08, 0.02, 2.9, 2.36, 0.12],
   window: [-0.98, 0.95, 0, 0.28, 2.4, 0],
-  // the front of the receiver, the row of records, and the bare wall over the turntable
-  amp: [-2.52, 0.664, 1.444, -2.52, 0.782, 2.076],
-  row: [-2.54, 0.645, 0.691, -2.54, 0.954, 1.391],
-  wall: [-2.99, 1.13, 1.7, -2.99, 1.356, 1.99],
+  // the bare wall over the turntable, for the note (NOTE in now/places.ts)
+  wall: [-2.99, 1.1, 1.6, -2.99, 1.4, 2.0],
   book0: [-2.714, 1.49, 0.2, -2.476, 1.82, 0.24],
   book1: [-2.389, 1.49, 0.2, -2.151, 1.82, 0.24],
   book2: [-2.064, 1.49, 0.2, -1.826, 1.82, 0.24],
 } as const;
 export type Spot = keyof typeof SPOTS;
-
-/** how many records stand on the cabinet, and how far apart */
-const ROW = 4;
-const APART = 0.13;
 
 /** the longitude the globe was modelled facing the visitor with */
 const FRONT = -55;
@@ -136,8 +130,9 @@ const glide = (t: number) => {
 const c01 = (v: number) => Math.min(1, Math.max(0, v));
 const toward = (v: number, to: number, rate: number, dt: number) => v + (to - v) * (1 - Math.exp(-rate * dt));
 
-/** how far the arm swings in from its rest, in radians */
-const ARM_IN = 0.42;
+/** how far the arm swings in from its rest to the first groove, and from there to the last, in radians */
+const ARM_IN = 0.72;
+const ARM_OVER = 0.38;
 
 /** Poupie naps a little further up the rug than where the model has them, clear of the Dock */
 const NAP = -0.3;
@@ -415,6 +410,7 @@ export class Room {
         if (this.earth) this.earth.wrapS = RepeatWrapping;
       }
       if (p.mat.startsWith("cover")) this.evenLight(p.geometry);
+      if (/^lp\d$/.test(p.mat)) this.sameLight(p.geometry);
       parent(p.node).add(mesh);
       const list = this.parts.get(p.node) ?? [];
       list.push(mesh);
@@ -437,6 +433,16 @@ export class Room {
       const keep = 0.3;
       l.setXY(i, l.getX(beside) + (l.getX(i) - l.getX(beside)) * keep, l.getY(beside) + (l.getY(i) - l.getY(beside)) * keep);
     }
+  }
+
+  /** the sleeves were lit leaning on each other, so what one hid of the next came out black: each takes its mean */
+  private sameLight(g: BufferGeometry) {
+    for (let k = 0, l; (l = g.getAttribute(`aLight${k}`)); k++)
+      for (let c = 0; c < l.itemSize; c++) {
+        const lit = Array.from({ length: l.count }, (_, i) => l.getComponent(i, c)).filter((v) => v > 0.004);
+        const mean = lit.length ? lit.reduce((a, b) => a + b, 0) / lit.length : 0;
+        for (let i = 0; i < l.count; i++) l.setComponent(i, c, mean);
+      }
   }
 
   private joint(node: string): Joint | undefined {
@@ -714,6 +720,7 @@ export class Room {
   /** the record turns; `aloud`: the visitor hears it, and so does Poupie */
   play(on: boolean, aloud = false) {
     this.spinning = on;
+    if (on) this.groove ??= 0;
     this.aloud = aloud;
     this.stale = true;
   }
@@ -829,41 +836,53 @@ export class Room {
   }
 
   /**
-   * The turntable: the arm swings over and the record starts to turn. A new
-   * record first lifts the old one away, then comes down in its place.
+   * The turntable: the arm swings over to where the song is and the record
+   * turns while it plays. It stops with the music, the needle where it was.
    */
   private arm = 0;
   private drop = 1;
-  /** the receiver steps out where the page brings its own to the foot of the window; the turntable stands on the cabinet */
-  receiver(there: boolean) {
+  private groove: number | null = null;
+  /** where in the song the needle is, 0 to 1; null: nothing on, the arm on its rest */
+  needle(at: number | null) {
+    this.groove = at;
+    this.stale = true;
+  }
+  /** the receiver, this many times taller than the model's; the turntable stands on it */
+  receiver(tall: number) {
     const amp = this.joints.get("amp");
     const table = this.joints.get("turntable");
-    if (!amp || !table) return;
-    amp.scale.setScalar(there ? 1 : 0.0001);
-    table.shift.set(0, there ? 0 : -0.15 / 1.12, 0);
+    if (!amp || !table || amp.scale.y === tall) return;
+    amp.scale.y = tall;
+    table.shift.y = ((tall - 1) * 0.15) / 1.12;
     amp.apply();
     table.apply();
     this.gl.shadowMap.needsUpdate = true;
     this.stale = true;
   }
+  /** true while the arm moves; a record that only turns asks for half as many pictures */
   private deck(dt: number) {
-    const ready = this.drop >= 1;
-    this.drop = Math.min(1, this.drop + dt / 1.1);
+    this.drop = Math.min(1, this.drop + dt / 1.6);
+    const on = this.groove != null && this.drop >= 1;
+    const to = on ? ARM_IN + ARM_OVER * this.groove! : 0;
     const was = this.arm;
-    this.arm = toward(was, this.spinning && ready ? 1 : 0, 3.2, dt);
-    if (this.spinning && this.arm > 0.9) this.spin += 3.49 * dt;
-    if (Math.abs(this.arm - was) < 1e-5 && !this.spinning && ready) return false;
-    const arm = this.joints.get("arm");
-    arm?.turn.setFromEuler(new Euler(0, this.arm * ARM_IN, 0));
-    arm?.apply();
-    const up = Math.sin(Math.PI * this.drop) ** 2 * 0.24;
-    for (const n of ["disc", "label"]) {
-      const j = this.joints.get(n);
-      j?.turn.setFromEuler(new Euler(0, -this.spin, 0));
-      j?.shift.set(0, up, 0);
-      j?.apply();
+    this.arm = Math.abs(to - was) < 0.0004 ? to : toward(was, to, 3.2, dt);
+    const swings = this.arm !== was;
+    const lands = Math.abs(to - this.arm) < 0.02 && on;
+    if (this.spinning && (lands || !on)) this.spin += 3.49 * dt;
+    if (swings) {
+      const arm = this.joints.get("arm");
+      arm?.turn.setFromEuler(new Euler(0, -this.arm, 0));
+      // up on its way over the record, down at the groove
+      arm?.shift.set(0, 0.014 * c01(Math.abs(to - this.arm) * 12), 0);
+      arm?.apply();
     }
-    return true;
+    if (this.spinning)
+      for (const n of ["disc", "label"]) {
+        const j = this.joints.get(n);
+        j?.turn.setFromEuler(new Euler(0, -this.spin, 0));
+        j?.apply();
+      }
+    return swings || this.drop < 1;
   }
   /** the books on the shelf: how far each is out, 0 in its place and 1 in front of you */
   private readonly books = [0, 0, 0];
@@ -907,86 +926,7 @@ export class Room {
     });
     return moved;
   }
-  /**
-   * The records on the cabinet: record `n` is `n - at` places from the front.
-   * A few sleeves stand in for all of them, each taking over from the one that
-   * has just left. Going forward, the front one tips towards you and drops
-   * away, as when you flip through a crate.
-   */
-  private rowGoal = 0;
-  private rowAt = 0;
-  private count = ROW;
-  private readonly sleeves = new Map<number, Texture>();
-  private readonly holds: (number | null)[] = [0, 1, 2, 3];
-  records(count: number) {
-    this.count = count || ROW;
-    this.arrange();
-  }
-  /** what record `n` looks like */
-  sleeve(n: number, t: Texture) {
-    this.sleeves.get(n)?.dispose();
-    this.sleeves.set(n, t);
-    this.holds.forEach((m, k) => m === n && this.dressSleeve(k, n));
-    this.stale = true;
-  }
-  hasSleeve(n: number) {
-    return this.sleeves.has(n);
-  }
-  forgetSleeves() {
-    this.sleeves.forEach((t) => t.dispose());
-    this.sleeves.clear();
-  }
-  /** bring record `to` to the front; `held`: it follows a hand, so there and then */
-  flip(to: number, held = false) {
-    this.rowGoal = to;
-    if (held || this.o.calm) {
-      this.rowAt = to;
-      this.arrange();
-    }
-    this.stale = true;
-  }
-  get front() {
-    return this.rowAt;
-  }
-  private dressSleeve(k: number, n: number) {
-    const t = this.sleeves.get(n);
-    for (const m of this.parts.get(`lp${k}`) ?? []) {
-      const mat = m.material as MeshStandardMaterial;
-      if (mat.name !== `lp${k}` || !t || mat.map === t) continue;
-      mat.map = t;
-      mat.needsUpdate = true;
-    }
-  }
-  private arrange() {
-    const first = this.joints.get("lp0");
-    if (!first) return;
-    const home = new Vector3();
-    const lean = new Quaternion();
-    first.pivot.decompose(home, lean, new Vector3());
-    const tip = new Quaternion();
-    const side = new Vector3(1, 0, 0);
-    for (let k = 0; k < ROW; k++) {
-      const j = this.joints.get(`lp${k}`);
-      if (!j) continue;
-      // the record this sleeve is just now: the one at most ROW - 1 places behind the front
-      const n = Math.ceil((this.rowAt - 0.999 - k) / ROW) * ROW + k;
-      const d = n - this.rowAt;
-      if (this.holds[k] !== n) {
-        this.holds[k] = n;
-        this.dressSleeve(k, n);
-      }
-      const gone = Math.max(0, -d);
-      const at = home.clone();
-      at.x += -0.013 * Math.max(0, d) + gone * 0.05;
-      at.z -= APART * Math.max(0, d);
-      at.y -= gone * gone * 0.62;
-      const m = new Matrix4().compose(at, lean.clone().multiply(tip.setFromAxisAngle(side, gone * 1.5 - (((n * 5) % 3) + 3) % 3 * 0.012)), new Vector3().setScalar(n < 0 || n >= this.count || gone > 0.97 ? 0.0001 : 1));
-      j.group.matrix.copy(m).multiply(j.pivot.clone().invert());
-      j.group.matrixWorldNeedsUpdate = true;
-    }
-    this.stale = true;
-  }
-  /** another record goes on */
+  /** another record goes on: the arm waits on its rest until it's there (the page brings it over) */
   swap() {
     if (this.o.calm) return;
     this.drop = 0;
@@ -1184,12 +1124,6 @@ export class Room {
     }
 
     if (this.shelf(dt)) moved = true;
-    if (this.rowAt !== this.rowGoal) {
-      moved = true;
-      const gap = this.rowGoal - this.rowAt;
-      this.rowAt = Math.abs(gap) < 0.002 ? this.rowGoal : this.rowAt + gap * (1 - Math.exp(-7.5 * dt));
-      this.arrange();
-    }
     const dark = this.finish.uniforms.uDim;
     dark.value = settle(dark.value, this.dimmed, 6);
 
@@ -1223,7 +1157,8 @@ export class Room {
         j?.apply();
       }
     }
-    if (!calm && this.deck(dt) && this.at === "now") moved = true;
+    if (this.deck(calm ? 10 : dt) && this.at === "now") moved = true;
+    else if (this.spinning && this.at === "now") ambient = !calm;
     // the globe turns under light that stays put, so its map slides rather
     // than the ball: idle it drifts, in Atlas it goes to the place that's open
     const earth = this.earth;
