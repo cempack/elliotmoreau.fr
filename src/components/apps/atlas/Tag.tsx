@@ -96,14 +96,7 @@ export function Tag({
           </p>
         )}
         {trip ? (
-          <div className="at-note at-route">
-            {stops.map(([city], k) => (
-              <button key={k} type="button" className="k-key" aria-pressed={stop === k} onClick={() => onStop(stop === k ? null : k)}>
-                {city}
-              </button>
-            ))}
-            <small>{a.relief.route}</small>
-          </div>
+          <p className="at-note at-rough">{a.relief.route}</p>
         ) : (
           <div className="at-more" data-lenis-prevent>
             {place.tripFrom && place.tripTo && <p className="at-note">{fill(a.card.trip, { from: day(place.tripFrom), to: day(place.tripTo) })}</p>}
@@ -112,6 +105,15 @@ export function Tag({
         )}
         </div>
       </div>
+      {trip && (
+        <div className="at-route" role="group" aria-label={a.relief.stops}>
+          {stops.map(([city], k) => (
+            <button key={k} type="button" className="k-key" aria-pressed={stop === k} onClick={() => onStop(stop === k ? null : k)}>
+              <small aria-hidden>{k + 1}</small> {city}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="at-steps">
         <button type="button" className="k-key" data-round aria-label={a.card.prev} onClick={() => onStep(-1)} disabled={n < 2}>
           <Chevron back />

@@ -146,7 +146,7 @@ body:has(.room-layer) .os-win.os-win[data-app="atlas"]:has(.at) {
   z-index: 3;
   position: relative;
   display: grid;
-  grid-template: "words stamp" auto "steps steps" auto / minmax(0, 1fr) auto;
+  grid-template: "words stamp" auto "route route" auto "steps steps" auto / minmax(0, 1fr) auto;
   column-gap: 12px;
   row-gap: 8px;
   padding: 11px 14px 14px;
@@ -239,19 +239,37 @@ body:has(.room-layer) .os-win.os-win[data-app="atlas"]:has(.at) {
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
+/* the stops of the trip: a strip to push along where there's no width for all of them */
 .at-route {
+  grid-area: route;
   display: flex;
-  flex-wrap: wrap;
   gap: 8px;
+  margin: 0 -14px;
+  padding: 2px 14px 8px;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
 }
 .at-route .k-key {
+  flex: none;
+  gap: 7px;
   padding: 0 12px;
   font-size: 14px;
 }
 .at-route small {
-  flex-basis: 100%;
-  color: var(--k-ink-2);
+  color: var(--tone);
   font-size: 13px;
+}
+.at-route .k-key[aria-pressed="true"] {
+  --cap: #38705b;
+  --skirt: var(--k-green-lo);
+  color: #f6f3df;
+}
+.at-route .k-key[aria-pressed="true"] small {
+  color: inherit;
+}
+.at-rough {
+  color: var(--k-ink-2);
 }
 .at-stamp {
   --tile: 12px;
@@ -373,7 +391,9 @@ body:has(.room-layer) .os-win.os-win[data-app="atlas"]:has(.at) {
 .at-pages dd b {
   display: block;
   margin: 5px 0 3px;
-  font: 500 24px/1 EmPixel, var(--font-type), monospace;
+  /* (the pixel face draws 5 and S alike) */
+  font: 700 21px/1 var(--font-type), monospace;
+  letter-spacing: -0.05em;
   white-space: nowrap;
 }
 .at-pages dd span {
@@ -396,7 +416,7 @@ body:has(.room-layer) .os-win.os-win[data-app="atlas"]:has(.at) {
   gap: 12px;
   width: 100%;
   min-height: 48px;
-  padding: 0 10px 0 6px;
+  padding: 0 10px;
   text-align: left;
   border-top: 1px solid var(--k-rule);
   cursor: pointer;
@@ -435,7 +455,7 @@ body:has(.room-layer) .os-win.os-win[data-app="atlas"]:has(.at) {
   font: 700 13px/1.2 var(--font-type), monospace;
 }
 .at-row[aria-selected="true"] {
-  background: rgb(217 169 78 / 0.32);
+  background: linear-gradient(90deg, var(--tone) 4px, rgb(217 169 78 / 0.36) 0);
 }
 .at-row:focus-visible {
   outline: 3px solid #1c6fd1;
@@ -534,7 +554,7 @@ body:has(.room-layer) .os-win.os-win[data-app="atlas"]:has(.at) {
     --eye-x: 50%;
     --eye-y: 25px;
     align-self: start;
-    grid-template: "stamp words" auto "steps steps" auto / auto minmax(0, 1fr);
+    grid-template: "stamp words" auto "route route" auto "steps steps" auto / auto minmax(0, 1fr);
     column-gap: 20px;
     row-gap: 18px;
     margin-top: 34px;
@@ -551,6 +571,12 @@ body:has(.room-layer) .os-win.os-win[data-app="atlas"]:has(.at) {
   .at-eye::after {
     height: 54px;
     rotate: 9deg;
+  }
+  .at-route {
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0;
+    padding: 0 0 4px;
   }
   .at-stamp {
     margin: 2px 0 0 -4px;

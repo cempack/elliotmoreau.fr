@@ -28,7 +28,7 @@ export async function ink(title: string, small: boolean) {
   const W = small ? 1024 : 2048;
   const H = Math.round((W * SHEET.h) / SHEET.w);
   const k = W / SHEET.w;
-  const { c, g } = sheet(W, H);
+  const { g } = sheet(W, H);
   g.fillStyle = "#000";
   g.fillRect(0, 0, W, H);
   g.fillStyle = "#fff";

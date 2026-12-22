@@ -1,4 +1,5 @@
 import {
+  AdditiveBlending,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
@@ -9,12 +10,12 @@ import {
   Matrix3,
   Matrix4,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   Quaternion,
   RingGeometry,
   ShaderMaterial,
   SphereGeometry,
-  TorusGeometry,
   TubeGeometry,
   Vector2,
   Vector3,
@@ -62,7 +63,9 @@ const ZOOM = { globe: 3.2, map: 3.4, land: 2.6 } as const;
 
 const PIN = { home: "#eab64a", been: "#b3281a", want: "#f7efdc" };
 const STRING = "#c1281b";
-const BRASS = { color: "#dba64b", rough: 0.3, metal: 0.45 };
+const BRASS = { color: "#e6b75c", rough: 0.3, metal: 0.35 };
+/** turned on a lathe: the light goes round it in streaks, which the room's own light is too even for */
+const LATHE = { color: "#f0c878", rough: 0.28, metal: 0.3, form: (p: Vector3) => 0.62 + 0.62 * Math.abs(Math.sin(Math.atan2(p.y, p.x) * 1.5 + 0.9)) ** 5 };
 
 const c01 = (v: number) => Math.min(1, Math.max(0, v));
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -72,10 +75,16 @@ const wrap = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
 const onBall = (lat: number, lon: number, r = 1) => new Vector3(Math.cos(lat * RAD) * Math.sin(lon * RAD), Math.sin(lat * RAD), Math.cos(lat * RAD) * Math.cos(lon * RAD)).multiplyScalar(r);
 const mat = (x: number, y: number, z: number, e?: [number, number, number], s = 1) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(...(e ?? [0, 0, 0]))), new Vector3(s, s, s));
 
+const SHINE = new Vector3(-0.35, 0.86, 0.36).normalize();
 /** a pin stuck in something, its head `long` out along +y */
 function pin(pile: Pile, m: Matrix4, color: string, r: number, long: number) {
   pile.add(new CylinderGeometry(r * 0.12, r * 0.12, long, 5, 1, true), { color: "#c9c4bd", rough: 0.3, metal: 0.4 }, m.clone().multiply(mat(0, long / 2, 0)));
-  pile.add(new SphereGeometry(r, 14, 10), { color, rough: 0.24 }, m.clone().multiply(mat(0, long, 0)));
+  // (it hardly gets any light of its own: rounder than it would look)
+  const form = (_: Vector3, n: Vector3) => {
+    const up = n.dot(SHINE);
+    return up > 0.9 ? 1.75 : 0.42 + 0.58 * Math.max(0, 0.45 + 0.55 * up);
+  };
+  pile.add(new SphereGeometry(r, 18, 13), { color, rough: 0.24, form }, m.clone().multiply(mat(0, long, 0)));
 }
 const upTo = (p: Vector3, n: Vector3) => new Matrix4().compose(p, new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), n), new Vector3(1, 1, 1));
 
@@ -99,8 +108,7 @@ export class World implements Fixture, Stage {
   private fading = 0;
   private readonly mark: Mesh;
   private pop = 1;
-  /** the plane has landed on this place */
-  landed: ((id: string) => void) | null = null;
+  private landed: ((id: string) => void) | null = null;
 
   /* the map */
   private readonly aim = { x: 0, y: 0, zoom: 1 };
@@ -131,6 +139,9 @@ export class World implements Fixture, Stage {
   private cards: { mesh: Mesh; shade: Mesh; ids: string[]; at: Vector3[] } | null = null;
   private readonly paint: Material;
   private readonly soft: ShaderMaterial;
+  /** the picture lamp over the map: on while Atlas is open */
+  private lamp = 0;
+  private readonly glow: ShaderMaterial;
   private readonly light: { ball: Cube; wall: Cube; chest: Cube };
   private stirred = true;
 
@@ -147,10 +158,19 @@ export class World implements Fixture, Stage {
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }",
       fragmentShader: "varying vec2 vUv; void main(){ vec2 a = 1. - smoothstep(.45, 1., abs(vUv)); gl_FragColor = vec4(.05, .015, .02, .62*a.x*a.y); }",
     });
+    this.glow = new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      uniforms: { uLamp: this.print.lamp },
+      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }",
+      fragmentShader: "varying vec2 vUv; uniform float uLamp; void main(){ vec2 a = 1. - smoothstep(vec2(.35, .2), vec2(1.), abs(vUv - vec2(0., .12))); gl_FragColor = vec4(vec3(1., .72, .42)*uLamp*.16*a.x*a.y, 1.); }",
+    });
     this.base.setFromRotationMatrix(new Matrix4().lookAt(EYE, new Vector3(), new Vector3(0, 1, 0)));
     this.clear();
     this.globe();
     this.chest();
+    this.lights();
     this.plane = this.shape(new Pile().add(dart(), { color: "#fffaf0", rough: 0.8 }), this.light.ball, 1.5);
     this.plane.visible = false;
     const head = new Pile();
@@ -218,7 +238,11 @@ export class World implements Fixture, Stage {
     // flat brass, with the degrees cut into its face
     const p = new Pile();
     const [a, b, t] = [0.3015, 0.3165, 0.0055];
-    for (const s of [1, -1]) p.add(new RingGeometry(a, b, 96, 1), BRASS, mat(0, 0, s * t, s < 0 ? [0, Math.PI, 0] : undefined));
+    for (const s of [1, -1]) {
+      const at = (z: number) => mat(0, 0, s * z, s < 0 ? [0, Math.PI, 0] : undefined);
+      p.add(new RingGeometry(a, b, 96, 1), LATHE, at(t));
+      for (const [lo, hi] of [[a, a + 0.0011], [b - 0.0011, b]]) p.add(new RingGeometry(lo, hi, 96, 1), { color: "#ffe9b4", rough: 0.3 }, at(t + 0.0002));
+    }
     p.add(new CylinderGeometry(b, b, t * 2, 96, 1, true), BRASS, mat(0, 0, 0, [Math.PI / 2, 0, 0]));
     const inner = new CylinderGeometry(a, a, t * 2, 96, 1, true).toNonIndexed();
     flip(inner);
@@ -232,10 +256,17 @@ export class World implements Fixture, Stage {
       p.add(new CylinderGeometry(0.008, 0.008, 0.034, 20), BRASS, mat(0, s * 0.305, 0));
       p.add(new SphereGeometry(0.0115, 18, 12), BRASS, mat(0, s * 0.325, 0));
     }
-    const m = this.shape(p, this.light.ball, 1.1);
+    const m = this.shape(p, this.light.ball, 1.3);
     m.castShadow = true;
     this.ring.add(m);
-    h.scene.add(this.ball, this.ring);
+    // between the ball and the wood, where one looked down into the dark
+    const rim = new Pile();
+    const down: [number, number, number] = [-Math.PI / 2, 0, 0];
+    rim.add(new RingGeometry(0.2955, 0.3275, 120, 1), LATHE, mat(0, 0, 0, down));
+    for (const [r, w, color] of [[0.297, 0.0012, "#ffe9b4"], [0.3185, 0.0007, "#6b4312"], [0.3205, 0.0004, "#6b4312"]] as const) rim.add(new RingGeometry(r, r + w, 120, 1), { color, rough: 0.4 }, mat(0, 0.0003, 0, down));
+    const plate = this.shape(rim, this.light.ball, 1.15);
+    plate.position.copy(C).setY(C.y + 0.004);
+    h.scene.add(this.ball, this.ring, plate);
   }
 
   /** a plan chest under the map: two drawers of charts, and the board on top */
@@ -287,7 +318,7 @@ export class World implements Fixture, Stage {
     const b = new Pile();
     const { r } = BOARD;
     b.add(new CylinderGeometry(r, r, 0.014, 72), { color: "#7d4a28", rough: 0.5 }, mat(0, -0.009, 0));
-    b.add(new CylinderGeometry(r * 0.955, r * 0.955, 0.003, 72), { color: "#5b97a8", rough: 0.62 }, mat(0, -0.0015, 0));
+    b.add(new CylinderGeometry(r * 0.955, r * 0.955, 0.003, 72), { color: "#a5d3dc", rough: 0.62 }, mat(0, -0.0015, 0));
     for (const [q, w] of [[0.92, 0.0016], [0.895, 0.0007]] as const) b.add(new RingGeometry(r * q - w, r * q, 72, 1), { color: "#f3e7c9", rough: 0.8 }, mat(0, 0.0004, 0, [-Math.PI / 2, 0, 0]));
     for (let k = 0; k < 24; k++) {
       const q = (k * Math.PI) / 12;
@@ -298,7 +329,7 @@ export class World implements Fixture, Stage {
     north.setAttribute("position", new BufferAttribute(new Float32Array([0, 0, -0.022, -0.0085, 0, 0, 0.0085, 0, 0]), 3));
     north.setAttribute("normal", new BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]), 3));
     b.add(north, { color: "#c23a24", rough: 0.8 }, mat(0, 0.0007, -r * 0.8));
-    const top_ = this.shape(b, this.light.chest, 1, false);
+    const top_ = this.shape(b, this.light.chest, 1.25, false);
     this.board.add(top_);
     this.board.position.copy(BOARD.at);
     this.turnBoard(0);
@@ -311,6 +342,29 @@ export class World implements Fixture, Stage {
     ]);
     h.scene.add(m, drawers, this.board, s);
     h.gl.shadowMap.needsUpdate = true;
+  }
+
+  /** a brass picture lamp on two arms over the map, and what it does to the wall */
+  private lights() {
+    const { h } = this;
+    const [x, y, z] = [WALL.x - 0.13, WALL.y + SHEET.h + 0.075, WALL.z + SHEET.w / 2];
+    const long = 0.62;
+    const p = new Pile();
+    const lie: [number, number, number] = [Math.PI / 2, 0, 0];
+    p.add(new CylinderGeometry(0.0165, 0.0165, long, 20, 1), { ...BRASS, form: (_, n) => 0.55 + 0.5 * Math.max(0, n.x * 0.5 - n.z * 0.8) }, mat(x, y, z, lie));
+    for (const s of [1, -1]) {
+      p.add(new SphereGeometry(0.0172, 16, 10), BRASS, mat(x, y, z + (s * long) / 2));
+      const from = new Vector3(WALL.x + 0.02, y - 0.03, z + s * 0.17);
+      const arm = new CatmullRomCurve3([from, from.clone().add(new Vector3(-0.05, 0.05, 0)), new Vector3(x, y + 0.012, z + s * 0.17)]);
+      p.add(new TubeGeometry(arm, 14, 0.0042, 8), BRASS);
+      p.add(new CylinderGeometry(0.019, 0.019, 0.006, 20), BRASS, mat(WALL.x + 0.018, y - 0.03, z + s * 0.17, [0, 0, Math.PI / 2]));
+    }
+    const brass = this.shape(p, this.light.wall, 2);
+    const tube = new Mesh(this.keep(new BoxGeometry(0.016, 0.004, long - 0.03)), this.keep(new MeshBasicMaterial({ color: "#ffdca0" })));
+    tube.position.set(x + 0.004, y - 0.0165, z);
+    const g = this.shades([[mat(WALL.x + 0.0217, WALL.y + SHEET.h / 2 - 0.05, z, [0, -Math.PI / 2, 0]), 1.15, 0.95]]);
+    g.material = this.glow;
+    h.scene.add(brass, tube, g);
   }
 
   private shades(all: [Matrix4, number, number][]) {
@@ -369,7 +423,7 @@ export class World implements Fixture, Stage {
       to.add(m);
       return m;
     };
-    this.pins = places.length ? [make(ball, this.light.ball, this.ball, 1.1), make(wall, this.light.wall, h.scene, 1.5)] : [];
+    this.pins = places.length ? [make(ball, this.light.ball, this.ball, 1.1), make(wall, this.light.wall, h.scene, 2.4)] : [];
     this.place();
     this.stir();
     const [words, faces] = await Promise.all([ink(title, h.small), postcards(been, lang, h.small)]);
@@ -415,7 +469,7 @@ export class World implements Fixture, Stage {
     g.setAttribute("uv", new BufferAttribute(Float32Array.from(uv), 2));
     g.computeVertexNormals();
     this.light.wall.even(g, 1.7);
-    const m = new MeshStandardMaterial({ map: t, roughness: 0.7 });
+    const m = new MeshStandardMaterial({ map: t, roughness: 0.7, emissive: "#ffd9a8", emissiveMap: t, emissiveIntensity: this.lamp * 0.32 });
     dress(m, h.shared, h.file.groups.length, { mapped: false, print: true });
     const mesh = new Mesh(g, m);
     mesh.receiveShadow = true;
@@ -428,7 +482,10 @@ export class World implements Fixture, Stage {
     const m = this.cards.mesh.material as MeshStandardMaterial;
     m.map?.dispose();
     m.dispose();
-    for (const x of [this.cards.mesh, this.cards.shade]) (x.removeFromParent(), x.geometry.dispose());
+    for (const x of [this.cards.mesh, this.cards.shade]) {
+      x.removeFromParent();
+      x.geometry.dispose();
+    }
     this.cards = null;
   }
 
@@ -655,6 +712,13 @@ export class World implements Fixture, Stage {
 
   /* ── the camera ── */
 
+  /** runs this each time the plane has landed on a place; returns how to stop */
+  whenLanded(run: (id: string) => void) {
+    this.landed = run;
+    return () => {
+      if (this.landed === run) this.landed = null;
+    };
+  }
   /** Atlas is open, on this, with this much of the window free */
   open(view: View, zone: Zone) {
     if (this.view !== view) {
@@ -707,7 +771,10 @@ export class World implements Fixture, Stage {
       this.piece = null;
     }
     if (this.trip) {
-      for (const m of [this.trip.thread, this.trip.pins]) (m.removeFromParent(), m.geometry.dispose());
+      for (const m of [this.trip.thread, this.trip.pins]) {
+        m.removeFromParent();
+        m.geometry.dispose();
+      }
       this.trip = null;
     }
     this.focus.set(0, 0, 0);
@@ -721,7 +788,7 @@ export class World implements Fixture, Stage {
     const size = Math.min(0.36, (BOARD.r * 2 * 0.9 * long) / Math.hypot(d.W, d.H));
     const b = block(d, size, h.small);
     const lit = b.geometry.userData.lit as number[];
-    this.light.chest.wash(b.geometry, (i) => lit[i] * 1.12);
+    this.light.chest.wash(b.geometry, (i) => lit[i] * 0.66);
     const mesh = new Mesh(b.geometry, this.paint);
     mesh.receiveShadow = false;
     this.board.add(mesh);
@@ -807,6 +874,14 @@ export class World implements Fixture, Stage {
     if (!this.view && !this.flight) {
       if (!calm) this.lon = wrap(this.lon - dt * 2.4);
       this.lat += (18 - this.lat) * (1 - Math.exp(-1.5 * dt));
+    }
+    const on = this.view ? 1 : 0;
+    if (this.lamp !== on) {
+      const by = dt / 0.5;
+      this.lamp = calm ? on : on ? Math.min(1, this.lamp + by) : Math.max(0, this.lamp - by);
+      this.print.lamp.value = smooth(this.lamp);
+      if (this.cards) (this.cards.mesh.material as MeshStandardMaterial).emissiveIntensity = this.print.lamp.value * 0.32;
+      moved = true;
     }
     if (this.fly(dt)) moved = true;
     if (!this.held && this.drift.lengthSq() > 0) {
@@ -925,6 +1000,7 @@ export class World implements Fixture, Stage {
     this.pins.forEach((m) => m.geometry.dispose());
     this.made.forEach((x) => x.dispose());
     this.soft.dispose();
+    this.glow.dispose();
     this.print.dispose();
   }
 }

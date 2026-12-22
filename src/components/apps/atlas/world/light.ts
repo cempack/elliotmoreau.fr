@@ -77,7 +77,8 @@ export class Cube {
   }
 }
 
-export type Skin = { color: string; rough?: number; metal?: number };
+/** `form`: how light a corner is by its place and direction, before it is put where it goes; over 1 it turns white */
+export type Skin = { color: string; rough?: number; metal?: number; form?: (p: Vector3, n: Vector3) => number };
 
 /** a mesh of the room's painted material, whose colour is on its corners */
 export const paint = (h: Host) => h.part("room").find((m) => m.geometry.hasAttribute("aColor") && m.geometry.hasAttribute("aLight0"))?.material as Material | undefined;
@@ -87,8 +88,11 @@ export function tint(g: BufferGeometry, s: Skin) {
   const n = g.getAttribute("position").count;
   const c = new Color(s.color);
   const [col, met] = [new Uint8Array(n * 4), new Uint8Array(n * 4)];
+  const [p, q] = [new Vector3(), new Vector3()];
   for (let i = 0; i < n; i++) {
-    col.set([c.r, c.g, c.b].map((v) => Math.round(Math.sqrt(v) * 255)), i * 4);
+    const f = s.form?.(p.fromBufferAttribute(g.getAttribute("position"), i), q.fromBufferAttribute(g.getAttribute("normal"), i)) ?? 1;
+    const lit = (v: number) => (f > 1 ? v + (1 - v) * Math.min(1, f - 1) : v * f);
+    col.set([c.r, c.g, c.b].map((v) => Math.round(Math.sqrt(lit(v)) * 255)), i * 4);
     met[i * 4] = Math.round((s.rough ?? 0.6) * 255);
     met[i * 4 + 1] = Math.round((s.metal ?? 0) * 255);
   }
@@ -98,33 +102,34 @@ export function tint(g: BufferGeometry, s: Skin) {
 }
 
 export class Pile {
-  private readonly parts: { g: BufferGeometry; s: Skin }[] = [];
+  private readonly parts: BufferGeometry[] = [];
   add(g: BufferGeometry, s: Skin, at?: Matrix4) {
     const flat = g.index ? g.toNonIndexed() : g;
     if (flat !== g) g.dispose();
+    tint(flat, s);
     if (at) {
       flat.applyMatrix4(at);
       // (a mirrored part would show its inside)
       if (new Matrix3().setFromMatrix4(at).determinant() < 0) throw new Error("mirrored");
     }
-    this.parts.push({ g: tint(flat, s), s });
+    this.parts.push(flat);
     return this;
   }
   /** everything added, as one: corners that are the same stay apart, the shapes are small */
   geometry() {
     const out = new BufferGeometry();
-    const n = this.parts.reduce((s, p) => s + p.g.getAttribute("position").count, 0);
+    const n = this.parts.reduce((s, p) => s + p.getAttribute("position").count, 0);
     for (const [name, size, kind] of [["position", 3, Float32Array], ["normal", 3, Float32Array], ["uv", 2, Float32Array], ["aColor", 4, Uint8Array], ["aSurface", 4, Uint8Array]] as const) {
       const all = new kind(n * size);
       let o = 0;
-      for (const { g } of this.parts) {
+      for (const g of this.parts) {
         const a = g.getAttribute(name);
         if (a) all.set(a.array as Float32Array, o);
         o += g.getAttribute("position").count * size;
       }
       out.setAttribute(name, new BufferAttribute(all, size, kind === Uint8Array));
     }
-    this.parts.forEach((p) => p.g.dispose());
+    this.parts.forEach((p) => p.dispose());
     return out;
   }
 }

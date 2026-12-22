@@ -64,7 +64,7 @@ vec3 world(vec2 ll, float px){
   c = mix(c, c*c*1.02, rim*.55);
   c *= .7 + .6*g.r;
   c = mix(c, vec3(.96, .945, .9), smoothstep(.86, .97, g.g)*.6);
-  float line = max(.42*p, .1);
+  float line = max(.3*p, .07);
   c = mix(c, vec3(.44, .27, .2), (1. - smoothstep(line, line + p, b))*.62*(1. - smoothstep(1.6, 3.5, p)));
   vec3 o = mix(sea, c, land);
   // meridians and parallels every fifteen degrees, the equator a little stronger, the tropics as dashes
@@ -76,8 +76,8 @@ vec3 world(vec2 ll, float px){
   float dash = step(.5, fract(ll.x/3.))*(1. - smoothstep(.4, 1.3, abs(abs(ll.y) - 23.44)/px));
   o = mix(o, vec3(.28, .22, .24), max(lines*.2, max(eq*.42, dash*.5))*(1. - smoothstep(.5, 1.2, px))*mix(1., .7, land));
   // the coast last, over everything
-  float ink = max(.6*p, .12);
-  o = mix(o, vec3(.27, .18, .17), (1. - smoothstep(ink, ink + p, abs(s)))*.86*(1. - smoothstep(2., 5., p)));
+  float ink = max(.34*p, .07);
+  o = mix(o, vec3(.27, .18, .17), (1. - smoothstep(ink, ink + .9*p, abs(s)))*.86*(1. - smoothstep(2., 5., p)));
   return o;
 }
 `;
@@ -135,6 +135,8 @@ export class Print {
   /** turns a direction in the room into one on the globe */
   readonly turn = { value: new Matrix3() };
   readonly middle = { value: new Vector3() };
+  /** how far the lamp over the wall map is on */
+  readonly lamp = { value: 0 };
   private readonly ink = { value: new DataTexture(new Uint8Array(4), 1, 1) as Texture };
   private readonly tints = new DataTexture(new Uint8Array(256 * 4), 256, 1, RGBAFormat);
   private constructor(
@@ -144,7 +146,7 @@ export class Print {
   ) {
     this.ink.value.needsUpdate = true;
     this.globe = this.make(h, "globe", false, 0.38, { uTurn: this.turn, uMiddle: this.middle });
-    this.wall = this.make(h, "wall", true, 0.82, { uInk: this.ink });
+    this.wall = this.make(h, "wall", true, 0.82, { uInk: this.ink, uLamp: this.lamp });
     this.wall.lightMap = h.light;
     this.wall.lightMapIntensity = 0;
   }
@@ -163,13 +165,19 @@ export class Print {
         .replace("#include <common>", `#include <common>\n${flat ? "varying vec2 vSpot;" : "varying vec3 vSpot; uniform vec3 uMiddle;"}`)
         .replace("#include <begin_vertex>", `#include <begin_vertex>\nvSpot = ${flat ? "uv" : "position - uMiddle"};`);
       s.fragmentShader = s.fragmentShader
-        .replace("#include <common>", `#include <common>\n${flat ? "varying vec2 vSpot;" : "varying vec3 vSpot; uniform mat3 uTurn;"}\n${WORLD}${flat ? PAPER : ""}`)
+        .replace("#include <common>", `#include <common>\n${flat ? "varying vec2 vSpot; uniform float uLamp;" : "varying vec3 vSpot; uniform mat3 uTurn;"}\n${WORLD}${flat ? PAPER : ""}`)
         .replace(
           "#include <map_fragment>",
           flat
             ? "diffuseColor.rgb = pow(sheet(vSpot), vec3(2.2));"
             : `{ vec3 d = normalize(uTurn*vSpot); vec3 e = max(abs(dFdx(d)), abs(dFdy(d)));
                  diffuseColor.rgb = pow(world(degrees(vec2(atan(d.x, d.z), asin(clamp(d.y, -1., 1.)))), degrees(length(e))), vec3(2.2)); }`
+        );
+      if (flat)
+        s.fragmentShader = s.fragmentShader.replace(
+          "#include <emissivemap_fragment>",
+          `#include <emissivemap_fragment>
+           totalEmissiveRadiance += diffuseColor.rgb*vec3(1., .84, .64)*uLamp*(.2 + .42*smoothstep(-.1, 1.15, vSpot.y))*(1. - .35*smoothstep(.2, .62, abs(vSpot.x - .5)));`
         );
     };
     m.customProgramCacheKey = () => `atlas-${name}`;

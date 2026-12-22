@@ -19,8 +19,7 @@ export class Flat implements Stage {
   private angle = 0.32;
   private pending = 0;
   private points: { x: number; y: number }[] = [];
-  /** somebody lays names over this: it moved */
-  moved: (() => void) | null = null;
+  private moved: (() => void) | null = null;
 
   constructor(
     private readonly box: HTMLElement,
@@ -28,6 +27,14 @@ export class Flat implements Stage {
     private readonly canvas: HTMLCanvasElement
   ) {}
 
+  /** somebody lays names over this: tells them when it moves */
+  onMove(run: () => void) {
+    this.moved = run;
+    run();
+    return () => {
+      if (this.moved === run) this.moved = null;
+    };
+  }
   fill(places: PlaceRow[]) {
     this.places = places;
     this.lay();

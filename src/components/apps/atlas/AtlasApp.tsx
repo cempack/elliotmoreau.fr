@@ -196,12 +196,12 @@ export function AtlasApp() {
   }, [live, world, view]);
   useEffect(() => {
     if (!world) return;
-    world.landed = (to) => {
+    const stop = world.whenLanded((to) => {
       setStruck(to);
       if (byId(to)?.status === "been") blip("stamp");
-    };
+    });
     return () => {
-      world.landed = null;
+      stop();
       world.close();
       share.set(null);
     };
@@ -250,15 +250,7 @@ export function AtlasApp() {
     return ordered.map((p) => ({ id: p.id, name: p.name[lang], tone: p.home ? "home" : p.status }));
   }, [view, stops, ordered, lang]);
   const onFrame = useCallback(
-    (run: () => void) => {
-      if (!flat) return live?.onFrame(run) ?? (() => {});
-      if (!paper) return () => {};
-      paper.moved = run;
-      run();
-      return () => {
-        paper.moved = null;
-      };
-    },
+    (run: () => void) => (flat ? paper?.onMove(run) : live?.onFrame(run)) ?? (() => {}),
     [flat, live, paper]
   );
 

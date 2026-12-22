@@ -56,10 +56,21 @@ export function Stage({
   /* ── the names ── */
   const sizes = useRef(new Map<string, [number, number]>());
   const last = useRef("");
+  const keysAt = useRef<[number, number, number, number][]>([]);
+  const near = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    sizes.current.clear();
-    last.current = "";
-  }, [named, chosen, view]);
+    const again = () => {
+      sizes.current.clear();
+      last.current = "";
+      keysAt.current = [...(near.current?.parentElement?.querySelectorAll(".at-near .k-key, .at-views") ?? [])].map((el) => {
+        const r = el.getBoundingClientRect();
+        return [r.x, r.y, r.width, r.height];
+      });
+    };
+    again();
+    window.addEventListener("resize", again);
+    return () => window.removeEventListener("resize", again);
+  }, [named, chosen, view, close, away]);
   const lay = useCallback(() => {
     if (!hand || !grip.current) return;
     const spots = hand.spots();
@@ -68,7 +79,8 @@ export function Stage({
     if (key === last.current) return;
     last.current = key;
     const at = new Map(spots.map((s) => [s.id, s]));
-    const taken: [number, number, number, number][] = [];
+    // (the keys in front of it stay clear of names)
+    const taken: [number, number, number, number][] = keysAt.current.slice();
     const W = window.innerWidth;
     const box = grip.current.getBoundingClientRect();
     // the one that's open first, then home, then the list's own order; a crowd keeps quiet until you come closer
@@ -83,15 +95,16 @@ export function Stage({
       const [w, h] = size;
       let on = !!s?.on && s.x > box.left && s.x < box.right && s.y > box.top - 10 && s.y < box.bottom && (!crowd || n.id === chosen || n.tone === "home");
       if (on && s) {
-        const left = s.x + w + 14 > W - 6;
-        const x = left ? s.x - w - 5 : s.x + 5;
         const y = Math.max(box.top - 4, s.y - h - 3);
-        const hit = taken.some(([p, q, r, d]) => x < p + r + 3 && p < x + w + 3 && y < q + d + 2 && q < y + h + 2);
-        if (hit && n.id !== chosen) on = false;
+        const free = [s.x + 5, s.x - w - 5].find(
+          (x) => x > 6 && x + w < W - 6 && !taken.some(([p, q, r, d]) => x < p + r + 3 && p < x + w + 3 && y < q + d + 2 && q < y + h + 2)
+        );
+        // the one that's open always has its name on
+        const x = free ?? (n.id === chosen ? Math.min(s.x + 5, W - w - 6) : null);
+        if (x == null) on = false;
         else {
           taken.push([x, y, w, h]);
           el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-          el.dataset.side = left ? "left" : "right";
         }
       }
       if (on !== (el.dataset.on === "")) {
@@ -318,7 +331,7 @@ export function Stage({
           ))}
         </div>
       )}
-      <div className="at-near">
+      <div ref={near} className="at-near">
         {close && view !== "globe" ? (
           <button
             type="button"
