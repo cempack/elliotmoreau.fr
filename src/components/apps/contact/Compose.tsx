@@ -306,8 +306,8 @@ export function Compose({
       // what the sheet keeps below the textarea (its footer)
       const below = form.getBoundingClientRect().bottom - r.bottom;
       const pin = parseFloat(getComputedStyle(foot).bottom) || 0;
-      // (2px short of the line, so the footer reads as resting, not pinned)
-      const room = Math.floor(scrollerBottom() - pin - top - below) - 2;
+      // (short of the line, so the letter's bottom edge lies on the desk in view)
+      const room = Math.floor(scrollerBottom() - pin - top - below) - 24;
       if (form.style.getPropertyValue("--app-contact-fit") !== `${room}px`)
         form.style.setProperty("--app-contact-fit", `${room}px`);
       scrollsInside(ta);

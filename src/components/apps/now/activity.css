@@ -210,21 +210,6 @@
   }
 }
 @media (max-width: 570px) {
-  .os-win[data-app="now"] .os-win-bar .os-win-heading {
-    display: none;
-  }
-  body .os-win[data-app="now"] .os-win-bar .os-win-toolbar {
-    margin-left: 0;
-    flex: 1;
-    justify-content: center;
-  }
-  .os-win[data-app="now"] .os-win-toolbar::before {
-    content: "";
-    background: var(--app-mark) center/contain no-repeat;
-    image-rendering: pixelated;
-    width: 28px;
-    height: 28px;
-  }
   .os-win[data-app="now"] .studio-tabs button {
     padding-inline: 7px;
   }

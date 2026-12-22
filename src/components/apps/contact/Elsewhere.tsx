@@ -310,7 +310,7 @@ export function Elsewhere({ data, active }: { data: SiteData; active: boolean })
   return (
     <div className="app-contact-pane">
       <header className="app-contact-head">
-        <h2 className="app-contact-title">{c.elsewhereTitle}</h2>
+        <h2 className="app-contact-title scene-title">{c.elsewhereTitle}</h2>
       </header>
       <ul className="app-contact-profiles" aria-label={c.elsewhereLabel} data-live={nLive} data-quiet={ids.length - nLive}>
         {ids.map((id, i) => (

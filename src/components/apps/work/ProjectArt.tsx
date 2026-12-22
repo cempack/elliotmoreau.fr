@@ -82,7 +82,7 @@ export function FileMark({ repo, open = false }: { repo: RepoInfo; open?: boolea
   );
 }
 
-export function Thumbnail({ repo }: { repo: RepoInfo }) {
+export function Thumbnail({ repo, children }: { repo: RepoInfo; children: ReactNode }) {
   const { root, doc } = useRepository(repo.name, false);
   const [broken, setBroken] = useState(false);
   const shot = doc?.images[0];
@@ -91,11 +91,7 @@ export function Thumbnail({ repo }: { repo: RepoInfo }) {
       {shot && !broken ? (
         <Image fill alt={shot.alt} sizes="360px" src={shot.url} onError={() => setBroken(true)} />
       ) : (
-        <div>
-          <FileMark repo={repo} />
-          <code>{repo.name}</code>
-          <p>{doc?.intro || repo.description}</p>
-        </div>
+        children
       )}
     </div>
   );

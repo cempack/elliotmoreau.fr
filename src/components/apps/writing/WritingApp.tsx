@@ -15,6 +15,8 @@ import { EmptyResults } from "../EmptyResults";
 import { EmptyState } from "./EmptyState";
 import { Cover, design } from "./Cover";
 import { Letters } from "./Letters";
+import { Room } from "./Room";
+import { SubscribeForm } from "./SubscribeForm";
 import { BLOG_URL, dateLong, fmt, primaryTag } from "./util";
 import { useContextMenu, useCopy } from "@/components/os/context/ContextMenu";
 
@@ -99,17 +101,37 @@ export function WritingApp({ catalog }: { catalog: GhostPost[] | null }) {
     const offline = data.sources.posts === "none";
     return (
       <AppWindow app="writing" toolbar={toolbar}>
-        <div className="app-writing app-writing--empty">
-          <EmptyState
-            seed={offline ? "offline-blog" : "first-post"}
-            tone={offline ? "offline" : "calm"}
-            title={offline ? w.offlineTitle : w.noneTitle}
-            body={offline ? w.offlineBody : w.noneBody}
-            action={{ label: w.visitBlog, href: BLOG_URL }}
-          >
-            {!offline && <Letters />}
-          </EmptyState>
-        </div>
+        {offline ? (
+          <div className="app-writing app-writing--empty">
+            <EmptyState
+              seed="offline-blog"
+              tone="offline"
+              title={w.offlineTitle}
+              body={w.offlineBody}
+              action={{ label: w.visitBlog, href: BLOG_URL }}
+            />
+          </div>
+        ) : (
+          <div className="book-room" data-empty>
+            <Room />
+            <div className="shelf-head">
+              <h2 className="scene-title">{lang === "fr" ? "Bibliothèque" : "Library"}</h2>
+            </div>
+            <div className="bookcase">
+              <div className="book blank-book" data-active="true">
+                <span className="backbone" aria-hidden />
+                <span className="cover">
+                  <strong>{w.firstBook}</strong>
+                  <em>Elliot Moreau</em>
+                </span>
+              </div>
+            </div>
+            <div className="shelfdesk shelf-note">
+              <p>{w.noneBody}</p>
+              <SubscribeForm />
+            </div>
+          </div>
+        )}
       </AppWindow>
     );
   }
@@ -185,8 +207,9 @@ export function WritingApp({ catalog }: { catalog: GhostPost[] | null }) {
           </div>
         ) : (
           <>
+            {mode === 0 && <Room />}
             <div className="shelf-head">
-              <h2>{mode === 0 ? (fr ? "Bibliothèque" : "Library") : labels[mode]}</h2>
+              <h2 className={mode === 0 ? "scene-title" : undefined}>{mode === 0 ? (fr ? "Bibliothèque" : "Library") : labels[mode]}</h2>
               <Picker
                 label={fr ? "Sujet" : "Topic"}
                 value={topic}

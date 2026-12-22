@@ -63,7 +63,7 @@ export function KeyView({ active }: { active: boolean }) {
           {c.keyEyebrow}
           {info && <span className="app-contact-eyebrow-dim">· {info.algorithm}</span>}
         </p>
-        <h2 className="app-contact-title">{c.keyTitle}</h2>
+        <h2 className="app-contact-title scene-title">{c.keyTitle}</h2>
         <p className="app-contact-lead">{c.keyLead}</p>
       </header>
 

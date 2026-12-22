@@ -17,7 +17,9 @@ import { actionOf, kindOf, shelves as toShelves, siteOf, titleOf } from "./kind"
 import { useContextMenu, useCopy, type MenuItem } from "@/components/os/context/ContextMenu";
 
 import "./library.css";
-import { Inspector, Thumbnail, FileMark } from "./ProjectArt";
+import { Inspector, Thumbnail } from "./ProjectArt";
+import { Portrait } from "./Portrait";
+import { layout } from "./skyline";
 import { plainOf } from "./kind";
 const key = "emos.projects.saved";
 
@@ -47,6 +49,7 @@ export function ProjectsApp() {
         Date.parse(b.pushedAt) - Date.parse(a.pushedAt),
     );
   }, [repos, featuredRepo]);
+  const lots = useMemo(() => layout(all), [all]);
   const cats = [
     { id: "", title: fr ? "Tous les projets" : "All projects", count: repos.length },
     {
@@ -303,13 +306,22 @@ export function ProjectsApp() {
               {ordered.map((r) => (
                 <div key={r.name} className="repo-row">
                   <button data-repo={r.name} onClick={() => pick(r.name)}>
-                    {view === 2 ? <Thumbnail repo={r} /> : <FileMark repo={r} />}
+                    {view === 2 ? (
+                      <Thumbnail repo={r}>
+                        <Portrait lots={lots} name={r.name} />
+                      </Thumbnail>
+                    ) : (
+                      <span className="repo-mini">
+                        <Portrait lots={lots} name={r.name} />
+                      </span>
+                    )}
                     <span>
                       <strong>{titleOf(r)}</strong>
                       <small>
                         {r.language || kindOf(r)}
                         {r.stars > 0 && "　★ " + r.stars}
                       </small>
+                      {view === 2 && <span className="repo-desc">{plainOf(r, lang)}</span>}
                     </span>
                     {view !== 2 && <span className="repo-desc">{plainOf(r, lang)}</span>}
                   </button>

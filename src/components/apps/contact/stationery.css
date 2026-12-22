@@ -327,3 +327,180 @@ body .os-win .postal > .app-contact-tw {
   pointer-events: none;
   image-rendering: auto;
 }
+
+/* ── the letter ──
+   Written on paper, not into a form. The striped edge is the airmail
+   envelope's: the first French airmail line flew out of Toulouse. */
+body .os-win .postal[data-phase="compose"] > .app-contact-sheet {
+  --paper: #fbf0d9;
+  --ink: #33203a;
+  --rule: #33203a24;
+  --hairline: #33203a24;
+  --color-label: var(--ink);
+  --color-label-2: #5e4a62;
+  --color-label-3: #6f5b70;
+  --color-signal: #b23a2e;
+  --cream: var(--ink);
+  --quiet: #5e4a62;
+  --panel: transparent;
+  background: var(--paper);
+  color: var(--ink);
+  border: 9px solid;
+  border-image: repeating-linear-gradient(135deg, #cf4636 0 15px, #fbf0d9 0 24px, #2f5b9c 0 39px, #fbf0d9 0 48px) 9;
+  border-radius: 0;
+  box-shadow: 0 10px 0 -3px #0003, 0 14px 30px #0b081855;
+  color-scheme: light;
+}
+.postal[data-phase="compose"] .app-contact-sheet .app-contact-row--to {
+  position: relative;
+  min-height: 92px;
+  padding-right: 100px;
+  border-radius: 0;
+}
+/* the stamp: the wallpaper's own evening, perforated */
+.postal[data-phase="compose"] .app-contact-row--to::after {
+  content: "";
+  position: absolute;
+  right: 16px;
+  top: 10px;
+  width: 68px;
+  height: 78px;
+  rotate: 2.5deg;
+  background:
+    url(/studio/sunset.png) 62% 78% / 190px auto no-repeat content-box,
+    #fffaf0;
+  padding: 7px;
+  image-rendering: pixelated;
+  /* round teeth along the four edges, and a solid middle */
+  --teeth: radial-gradient(circle 2.4px at 50% 50%, #0000 96%, #000);
+  mask:
+    linear-gradient(#000 0 0) center / calc(100% - 7px) calc(100% - 7px) no-repeat,
+    var(--teeth) -4px -5px / 9.5px 9.75px;
+  filter: drop-shadow(0 1px 0 #33203a55);
+}
+.postal .app-contact-sheet .app-contact-iconbtn {
+  color: var(--ink);
+}
+.postal .app-contact-sheet .app-contact-textarea {
+  font: 430 16px/30px var(--font-mono);
+  letter-spacing: -0.02em;
+  padding-top: 11px;
+  background: repeating-linear-gradient(transparent 0 29px, #2f5b9c2e 0 30px) 0 4px local;
+}
+.postal .app-contact-sheet .app-contact-chip::after {
+  background: #33203a0a;
+  box-shadow: inset 0 0 0 1px #33203a33;
+}
+.postal .app-contact-sheet .app-contact-chip:hover::after {
+  background: #33203a17;
+}
+.postal .app-contact-sheet .app-contact-chip[aria-pressed="true"] {
+  color: #fff6e6;
+}
+.postal .app-contact-sheet .app-contact-foot {
+  --app-contact-bar: var(--paper);
+  border-radius: 0;
+}
+.os-win .postal .app-contact-sheet .app-contact-send {
+  background: #b23a2e;
+  color: #fff6e6;
+  box-shadow: 0 3px 0 #7c241c;
+}
+.os-win .postal .app-contact-sheet .app-contact-send:hover {
+  background: #c4483a;
+}
+.os-win .postal .app-contact-sheet .app-contact-send:active {
+  translate: 0 2px;
+  box-shadow: 0 1px 0 #7c241c;
+}
+.postal .app-contact-sheet .app-contact-kbd {
+  background: #0002;
+}
+@container app-contact (max-width: 520px) {
+  .postal[data-phase="compose"] .app-contact-sheet .app-contact-row--to {
+    min-height: 84px;
+    padding-right: 84px;
+  }
+  .postal[data-phase="compose"] .app-contact-row--to::after {
+    right: 10px;
+    width: 58px;
+    height: 66px;
+    background-size: 160px auto, auto;
+  }
+}
+
+/* ── the desk ── the planks everything in Mail lies on, in the hour's light */
+.os-win[class~="app-contact"] .os-win-main {
+  /* (a third of a warm lamp in it, so the wood is still wood at midnight) */
+  --desk-light: color-mix(in srgb, var(--sky-amb, #c8c8d0) 66%, #ffd9b0);
+  background:
+    linear-gradient(var(--desk-light), var(--desk-light)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 64' shape-rendering='crispEdges'%3E%3Cpath fill='%236b4040' d='M0 0h160v64H0z'/%3E%3Cpath fill='%23754746' d='M0 1h160v1H0zM0 33h160v1H0zM12 9h38v1H12zM70 14h61v1H70zM24 22h26v1H24zM98 24h40v1H98zM4 42h52v1H4zM84 47h30v1H84zM38 55h70v1H38zM126 52h26v1h-26z'/%3E%3Cpath fill='%23532f36' d='M0 31h160v2H0zM0 63h160v1H0zM62 0h1v31h-1zM118 33h1v30h-1zM30 11h22v1H30zM90 18h34v1H90zM12 48h44v1H12zM60 58h30v1H60zM138 44h14v1h-14z'/%3E%3Cpath fill='%233f2430' d='M0 32h160v1H0zM59 4h1v1h-1zM65 4h1v1h-1zM115 37h1v1h-1zM121 37h1v1h-1z'/%3E%3C/svg%3E")
+      0 0 / 480px;
+  background-blend-mode: multiply;
+  image-rendering: pixelated;
+}
+.postal .app-contact-habits {
+  color: #f3e3cf;
+}
+/* ── postcards: one for each profile, its mark on the stamp ── */
+.os-win .app-contact-place {
+  --tint: #33203a;
+  --color-label: #33203a;
+  --color-label-2: #5e4a62;
+  --quiet: #5e4a62;
+  --accent: #b23a2e;
+  background: #fbf0d9;
+  border: 0;
+  border-radius: 2px;
+  box-shadow: 0 3px 0 #0004, 0 10px 22px #0b081844;
+}
+.os-win .app-contact-place[data-id="spotify"] {
+  --tint: #1f7a4a;
+}
+.os-win .app-contact-place[data-id="youtube"] {
+  --tint: #b8382d;
+}
+.os-win .app-contact-place[data-id="mastodon"] {
+  --tint: #5a48b0;
+}
+.os-win .app-contact-place[data-id="linkedin"] {
+  --tint: #2f5b9c;
+}
+.app-contact-place .app-contact-profile {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "name go mark"
+    "handle handle mark"
+    "note note mark";
+  border-radius: 2px;
+}
+.app-contact-place .app-contact-profile-go {
+  opacity: 0;
+}
+.app-contact-place .app-contact-profile:is(:hover, :focus-visible) .app-contact-profile-go {
+  opacity: 1;
+}
+.app-contact-place .app-contact-profile:hover {
+  background: #fff6;
+}
+.os-win .app-contact-place .app-contact-profile-mark {
+  --teeth: radial-gradient(circle 2.4px at 50% 50%, #0000 96%, #000);
+  align-self: start;
+  width: 57px;
+  height: 66px;
+  rotate: 2deg;
+  border-radius: 0;
+  color: #fff6e6;
+  background: linear-gradient(var(--tint) 0 0) center / calc(100% - 14px) calc(100% - 14px) no-repeat, #fffdf6;
+  box-shadow: none;
+  mask:
+    linear-gradient(#000 0 0) center / calc(100% - 7px) calc(100% - 7px) no-repeat,
+    var(--teeth) -4.75px -4.7px / 9.5px 9.43px;
+}
+.app-contact-place .app-contact-live {
+  --color-label: var(--cream);
+  --color-label-2: #b9b4c2;
+  --color-label-3: #b9b4c2;
+  border-radius: 2px;
+}

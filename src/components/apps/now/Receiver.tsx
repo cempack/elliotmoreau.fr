@@ -7,6 +7,7 @@ import { fmtMs, useTrackProgress } from "./lib";
 import { useSound } from "@/lib/sound";
 import { icons, localStamp, useChannels, type Sources } from "./signals";
 import { RecordDeck } from "./RecordDeck";
+import { SkyStage } from "@/components/os/SkyStage";
 import "./receiver.css";
 
 export function Receiver(sources: Sources) {
@@ -87,7 +88,9 @@ export function Receiver(sources: Sources) {
                 </a>
               ))}
           </div>
-          <div className="rx-detail">
+          {/* the balcony: whatever's selected stands on its ledge, over the river */}
+          <div className="rx-balcony">
+            <SkyStage scene="bay" />
             {channel === 0 ? (
               <div className="rx-stereo" aria-hidden>
                 <div className="rx-art">
@@ -113,6 +116,8 @@ export function Receiver(sources: Sources) {
                 style={{ backgroundImage: "url(/desk/" + icons[channel] + "-turn.png)" }}
               />
             )}
+          </div>
+          <div className="rx-detail">
             <h2 aria-live="polite">{current?.title || names[channel]}</h2>
             <p>{current?.body || empty}</p>
             {current && channel === 0 && (

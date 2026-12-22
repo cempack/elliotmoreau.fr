@@ -48,8 +48,10 @@ export function layout(repos: RepoInfo[]) {
  * The city on its island: brick quays standing in the river, a street
  * between every plot, gardens where no project has been built yet. It is
  * lit by the wallpaper's own light; windows come on as the day goes.
+ * With `only`, that one project's building stands alone at the foot of the
+ * canvas, as the Grid and the Index show it.
  */
-export function paint(ctx: CanvasRenderingContext2D, lots: ReturnType<typeof layout>, light: SkyLight) {
+export function paint(ctx: CanvasRenderingContext2D, lots: ReturnType<typeof layout>, light: SkyLight, only?: string) {
   const day = light.sunUp,
     night = Math.min(1, light.stars + light.twilight * 0.6);
   // the sky's colour on everything, never so dark that the brick goes out
@@ -57,9 +59,16 @@ export function paint(ctx: CanvasRenderingContext2D, lots: ReturnType<typeof lay
   let seed = 632;
   const r = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296,
     choose = (a: string[]) => a[Math.floor(r() * a.length)];
-  ctx.clearRect(0, 0, 1280, 760);
+  const { width: W, height: H } = ctx.canvas;
+  ctx.clearRect(0, 0, W, H);
+  const sole = only && lots.find((l) => l.repo.name === only);
+  if (only && !sole) return;
   ctx.save();
-  const scale = lots[0]?.scale ?? 1;
+  const scale = sole ? 1 : (lots[0]?.scale ?? 1);
+  if (sole) {
+    const [x, y] = pt(sole.x + 0.5, sole.y + 0.5, 0);
+    ctx.translate(W / 2 - x, H - 54 - y);
+  }
   ctx.translate(640, 128);
   ctx.scale(scale, scale);
   ctx.translate(-640, -128);
@@ -121,6 +130,8 @@ export function paint(ctx: CanvasRenderingContext2D, lots: ReturnType<typeof lay
     flat(x, y, z + h, w, d, mix(c, 1));
   }
   function plot({ x: i, y: j, repo, n, h, main }: Lot) {
+    // its own dice, so a building is the same one wherever it's drawn
+    seed = 632 + n * 7919;
     const x = i + 0.075,
       y = j + 0.075;
     const c = colour(repo.language);
@@ -217,6 +228,11 @@ export function paint(ctx: CanvasRenderingContext2D, lots: ReturnType<typeof lay
     box(x + 0.33, y + 0.33, 6, 0.19, 0.19, 4, "#e6d7c0");
     flat(x + 0.35, y + 0.35, 10, 0.15, 0.15, mix("#7cc3d8", 1));
     for (const [a, b] of [[0.18, 0.18], [0.66, 0.16], [0.2, 0.66], [0.68, 0.68], [0.18, 0.44], [0.66, 0.44]]) tree(x + a, y + b, 0.8 + r() * 0.5);
+  }
+  if (sole) {
+    plot(sole);
+    ctx.restore();
+    return;
   }
   // the island: brick quays with their stone coping, a pale line where the river laps
   const dim = Math.round(5 / scale),
