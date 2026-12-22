@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppWindow } from "@/components/os/AppWindow";
 import { useLive, useSiteData } from "@/components/os/SiteData";
 import { useContextMenu, useCopy, type MenuItem } from "@/components/os/context/ContextMenu";
-import { useRoom } from "@/components/room/stage";
+import { useRoom, useRoomStatus } from "@/components/room/stage";
 import { useMedia, useReduced } from "@/hooks/env";
 import { useI18n } from "@/i18n/client";
 import type { RepoInfo } from "@/lib/github";
@@ -49,7 +49,9 @@ export function ProjectsApp() {
   const room = useRoom();
   const reduced = useReduced();
   const roomy = useMedia("(min-width: 1024px) and (min-height: 560px)");
-  const racked = useMedia("(min-width: 1280px) and (min-aspect-ratio: 3/2)");
+  // no 3D here: the upright computer, on wide windows too
+  const upright = useRoomStatus() === "off";
+  const racked = useMedia("(min-width: 1280px) and (min-aspect-ratio: 3/2)") && !upright;
   const root = useRef<HTMLDivElement>(null);
   const rack = useRef<Rack | null>(null);
   const [spots, setSpots] = useState<{ x: number; y: number; w: number; h: number }[]>([]);
@@ -70,7 +72,7 @@ export function ProjectsApp() {
   // with the disks standing beside it the screen is free for the city
   const run: Program = where.run || (racked ? "city" : "disks");
   const at = repo ? "disk" : run;
-  const disk = useCallback((r: RepoInfo) => ({ name: r.name, title: titleOf(r), colour: colour(r.language) }), []);
+  const disk = useCallback((r: RepoInfo) => ({ name: r.name, title: titleOf(r), line: w.kinds[kindOf(r)].one, colour: colour(r.language) }), [w]);
 
   /* ── the rack in the room ── */
   useEffect(() => {
@@ -104,6 +106,7 @@ export function ProjectsApp() {
 
   /* ── a disk's way to the drive ── */
   const skip = useRef<((go?: boolean) => void) | null>(null);
+  const hurried = useRef(false);
   /** the step before this one is ours, so Back is the way out */
   const stepped = useRef(false);
   const pick = (name: string) => {
@@ -125,6 +128,7 @@ export function ProjectsApp() {
       visit({ repo: name });
     };
     skip.current = arrive;
+    hurried.current = false;
     blip("lift");
     if (reduced) {
       blip("disk");
@@ -141,7 +145,14 @@ export function ProjectsApp() {
       if (skip.current !== arrive) return;
       const shows = reading(titleOf(r), w.reading);
       const before = room.screen(shows);
-      const back = () => room.seat("work", (W, H) => facing(room.tube, W, H));
+      // back in front of the glass, and the page is there once the camera is
+      let homeward = false;
+      const back = () => {
+        if (homeward) return;
+        homeward = true;
+        room.seat("work", (W, H) => facing(room.tube, W, H));
+      };
+      const land = () => (room.moving ? later(40, land) : arrive());
       room.bared = true;
       room.seat("work", () => watching(room.tube));
       undo = () => {
@@ -154,8 +165,10 @@ export function ProjectsApp() {
       void it.insert(disk(r)).then(() => {
         if (skip.current !== arrive) return;
         blip("disk");
-        later(340, back);
-        later(1000, arrive);
+        later(hurried.current ? 0 : 340, () => {
+          back();
+          later(60, land);
+        });
       });
     });
   };
@@ -167,7 +180,11 @@ export function ProjectsApp() {
       if ((e as KeyboardEvent).repeat || !skip.current) return;
       e.preventDefault();
       e.stopPropagation();
-      skip.current();
+      // in the room the disk is in at once and the camera comes straight back; a second tap doesn't wait for that either
+      if (ride.real && !hurried.current && rack.current) {
+        hurried.current = true;
+        rack.current.finish();
+      } else skip.current();
     };
     window.addEventListener("pointerdown", cut, true);
     window.addEventListener("keydown", cut, true);
@@ -241,7 +258,7 @@ export function ProjectsApp() {
   const inDrive = ride?.repo ?? repo;
   return (
     <AppWindow app="work" bare>
-      <div ref={root} className="pc" data-ride={ride ? (ride.real ? "real" : "page") : undefined} data-at={at}>
+      <div ref={root} className="pc" data-ride={ride ? (ride.real ? "real" : "page") : undefined} data-at={at} data-upright={upright || undefined}>
         <div className="pc-case">
           <div className="pc-glass">
             <nav className="pc-bar" aria-label={w.programs}>

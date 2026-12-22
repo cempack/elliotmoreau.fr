@@ -31,7 +31,7 @@ import { axes, distance, frame, type Tube } from "./frame";
  * the page can lay its buttons over the labels with plain sums (`spots`).
  */
 
-export type Disk = { name: string; title: string; colour: string };
+export type Disk = { name: string; title: string; /** what it is, under the title */ line: string; colour: string };
 
 /** a 3½-inch disk, in metres */
 const [WIDE, HIGH, THICK] = [0.09, 0.094, 0.0032];
@@ -92,7 +92,7 @@ function print(disk: Disk) {
   g.fillText(text, 8.4 * k, 9 * k);
   g.font = "500 30px EmPixel, monospace";
   g.fillStyle = "#5a4145";
-  g.fillText("emOS", 9 * k, 20.4 * k);
+  g.fillText(disk.line, 9 * k, 20.4 * k);
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
   t.anisotropy = 4;
@@ -184,7 +184,7 @@ export class Rack implements Fixture {
     this.settle();
   }
   private make(disk: Disk, home: Vector3) {
-    const face = new MeshStandardMaterial({ map: print(disk), roughness: 0.55, emissive: 0xffffff, emissiveIntensity: 0.05 });
+    const face = new MeshStandardMaterial({ map: print(disk), roughness: 0.55, emissive: 0xffffff, emissiveIntensity: 0.12 });
     face.emissiveMap = face.map;
     const side = new MeshStandardMaterial({ color: disk.colour, roughness: 0.5 });
     side.color.multiplyScalar(0.72);

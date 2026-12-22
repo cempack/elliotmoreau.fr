@@ -71,9 +71,9 @@ html[data-sky="night"] .os-win[data-app="work"] {
   z-index: -1;
   border-radius: 20px 20px 14px 14px;
   background:
-    linear-gradient(168deg, var(--plastic-hi), var(--plastic) 26%, var(--plastic) 62%, var(--plastic-lo) 118%),
-    url("/kit/paper.webp") 0 0 / 180px;
-  background-blend-mode: multiply;
+    url("/kit/paper.webp") 0 0 / 180px,
+    linear-gradient(168deg, var(--plastic-hi), var(--plastic) 26%, var(--plastic) 62%, var(--plastic-lo) 118%);
+  background-blend-mode: soft-light;
   box-shadow:
     inset 0 1.5px 0 rgb(255 250 232 / 0.8),
     inset 1.5px 0 0 rgb(255 250 232 / 0.35),
@@ -120,7 +120,7 @@ html[data-sky="night"] .os-win[data-app="work"] {
   border-radius: inherit;
   background:
     radial-gradient(130% 80% at 22% -14%, rgb(255 255 255 / 0.11), transparent 48%),
-    repeating-linear-gradient(rgb(0 0 0 / 0.13) 0 1px, transparent 1px 3px);
+    repeating-linear-gradient(rgb(0 0 0 / 0.1) 0 1px, transparent 1px 3px);
   box-shadow:
     inset 0 0 44px rgb(2 10 7 / 0.55),
     inset 0 0 7px rgb(2 8 6 / 0.9);
@@ -480,6 +480,7 @@ html[data-sky="night"] .os-win[data-app="work"] {
 .floppy {
   position: relative;
   display: block;
+  container: disk / inline-size;
   aspect-ratio: 90 / 94;
   color: var(--k-ink);
   background: linear-gradient(160deg, #ffffff38, transparent 40%, #00000024), var(--disk);
@@ -492,7 +493,6 @@ html[data-sky="night"] .os-win[data-app="work"] {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 4px;
   padding: 11px 9px 6px;
   text-align: left;
   background:
@@ -515,6 +515,20 @@ html[data-sky="night"] .os-win[data-app="work"] {
   text-overflow: ellipsis;
   font: 400 13px/18px var(--font-type), monospace;
   color: var(--k-ink-2);
+}
+/* with room on the label, what it is in a sentence */
+.floppy-label > span {
+  display: none;
+}
+@container disk (width >= 190px) {
+  .floppy-label > span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    margin-bottom: auto;
+    overflow: hidden;
+    font: 400 14px/22px var(--font-type), monospace;
+  }
 }
 .floppy-shutter {
   position: absolute;
@@ -555,6 +569,13 @@ body:has(.room-layer) .os-win[data-app="work"] .os-bare-tools > :active {
 @media (max-width: 429px) {
   .pc-tab:not(:has(.pc-icon[viewBox^="0 0 4"])) .pc-icon {
     display: none;
+  }
+}
+
+/* the shelf below a tablet stands higher */
+@media (min-width: 768px) and (max-width: 1023px) and (min-height: 560px) {
+  .pc-case {
+    bottom: calc(var(--dock-h) + 14px);
   }
 }
 
@@ -669,7 +690,7 @@ body:has(.room-layer) .os-win[data-app="work"] .os-bare-tools > :active {
     padding-top: 12px;
   }
   .pc-glass {
-    border-radius: 34px / 30px;
+    border-radius: 8px;
     animation: pc-on 0.34s steps(7) 0.74s both;
   }
   .pc-bar {
@@ -682,10 +703,18 @@ body:has(.room-layer) .os-win[data-app="work"] .os-bare-tools > :active {
   .pc-tab {
     padding-inline: 16px;
   }
+  /* the picture has rounder corners than the glass it's on */
   .pc-scan {
+    border-radius: 34px / 30px;
     box-shadow:
+      0 0 0 40px #0b0809,
       inset 0 0 80px rgb(2 10 7 / 0.5),
       inset 0 0 12px rgb(2 8 6 / 0.85);
+  }
+  /* no room behind: the whole machine stands clear of the shelf */
+  .pc[data-upright] {
+    --g-h: min(100svh - 160px - var(--dock-h), (100vw - 160px) / 1.34);
+    --g-y: 72px;
   }
   /* no plastic of ours round the one that's there */
   html[data-room] .pc-case {
@@ -696,7 +725,8 @@ body:has(.room-layer) .os-win[data-app="work"] .os-bare-tools > :active {
     height: var(--g-h);
   }
   html[data-room] .pc :is(.pc-front, .pc-fly),
-  html[data-room] .pc-case:is(::before, ::after) {
+  html[data-room] .pc-case::before,
+  html[data-room] .pc-case::after {
     display: none;
   }
   /* the camera steps back to watch the disk go in: the glass shows its own picture */
@@ -718,7 +748,7 @@ body:has(.room-layer) .os-win[data-app="work"] .os-bare-tools > :active {
   }
 }
 @media (min-width: 1280px) and (min-aspect-ratio: 3/2) {
-  .pc {
+  .pc:not([data-upright]) {
     --g-h: min(100svh - 96px, 45vw);
     --g-x: calc(50vw - var(--g-h) * 0.99);
   }

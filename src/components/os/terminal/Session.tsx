@@ -171,10 +171,14 @@ export function Session({ onShake }: { onShake: () => void }) {
     else scrollRef.current?.closest<HTMLElement>(".os-term")?.focus({ preventScroll: true });
   }, [fine, term.open]);
 
-  // newest output in view
+  // the newest output in view, from its first line when it's taller than the screen
   useLayoutEffect(() => {
     const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    const last = el?.querySelector(".os-term-entry:last-child");
+    if (!el || !last) return;
+    el.scrollTop = el.scrollHeight;
+    const over = last.getBoundingClientRect().top - el.getBoundingClientRect().top - 14;
+    if (over < 0) el.scrollTop += over;
   }, [session.entries]);
 
   const comp = !ranged && caret === value.length ? complete(value, ctx) : null;

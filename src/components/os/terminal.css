@@ -54,7 +54,7 @@
 /* ── over another app: a small screen on its own bracket ── */
 .os-term-small {
   position: fixed;
-  z-index: 70;
+  z-index: 49; /* it comes out from under the menu bar */
   top: 0;
   left: 50%;
   width: min(860px, 100vw - 32px);
@@ -119,8 +119,7 @@
 }
 @media (max-height: 559px) {
   .os-term-small {
-    height: 100svh;
-    border-radius: 0;
+    height: calc(100svh - var(--dock-h));
   }
   .os-term-lip {
     height: 52px;

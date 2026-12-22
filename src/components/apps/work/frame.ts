@@ -39,7 +39,7 @@ export function axes(t: Tube) {
 /** square to the glass, at the distance where it fills its place exactly */
 export function facing(t: Tube, W: number, H: number): Shot {
   const { right, up } = axes(t);
-  const f = roomy(W, H) ? frame(W, H) : { x: 0, y: H * 0.2, w: W, h: W / 1.34, ppm: W / GLASS.w };
+  const f = roomy(W, H) ? frame(W, H) : { x: 0, y: H * 0.62, w: W, h: W / 1.34, ppm: W / GLASS.w };
   const look = t.at
     .clone()
     .addScaledVector(right, (W / 2 - f.x - f.w / 2) / f.ppm)

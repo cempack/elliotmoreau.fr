@@ -1,10 +1,10 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useClassic } from "../apps/home/deskMode";
-import { useWhere, visit } from "../apps/work/place";
+import { Whereabouts, useWhere, visit } from "../apps/work/place";
 import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
 import { appForPath } from "./apps";
@@ -233,6 +233,9 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
   return (
     <Ctx.Provider value={value}>
       <SessionContext.Provider value={session}>
+        <Suspense>
+          <Whereabouts />
+        </Suspense>
         {children}
       </SessionContext.Provider>
     </Ctx.Provider>

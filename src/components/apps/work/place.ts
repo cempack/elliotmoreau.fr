@@ -1,6 +1,7 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useSyncExternalStore } from "react";
 
 /**
  * What the old computer is running: a disk (`?repo=`) or one of its programs
@@ -35,6 +36,14 @@ function subscribe(f: () => void) {
   };
 }
 export const useWhere = () => useSyncExternalStore(subscribe, read, () => nothing);
+
+/** The router changes the address without a word to anyone: this passes it on.
+    Mounted once, in a Suspense of its own so pages stay static. */
+export function Whereabouts() {
+  const q = useSearchParams();
+  useEffect(() => void window.dispatchEvent(new Event(EVENT)), [q]);
+  return null;
+}
 
 /** go there; `replace` leaves no step behind for Back */
 export function visit(to: Partial<Where>, replace = false) {

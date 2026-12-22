@@ -61,6 +61,34 @@
     gap: 20px 18px;
   }
 }
+/* a phone on its side: straight to the disks */
+@container prog (height < 330px) {
+  .disks {
+    display: grid;
+    grid-template-columns: 210px minmax(0, 1fr);
+    align-content: start;
+    gap: 12px 10px;
+    padding: 12px 16px 18px;
+  }
+  .disks > header {
+    display: block;
+  }
+  .disks .pc-line {
+    display: none;
+  }
+  .disks .pc-langs {
+    flex-wrap: nowrap;
+    margin: 0;
+  }
+  .disks-box,
+  .disks > .pc-none {
+    grid-column: 1 / -1;
+  }
+  .disks-box {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+  }
+}
 
 /* ── the city ── */
 .city {
@@ -157,6 +185,7 @@
 }
 .city-about {
   grid-column: 1 / -1;
+  order: -1;
   min-width: 0;
   height: 88px;
 }
@@ -196,7 +225,6 @@
   }
   .city-about {
     flex: 1;
-    order: -1;
     height: auto;
     min-height: 68px;
   }
@@ -367,6 +395,11 @@
   grid-template-columns: 9.6em 1fr;
   gap: 12px;
   padding: 5px 0;
+}
+@container prog (width >= 560px) {
+  .disk-facts > div {
+    grid-template-columns: 13em 1fr;
+  }
 }
 .disk-facts dt {
   color: var(--leaf);

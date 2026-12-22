@@ -88,7 +88,7 @@ const fr: typeof en = {
   kinds: {
     app: { one: "Appli", group: "Applis et sites" },
     game: { one: "Jeu", group: "Jeux" },
-    desktop: { one: "Module de bureau", group: "Pour mon bureau Linux" },
+    desktop: { one: "Pour le bureau", group: "Pour mon bureau Linux" },
     tool: { one: "Outil", group: "Outils" },
     lab: { one: "Expérience", group: "Expériences" },
   },
@@ -101,7 +101,7 @@ const fr: typeof en = {
   none: "Pas de disquette comme ça dans la boîte.",
   showAll: "Montrer toutes les disquettes",
   cityLine: "Chaque immeuble est un projet. Plus il est haut, plus il y a de code. La couleur du toit est celle du langage.",
-  cityLineShort: "Hauteur : quantité de code. Toit : langage.",
+  cityLineShort: "Hauteur : le code. Toit : le langage.",
   openDisk: "Ouvrir",
   openNamed: "Ouvrir {title}",
   prevBuilding: "Immeuble précédent",

@@ -53,7 +53,7 @@ export function Disks({ repos, pick, language, filter }: { repos: RepoInfo[]; pi
           {shown.map((r) => (
             <li key={r.name}>
               <button type="button" data-repo={r.name} onClick={() => pick(r.name)} aria-label={fmt(w.openNamed, { title: titleOf(r) })} title={plainOf(r, lang)}>
-                <Floppy repo={r} note={w.kinds[kindOf(r)].one} />
+                <Floppy repo={r} note={w.kinds[kindOf(r)].one} about={plainOf(r, lang)} />
               </button>
             </li>
           ))}
