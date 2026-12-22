@@ -254,8 +254,9 @@ export function AppWindow({
     // never runs its enter/exit (nested boundaries only animate updates)
     <ViewTransition
       enter={inRoom ? "none" : ENTER}
-      exit={thrown ? "none" : inRoom ? "room-out" : EXIT}
-      update={UPDATE}
+      // (in the room the camera does the moving; a transition would stop everything to photograph the page first)
+      exit={thrown || inRoom ? "none" : EXIT}
+      update={inRoom ? "none" : UPDATE}
       share="none"
       default="none"
       // the motion itself runs on the transition's pseudo-elements (window/dock.ts)
@@ -266,7 +267,7 @@ export function AppWindow({
       }}
       onExit={(inst, types) => {
         const g = takeExitGeometry(app);
-        if (!g || thrown || inRoom) return;
+        if (!g || thrown) return;
         animateExit(inst as unknown as VtInstance, types.includes("app-close") ? "app-close" : types.includes("app-open") ? "app-leave" : "app-out", g, reduced);
       }}
     >

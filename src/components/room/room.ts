@@ -33,9 +33,10 @@ import {
   WebGLRenderTarget,
 } from "three";
 import { hourAt, type Hour } from "./hours";
+import type { Fixture, Host } from "./fixture";
 import { Machine, type Page } from "./machine";
 import type { RoomFile } from "./load";
-import { dress, glass, LightMix, picture, surface, type Shared } from "./surface";
+import { dress, glass, LightMix, picture, pictures, surface, type Shared } from "./surface";
 
 
 /**
@@ -127,6 +128,11 @@ class Joint {
 }
 
 const smooth = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
+/** a move that leaves at once and settles softly: nobody waits for it to start or to stop */
+const glide = (t: number) => {
+  const u = t ** 0.72;
+  return u * u * (3 - 2 * u);
+};
 const c01 = (v: number) => Math.min(1, Math.max(0, v));
 const toward = (v: number, to: number, rate: number, dt: number) => v + (to - v) * (1 - Math.exp(-rate * dt));
 
@@ -157,6 +163,9 @@ export class Room {
   private readonly crt: ShaderMaterial;
   /** Mail: the typewriter, its sheet, and the plane the sheet turns into */
   readonly machine: Machine;
+  private readonly fixtures = new Map<string, Fixture>();
+  private readonly seats = new Map<Place, (W: number, H: number) => Partial<Shot>>();
+  private readonly host: Host;
   private chase = 0;
   private back = 0;
   private readonly chased = new Vector3();
@@ -167,7 +176,8 @@ export class Room {
   private readonly pm: PMREMGenerator;
   private env: WebGLRenderTarget | null = null;
   private envDue = 0;
-  private envAt = -1e9;
+  /** nothing to reflect yet */
+  private unlit = true;
   private exposure = 1;
   private gain = 1;
 
@@ -288,7 +298,20 @@ export class Room {
           gl_FragColor = vec4(c, 1.); }`,
     });
     this.furnish();
-    this.machine = new Machine({ scene: this.scene, file, shared: this.shared, calm: o.calm, part: (n) => this.parts.get(n) ?? [], joint: (n) => this.joint(n) });
+    this.host = {
+      scene: this.scene,
+      gl,
+      camera: this.camera,
+      file,
+      shared: this.shared,
+      light: this.mix.target.texture,
+      calm: o.calm,
+      small: o.small,
+      part: (n) => this.parts.get(n) ?? [],
+      joint: (n) => this.joint(n),
+      redraw: () => this.redraw(),
+    };
+    this.machine = new Machine(this.host);
 
     // the dogs were lit without touching the floor: a soft shadow under each
     const soft = new ShaderMaterial({
@@ -377,7 +400,7 @@ export class Room {
       else if (p.mat === "screen") m = this.crt;
       else if (p.mat === "neon" || p.mat === "lantern" || p.mat === "lampglow") m = this.glow[p.mat];
       else {
-        m = materials.get(key) ?? surface(file, p.mat, o.base, p.mapped, this.mix, this.shared, aniso);
+        m = materials.get(key) ?? surface(file, p.mat, o.base, p.mapped, this.mix, this.shared, aniso, o.small);
         materials.set(key, m);
       }
       const mesh = new Mesh(p.geometry, m);
@@ -536,10 +559,34 @@ export class Room {
     return { x: (this.W - w) / 2, y: top + (roomH - h) / 2, w, h };
   }
 
+  /** something new for the room, made once and then kept; `name` finds it again */
+  fix<F extends Fixture>(name: string, make: (h: Host) => F): F {
+    const have = this.fixtures.get(name);
+    if (have) return have as F;
+    const f = make(this.host);
+    this.fixtures.set(name, f);
+    this.stale = true;
+    return f;
+  }
+  /**
+   * An app says where the camera stands while it's open, in a window of this
+   * size. Asked again whenever the window changes; call `seat` again to move
+   * within the place, and the function returned to give the place back.
+   */
+  seat(p: Place, where: (W: number, H: number) => Partial<Shot>) {
+    if (this.at === p && this.travel > 0) this.depart(SHOTS[p], 0.8);
+    this.seats.set(p, where);
+    this.stale = true;
+    return () => {
+      if (this.seats.get(p) === where) this.seats.delete(p);
+    };
+  }
+
   /** a shot, opened up or panned so the room fits this window */
   private frameShot(s: Shot): Shot {
     const a = this.W / this.H;
     if (s.exact) return s;
+    for (const [p, where] of this.seats) if (s === SHOTS[p]) return { ...s, ...where(this.W, this.H) };
     if (s === SHOTS.work && this.W >= 1024 && this.H >= 560) {
       // square to the glass, at the distance where it fills its place exactly
       const g = this.glass();
@@ -577,21 +624,32 @@ export class Room {
   go(p: Place, now = false) {
     if (p === this.at) return;
     this.wake = 1;
-    const k = smooth(Math.min(1, this.travel));
-    const a = this.frameShot(this.from);
-    const b = this.frameShot(this.to);
-    const l = (u: number[], v: number[]) => u.map((q, i) => q + (v[i] - q) * k) as [number, number, number];
-    this.from = this.travel >= 1 ? this.to : { eye: l(a.eye, b.eye), look: l(a.look, b.look), fov: a.fov + (b.fov - a.fov) * k, gain: this.gain };
+    const was = this.at;
     this.at = p;
-    this.to = SHOTS[p];
-    // from one object to another you step back and over the furniture; a longer way takes longer
+    this.depart(SHOTS[p], 0);
+    // from one object to another you step back and over the furniture; a longer way takes a little longer
     const [s, e] = [this.frameShot(this.from).eye, this.frameShot(this.to).eye];
-    const inside = this.from !== SHOTS.home && this.to !== SHOTS.home;
-    this.bow.set(0, inside ? 0.4 : 0.12, inside ? Math.max(0, 3.7 - (s[2] + e[2]) / 2) * 0.85 : 0);
-    this.lasts = Math.min(2.3, 1.35 + Math.hypot(e[0] - s[0], e[1] - s[1], e[2] - s[2]) * 0.14 + (inside ? 0.25 : 0));
+    const inside = was !== "home" && p !== "home";
+    this.bow.set(0, inside ? 0.26 : 0.1, inside ? Math.max(0, 3.4 - (s[2] + e[2]) / 2) * 0.5 : 0);
+    this.lasts = Math.min(1.35, 0.82 + Math.hypot(e[0] - s[0], e[1] - s[1], e[2] - s[2]) * 0.09);
     this.travel = now || this.o.calm ? 1 : 0;
     this.stale = true;
   }
+  /** set off for a shot from wherever the camera is this instant, even halfway to another */
+  private depart(to: Shot, lasts: number) {
+    const resting = this.travel >= 1 && this.chase === 0 && this.back === 0;
+    this.from =
+      resting && lasts === 0
+        ? this.to
+        : { eye: this.eye.toArray(), look: this.look.toArray(), fov: this.camera.fov, gain: this.gain, lean: this.leaning, exact: true };
+    this.to = to;
+    this.chase = this.back = 0;
+    if (lasts === 0) return;
+    this.bow.set(0, 0, 0);
+    this.lasts = lasts;
+    this.travel = this.o.calm ? 1 : 0;
+  }
+  private leaning = 0.4;
   /** 0 in the dark with only the sign on, 1 once the hour's light is in */
   private wake = 1;
   /**
@@ -615,6 +673,10 @@ export class Room {
   }
   get moving() {
     return this.travel < 1;
+  }
+  /** pictures should be coming one after the other just now */
+  get busy() {
+    return this.travel < 1 || this.machine.busy;
   }
 
   /** where Mail's sheet lies on the screen */
@@ -790,7 +852,7 @@ export class Room {
     const was = this.arm;
     this.arm = toward(was, this.spinning && ready ? 1 : 0, 3.2, dt);
     if (this.spinning && this.arm > 0.9) this.spin += 3.49 * dt;
-    if (Math.abs(this.arm - was) < 1e-5 && !this.spinning && ready) return;
+    if (Math.abs(this.arm - was) < 1e-5 && !this.spinning && ready) return false;
     const arm = this.joints.get("arm");
     arm?.turn.setFromEuler(new Euler(0, this.arm * ARM_IN, 0));
     arm?.apply();
@@ -801,6 +863,7 @@ export class Room {
       j?.shift.set(0, up, 0);
       j?.apply();
     }
+    return true;
   }
   /** the books on the shelf: how far each is out, 0 in its place and 1 in front of you */
   private readonly books = [0, 0, 0];
@@ -823,11 +886,13 @@ export class Room {
     this.stale = true;
   }
   private shelf(dt: number) {
+    let moved = false;
     this.books.forEach((was, i) => {
       const to = this.taken === i ? 1 : this.pulled === i ? 0.09 : 0;
-      const v = this.o.calm ? to : Math.abs(to - was) < 0.0005 ? to : toward(was, to, to === 1 ? 5.5 : 8, dt);
+      const v = this.o.calm ? to : Math.abs(to - was) < 0.0005 ? to : toward(was, to, to === 1 ? 8 : 11, dt);
       const j = this.joints.get(`post${i}`);
       if (!j || (v === was && this.books[i] === v && !this.o.calm)) return;
+      moved ||= v !== was;
       this.books[i] = v;
       const home = new Vector3().setFromMatrixPosition(j.pivot);
       const front = this.look.clone().sub(this.eye).normalize().multiplyScalar(0.62).add(this.eye);
@@ -840,6 +905,7 @@ export class Room {
       j.scale.setScalar(v > 0.97 ? 0.001 : 1);
       j.apply();
     });
+    return moved;
   }
   /**
    * The records on the cabinet: record `n` is `n - at` places from the front.
@@ -1019,6 +1085,13 @@ export class Room {
   frame(now: number, dt: number) {
     const calm = this.o.calm;
     if (!this.hour) return false;
+    // what moved this time; nothing did: nothing is drawn, and the phone stays cool
+    let moved = this.stale || this.wake < 1 || this.travel < 1;
+    const settle = (v: number, to: number, rate: number, near = 0.001) => {
+      if (v === to) return v;
+      moved = true;
+      return calm || Math.abs(to - v) < near ? to : toward(v, to, rate, dt);
+    };
     // lamps warm up; the neon stutters first
     let changed = false;
     for (const l of LAMPS) {
@@ -1044,40 +1117,46 @@ export class Room {
       this.wake = Math.min(1, this.wake + dt / 2.7);
       changed = true;
     }
-    if (changed) this.relight();
+    if (changed) {
+      this.relight();
+      moved = true;
+    }
+    this.fading = changed;
     this.shared.uTime.value = now / 1000;
 
     if (this.travel < 1) this.travel = Math.min(1, this.travel + dt / this.lasts);
-    this.panNow = calm ? this.pan : toward(this.panNow, this.pan, 7, dt);
-    this.lean.x = calm ? 0 : toward(this.lean.x, this.pointer.x, 3, dt);
-    this.lean.y = calm ? 0 : toward(this.lean.y, this.pointer.y, 3, dt);
-    const k = smooth(this.travel);
+    this.panNow = settle(this.panNow, this.pan, 11);
+    this.lean.x = calm ? 0 : settle(this.lean.x, this.pointer.x, 4);
+    this.lean.y = calm ? 0 : settle(this.lean.y, this.pointer.y, 4);
+    const k = glide(this.travel);
     const a = this.frameShot(this.from);
     const b = this.frameShot(this.to);
     const cam = this.camera;
-    const lean = (a.lean ?? 0.4) + ((b.lean ?? 0.4) - (a.lean ?? 0.4)) * k;
+    const lean = this.leaning = (a.lean ?? 0.4) + ((b.lean ?? 0.4) - (a.lean ?? 0.4)) * k;
     this.gain = (a.gain ?? 1) + ((b.gain ?? 1) - (a.gain ?? 1)) * k;
     this.eye.fromArray(a.eye).lerp(new Vector3(...b.eye), k);
     // the head turns first, the feet follow
-    this.look.fromArray(a.look).lerp(new Vector3(...b.look), smooth(Math.min(1, this.travel * 1.16)));
+    this.look.fromArray(a.look).lerp(new Vector3(...b.look), glide(Math.min(1, this.travel * 1.12)));
     // a letter on its way: the eye steps back and goes with it
-    this.machine.frame(now, dt);
+    if (this.machine.frame(now, dt)) moved = true;
+    for (const f of this.fixtures.values()) if (f.frame(now, dt)) moved = true;
     const flying = this.machine.airborne;
     const wide = this.machine.wide ? 1 : 0;
-    this.back = Math.abs(wide - this.back) < 0.002 ? wide : toward(this.back, wide, 3.4, dt);
+    this.back = Math.abs(wide - this.back) < 0.002 ? wide : toward(this.back, wide, 6.5, dt);
     if (this.back > 0) {
+      moved = true;
       const s = this.machine.aside(this.W, this.H);
       this.eye.lerp(s.eye, smooth(this.back));
       this.look.lerp(s.look, smooth(this.back));
     }
     if (flying && this.chase === 0) this.chased.copy(this.look);
-    this.chase = Math.abs((flying ? 1 : 0) - this.chase) < 0.002 ? (flying ? 1 : 0) : toward(this.chase, flying ? 1 : 0, flying ? 2.6 : 3.4, dt);
+    this.chase = Math.abs((flying ? 1 : 0) - this.chase) < 0.002 ? (flying ? 1 : 0) : toward(this.chase, flying ? 1 : 0, flying ? 4.4 : 7, dt);
     if (this.chase > 0) {
+      moved = true;
       if (flying) this.chased.lerp(this.machine.planeAt, 1 - Math.exp(-5 * dt));
       const c = smooth(this.chase);
       this.eye.lerp(LOOKOUT, c);
       this.look.lerp(this.chased, c);
-      if (this.sun.visible) this.gl.shadowMap.needsUpdate = true;
     }
     // the way there bows, like a step rather than a zoom
     this.eye.addScaledVector(this.bow, Math.sin(k * Math.PI));
@@ -1089,7 +1168,7 @@ export class Room {
     const ox = ((c[0] + c[2]) / 2 - 0.5) * this.W;
     const oy = ((c[1] + c[3]) / 2 - 0.5) * this.H;
     if (calm || this.travel >= 1 && this.off.lengthSq() === 0) this.off.set(ox, oy);
-    else this.off.set(toward(this.off.x, ox, 4.2, dt), toward(this.off.y, oy, 4.2, dt));
+    else this.off.set(settle(this.off.x, ox, 6, 0.3), settle(this.off.y, oy, 6, 0.3));
     if (Math.abs(this.off.x) + Math.abs(this.off.y) > 0.5) cam.setViewOffset(this.W, this.H, -this.off.x, -this.off.y, this.W, this.H);
     else cam.clearViewOffset();
     cam.lookAt(this.look);
@@ -1104,21 +1183,24 @@ export class Room {
       for (const m of this.parts.get("prop.mid_century_lounge_chair") ?? []) m.position.x = aside;
     }
 
-    this.shelf(dt);
+    if (this.shelf(dt)) moved = true;
     if (this.rowAt !== this.rowGoal) {
+      moved = true;
       const gap = this.rowGoal - this.rowAt;
       this.rowAt = Math.abs(gap) < 0.002 ? this.rowGoal : this.rowAt + gap * (1 - Math.exp(-7.5 * dt));
       this.arrange();
     }
     const dark = this.finish.uniforms.uDim;
-    dark.value = calm ? this.dimmed : toward(dark.value, this.dimmed, 4, dt);
+    dark.value = settle(dark.value, this.dimmed, 6);
 
     // Projects takes over the old computer's screen once the camera is there
     this.crt.uniforms.uUsed.value = this.at === "work" && this.W >= 1024 ? smooth(Math.min(1, Math.max(0, this.travel * 4 - 2.6))) : 0;
     const heat = this.shared.uHot;
-    heat.value = calm ? (this.hot ? 1 : 0) : toward(heat.value, this.hot ? 1 : 0, 8, dt);
+    heat.value = settle(heat.value, this.hot ? 1 : 0, 10);
 
-    if (!calm) {
+    // Poupie, the tags and the globe never quite keep still: half as many pictures do for them
+    let ambient = this.at === "home" || this.at === "atlas";
+    if (!calm && (this.at === "home" || this.travel < 1)) {
       this.poupie(now, dt);
       // the tags hang from their strings and catch the draught from the window
       let n = 0;
@@ -1133,8 +1215,7 @@ export class Room {
         j?.apply();
         n++;
       }
-      this.deck(dt);
-    } else if (this.stale) {
+    } else if (calm && this.stale) {
       this.poupie(0, 10);
       for (const s of this.tags.keys()) {
         const j = this.joints.get(`tag${s}`);
@@ -1142,22 +1223,29 @@ export class Room {
         j?.apply();
       }
     }
+    if (!calm && this.deck(dt) && this.at === "now") moved = true;
     // the globe turns under light that stays put, so its map slides rather
     // than the ball: idle it drifts, in Atlas it goes to the place that's open
     const earth = this.earth;
     if (earth && (!calm || this.stale)) {
       if (this.facing == null) {
+        if (Math.abs(this.push) > 0.002) moved = true;
         this.push = calm ? 0 : toward(this.push, 0, 2.4, dt);
         earth.offset.x += dt * (0.006 + this.push);
       }
       else {
         const d = this.facing - earth.offset.x;
+        if (Math.abs(d - Math.round(d)) > 0.0004 || calm) moved = true;
+        else if (this.at === "atlas") ambient = false;
         earth.offset.x += (d - Math.round(d)) * (calm ? 1 : 1 - Math.exp(-2.2 * dt));
       }
     }
-    this.draw(now);
+    if (this.envDue && !this.fading && this.travel >= 1) moved = true;
+    if (!moved && !(ambient && now - this.drawn > 30)) return false;
+    this.drawn = now;
+    this.draw();
     // reflections still to come: with nothing moving, ask for one more frame
-    this.stale = calm && (this.envDue > 0 || this.again);
+    this.stale = this.again || (calm && this.envDue > 0);
     this.again = false;
     return true;
   }
@@ -1202,16 +1290,18 @@ export class Room {
     this.pane.uniforms.uAt.value = 0.8 + (right - left > 1 ? 0.5 - (left + right) / 2 : right > 0.995 ? 0.995 - right : left < 0.005 ? 0.005 - left : 0);
   }
 
-  private draw(now: number) {
+  private fading = false;
+  private drawn = 0;
+  private draw() {
     const { gl, bloom } = this;
     gl.info.reset();
     if (this.mixDue) {
       this.mix.run(gl);
       this.mixDue = false;
     }
-    // reflections follow the light, but not at every step of a fade
-    if (this.envDue && (now - this.envAt > 260 || now < this.envAt)) {
-      this.envAt = now;
+    // reflections follow the light once it has settled and the camera stands still: they cost several frames
+    if (this.envDue && (this.unlit || (!this.fading && this.travel >= 1))) {
+      this.unlit = false;
       this.envDue = 0;
       this.reflect();
     }
@@ -1238,7 +1328,7 @@ export class Room {
     }
     this.finish.uniforms.uTex.value = this.rt.texture;
     this.finish.uniforms.uBloom.value = src.texture;
-    this.finish.uniforms.uSeed.value = this.o.calm ? 0 : (now % 1000) / 10;
+    
     gl.toneMappingExposure = this.exposure * this.gain;
     this.pass(this.finish, null);
   }
@@ -1271,8 +1361,35 @@ export class Room {
     return { draws: this.gl.info.render.calls, triangles: this.gl.info.render.triangles };
   }
 
+  /**
+   * Everything that would make the first moves stutter, done behind the
+   * photo: the pictures are fetched and sent over one by one, the shaders
+   * are built, the paper plane's too.
+   */
+  async ready(progress: (part: number) => void, gone: () => boolean) {
+    const t = await pictures(progress);
+    const breathe = () => new Promise((f) => requestAnimationFrame(f));
+    let since = performance.now();
+    for (const x of t) {
+      if (gone()) return;
+      this.gl.initTexture(x);
+      if (performance.now() - since < 7) continue;
+      await breathe();
+      since = performance.now();
+    }
+    // the shaders come out as they'll be used: into this picture, with something to reflect
+    this.env = this.pm.fromScene(new Scene(), 0, 0.05, 30, { size: this.o.small ? 128 : 256 });
+    this.scene.environment = this.env.texture;
+    this.machine.plane.visible = true;
+    this.gl.setRenderTarget(this.rt);
+    await Promise.race([this.gl.compileAsync(this.scene, this.camera), new Promise((f) => window.setTimeout(f, 4000))]);
+    this.machine.plane.visible = false;
+    this.unlit = true;
+  }
+
   dispose() {
     this.machine.dispose();
+    this.fixtures.forEach((f) => f.dispose());
     this.scene.traverse((x) => (x as Mesh).geometry?.dispose());
     this.env?.dispose();
     this.pm.dispose();

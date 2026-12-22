@@ -227,3 +227,7 @@ for f in sorted(os.listdir(OUT)):
     size[k] = size.get(k, 0) + os.path.getsize(f"{OUT}/{f}")
 print(total, "triangles in", len(head), "draws;", {k: f"{v / 1e6:.2f} MB" for k, v in size.items()})
 print(sorted(((os.path.getsize(f"{OUT}/{f}") // 1000, f) for f in os.listdir(OUT)), reverse=True)[:16])
+
+import halve
+
+halve.run()

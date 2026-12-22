@@ -62,9 +62,47 @@ function clearFor(place: Place): Clear {
   return place === "atlas" ? [app, 0, 1, 0.94] : [0, 0, 1 - app, 0.94];
 }
 /** sharpness, best first; a machine that can't keep up steps down */
-const RATIOS = [2, 1.5, 1.1, 0.8];
+const RATIOS = [2, 1.6, 1.25, 1];
 /** the folder of this build's files (next.config.ts) */
 const BASE = process.env.ROOM_FILES ?? "/room/";
+
+/**
+ * Watches how fast pictures follow each other while the room moves, and
+ * says how sharp they should be. A phone saving its battery draws 30 a
+ * second whatever we do: if softer pictures don't come any faster, the
+ * sharp ones are back for good.
+ */
+function keepUp() {
+  let gaps: number[] = [];
+  let before = 0;
+  let settled = false;
+  return (busy: boolean, gap: number, step: number): number | "photo" => {
+    if (!busy || gap > 400) {
+      if (gaps.length < 45) gaps = [];
+      return step;
+    }
+    gaps.push(gap);
+    if (settled || gaps.length < 75) return step;
+    // the middle one: a single hiccup says nothing
+    const mid = gaps.slice(15).sort((a, b) => a - b)[30];
+    gaps = [];
+    if (before) {
+      const helped = mid < before * 0.86;
+      before = 0;
+      if (!helped) {
+        settled = true;
+        return mid > 110 ? "photo" : step - 1;
+      }
+    }
+    if (mid <= 23) return step;
+    if (step >= RATIOS.length - 1) {
+      settled = true;
+      return mid > 110 ? "photo" : step;
+    }
+    before = mid;
+    return step + 1;
+  };
+}
 
 export function RoomLayer() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -98,12 +136,12 @@ export function RoomLayer() {
       try {
         const small = Math.min(window.innerWidth, window.innerHeight) < 700 || (navigator.hardwareConcurrency ?? 8) < 4;
         const [{ Room }, { loadRoom }, { loadLayer }] = await Promise.all([import("./room"), import("./load"), import("./surface")]);
-        const file = await loadRoom(`${BASE}room.bin`, (p) => loaded.set(p * 0.7));
+        const file = await loadRoom(`${BASE}room.bin`, (p) => loaded.set(p * 0.45));
         let n = 0;
         const layers = await Promise.all(
           file.groups.map(async (g) => {
             const t = await loadLayer(`${BASE}l-${g}${small ? "-s" : ""}.webp`);
-            loaded.set(0.7 + (0.3 * ++n) / file.groups.length);
+            loaded.set(0.45 + (0.15 * ++n) / file.groups.length);
             return t;
           })
         );
@@ -111,13 +149,17 @@ export function RoomLayer() {
         const it = (made = new Room(cv, file, layers, { base: BASE, small, calm: calm() }));
         it.go(placeRef.current, true);
 
-        const best = Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2);
+        const best = Math.min(window.devicePixelRatio || 1, small ? 1.6 : 2);
         let step = Math.max(0, RATIOS.findIndex((v) => v <= best));
         const fit = () => {
           it.clear = clearFor(placeRef.current);
           it.size(cv.clientWidth, cv.clientHeight, Math.min(best, RATIOS[step]));
         };
         fit();
+        it.light(Date.now());
+        await it.ready((p) => loaded.set(0.6 + p * 0.4), () => dead);
+        if (dead) return;
+
         let timer = 0;
         const resized = () => {
           window.clearTimeout(timer);
@@ -137,30 +179,26 @@ export function RoomLayer() {
 
         let last = performance.now();
         let shown = 0;
-        let late = 0;
-        let counted = 0;
+        const pace = keepUp();
         const loop = (now: number) => {
           raf = requestAnimationFrame(loop);
           if (document.hidden) return void (last = now);
           if (calm() && !it.stale) return;
           const gap = now - last;
-          // it can't keep up: softer pictures first, the photo last
-          if (!calm() && ++counted > 40) {
-            if (gap > 26) late++;
-            if (counted >= 130) {
-              if (late > 45 && forced() !== "on") {
-                if (++step >= RATIOS.length || (gap > 90 && step > 2)) return fail();
-                fit();
-              }
-              counted = late = 0;
-            }
-          }
           last = now;
-          if (it.frame(now, Math.min(0.1, gap / 1000)) && ++shown === (calm() ? 1 : 3)) {
+          const drew = it.frame(now, Math.min(0.05, gap / 1000));
+          if (drew && ++shown === (calm() ? 1 : 3)) {
             status.set("on");
             document.documentElement.dataset.room = "";
           }
           it.after?.();
+          if (calm() || forced() === "on") return;
+          const to = pace(drew && it.busy, gap, step);
+          if (to === "photo") return fail();
+          if (to !== step) {
+            step = to;
+            fit();
+          }
         };
         const lost = (e: Event) => {
           e.preventDefault();

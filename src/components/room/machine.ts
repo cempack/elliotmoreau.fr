@@ -1,8 +1,8 @@
-import { BufferAttribute, BufferGeometry, CatmullRomCurve3, DoubleSide, Euler, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, ShaderMaterial, Texture, Vector2, Vector3, type IUniform, type Scene } from "three";
-import type { RoomFile } from "./load";
-import { dart, WING } from "./dart";
+import { BufferAttribute, BufferGeometry, CatmullRomCurve3, DoubleSide, Euler, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, ShaderMaterial, Texture, Vector2, Vector3, type IUniform } from "three";
+import type { Host } from "./fixture";
+import { dart } from "./dart";
 import { SHEET_L, SHEET_W } from "./sheet";
-import { dress, type Shared } from "./surface";
+import { dress } from "./surface";
 
 /**
  * The red typewriter. Its keys go down one by one, the sheet in it grows with
@@ -40,24 +40,15 @@ const smooth = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 const c01 = (v: number) => Math.min(1, Math.max(0, v));
 const span = (t: number, a: number, b: number) => smooth(c01((t - a) / (b - a)));
 
-type Joint = { pivot: Matrix4; turn: Quaternion; shift: Vector3; apply(): void };
-type Host = {
-  scene: Scene;
-  file: RoomFile;
-  shared: Shared;
-  calm: boolean;
-  part: (node: string) => Mesh[];
-  joint: (node: string) => Joint | undefined;
-};
 export type Page = { x: number; w: number; /** where the sheet meets the roller */ base: number; /** as high as it may reach */ top: number };
 type State = "still" | "folding" | "waiting" | "flying" | "leaving" | "opening";
 
 /** seconds */
-const FOLD = 2.5;
-const FLY = 3.3;
+const FOLD = 1.35;
+const FLY = 2.3;
 /** by now it is out of the window, and the eye goes back to the desk */
-const AWAY = 2.35;
-const OPEN = 1.1;
+const AWAY = 1.45;
+const OPEN = 0.7;
 
 export class Machine {
   /** where the sheet leaves the roller, and the way it goes from there */
@@ -96,7 +87,8 @@ export class Machine {
   raise(floor: number | null) {
     this.lift = floor == null ? 0 : 1;
     if (floor != null) this.floor = floor;
-    if (this.h.calm) this.lifted = this.lift;
+    this.lifted = this.lift;
+    this.stirred = true;
   }
 
   constructor(private readonly h: Host) {
@@ -174,7 +166,7 @@ export class Machine {
       this.depth[k] = Math.abs(to - v) < 0.01 ? to : v;
       moved = true;
     }
-    if (!moved) return;
+    if (!moved) return false;
     const { x, y, z } = this.down;
     for (const m of this.keyMesh) {
       const a = m.at.array as Float32Array;
@@ -186,6 +178,7 @@ export class Machine {
       }
       m.at.needsUpdate = true;
     }
+    return true;
   }
 
   /* ── the carriage ── */
@@ -199,6 +192,7 @@ export class Machine {
     if (!this.h.calm) this.swing = 1;
   }
   private carriage(dt: number) {
+    if (Math.abs(this.guideTo - this.guideX) < 1e-5 && this.hop === 0 && this.swing === 0) return false;
     const g = this.h.joint("guide");
     const l = this.h.joint("lever");
     this.guideX += (this.guideTo - this.guideX) * (1 - Math.exp(-22 * dt));
@@ -208,6 +202,7 @@ export class Machine {
     this.swing = Math.max(0, this.swing - dt * 3.2);
     l?.turn.setFromEuler(new Euler(0, Math.sin(this.swing * Math.PI) * 0.75, 0));
     l?.apply();
+    return true;
   }
 
   /* ── the sheet ── */
@@ -334,6 +329,7 @@ export class Machine {
       map?.offset.setY(1 - out);
     }
     if (Math.abs(long - this.long) < 1e-5) return false;
+    this.stirred = true;
     this.long = long;
     const p = this.paper;
     if (!p) return true;
@@ -448,9 +444,9 @@ export class Machine {
     for (let a = 0; a < lights; a++) {
       g.setAttribute(`aLight${a}`, new BufferAttribute(Float32Array.from({ length: n * 4 }, (_, i) => this.glow[a * 4 + (i & 3)]?.(uv[(i >> 2) * 2], uv[(i >> 2) * 2 + 1]) ?? 0), 4));
     }
-    const m = new MeshStandardMaterial({ roughness: 0.9, metalness: 0, side: DoubleSide });
+    const m = new MeshStandardMaterial({ roughness: 0.9, metalness: 0, side: DoubleSide, map: new Texture() });
     m.name = "plane";
-    dress(m, this.h.shared, this.h.file.groups.length, { mapped: false });
+    dress(m, this.h.shared, this.h.file.groups.length, { mapped: false, creased: this.creased });
     const mesh = new Mesh(g, m);
     mesh.name = "plane";
     mesh.visible = false;
@@ -473,7 +469,7 @@ export class Machine {
   fold(print: Texture) {
     this.plane.material.map?.dispose();
     this.plane.material.map = print;
-    this.creased = false;
+    this.creased.value = 0;
     this.plane.material.needsUpdate = true;
     return this.begin("folding");
   }
@@ -493,6 +489,12 @@ export class Machine {
       this.done = done;
     });
   }
+  /** don't make them wait: whatever is under way is done at once */
+  hurry() {
+    if (this.state === "folding") this.t = Math.max(this.t, FOLD);
+    else if (this.state === "opening") this.t = Math.max(this.t, OPEN);
+    else if (this.state === "flying") this.t = Math.max(this.t, AWAY);
+  }
   /** back to a machine with nothing going on */
   settle() {
     this.done?.();
@@ -510,32 +512,7 @@ export class Machine {
   private before = LONG * SCALE;
 
   /** once it has been folded it shows, on the wings most of all */
-  private creased = false;
-  private crease() {
-    this.creased = true;
-    const map = this.plane.material.map;
-    const c = map?.image as HTMLCanvasElement | undefined;
-    const g = c?.getContext?.("2d");
-    if (!map || !c || !g) return;
-    const w = c.width;
-    const line = (x: number, y: number, to: number, down: number) => {
-      for (const [by, ink] of [[0, "#5b41381f"], [1.6, "#fffaf080"]] as const) {
-        g.strokeStyle = ink;
-        g.lineWidth = (w / 560) * 1.5;
-        g.beginPath();
-        g.moveTo(x + (by * w) / 560, y);
-        g.lineTo(to + (by * w) / 560, down);
-        g.stroke();
-      }
-    };
-    for (const m of [-1, 1]) {
-      line(w / 2, 0, w / 2 + (m * w) / 2, w / 2);
-      line(w / 2, 0, w / 2 + (m * w) / 2, (w / 2) * (1 + Math.SQRT2));
-      line(w / 2 + m * WING * w, 0, w / 2 + m * WING * w, c.height);
-    }
-    line(w / 2, 0, w / 2, c.height);
-    map.needsUpdate = true;
-  }
+  private readonly creased: IUniform<number> = { value: 0 };
   private fold01(p: number) {
     // each fold waits for the one before: the corners, the edges, in half, the wings
     this.folds.shape(this.plane.geometry, [span(p, 0.26, 0.45), span(p, 0.45, 0.62), span(p, 0.62, 0.8), span(p, 0.76, 0.96)]);
@@ -569,7 +546,7 @@ export class Machine {
     };
     if (this.state === "folding" || this.state === "waiting") {
       const p = this.state === "waiting" ? 1 : c01(this.t / FOLD);
-      if (p > 0.6 && !this.creased) this.crease();
+      this.creased.value = span(p, 0.4, 0.8);
       pose(p);
       if (p >= 1 && this.state === "folding") {
         this.state = "waiting";
@@ -621,13 +598,17 @@ export class Machine {
     return new Quaternion().setFromRotationMatrix(m).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), lean));
   }
 
+  /** true while something in it moves */
   frame(now: number, dt: number) {
-    if (this.h.calm) return;
-    if (this.lifted !== this.lift) this.lifted = c01(this.lifted + Math.sign(this.lift - this.lifted) * dt * 3.6);
-    this.keys(dt);
-    this.carriage(dt);
+    const stirred = this.stirred || this.state !== "still";
+    this.stirred = false;
+    if (this.h.calm) return stirred;
+    const typing = this.keys(dt);
+    const sliding = this.carriage(dt);
     this.paperPlane(now, dt);
+    return stirred || typing || sliding;
   }
+  private stirred = false;
   dispose() {
     this.done?.();
     this.plane.geometry.dispose();

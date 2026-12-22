@@ -1,3 +1,5 @@
+import { WING } from "./dart";
+import { SHEET_L, SHEET_W } from "./sheet";
 import {
   AddEquation,
   CustomBlending,
@@ -27,6 +29,7 @@ import {
   type IUniform,
   type WebGLRenderer,
 } from "three";
+import { HALVED } from "./halved";
 import type { RoomFile, RoomMaterial } from "./load";
 
 /**
@@ -113,13 +116,13 @@ const lightDecl = (n: number) => {
   };
 };
 
-export type SurfaceOptions = { mapped: boolean; painted?: boolean; worn?: boolean; /** something to read: the sun may not bleach it */ print?: boolean; /** a sheet of writing paper: its width and length in metres */ paper?: IUniform };
+export type SurfaceOptions = { mapped: boolean; painted?: boolean; worn?: boolean; /** something to read: the sun may not bleach it */ print?: boolean; /** a sheet of writing paper: its width and length in metres */ paper?: IUniform; /** the lines a sheet was folded along, 0 to 1 as they appear */ creased?: IUniform };
 
 /** teaches a standard material the baked light and the bent reflections */
 export function dress(m: MeshStandardMaterial, shared: Shared, groups: number, o: SurfaceOptions) {
   m.envMapIntensity = 1;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared, o.paper && { uSheet: o.paper });
+    Object.assign(s.uniforms, shared, o.paper && { uSheet: o.paper }, o.creased && { uCreased: o.creased });
     const l = lightDecl(groups);
     let v = s.vertexShader;
     let f = s.fragmentShader;
@@ -149,6 +152,16 @@ export function dress(m: MeshStandardMaterial, shared: Shared, groups: number, o
           diffuseColor.rgb *= mix(vec3(shade), vec3(1.), .04) * mix(vec3(1.), vec3(1.02, .985, .95), clamp((1. - shade)*2.4, 0., 1.)); }`
       );
     }
+    if (o.creased) {
+      v = v.replace("#include <common>", "#include <common>\nvarying vec2 vSheet;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvSheet = uv;");
+      f = f.replace("#include <common>", `#include <common>
+        varying vec2 vSheet; uniform float uCreased;
+        float fold(vec2 p, vec2 a, vec2 b){ vec2 d = b - a; float at = dot(p - a, vec2(-d.y, d.x))/length(d); return smoothstep(.0035, 0., abs(at))*.2 - smoothstep(.004, 0., abs(at - .0035))*.12; }`);
+      f = f.replace("#include <color_fragment>", `#include <color_fragment>
+        if (uCreased > 0.) { vec2 p = vec2(abs(vSheet.x - .5), (1. - vSheet.y)*${(SHEET_L / SHEET_W).toFixed(4)});
+          float c = fold(p, vec2(0.), vec2(.5, .5)) + fold(p, vec2(0.), vec2(.5, 1.2071)) + fold(p, vec2(${WING}, 0.), vec2(${WING}, 1.)) + fold(p, vec2(0.), vec2(0., 1.));
+          diffuseColor.rgb *= 1. - c*uCreased; }`);
+    }
     // the light picture is read once, above, for both kinds of light
     f = f.replace("#include <lights_fragment_maps>", "irradiance += PI * gBaked;\n#if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)\nradiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness);\n#endif");
     if (o.painted) {
@@ -161,14 +174,44 @@ export function dress(m: MeshStandardMaterial, shared: Shared, groups: number, o
     s.vertexShader = v;
     s.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => `room-${o.mapped}-${!!o.painted}-${!!o.worn}-${!!o.print}-${!!o.paper}`;
+  m.customProgramCacheKey = () => `room-${o.mapped}-${!!o.painted}-${!!o.worn}-${!!o.print}-${!!o.paper}-${!!o.creased}`;
   return m;
 }
 
 const loader = new TextureLoader();
 
+const coming: Promise<Texture | null>[] = [];
+/** every picture asked for so far, once it's here and unpacked; one that won't come is left out */
+export async function pictures(progress: (part: number) => void) {
+  const all = coming.splice(0);
+  let n = 0;
+  const late = new Promise<null>((f) => window.setTimeout(() => f(null), 15000));
+  const got = await Promise.all(
+    all.map(async (p) => {
+      const t = await Promise.race([p, late]);
+      progress(++n / all.length);
+      return t;
+    })
+  );
+  return got.filter((t) => t !== null);
+}
+
 export function picture(url: string, o: { srgb?: boolean; wrap?: boolean; pixel?: boolean; aniso?: number; mips?: boolean } = {}) {
-  const t = loader.load(url);
+  const t = new Texture();
+  // unpacked away from the page's own work, so nothing stops while it happens
+  const img = new Image();
+  img.decoding = "async";
+  img.src = url;
+  coming.push(
+    img.decode().then(
+      () => {
+        t.image = img;
+        t.needsUpdate = true;
+        return t;
+      },
+      () => null
+    )
+  );
   t.colorSpace = o.srgb ? SRGBColorSpace : LinearSRGBColorSpace;
   if (o.wrap) t.wrapS = t.wrapT = RepeatWrapping;
   t.anisotropy = o.aniso ?? 1;
@@ -199,22 +242,24 @@ const flat = new DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1);
 flat.needsUpdate = true;
 
 /** one material of the file, with its textures on the way */
-export function surface(file: RoomFile, name: string, base: string, mapped: boolean, mix: LightMix, shared: Shared, aniso: number) {
+export function surface(file: RoomFile, name: string, base: string, mapped: boolean, mix: LightMix, shared: Shared, aniso: number, small = false) {
   const plain = name === "plain";
   const d: RoomMaterial = file.materials[name] ?? { color: [1, 1, 1], rough: 0.5, metal: 0 };
   const m = new MeshStandardMaterial({ roughness: d.rough, metalness: d.metal });
   m.name = name;
   if (!plain) m.color.setRGB(...d.color);
   const o = { wrap: !!d.wrap, aniso };
+  // a phone gets the big ones at half the size (scripts/room/halve.py)
+  const at = (n: string) => `${base}${n}${small && HALVED.has(n) ? "-s" : ""}.webp`;
   // the printed discs lie on the keys: they win over the rim under them
   if (name === "keys") Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
-  if (d.map) m.map = picture(`${base}${d.map}.webp`, { ...o, srgb: true, pixel: !!d.pixel });
+  if (d.map) m.map = picture(at(d.map), { ...o, srgb: true, pixel: !!d.pixel });
   if (d.normal) {
-    m.normalMap = picture(`${base}${d.normal}.webp`, o);
+    m.normalMap = picture(at(d.normal), o);
     if (name === "brick") m.normalScale.setScalar(1.25);
   }
   if (d.orm) {
-    const t = picture(`${base}${d.orm}.webp`, o);
+    const t = picture(at(d.orm), o);
     m.roughnessMap = t;
     if (d.metal) m.metalnessMap = t;
   }

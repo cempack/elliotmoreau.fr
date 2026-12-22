@@ -184,6 +184,8 @@ function useMachine(root: React.RefObject<HTMLDivElement | null>, sheet: React.R
   /** no sheet in the machine, a new one on its way in (0 to 1), or null: it's in */
   const feed = useRef<number | null>(null);
   const gone = useRef(false);
+  /** when the folding started: the tap that sent it doesn't also skip it */
+  const began = useRef(0);
   const sound = useRef(blip);
   useEffect(() => {
     sound.current = blip;
@@ -238,8 +240,8 @@ function useMachine(root: React.RefObject<HTMLDivElement | null>, sheet: React.R
         if (gone.current) m.roll(0);
         else if (feed.current != null) {
           // it comes up in clicks, like the ratchet that brings it
-          if (r.arriving) feed.current = Math.min(1, feed.current + dt / 0.9);
-          const k = Math.round(feed.current * 18) / 18;
+          if (r.arriving) feed.current = Math.min(1, feed.current + dt / 0.5);
+          const k = Math.round(feed.current * 14) / 14;
           m.roll(long * (1 - (1 - k) ** 2), long);
           if (feed.current >= 1) feed.current = null;
         } else if (m.roll(long)) r.redraw();
@@ -313,6 +315,7 @@ function useMachine(root: React.RefObject<HTMLDivElement | null>, sheet: React.R
     const m = r?.machine;
     const paper = sheet.current;
     if (!m || !paper || reduced) return false;
+    began.current = performance.now();
     const { typeset } = await typesetting();
     // the whole letter goes, from its first line
     paper.querySelector(".tw-letter .tw-roll")?.scrollTo(0, 0);
@@ -320,11 +323,23 @@ function useMachine(root: React.RefObject<HTMLDivElement | null>, sheet: React.R
     const b = sound.current;
     b("page");
     // a crease each time
-    const ids = [900, 1350, 1800, 2200].map((ms) => window.setTimeout(() => b("fold"), ms));
+    const ids = [450, 680, 900, 1120].map((ms) => window.setTimeout(() => b("fold"), ms));
     await m.fold(print);
     ids.forEach((id) => window.clearTimeout(id));
     return true;
   };
+  // a tap anywhere, or a key, and it's done
+  useEffect(() => {
+    if (!r) return;
+    const m = r.machine;
+    const hurry = () => m.busy && performance.now() - began.current > 250 && m.hurry();
+    window.addEventListener("pointerdown", hurry);
+    window.addEventListener("keydown", hurry);
+    return () => {
+      window.removeEventListener("pointerdown", hurry);
+      window.removeEventListener("keydown", hurry);
+    };
+  }, [r]);
   const fly = async () => {
     sound.current("send");
     if (!r || reduced) return;
