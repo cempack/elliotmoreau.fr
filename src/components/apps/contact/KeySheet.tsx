@@ -72,13 +72,13 @@ export function KeySheet({ active }: { active: boolean }) {
         </>
       )}
       <div className="tw-do">
-        <CopyButton text={info?.armored ?? null} ok={c.keyCopied} fail={c.keyCopyFailed}>
+        <CopyButton className="k-key" text={info?.armored ?? null} ok={c.keyCopied} fail={c.keyCopyFailed}>
           <span>{c.copyKey}</span>
         </CopyButton>
-        <a href="/pgp.asc" download="elliot-moreau.asc">
+        <a className="k-key" href="/pgp.asc" download="elliot-moreau.asc">
           {c.download}
         </a>
-        <CopyButton text={command} ok={c.commandCopied} fail={c.commandCopyFailed}>
+        <CopyButton className="k-key" text={command} ok={c.commandCopied} fail={c.commandCopyFailed}>
           <span>{c.copyCommand}</span>
         </CopyButton>
       </div>

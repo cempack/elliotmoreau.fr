@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, CatmullRomCurve3, DoubleSide, Euler, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, ShaderMaterial, Texture, Vector2, Vector3, type IUniform } from "three";
 import type { Host } from "./fixture";
 import { dart } from "./dart";
+import { pageFor, type Page, type View } from "../apps/contact/place";
 import { SHEET_L, SHEET_W } from "./sheet";
 import { dress } from "./surface";
 
@@ -40,15 +41,17 @@ const smooth = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 const c01 = (v: number) => Math.min(1, Math.max(0, v));
 const span = (t: number, a: number, b: number) => smooth(c01((t - a) / (b - a)));
 
-export type Page = { x: number; w: number; /** where the sheet meets the roller */ base: number; /** as high as it may reach */ top: number };
+export type { Page };
 type State = "still" | "folding" | "waiting" | "flying" | "leaving" | "opening";
 
 /** seconds */
-const FOLD = 1.35;
-const FLY = 2.3;
+const FOLD = 1.05;
+const FLY = 1.6;
 /** by now it is out of the window, and the eye goes back to the desk */
-const AWAY = 1.45;
-const OPEN = 0.7;
+const AWAY = 1.05;
+const OPEN = 0.55;
+/** the machine goes down or comes up when there's more or less to read */
+const SINK = 0.26;
 
 export class Machine {
   /** where the sheet leaves the roller, and the way it goes from there */
@@ -67,6 +70,7 @@ export class Machine {
   private paper: { at: BufferAttribute; uv: BufferAttribute; geometry: BufferGeometry; pivot: Matrix4 } | null = null;
   private readonly size: IUniform<Vector2> = { value: new Vector2(SHEET_W, LONG * SCALE) };
   private shade: Mesh<PlaneGeometry, ShaderMaterial> | null = null;
+  private veil: Mesh<PlaneGeometry, ShaderMaterial> | null = null;
   private long = LONG * SCALE;
   private guideTo = 0;
   private guideX = 0;
@@ -80,14 +84,23 @@ export class Machine {
   private done: (() => void) | null = null;
   private readonly route: CatmullRomCurve3;
   private readonly hover = new Matrix4();
-  /** the visitor's own keyboard is up and starts here: the sheet stands on it instead */
-  private floor = 0;
-  private lifted = 0;
-  private lift = 0;
-  raise(floor: number | null) {
-    this.lift = floor == null ? 0 : 1;
-    if (floor != null) this.floor = floor;
-    this.lifted = this.lift;
+  /** what Mail shows, and the window it shows it in */
+  private view: View = { read: false, free: null, bars: { top: 40, foot: 84 } };
+  private readonly win = { W: 1, H: 1 };
+  /** on its way from one height to another: where from, and how far along */
+  private from = 0;
+  private sunk = 1;
+  /**
+   * What the sheet is for just now. From writing to reading the machine
+   * sinks in one short move; a keyboard that opens is there at once, and so
+   * is the sheet on top of it.
+   */
+  stand(v: View) {
+    const was = this.page(this.win.W, this.win.H).base;
+    const glide = !this.h.calm && this.long > 0.01 && v.read !== this.view.read && !v.free && !this.view.free;
+    this.view = v;
+    this.from = was;
+    this.sunk = glide ? 0 : 1;
     this.stirred = true;
   }
 
@@ -103,8 +116,8 @@ export class Machine {
     this.plane = this.makePlane();
     h.scene.add(this.plane);
     const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
-    // up from the desk, round the middle of the room over Poupie, and out over the river
-    this.route = new CatmullRomCurve3([this.hoverAt(), v(1.35, 1.72, 1.5), v(0.86, 1.86, 2.5), v(-0.35, 1.72, 2.75), v(-0.95, 1.6, 1.9), v(-0.62, 1.66, 0.75), v(-0.36, 1.78, -0.15), v(-0.34, 2.02, -1.8), v(-0.9, 2.5, -4.3), v(-1.7, 2.8, -6.6)], false, "centripetal");
+    // up from the desk, one turn over Poupie, and out over the river; never so wide that a phone loses sight of it
+    this.route = new CatmullRomCurve3([this.hoverAt(), v(1.2, 1.7, 1.35), v(0.78, 1.84, 2.05), v(0.1, 1.76, 2.15), v(-0.34, 1.66, 1.5), v(-0.42, 1.66, 0.6), v(-0.36, 1.76, -0.2), v(-0.34, 2.02, -1.8), v(-0.9, 2.5, -4.3), v(-1.7, 2.8, -6.6)], false, "centripetal");
   }
 
   /* ── the keys ── */
@@ -242,15 +255,8 @@ export class Machine {
         const row = Math.floor(i / (COLS + 1));
         const u = (i % (COLS + 1)) / COLS;
         if (row >= ROLL) for (let k = 0; k < 4; k++) to[i * 4 + k] = this.glow[a * 4 + k](u, row < ROLL + FLAT ? ((row - ROLL) / FLAT) * 0.86 : 0.86 + ((row - ROLL - FLAT) / BEND) * 0.14);
-        else {
-          let best = 0;
-          let far = 1e9;
-          for (let o = 0; o < s.length; o++) {
-            const d = (uv[o * 2] - u) ** 2 * 0.1 + ((s[o] - (ARC * row) / ROLL) * 20) ** 2;
-            if (d < far) [best, far] = [o, d];
-          }
-          for (let k = 0; k < 4; k++) to[i * 4 + k] = light.getComponent(best, k);
-        }
+        // round the roller it turns away from the lamps; what was baked there is a corner here and there, and shows as streaks
+        else for (let k = 0; k < 4; k++) to[i * 4 + k] = this.glow[a * 4 + k](u, 0) * (0.62 + 0.38 * (row / ROLL));
       }
       g.setAttribute(`aLight${a}`, new BufferAttribute(to, 4));
     }
@@ -271,7 +277,8 @@ export class Machine {
     m.needsUpdate = true;
     this.paper = { at, uv: skin, geometry: g, pivot: j.pivot };
     this.shade = this.makeShade();
-    this.h.scene.add(this.shade);
+    this.veil = this.makeVeil();
+    this.h.scene.add(this.veil, this.shade);
     this.long = 0;
     this.roll(LONG * SCALE);
   }
@@ -290,6 +297,38 @@ export class Machine {
     mesh.frustumCulled = false;
     mesh.matrixAutoUpdate = false;
     return mesh;
+  }
+  /** the lamps behind it are turned down while someone writes: the pictures on the wall can wait */
+  private makeVeil() {
+    const m = new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { uDark: { value: 0 } },
+      vertexShader: "varying vec2 vAt; void main(){ vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+      fragmentShader: "varying vec2 vAt; uniform float uDark; void main(){ float d = length((vAt - .5)*2.); gl_FragColor = vec4(.07, .025, .03, uDark*(1. - smoothstep(.35, 1., d))); }",
+    });
+    const mesh = new Mesh(new PlaneGeometry(3.2, 3.2), m);
+    mesh.visible = false;
+    mesh.position.copy(this.root).addScaledVector(this.up, 0.3).addScaledVector(this.out, -0.06);
+    mesh.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(this.right, this.up, this.out));
+    return mesh;
+  }
+  private quiet = 0;
+  /** someone is at the machine, or has left */
+  hush(on: boolean) {
+    this.quiet = on ? 1 : 0;
+    this.stirred = true;
+  }
+  private hushing(dt: number) {
+    const u = this.veil?.material.uniforms.uDark;
+    if (!u || !this.veil) return false;
+    // only where the wall is all there is around it
+    const to = (this.state === "flying" ? 0 : this.quiet) * (this.win.W < 1024 ? 0.62 : 0.2);
+    if (u.value === to) return false;
+    const v = u.value + (to - u.value) * (1 - Math.exp(-5 * dt));
+    u.value = this.h.calm || Math.abs(to - v) < 0.004 ? to : v;
+    this.veil.visible = u.value > 0;
+    return true;
   }
   /**
    * The light on the sheet was baked at its corners, a little uneven from one
@@ -320,13 +359,15 @@ export class Machine {
     }
   }
   private glow: ((u: number, v: number) => number)[] = [];
-  /** metres of sheet standing over the roller, and how long the sheet is: the rest is still behind it */
-  roll(long: number, whole = long) {
-    const out = whole > 0 ? Math.max(0.0001, Math.min(1, long / whole)) : 1;
+  /** metres of sheet standing over the roller; what's printed on the rest of it is still behind (`onPaper` says how long it is) */
+  roll(long: number) {
     for (const m of this.h.part("letter")) {
       const map = (m.material as MeshStandardMaterial).map;
-      map?.repeat.setY(out);
-      map?.offset.setY(1 - out);
+      if (!map) continue;
+      const whole = (map.userData.long as number | undefined) ?? long;
+      const out = whole > 0 ? Math.max(0.0001, long / whole) : 1;
+      map.repeat.setY(out);
+      map.offset.setY(1 - out);
     }
     if (Math.abs(long - this.long) < 1e-5) return false;
     this.stirred = true;
@@ -344,6 +385,8 @@ export class Machine {
         const x = (u - 0.5) * ACROSS;
         let up = 0;
         if (row < ROLL) {
+          // the paper goes on round the roller, and so does what's on it
+          up = -ARC * (1 - row / ROLL);
           const a = (ARC * row) / ROLL / R - 0.9;
           v.set(x, 0.018 + R * Math.sin(a), R * Math.cos(a));
         } else {
@@ -394,24 +437,33 @@ export class Machine {
 
   /** where the sheet goes in a window this size, in CSS px */
   page(W: number, H: number): Page {
-    if (W >= 1024 && H >= 560) {
-      const w = Math.round(Math.min(640, Math.max(540, H * 0.62)));
-      const top = 60;
-      const base = Math.round(Math.min(H - 60, Math.max(top + 420, H - 90 - w * 0.47)));
-      return { x: Math.round((W - w) / 2), w, base, top };
-    }
-    const w = Math.min(560, W - 20);
-    const top = 58;
-    const low = Math.max(top + 300, H - 82 - w * 0.4);
-    const base = low + (this.floor - 8 - low) * smooth(this.lifted);
-    return { x: Math.round((W - w) / 2), w: Math.round(w), base: Math.round(base), top };
+    this.win.W = W;
+    this.win.H = H;
+    const p = pageFor(W, H, this.view);
+    if (this.sunk < 1) p.base = Math.round(this.from + (p.base - this.from) * (1 - (1 - this.sunk) ** 3));
+    return p;
+  }
+  private lens(p: Page, H: number) {
+    // a long lens on a phone: what's nearer than the sheet, the keys, hardly grows, and all of them fit across
+    const fov = p.full ? 17 : 30;
+    const ppm = p.w / SHEET_W;
+    return { fov, ppm, far: H / ppm / (2 * Math.tan((fov * Math.PI) / 360)) };
+  }
+  /** the top of the sheet leans back and bows: how many px lower than flat it looks, `u` of the way across */
+  edge(u: number) {
+    const { W, H } = this.win;
+    const p = this.page(W, H);
+    const { ppm, far } = this.lens(p, H);
+    const [bend, turn] = [0.042, 0.62 + 0.42 * (1 - u) ** 2 + 0.16 * u ** 4];
+    const up = this.long - (bend - (bend * Math.sin(turn)) / turn) * SCALE;
+    const away = ((bend * (1 - Math.cos(turn))) / turn + (u - 0.5) ** 2 * 0.022) * SCALE;
+    const eye = (p.base - H / 2) / ppm;
+    return (this.long - eye - ((up - eye) * far) / (far + away)) * ppm;
   }
   /** square to the sheet, at the distance where it fills its place exactly */
   shot(W: number, H: number) {
     const p = this.page(W, H);
-    const fov = 30;
-    const ppm = p.w / SHEET_W;
-    const far = H / ppm / (2 * Math.tan((fov * Math.PI) / 360));
+    const { fov, ppm, far } = this.lens(p, H);
     const look = this.root
       .clone()
       .addScaledVector(this.right, (W / 2 - p.x - p.w / 2) / ppm)
@@ -422,7 +474,8 @@ export class Machine {
 
   /** a step back from the desk, to see the whole sheet fold */
   aside(W: number, H: number) {
-    const far = Math.max(1.15, (0.62 * H) / W) / (2 * Math.tan((30 * Math.PI) / 360)) + 0.34;
+    const tall = Math.max(1.15, (0.62 * H) / W);
+    const far = tall / (2 * Math.tan((this.lens(this.page(W, H), H).fov * Math.PI) / 360)) + 0.34;
     const look = this.root.clone().addScaledVector(this.up, 0.27);
     return { eye: look.clone().addScaledVector(this.out, far).add(new Vector3(-0.1, 0.12, 0)), look };
   }
@@ -600,7 +653,16 @@ export class Machine {
 
   /** true while something in it moves */
   frame(now: number, dt: number) {
-    const stirred = this.stirred || this.state !== "still";
+    if (this.sunk < 1) {
+      const was = this.page(this.win.W, this.win.H);
+      this.sunk = Math.min(1, this.sunk + dt / SINK);
+      const p = this.page(this.win.W, this.win.H);
+      // the sheet reaches down after the roller
+      if (p.full && this.long > 0) this.roll((this.long * (p.base - p.top)) / (was.base - was.top));
+      this.stirred = true;
+    }
+    const hushed = this.hushing(dt);
+    const stirred = this.stirred || hushed || this.state !== "still";
     this.stirred = false;
     if (this.h.calm) return stirred;
     const typing = this.keys(dt);
@@ -616,5 +678,7 @@ export class Machine {
     this.plane.material.dispose();
     this.shade?.geometry.dispose();
     this.shade?.material.dispose();
+    this.veil?.geometry.dispose();
+    this.veil?.material.dispose();
   }
 }

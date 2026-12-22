@@ -111,7 +111,7 @@ export function useTurnstile(siteKey: string | undefined, lang: "en" | "fr") {
         sitekey: siteKey,
         action: ACTION,
         appearance: "interaction-only",
-        theme: "dark",
+        theme: "light",
         size: "flexible",
         language: lang,
         "refresh-expired": "auto",

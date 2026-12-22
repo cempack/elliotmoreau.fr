@@ -1142,7 +1142,8 @@ export class Room {
     for (const f of this.fixtures.values()) if (f.frame(now, dt)) moved = true;
     const flying = this.machine.airborne;
     const wide = this.machine.wide ? 1 : 0;
-    this.back = Math.abs(wide - this.back) < 0.002 ? wide : toward(this.back, wide, 6.5, dt);
+    // (the ends of these are eased: under 0.03 the eye is there to the pixel, and the letter can be written on)
+    this.back = Math.abs(wide - this.back) < (wide ? 0.002 : 0.03) ? wide : toward(this.back, wide, 6.5, dt);
     if (this.back > 0) {
       moved = true;
       const s = this.machine.aside(this.W, this.H);
@@ -1150,10 +1151,10 @@ export class Room {
       this.look.lerp(s.look, smooth(this.back));
     }
     if (flying && this.chase === 0) this.chased.copy(this.look);
-    this.chase = Math.abs((flying ? 1 : 0) - this.chase) < 0.002 ? (flying ? 1 : 0) : toward(this.chase, flying ? 1 : 0, flying ? 4.4 : 7, dt);
+    this.chase = Math.abs((flying ? 1 : 0) - this.chase) < (flying ? 0.002 : 0.03) ? (flying ? 1 : 0) : toward(this.chase, flying ? 1 : 0, flying ? 4.4 : 7, dt);
     if (this.chase > 0) {
       moved = true;
-      if (flying) this.chased.lerp(this.machine.planeAt, 1 - Math.exp(-5 * dt));
+      if (flying) this.chased.lerp(this.machine.planeAt, 1 - Math.exp(-8 * dt));
       const c = smooth(this.chase);
       this.eye.lerp(LOOKOUT, c);
       this.look.lerp(this.chased, c);
@@ -1200,7 +1201,9 @@ export class Room {
 
     // Poupie, the tags and the globe never quite keep still: half as many pictures do for them
     let ambient = this.at === "home" || this.at === "atlas";
-    if (!calm && (this.at === "home" || this.travel < 1)) {
+    if (!calm && (this.at === "home" || this.travel < 1 || this.tagged !== this.at)) {
+      // (coming straight to an app, there is no way there during which they would go)
+      this.tagged = this.at;
       this.poupie(now, dt);
       // the tags hang from their strings and catch the draught from the window
       let n = 0;
@@ -1290,6 +1293,7 @@ export class Room {
     this.pane.uniforms.uAt.value = 0.8 + (right - left > 1 ? 0.5 - (left + right) / 2 : right > 0.995 ? 0.995 - right : left < 0.005 ? 0.005 - left : 0);
   }
 
+  private tagged: Place | null = null;
   private fading = false;
   private drawn = 0;
   private draw() {

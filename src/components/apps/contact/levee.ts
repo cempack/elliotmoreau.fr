@@ -148,7 +148,7 @@ export function leveeView(now: Date, status: MailStatus, away: CurrentAway | nul
   return { est, plate, tab, slip };
 }
 
-/** "He’s online in Toulouse: likely read today." (and the card's line), with the visitor's time when it differs */
+/** "I’m online in Toulouse: likely read today." (and the card's line), with the visitor's time when it differs */
 export function readSentence(est: Estimate, { lang, tz, mine, w }: { lang: string; tz: string; mine: string; w: WhenStrings }) {
   const loc = lang === "fr" ? "fr-FR" : "en-GB";
   const at = (d: Date) => {

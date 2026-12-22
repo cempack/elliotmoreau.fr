@@ -23,12 +23,18 @@ export function Franked() {
         <text fontSize="13" letterSpacing="1.2">
           <textPath href={`#${id}`}>TOULOUSE · PAR AVION · 31 ·</textPath>
         </text>
-        <text x="52" y="50" fontSize="14" textAnchor="middle">
-          {m.dd}.{m.mo}.{m.yy}
-        </text>
-        <text x="52" y="66" fontSize="14" textAnchor="middle">
-          {m.hh}:{m.mi}
-        </text>
+        {/* on three lines, as the post does it: the ring is only so wide */}
+        <g textAnchor="middle">
+          <text x="52" y="42" fontSize="11">
+            {m.hh}:{m.mi}
+          </text>
+          <text x="52" y="57" fontSize="15.5">
+            {m.dd}.{m.mo}
+          </text>
+          <text x="52" y="70" fontSize="11">
+            20{m.yy}
+          </text>
+        </g>
       </g>
     </svg>
   );

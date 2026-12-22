@@ -1,4 +1,5 @@
-import { CanvasTexture, LinearFilter, NearestFilter, SRGBColorSpace } from "three";
+import { CanvasTexture, LinearFilter, MirroredRepeatWrapping, NearestFilter, SRGBColorSpace } from "three";
+import { SHEET_W } from "./sheet";
 import { sleeveGrid } from "../apps/now/Cover";
 
 /**
@@ -109,8 +110,8 @@ export function sheetOf(w: number, h: number, scale: number, whole = false) {
   g.fillRect(0, 0, w, h);
   // air mail all the way round: what's left of it on the wings is what makes the plane this letter
   const edge = (long: number) => {
-    const wide = 24;
-    const deep = 9;
+    // slimmer on a phone's sheet, where the words need the width
+    const [wide, deep] = w < 480 ? [17, 6] : [24, 9];
     g.save();
     // a clean corner where two edges meet
     g.beginPath();
@@ -155,6 +156,10 @@ export function sheetOf(w: number, h: number, scale: number, whole = false) {
 export function onPaper(c: HTMLCanvasElement) {
   const t = texture(c);
   t.magFilter = LinearFilter;
+  // under the bar the paper simply goes on
+  t.wrapT = MirroredRepeatWrapping;
+  // how much paper this is, in metres
+  t.userData.long = (c.height / c.width) * SHEET_W;
   return t;
 }
 /** the family the site's typewriter face was loaded under */

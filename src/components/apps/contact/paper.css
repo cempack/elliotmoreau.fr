@@ -1,15 +1,17 @@
 /* ───────────────────── Mail: the sheet in the typewriter ─────────────────────
    The paper is the room's own (room/machine.ts). What's here is only what is
-   typed on it, laid over it to the pixel: Paper.tsx sets where it is. */
+   typed on it, laid over it to the pixel, the tabs behind its edge, and what
+   stands under it on the machine. useMachine.ts sets where all of it is. */
 .tw {
   --ink: #33203a;
   --faded: #4b3843;
   --red: #96281a;
-  /* the same sums as machine.ts, for the time before it runs */
-  --w: clamp(540px, 62svh, 640px);
+  --rule: #74616a99;
+  /* the same sums as place.ts, for the time before it runs: a phone first */
+  --w: min(600px, calc(100vw - 32px));
   --x: calc(50vw - var(--w) / 2);
-  --top: 60px;
-  --base: min(calc(100svh - 60px), max(calc(var(--top) + 420px), calc(100svh - 90px - var(--w) * 0.47)));
+  --top: 92px;
+  --base: calc(100svh - 84px - var(--w) * 0.6);
   position: relative;
   height: 100%;
   font: 16px/24px var(--font-type), "Courier New", monospace;
@@ -23,87 +25,155 @@
 body:has(.room-layer) .os-win.os-win[data-app="contact"]:has(.tw) {
   animation: none;
 }
-.os-win .tw-sheet.tw-sheet {
+.tw-stand {
   position: fixed;
   z-index: 1;
   left: var(--x);
-  bottom: calc(100% - var(--base));
-  bottom: calc(100lvh - var(--base));
+  top: calc(var(--top) - 46px);
   width: var(--w);
-  max-height: calc(var(--base) - var(--top));
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 26px 38px 8px;
+  height: calc(var(--base) - var(--top) + 46px);
 }
-.tw-view {
+/* the sheet and its tabs: it slides when paper comes out of the roller */
+.tw-slip {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.os-win .tw-sheet.tw-sheet {
+  position: relative;
   display: flex;
   min-height: 0;
+  flex: 1 1 auto;
   flex-direction: column;
+  margin: 0;
+  padding: 14px 0 10px;
 }
+.tw-view:not([data-off]),
 .tw-letter {
   display: flex;
   min-height: 0;
+  flex: 1 1 auto;
   flex-direction: column;
 }
 /* in the room the words only show once the paper is there to carry them */
-.tw[data-room]:not([data-there]) .tw-sheet {
+.tw[data-room]:not([data-there]) :is(.tw-sheet, .tw-foot) {
   opacity: 0;
   pointer-events: none;
 }
 /* without one, the sheet is its own paper */
 .tw:not([data-room]) .tw-sheet {
   background: linear-gradient(#fbf3df, #f6ecd4);
-  box-shadow: 0 1px 1px #1c101240, 0 18px 40px #1c101266;
+  box-shadow: var(--k-drop);
 }
 .tw:not([data-room]) .tw-sheet::before {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: 3px 3px 0;
   pointer-events: none;
   mask:
-    linear-gradient(#000 0 0) top / 100% 7px,
-    linear-gradient(#000 0 0) left / 7px 100%,
-    linear-gradient(#000 0 0) right / 7px 100%;
+    linear-gradient(#000 0 0) top / 100% 6px,
+    linear-gradient(#000 0 0) left / 6px 100%,
+    linear-gradient(#000 0 0) right / 6px 100%;
   mask-repeat: no-repeat;
-  background: repeating-linear-gradient(135deg, #c23a2c 0 15px, transparent 0 31px, #2f5d9e 0 46px, transparent 0 62px);
+  background: repeating-linear-gradient(135deg, #c23a2c 0 12px, transparent 0 24px, #2f5d9e 0 36px, transparent 0 48px);
 }
 
-.tw-nav {
+/* ── the index tabs ── */
+.tw-tabs {
   flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 20px;
-  margin-bottom: 26px;
-  padding-right: 176px;
-  font-size: 14px;
+  height: 46px;
+  margin-right: 58px;
+  padding-left: 12px;
+  /* what's behind the sheet doesn't show through it */
+  clip-path: inset(-12px -12px -7px);
 }
-.tw-nav a {
-  display: flex;
-  gap: 6px;
-  color: var(--faded);
+.tw-tabs .k-tab {
+  min-width: 48px;
+  padding: 0 11px;
   text-decoration: none;
+  text-shadow: none;
 }
-.tw-nav a:hover {
-  color: var(--red);
+.tw-tabs [data-tab="compose"] {
+  --tab: #e2c48b;
 }
-.tw-nav a[aria-current] {
-  color: var(--ink);
-  font-weight: 700;
+.tw-tabs [data-tab="sent"] {
+  --tab: #a3b9cd;
 }
-.tw-nav b {
-  color: var(--red);
+.tw-tabs [data-tab="elsewhere"] {
+  --tab: #e0a08a;
+}
+.tw-tabs [data-tab="key"] {
+  --tab: #a8c0a4;
+}
+html[data-sky="night"] .tw-tabs .k-tab:not([aria-current]) {
+  background-color: #e6bd98;
+  background-blend-mode: multiply;
+}
+/* the open one is the sheet itself, in the light the sheet is in */
+.tw-tabs .k-tab[aria-current] {
+  background: var(--sheet, #fbf3df);
+}
+.tw-tabs b {
+  display: grid;
+  min-width: 20px;
+  height: 20px;
+  place-items: center;
+  padding: 0 5px;
+  border-radius: 10px;
+  font-size: 13px;
+  color: #fff6e6;
+  background: var(--k-red);
+}
+/* they come up from behind the sheet once it stands */
+.tw-tabs .k-tab {
+  transition:
+    translate 0.2s cubic-bezier(0.2, 0.9, 0.25, 1),
+    opacity 0.06s;
+}
+.tw-tabs .k-tab:nth-child(2) {
+  transition-delay: 0.03s;
+}
+.tw-tabs .k-tab:nth-child(3) {
+  transition-delay: 0.06s;
+}
+.tw-tabs .k-tab:nth-child(4) {
+  transition-delay: 0.09s;
+}
+.tw[data-room]:not([data-there]) .k-tab {
+  translate: 0 110%;
+  opacity: 0;
+  pointer-events: none;
+  transition: none;
 }
 
+/* ── the page ── */
+.tw-scroll,
 .tw-roll {
+  scrollbar-width: none;
+}
+:is(.tw-scroll, .tw-roll)::-webkit-scrollbar {
+  display: none;
+}
+/* one thing scrolls, all of it, and goes out under the edges of the sheet */
+.tw-scroll,
+.tw-view > .tw-roll {
   min-height: 0;
   flex: 1 1 auto;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: none;
+  padding: 4px 24px 18px;
+  mask: linear-gradient(transparent, #000 8px calc(100% - 12px), transparent);
 }
-.tw-roll::-webkit-scrollbar {
-  display: none;
+/* what another tab brings is there at once, and settles */
+.tw-view:not([data-off]) > .tw-roll {
+  animation: tw-in 0.2s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+@keyframes tw-in {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
 }
 .tw :is(input, textarea) {
   display: block;
@@ -122,7 +192,7 @@ body:has(.room-layer) .os-win.os-win[data-app="contact"]:has(.tw) {
   caret-color: var(--red);
 }
 .tw :is(input, textarea)::placeholder {
-  color: #5e4a55;
+  color: #59444f;
   opacity: 1;
 }
 .tw :is(input, textarea)::selection {
@@ -130,115 +200,168 @@ body:has(.room-layer) .os-win.os-win[data-app="contact"]:has(.tw) {
 }
 .tw-line {
   display: flex;
-  gap: 1ch;
-  height: 32px;
+  height: 44px;
   align-items: center;
-  border-bottom: 1px dotted #74616a99;
+  border-bottom: 1px dotted var(--rule);
 }
 .tw-line:focus-within {
   border-bottom: 1px solid var(--red);
 }
-.tw-line label {
+.tw-line label:not(.sr-only) {
   flex: none;
-  min-width: 9ch;
-  color: var(--faded);
+  width: 9ch;
+  font-weight: 700;
+  color: var(--ink);
 }
-.tw-from input[type="email"] {
-  flex: 1.5;
+.tw-line input {
+  height: 100%;
 }
-.tw-from input[type="text"] {
-  flex: 1;
-}
-.tw-from[data-bad] {
+.tw-line[data-bad] {
   border-bottom: 1px solid var(--red);
 }
 .tw-ideas {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0 18px;
-  padding: 7px 0 0 10ch;
-  font-size: 13.5px;
+  gap: 8px;
+  padding-top: 12px;
 }
+/* slips of paper to pick from */
 .tw-ideas button {
-  color: var(--faded);
-  text-decoration: underline dotted 1px;
-  text-underline-offset: 4px;
+  position: relative;
+  height: 36px;
+  flex: 1 1 auto;
+  border-radius: 2px;
+  color: var(--ink);
+  font: 700 13.5px/1 var(--font-type), monospace;
+  background: #fffaf0;
+  box-shadow:
+    0 0 0 1px #2e213026,
+    0 1px 1px #2e213040,
+    0 3px 5px #2e213030;
+  transition: translate var(--k-press);
 }
-.tw-ideas button:hover {
-  color: var(--red);
+.tw-ideas button::after {
+  content: "";
+  position: absolute;
+  inset: -4px -4px;
 }
-.tw-ideas button[aria-pressed="true"] {
-  color: var(--red);
-  text-decoration: line-through;
-  text-decoration-color: transparent;
-  font-weight: 700;
+.tw-ideas button:active {
+  translate: 0 1px;
 }
 .tw .tw-body {
   field-sizing: content;
-  min-height: 48px;
+  min-height: 72px;
+  margin-top: 14px;
   resize: none;
   overflow: hidden;
   white-space: pre-wrap;
 }
 .tw-small,
 .tw-small p {
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 18px;
   color: var(--faded);
-}
-details.tw-small {
-  margin-top: 10px;
-}
-.tw-small summary {
-  width: fit-content;
-  cursor: pointer;
-  list-style: none;
-  text-decoration: underline dotted 1px;
-  text-underline-offset: 3px;
-}
-.tw-small summary::-webkit-details-marker {
-  display: none;
-}
-.tw-small p {
-  margin-top: 6px;
 }
 .tw-error {
   margin-top: 10px;
   color: var(--red);
   font-weight: 700;
 }
-.tw :is(.tw-error, .tw-said) a,
+.tw :is(.tw-error, .tw-note) a,
 .tw-word {
   text-decoration: underline 1px;
   text-underline-offset: 4px;
 }
-.tw-human[data-asking] {
-  margin-top: 10px;
-}
 
-.tw-head {
-  flex: none;
-  padding-bottom: 12px;
-}
-.tw .tw-status[data-refused] {
-  color: var(--red);
-  font-weight: 700;
-}
-
-/* Send is the air mail label, stuck where the stamp goes */
-.tw-air {
-  position: absolute;
-  top: 25px;
-  right: 26px;
+/* ── under the sheet, on the machine: the small print and Send ── */
+.tw-foot {
+  position: fixed;
+  z-index: 2;
+  left: var(--x);
+  top: calc(var(--base) + var(--w) * 0.075);
+  width: var(--w);
+  height: 48px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 4px;
+}
+/* a typed sticker */
+.tw-note {
+  position: relative;
+  max-width: 27ch;
+  padding: 5px 10px 4px;
+  color: var(--k-ink);
+  background: #f8edd3;
+  font: 13px/17px var(--font-type), monospace;
+  text-shadow: none;
+  box-shadow: 0 1px 2px rgb(24 12 14 / 0.5);
+  rotate: -0.4deg;
+}
+.tw-note[data-bad] {
+  color: #8c1f12;
+  background: #fffaf0;
+  font-weight: 700;
+}
+.tw-note summary {
+  cursor: pointer;
+  list-style: none;
+}
+.tw-note summary::-webkit-details-marker {
+  display: none;
+}
+.tw-note summary::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+.tw-note summary::after {
+  content: "\a0+";
+  font-weight: 700;
+  color: var(--k-red);
+}
+.tw-note[open] summary::after {
+  content: "\a0\2212";
+}
+.tw-note > p {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  width: min(320px, calc(var(--w) - 8px));
+  padding: 12px 14px 11px;
+  background: #fffaf0;
+  line-height: 19px;
+  box-shadow: var(--k-drop);
+}
+.tw-human[data-asking] {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  width: 300px;
+  padding: 8px;
+  background: #fffaf0;
+  box-shadow: var(--k-drop);
+}
+
+/* Send is the air mail stamp */
+.tw-air {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  flex: none;
+  align-items: center;
   gap: 14px;
-  min-height: 52px;
-  padding: 0 20px 0 17px;
+  min-height: 48px;
+  padding: 0 24px;
   color: #fdf6e6;
-  filter: drop-shadow(0 1px 1px #2b181466);
+  text-shadow: none;
+  filter: drop-shadow(0 1px 1px #2b181480) drop-shadow(0 4px 4px #2b18144d);
   rotate: 1.6deg;
-  transition: rotate 0.18s, translate 0.18s, filter 0.18s;
+  touch-action: manipulation;
+  transition:
+    rotate var(--k-press),
+    translate var(--k-press),
+    scale var(--k-press);
 }
 /* torn off along its holes, then the blue printed inside */
 .tw-air::before,
@@ -249,7 +372,7 @@ details.tw-small {
   inset: 0;
 }
 .tw-air::before {
-  background: #fbf4e2;
+  background: #fffaf0;
   mask:
     linear-gradient(#000 0 0) center / calc(100% - 5px) calc(100% - 5px) no-repeat,
     radial-gradient(circle 2.3px, #0000 96%, #000) -3.5px -3.5px / 7px 7px round;
@@ -257,35 +380,46 @@ details.tw-small {
 .tw-air::after {
   inset: 5px;
   background: linear-gradient(170deg, #2b5ca3, #1f4783);
-  box-shadow: inset 0 0 0 1.5px #1f4783, inset 0 0 0 2.5px #fdf6e6b0;
-  transition: background 0.18s;
+  box-shadow:
+    inset 0 0 0 1.5px #1f4783,
+    inset 0 0 0 2.5px #fdf6e6b0;
 }
 .tw-air span {
   display: grid;
-  font: italic 700 11px/13px var(--font-type), monospace;
+  font: italic 700 12px/13px var(--font-type), monospace;
   text-transform: uppercase;
   text-align: left;
 }
 .tw-air b {
   font: 700 19px/1 var(--font-type), monospace;
 }
-.tw-air:hover:not(:disabled) {
-  rotate: -0.6deg;
-  translate: 0 -2px;
-  filter: drop-shadow(0 6px 5px #2b181459);
+.tw-foot .tw-air span,
+.tw-letter > .tw-air {
+  display: none;
 }
-.tw-air:hover:not(:disabled)::after {
-  background: #2f68b8;
+@media (hover: hover) {
+  .tw-air:hover:not(:disabled) {
+    rotate: -0.6deg;
+    translate: 0 -2px;
+  }
+  .tw-air:hover:not(:disabled)::after {
+    background: #2f68b8;
+  }
+  .tw-ideas button:hover {
+    color: var(--red);
+  }
 }
+/* stamped down */
 .tw-air:active:not(:disabled) {
+  rotate: 0deg;
   translate: 0 1px;
-  filter: none;
+  scale: 0.95;
 }
 .tw-air:disabled {
-  opacity: 0.6;
+  opacity: 0.7;
 }
-.tw :is(a, button, summary):focus-visible {
-  outline: 2px solid var(--red);
+.tw :is(a:not(.k-tab, .k-key), .tw-ideas button, summary, .tw-air, .tw-word):focus-visible {
+  outline: 3px solid #1c6fd1;
   outline-offset: 3px;
 }
 
@@ -308,34 +442,59 @@ details.tw-small {
 .tw-key h2,
 .tw .app-contact-title {
   margin: 0 0 12px;
+  padding-top: 6px;
   font: 700 25px/30px var(--font-type), monospace;
   letter-spacing: 0;
   color: var(--red);
   outline: none;
 }
-.tw-said > p + * {
-  margin-top: 16px;
+.tw-said p + p {
+  margin-top: 12px;
+}
+.tw-said p:empty {
+  display: none;
 }
 .tw-do {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 24px;
-  margin-top: 18px;
-  padding-bottom: 6px;
+  gap: 14px 12px;
+  margin-top: 20px;
+  padding: 0 2px 10px;
+  text-shadow: none;
 }
 .tw-do > * {
-  font-weight: 700;
-  text-decoration: underline 1px;
-  text-underline-offset: 5px;
+  text-decoration: none;
 }
 .tw :is(.tw-do, .tw-word) svg {
   display: none;
 }
-.tw-do > :hover {
-  color: var(--red);
+.tw-said h2:has(~ .tw-mark) {
+  padding-right: 132px;
+}
+.tw-mark {
+  position: absolute;
+  top: 8px;
+  right: 14px;
+  width: 138px;
+  margin: 0;
+  overflow: visible;
+  color: #9c2f3c;
+  opacity: 0.82;
+  mix-blend-mode: multiply;
+  rotate: -7deg;
+  font: 700 13px/1 var(--font-type), monospace;
+}
+.tw[data-there] .tw-mark {
+  animation: tw-mark 0.16s cubic-bezier(0.3, 0, 0.9, 0.4) 0.12s backwards;
+}
+@keyframes tw-mark {
+  from {
+    opacity: 0;
+    scale: 1.7;
+  }
 }
 
-/* ── other addresses ── */
+/* ── the profiles ── */
 .tw-list ul {
   margin: 0;
   padding: 0;
@@ -346,13 +505,18 @@ details.tw-small {
   grid-template-columns: auto 1fr auto;
   align-items: baseline;
   gap: 0 1ch;
-  padding: 5px 0 7px;
+  padding: 7px 0 8px;
   color: inherit;
   text-decoration: none;
+  border-bottom: 1px dotted var(--rule);
 }
 .tw-list li i {
-  height: 1px;
-  border-bottom: 2px dotted #74616a80;
+  display: none;
+}
+.tw-list span {
+  color: var(--k-blue);
+  text-decoration: underline 1.5px;
+  text-underline-offset: 0.2em;
 }
 .tw-list small {
   grid-column: 1 / -1;
@@ -362,43 +526,6 @@ details.tw-small {
 }
 .tw-list a:hover :is(b, span) {
   color: var(--red);
-}
-
-.tw-said p + p {
-  margin-top: 12px;
-}
-.tw-said p:empty {
-  display: none;
-}
-.tw-said h2:has(~ .tw-mark) {
-  padding-right: 170px;
-}
-.tw-mark {
-  position: absolute;
-  top: 16px;
-  right: 18px;
-  width: 172px;
-  margin: 0;
-  overflow: visible;
-  color: #9c2f3c;
-  opacity: 0.82;
-  mix-blend-mode: multiply;
-  rotate: -7deg;
-  font: 700 13px/1 var(--font-type), monospace;
-}
-.tw[data-there] .tw-mark {
-  animation: tw-mark 0.22s cubic-bezier(0.3, 0, 0.9, 0.4) 0.35s backwards;
-}
-@keyframes tw-mark {
-  from {
-    opacity: 0;
-    scale: 1.7;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tw[data-there] .tw-mark {
-    animation: none;
-  }
 }
 
 /* ── the key ── */
@@ -429,7 +556,6 @@ details.tw-small {
   font-weight: 700;
 }
 .tw .tw-command {
-  margin-top: 8px;
   overflow-wrap: anywhere;
 }
 
@@ -459,7 +585,7 @@ details.tw-small {
   padding: 8px 0;
   border-radius: 0;
   background: none;
-  border-bottom: 1px dotted #74616a99;
+  border-bottom: 1px dotted var(--rule);
   box-shadow: none;
 }
 .tw .app-contact-letter-text {
@@ -469,6 +595,11 @@ details.tw-small {
   font: 700 16px/24px var(--font-type), monospace;
   letter-spacing: 0;
   color: var(--ink);
+}
+.tw .app-contact-letter-subject {
+  color: var(--k-blue);
+  text-decoration: underline 1.5px;
+  text-underline-offset: 0.2em;
 }
 .tw .app-contact-letter:hover .app-contact-letter-subject {
   color: var(--red);
@@ -482,17 +613,44 @@ details.tw-small {
   color: var(--red);
   font-weight: 700;
 }
-.tw .app-contact-thread-back {
+/* these were made for the window: here they are keys like the others */
+.tw :is(.app-contact-thread-back, .app-contact-btn) {
+  position: relative;
   display: inline-flex;
-  height: 32px;
-  margin: 0 0 4px;
-  padding: 0;
-  font: 14px/20px var(--font-type), monospace;
-  color: var(--faded);
-  background: none;
+  align-items: center;
+  gap: 8px;
+  height: auto;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 9px;
+  color: var(--k-ink);
+  font: 700 15px/1.1 var(--font-type), monospace;
+  text-shadow: none;
+  background: linear-gradient(#fffaf0, #eee5d2);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.7),
+    0 0 0 1px rgb(46 33 48 / 0.3),
+    0 4px 0 #b79c72,
+    0 5px 0 rgb(46 33 48 / 0.35),
+    0 9px 12px rgb(24 12 14 / 0.28);
+  transition: translate var(--k-press);
 }
-.tw .app-contact-thread-back:hover {
-  color: var(--red);
+.tw .app-contact-btn--primary {
+  color: #fff6e6;
+  background: linear-gradient(#d3533c, #c03d26);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.4),
+    0 0 0 1px rgb(46 33 48 / 0.3),
+    0 4px 0 var(--k-red-lo),
+    0 5px 0 rgb(46 33 48 / 0.35),
+    0 9px 12px rgb(24 12 14 / 0.28);
+}
+.tw :is(.app-contact-thread-back, .app-contact-btn):active {
+  translate: 0 3px;
+}
+.tw .app-contact-thread-back {
+  margin: 2px 2px 18px;
 }
 .tw .app-contact-thread-title {
   font: 700 25px/30px var(--font-type), monospace;
@@ -503,7 +661,7 @@ details.tw-small {
 .tw .app-contact-msg[data-dir="out"] {
   padding: 10px 0 14px;
   border-radius: 0;
-  border-bottom: 1px dotted #74616a99;
+  border-bottom: 1px dotted var(--rule);
   background: none;
   box-shadow: none;
 }
@@ -526,8 +684,8 @@ details.tw-small {
 }
 .tw .app-contact-replybox-label {
   padding: 0;
-  font: 14px/20px var(--font-type), monospace;
-  color: var(--faded);
+  font: 700 16px/24px var(--font-type), monospace;
+  color: var(--ink);
 }
 .tw .app-contact-replybox-text {
   min-height: 72px;
@@ -536,22 +694,162 @@ details.tw-small {
 .tw .app-contact-replybox-foot {
   flex-direction: row;
   align-items: center;
-  padding: 6px 0 4px;
+  padding: 6px 2px 12px;
   border: 0;
   background: none;
 }
-.tw .app-contact-replybox-foot .app-contact-btn {
-  height: 40px;
-  padding: 0 14px;
-  border-radius: 3px;
-  background: #24508f;
-  color: #fdf6e6;
-  font: 700 16px/1 var(--font-type), monospace;
-  box-shadow: 0 1px 2px #2b18144d;
+
+/* with the visitor's own keyboard up there is only the letter, and Send */
+.tw[data-typing] .tw-tabs {
+  visibility: hidden;
+}
+.tw[data-typing] .tw-foot {
+  top: calc(var(--base) + 9px);
+}
+body:has(.tw[data-typing]) :is(.os-menubar, .os-tabbar, .os-dock),
+body:has(.tw[data-typing]) .os-win[data-app="contact"] .os-bare-tools {
+  visibility: hidden;
 }
 
-/* the machine has the foot of the page: the Dock waits under its edge */
+@media (max-width: 1023px) and (max-height: 740px) {
+  .tw {
+    --base: calc(100svh - 84px - var(--w) * 0.39);
+  }
+}
+
+/* the way out, at the end of the row of tabs */
+@media (max-width: 1023px), (max-height: 559px) {
+  .os-win[data-app="contact"]:has(.tw) .os-bare-tools {
+    position: fixed;
+    top: 42px;
+    right: max(12px, calc(50vw - 304px));
+  }
+}
+
+/* a phone on its side: Send stands next to the sheet, and the Dock waits outside */
+@media (max-height: 559px) and (orientation: landscape) {
+  .tw {
+    --w: min(560px, calc(100vw - 190px));
+    --x: min(calc(50vw - var(--w) / 2), calc(100vw - var(--w) - 164px));
+    --base: calc(100svh - 26px);
+  }
+  .tw .tw-foot {
+    left: calc(var(--x) + var(--w) + 18px);
+    top: auto;
+    bottom: calc(100% - var(--base));
+    width: 136px;
+    height: auto;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0;
+  }
+  .tw-foot .tw-air {
+    justify-content: center;
+  }
+  .tw-note > p {
+    left: auto;
+    right: 0;
+  }
+  body:has(.tw) .os-dock {
+    visibility: hidden;
+  }
+}
+
+/* a desk: the sheet is as long as the letter, with the stamp in its corner */
 @media (min-width: 1024px) and (min-height: 560px) {
+  .tw {
+    --w: clamp(540px, 62svh, 640px);
+    --top: 98px;
+    --base: min(calc(100svh - 60px), max(calc(var(--top) + 380px), calc(100svh - 90px - var(--w) * 0.47)));
+  }
+  .tw-stand {
+    clip-path: inset(-20px -60px 0);
+  }
+  .os-win .tw-sheet.tw-sheet {
+    flex: 0 1 auto;
+    padding: 26px 0 8px;
+  }
+  .tw-tabs {
+    margin-right: 0;
+    padding-left: 26px;
+  }
+  .tw-tabs .k-tab {
+    padding: 0 18px;
+  }
+  .tw-scroll {
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+    padding: 0;
+    mask: none;
+  }
+  .tw-head {
+    flex: none;
+    padding: 0 38px;
+  }
+  .tw .tw-roll {
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 6px 38px 22px;
+    mask: linear-gradient(transparent, #000 8px calc(100% - 12px), transparent);
+  }
+  .tw-line {
+    height: 34px;
+  }
+  .tw-line[data-short] {
+    margin-right: 168px;
+  }
+  .tw-ideas {
+    gap: 10px;
+    padding: 12px 0 0 9ch;
+  }
+  .tw-ideas button {
+    height: 30px;
+    flex: none;
+    padding: 0 12px;
+  }
+  .tw .tw-body {
+    min-height: 48px;
+    margin-top: 6px;
+  }
+  .tw-letter > .tw-air {
+    position: absolute;
+    top: 28px;
+    right: 28px;
+    display: flex;
+    min-height: 56px;
+    padding: 0 20px 0 17px;
+  }
+  .tw-foot {
+    left: calc(var(--x) - var(--w) * 0.03);
+    top: calc(var(--base) + var(--w) * 0.078);
+    width: auto;
+    height: calc(var(--w) * 0.066);
+    padding: 0;
+  }
+  .tw-foot .tw-air {
+    display: none;
+  }
+  .tw-note {
+    font-size: 12.5px;
+    line-height: 15px;
+  }
+  .tw-human[data-asking] {
+    right: auto;
+    left: 0;
+  }
+  .tw-mark {
+    top: 14px;
+    right: 24px;
+    width: 172px;
+  }
+  .tw-said h2:has(~ .tw-mark) {
+    padding-right: 170px;
+  }
+
+  /* the machine has the foot of the page: the Dock waits under its edge */
   body:has(.tw[data-room]) .os-dock {
     transition: translate 0.35s cubic-bezier(0.22, 1, 0.36, 1);
   }
@@ -575,72 +873,14 @@ details.tw-small {
   }
 }
 
-@media (max-width: 1023px), (max-height: 559px) {
-  .tw {
-    --w: min(560px, calc(100vw - 20px));
-    --top: 58px;
-    --base: max(calc(var(--top) + 300px), calc(100svh - 82px - var(--w) * 0.4));
-  }
-  .os-win .tw-sheet.tw-sheet {
-    padding: 22px 22px 12px;
-  }
-  .tw-nav a {
-    min-height: 32px;
-    align-items: center;
-  }
-  .tw-nav {
-    margin-bottom: 10px;
-  }
-  .tw-line {
-    height: 38px;
-  }
-  .tw-line label {
-    min-width: 0;
-  }
-  .tw-from {
-    flex-wrap: wrap;
-    height: auto;
-  }
-  .tw-from input {
-    height: 36px;
-  }
-  .tw-from input[type="text"] {
-    flex: 1 0 100%;
-    border-top: 1px dotted #74616a99;
-  }
-  .tw-ideas {
-    gap: 0 14px;
-    padding: 4px 0 8px;
-  }
+@media (prefers-reduced-motion: reduce) {
+  .tw-tabs .k-tab,
+  .tw-air,
   .tw-ideas button {
-    min-height: 30px;
+    transition: none;
   }
-  .tw .tw-body {
-    min-height: 48px;
-  }
-  .tw-nav {
-    gap: 0 14px;
-    padding-right: 92px;
-    font-size: 13px;
-  }
-  .tw-air {
-    top: 20px;
-    right: 18px;
-    min-height: 44px;
-    padding: 0 18px;
-  }
-  .tw-air span {
-    display: none;
-  }
-  .tw-mark {
-    top: 52px;
-    width: 120px;
-  }
-  .tw-said h2:has(~ .tw-mark) {
-    padding-right: 118px;
-  }
-  /* the tab bar leads out of here, and the sheet needs its corner */
-  .os-win[data-app="contact"]:has(.tw) .os-bare-tools {
-    display: none;
+  .tw-view:not([data-off]) > .tw-roll,
+  .tw[data-there] .tw-mark {
+    animation: none;
   }
 }

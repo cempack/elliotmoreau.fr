@@ -29,6 +29,8 @@ export function useDraft() {
   const [saved, setSaved] = useState(false);
   const ready = useRef(false);
   const skipNext = useRef(false);
+  /** written, and not yet on disk */
+  const unsaved = useRef<Draft | null>(null);
 
   useEffect(() => {
     const d = loadDraft();
@@ -53,12 +55,28 @@ export function useDraft() {
       skipNext.current = false;
       return;
     }
+    unsaved.current = draft;
     const id = window.setTimeout(() => {
+      unsaved.current = null;
       saveDraft(draft);
       setSaved(true);
     }, 500);
     return () => window.clearTimeout(id);
   }, [draft]);
+  // leaving within that half second keeps the last words too
+  useEffect(() => {
+    const keep = () => {
+      if (unsaved.current) saveDraft(unsaved.current);
+      unsaved.current = null;
+    };
+    window.addEventListener("pagehide", keep);
+    document.addEventListener("visibilitychange", keep);
+    return () => {
+      window.removeEventListener("pagehide", keep);
+      document.removeEventListener("visibilitychange", keep);
+      keep();
+    };
+  }, []);
 
   // the typewriter in the room types along
   useEffect(() => onTheDesk.set({ subject: draft.subject, body: draft.body }), [draft.subject, draft.body]);
@@ -69,7 +87,10 @@ export function useDraft() {
   };
 
   /** The message left for the mail app: forget the stored copy (keep it in memory for "Edit"). */
-  const sent = () => saveDraft(EMPTY);
+  const sent = () => {
+    unsaved.current = null;
+    saveDraft(EMPTY);
+  };
   /** Back to editing after a send: store it again. */
   const restore = () => {
     saveDraft(draft);
