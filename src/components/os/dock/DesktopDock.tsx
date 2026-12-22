@@ -7,6 +7,7 @@ import { useI18n } from "@/i18n/client";
 import { APPS, appForPath } from "../apps";
 import { ICON_ACCENT, type IconId } from "../icons";
 import { Terrier } from "./Terrier";
+import { useClassic } from "../../apps/home/deskMode";
 import { DockModel } from "./DockModel";
 import { useTerminal } from "../Terminal";
 import { openOverview, useOverviewOpen } from "../overview";
@@ -46,6 +47,8 @@ function Tip({ label, kbd }: { label: string; kbd: string }) {
  * between icons.
  */
 export function DesktopDock() {
+  // Poupie is in the room; the pixel terrier keeps the classic desktop company
+  const classic = useClassic();
   const { t, path } = useI18n();
   const router = useRouter();
   const active = appForPath(usePathname());
@@ -108,7 +111,7 @@ export function DesktopDock() {
     <nav ref={zoneRef} aria-label={t.dock.label} className="os-dock" data-os-dock="">
       <div className="os-dock-shelf">
         <div className="os-dock-plate" aria-hidden />
-        <Terrier home={active.id === "home"} />
+        {classic && <Terrier home={active.id === "home"} />}
         <div
           role="toolbar"
           aria-label={t.dock.apps}
@@ -208,7 +211,7 @@ export function DesktopDock() {
             >
               <DockIcon app="overview" />
             </button>
-            <Tip label={t.shell.overview.label} kbd="⌃↑" />
+            <Tip label={classic ? t.shell.overview.label : t.shell.overview.short} kbd="⌃↑" />
           </div>
         </div>
       </div>

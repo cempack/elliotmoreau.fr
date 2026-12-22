@@ -651,11 +651,11 @@ export function buildCity(W: number, H: number): City {
     const topBand = H * 0.13;
     const botBand = H * 0.2;
     for (let y = 0; y < H; y++) {
-      const vt = y < topBand ? Math.pow(1 - y / topBand, 1.6) * 0.34 : 0;
-      const vb = y > H - botBand ? Math.pow((y - (H - botBand)) / botBand, 1.5) * 0.45 : 0;
+      const vt = y < topBand ? Math.pow(1 - y / topBand, 1.6) * 0.2 : 0;
+      const vb = y > H - botBand ? Math.pow((y - (H - botBand)) / botBand, 1.5) * 0.3 : 0;
       for (let x = 0; x < W; x++) {
         const e = Math.abs(x / W - 0.5) * 2;
-        const v = Math.min(0.62, vt + vb * (0.45 + 0.55 * smoothstep(0.15, 0.7, e)) + Math.pow(e, 3) * 0.12);
+        const v = Math.min(0.62, vt + vb * (0.45 + 0.55 * smoothstep(0.15, 0.7, e)) + Math.pow(e, 3) * 0.06);
         if (v > 0.01) vig[y * W + x] = q4(v, x, y, 15);
       }
     }
@@ -684,6 +684,7 @@ export function buildCity(W: number, H: number): City {
     fov: lerp(260, 200, wide),
     top,
     S,
+    bridge: { xa, xb, deck, hump: Math.max(0, bridgeH * 0.07), water: Lf },
     twinkles,
     plane: { y: Math.round(H * (0.12 + hash2(W, H, 3) * 0.05)) },
   };

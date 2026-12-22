@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { sunAt } from "@/lib/sun";
 import { SKY_PHASES, useSky, type SkyMode, type SkyPhase } from "./sky";
 import type { City } from "./wallpaper/materials";
-import { lampsAt, relight } from "./wallpaper/light";
-import { pinnedMs, project, sunScrub, sunSpot } from "./wallpaper/sunClock";
+import { lampsAt, relight, skyLight } from "./wallpaper/light";
+import { Passersby } from "./wallpaper/Passersby";
+import { pinnedMs, project, river, sunScrub, sunSpot } from "./wallpaper/sunClock";
 import { WeatherLayer } from "./wallpaper/Weather";
 import { useWeather } from "./weather";
 import "./wallpaper.css";
@@ -203,6 +204,18 @@ export function Wallpaper() {
       const s = sunAt(ms);
       const p = project(c, s.elevation, s.azimuth);
       sunSpot.set({ view, x: p.x * g.cell, y: p.y * g.cell, r: Math.max(2, Math.round(c.S * 0.027)) * g.cell, ms });
+      river.set({ cell: g.cell, W: c.W, H: c.H, yw: c.yw, water: c.bridge.water });
+      // the same light for the apps' own scenes; not while the sun is dragged,
+      // where a style change on the root every frame would cost more than the sky
+      if (sunScrub.get() == null) {
+        const { sky: stops, glow, water, amb } = skyLight(ms);
+        const css = (v: number[], k = 1) => `rgb(${v.map((n) => Math.round(Math.min(255, n * k))).join(" ")})`;
+        const root = document.documentElement.style;
+        stops.forEach((s, i) => root.setProperty(`--sky-${i + 1}`, css(s)));
+        root.setProperty("--sky-glow", css(glow));
+        root.setProperty("--sky-water", css(water));
+        root.setProperty("--sky-amb", css(amb, 255));
+      }
     };
 
     /** paint `ms` into a canvas: the back one with a cross-fade, or the front in place */
@@ -272,7 +285,14 @@ export function Wallpaper() {
     };
   }, [city, known, mode, minute]);
 
-  useEffect(() => () => sunSpot.set(null), []);
+  useEffect(
+    () => () => {
+      sunSpot.set(null);
+      river.set(null);
+    },
+    []
+  );
+  const clock = useCallback(() => baseMs(mode), [mode]);
 
   return (
     <div ref={rootRef} aria-hidden className="os-wallpaper">
@@ -289,6 +309,7 @@ export function Wallpaper() {
         className="os-wallpaper-canvas"
       />
       {life && <WallpaperLife key={life.key} life={life} />}
+      {life && known && <Passersby key={`p${life.key}`} city={life.city} cell={life.cell} now={clock} />}
       {life && known && <WeatherLayer city={life.city} cell={life.cell} phase={sky.phase} kind={wx.kind} weather={wx.weather} />}
     </div>
   );

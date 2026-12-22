@@ -458,7 +458,7 @@ body .os-tabbar .os-tabbar-list[data-full] .os-tabbar-label {font-size:10px;lett
 @media (max-width:767px) and (max-height:500px) {
   body .os-tabbar :is(.os-tabbar-icon,.os-tabbar-press) {width:26px;height:26px;}
 }
-html:has(.os-win, .window-desk) {scrollbar-gutter:auto;}
+html:has(.os-win, .window-desk, .room-home) {scrollbar-gutter:auto;}
 body:has(.window-desk) .os-dock {padding-bottom: max(24px, env(safe-area-inset-bottom));}
 body:has(.window-desk) .os-dock .os-dock-plate {background: #131514db;}
 @media (max-width:767px) {

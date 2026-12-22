@@ -5,6 +5,7 @@ import { useI18n } from "@/i18n/client";
 import { useFinePointer } from "@/hooks/env";
 import { useSound } from "@/lib/sound";
 import { SunHandle } from "./desktop/SunHandle";
+import { Barge } from "./Barge";
 import "./window-desk.css";
 
 export function WindowDesk() {
@@ -32,6 +33,7 @@ export function WindowDesk() {
         <h1 className={t.home.name === "Elliot Moreau" ? "wd-wordmark" : undefined}>{t.home.name}</h1>
         <p>{t.home.role}</p>
       </div>
+      <Barge />
       {fine && <SunHandle />}
     </section>
   );

@@ -32,16 +32,28 @@
 }
 .city-plane {
   position: absolute;
-  width: min(100%, 165cqh);
+  width: min(97%, 156cqh);
   aspect-ratio: 1280/760;
-  left: 50%;
-  top: 52%;
+  left: 53%;
+  top: 50%;
   transform: translate(-50%, -50%);
 }
 .city-plane canvas {
   width: 100%;
   height: 100%;
   image-rendering: pixelated;
+}
+.city-plane canvas {
+  transition: filter 0.25s;
+}
+.city-plane canvas[data-dim] {
+  filter: brightness(0.74) saturate(0.7);
+}
+.city-plane .city-chosen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  filter: drop-shadow(2px 0 0 #fff3dc) drop-shadow(-2px 0 0 #fff3dc) drop-shadow(0 -2px 0 #fff3dc);
 }
 .city-plane button {
   position: absolute;
@@ -87,14 +99,16 @@
 }
 .city-pick {
   position: absolute;
-  right: 3%;
-  bottom: 3%;
+  left: 3.7%;
+  bottom: 5%;
+  max-width: min(400px, 40cqw);
   z-index: 3;
   display: flex;
   align-items: center;
-  background: var(--stage);
-  border-radius: 8px;
-  padding: 0 4px;
+  gap: 4px;
+  background: var(--night);
+  border-radius: 10px;
+  padding: 8px;
 }
 .city-pick button {
   padding: 10px;
@@ -105,16 +119,31 @@
   color: var(--accent);
 }
 .city-pick .city-open {
-  color: var(--accent);
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.city-open > span {
+  display: none;
+}
+.city-pick small {
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--quiet);
+  font-size: 13px;
+  line-height: 1.4;
+  margin-top: 3px;
 }
 .city-pick button:disabled {
   display: none;
 }
-.city-pick small,
 .city-pick strong {
-  display: none;
-}
-.city-pick strong {
+  display: block;
+  color: var(--accent);
+  font: 620 17px/1.25 var(--font-sans);
+  letter-spacing: -0.02em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -136,7 +165,8 @@
     font-size: 44px;
   }
   .city-plane {
-    width: min(112%, 143cqh);
+    width: min(108%, 143cqh);
+    left: 50%;
     top: 54%;
   }
   .city-plane button {
@@ -145,6 +175,7 @@
   .city-pick {
     left: 4%;
     right: 4%;
+    max-width: none;
     bottom: 4%;
     padding: 8px;
     justify-content: space-between;
@@ -209,5 +240,62 @@
   }
   .city-heading :is(input, .studio-picker) {
     padding: 6px;
+  }
+}
+
+/* what the buildings say */
+.city-key {
+  position: absolute;
+  right: 3.7%;
+  bottom: 5%;
+  z-index: 2;
+  margin: 0;
+  display: grid;
+  gap: 5px;
+  font: 500 13px/1.35 var(--font-sans);
+  color: var(--cream);
+  background: var(--night);
+  border-radius: 10px;
+  padding: 10px 13px;
+}
+.city-key div {
+  display: flex;
+  gap: 10px;
+}
+.city-key dt {
+  color: var(--quiet);
+  min-width: 48px;
+}
+.city-key dd {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 11px;
+  max-width: 250px;
+}
+.city-key dd span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.city-key i {
+  width: 10px;
+  height: 10px;
+}
+.city-pick .city-open > span {
+  display: inline-block;
+  margin-top: 9px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--night);
+  font: 600 13px/1.2 var(--font-sans);
+}
+.city-pick .city-open:hover > span {
+  background: var(--cream);
+}
+@container (width < 760px) {
+  .city-key {
+    display: none;
   }
 }

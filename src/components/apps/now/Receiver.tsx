@@ -1,13 +1,18 @@
 "use client";
 import { Out, Chevron } from "@/components/Out";
-import { useRef, useState, useEffect } from "react";
+import { Fragment, useRef, useState, useEffect } from "react";
 import Link from "next/link";
 import { useI18n } from "@/i18n/client";
 import { fmtMs, useTrackProgress } from "./lib";
 import { useSound } from "@/lib/sound";
 import { icons, localStamp, useChannels, type Sources } from "./signals";
 import { RecordDeck } from "./RecordDeck";
+import { PixelCover } from "./Cover";
+import { SkyStage } from "@/components/os/SkyStage";
 import "./receiver.css";
+
+/** a song with no artwork gets a sleeve of its own, always the same one */
+const sleeve = (s?: { title?: string; body?: string }) => `${s?.title ?? ""} ${s?.body ?? ""}`;
 
 export function Receiver(sources: Sources) {
   const { lang } = useI18n(),
@@ -29,9 +34,10 @@ export function Receiver(sources: Sources) {
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const rail = list.current;
-    const active = rail?.children[at] as HTMLElement | undefined;
+    const active = rail?.querySelectorAll<HTMLElement>("button")[at];
     if (!rail || !active) return;
-    if (at === 0 || active.offsetTop < rail.scrollTop) rail.scrollTop = active.offsetTop;
+    if (at === 0) rail.scrollTop = 0;
+    else if (active.offsetTop < rail.scrollTop) rail.scrollTop = active.offsetTop;
     else if (active.offsetTop + active.offsetHeight > rail.scrollTop + rail.clientHeight)
       rail.scrollTop = active.offsetTop + active.offsetHeight - rail.clientHeight;
   }, [at, channel]);
@@ -60,6 +66,7 @@ export function Receiver(sources: Sources) {
             ? "Mail"
             : "GitHub";
   const cover = current?.cover || current?.image;
+  const dayOf = (s?: { at?: string }) => localStamp(s?.at, fr, "day");
   const empty = fr ? "Aucune mise à jour." : "No updates yet.";
   return (
     <div
@@ -87,10 +94,13 @@ export function Receiver(sources: Sources) {
                 </a>
               ))}
           </div>
-          <div className="rx-detail">
+          {/* the balcony: whatever's selected stands on its ledge, over the river */}
+          <div className="rx-balcony">
+            <SkyStage scene="bay" />
             {channel === 0 ? (
               <div className="rx-stereo" aria-hidden>
                 <div className="rx-art">
+                  <PixelCover seed={sleeve(current)} n={48} />
                   {cover && (
                     // Spotify already provides the full-size sleeve.
                     // eslint-disable-next-line @next/next/no-img-element
@@ -113,6 +123,8 @@ export function Receiver(sources: Sources) {
                 style={{ backgroundImage: "url(/desk/" + icons[channel] + "-turn.png)" }}
               />
             )}
+          </div>
+          <div className="rx-detail">
             <h2 aria-live="polite">{current?.title || names[channel]}</h2>
             <p>{current?.body || empty}</p>
             {current && channel === 0 && (
@@ -145,8 +157,9 @@ export function Receiver(sources: Sources) {
           </div>
           <div className="rx-rail" ref={list} key={channel}>
             {signals.map((item, i) => (
+              <Fragment key={i}>
+              {!!dayOf(item) && dayOf(item) !== dayOf(signals[i - 1]) && <h4 className="rx-day">{dayOf(item)}</h4>}
               <button
-                key={i}
                 aria-pressed={i === at}
                 onClick={() => {
                   setIndex(i);
@@ -155,6 +168,7 @@ export function Receiver(sources: Sources) {
               >
                 {channel === 0 && (
                   <span className="rx-thumb">
+                    <PixelCover seed={sleeve(item)} />
                     {item.image && (
                       // Small Spotify rendition for the rail.
                       // eslint-disable-next-line @next/next/no-img-element
@@ -179,6 +193,7 @@ export function Receiver(sources: Sources) {
                   {i === 0 && channel === 0 && playing ? "♫" : localStamp(item.at, fr, "time")}
                 </time>
               </button>
+              </Fragment>
             ))}
             {!count && <p>{empty}</p>}
           </div>

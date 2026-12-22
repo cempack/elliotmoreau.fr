@@ -1,0 +1,135 @@
+/* The Blog's library. The wall takes the wallpaper's light (--sky-amb, set by
+   os/Wallpaper), so the room dims with the evening and the lamp takes over. */
+.os-win .book-room {
+  background:
+    radial-gradient(ellipse 58% 62% at 50% 62%, #ffb86a52, transparent),
+    linear-gradient(var(--sky-amb, #b0b0c0), var(--sky-amb, #b0b0c0)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' shape-rendering='crispEdges'%3E%3Cg fill='%23b58ad0'%3E%3Cpath d='M4 4h2v2H4zM7 4h2v2H7zM3 6h2v2H3zM8 6h2v2H8zM5 7h3v2H5z'/%3E%3Cpath d='M16 16h2v2h-2zM19 16h2v2h-2zM15 18h2v2h-2zM20 18h2v2h-2zM17 19h3v2h-3z'/%3E%3C/g%3E%3Cpath fill='%23f4d58a' d='M6 6h1v1H6zM18 18h1v1h-1z'/%3E%3Cpath fill='%235f8a6a' d='M6 9h1v3H6zM7 11h2v1H7zM18 21h1v3h-1zM16 22h2v1h-2z'/%3E%3C/svg%3E")
+      0 0 / 72px,
+    #8c4f7a;
+  background-blend-mode: normal, multiply, normal, normal;
+  image-rendering: pixelated;
+}
+.room {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.room-window {
+  position: absolute;
+  left: 50%;
+  top: 15cqh;
+  bottom: 17%;
+  width: min(74cqw, 128cqh);
+  translate: -50%;
+  overflow: hidden;
+  border: 12px solid #f1dfc2;
+  border-bottom-width: 18px;
+  box-shadow:
+    0 0 0 3px #54304a,
+    inset 0 0 0 3px #54304a,
+    0 9px 0 3px #0003;
+}
+/* the glazing bars */
+.room-window i {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, transparent calc(50% - 9px), #54304a 0 calc(50% - 6px), #f1dfc2 0 calc(50% + 6px), #54304a 0 calc(50% + 9px), transparent 0),
+    linear-gradient(transparent calc(34% - 7px), #54304a 0 calc(34% - 4px), #f1dfc2 0 calc(34% + 4px), #54304a 0 calc(34% + 7px), transparent 0);
+}
+.room-cat {
+  position: absolute;
+  left: 3.5cqw;
+  bottom: calc(17% - 3px);
+  width: 132px;
+  aspect-ratio: 110/50;
+  background: url(/studio/cat.png) center / contain no-repeat;
+  image-rendering: pixelated;
+  z-index: 2;
+}
+.os-win .book-room .shelf-head {
+  z-index: 3;
+  padding-top: 3.4cqh;
+}
+.os-win .book-room .shelfdesk {
+  /* a plank with its grain and its lip, then the cupboard under it */
+  background:
+    linear-gradient(#f0b27a 0 3px, transparent 0),
+    repeating-linear-gradient(90deg, #0000 0 46px, #7c432f 0 49px, #0000 0 131px) 0 9px / 100% 6px no-repeat,
+    linear-gradient(#c27a50 0 21px, #5c3040 0 27px, var(--night) 0);
+  padding-top: calc(27px + 0.6cqh);
+  box-shadow: 0 -10px 18px #1a08142e;
+}
+/* a shelf with nothing on it yet: a blank book, and a way to hear when it isn't */
+.book.blank-book {
+  --cloth: #f3e3c6;
+  color: #4a2a44;
+}
+.blank-book .cover {
+  justify-content: flex-start;
+}
+.blank-book .cover::before {
+  content: "";
+  position: absolute;
+  inset: 5cqw 5cqw 5cqw 9cqw;
+  border: 1cqw solid #c9695a;
+  outline: 0.5cqw solid #c9695a;
+  outline-offset: -2.6cqw;
+}
+.book.blank-book strong {
+  margin: 14cqw 6cqw 0 5cqw;
+  font: 500 14cqw/1.02 EmPixel;
+  letter-spacing: -0.03em;
+}
+.blank-book em {
+  position: relative;
+  z-index: 1;
+  margin: auto 6cqw 14cqw 5cqw;
+  font: 500 5.4cqw/1.4 var(--font-mono);
+  color: #7a4d66;
+}
+.shelfdesk.shelf-note {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 20px;
+}
+.os-win .shelf-note p {
+  color: var(--cream);
+  font: 450 15px/1.45 var(--font-sans);
+  max-width: 52ch;
+}
+@container (width<735px) {
+  .room-window {
+    width: 84cqw;
+    top: 21cqh;
+    bottom: 15%;
+    border-width: 9px;
+  }
+  .room-cat {
+    width: 96px;
+    left: 2cqw;
+    bottom: calc(15% - 2px);
+  }
+  .os-win .book-room .shelf-head {
+    padding-top: 3cqh;
+  }
+  .book-room[data-empty] :is(.room-window, .bookcase) {
+    bottom: 24%;
+  }
+  .book-room[data-empty] .room-cat {
+    bottom: calc(24% - 2px);
+  }
+  .os-win .book-room[data-empty] .shelfdesk {
+    height: 24%;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    align-content: start;
+  }
+  .os-win .shelf-note .app-writing-news-row {
+    flex-direction: row;
+  }
+  .os-win .shelf-note p {
+    font-size: 14px;
+  }
+}

@@ -245,24 +245,36 @@ body .window-desk .wd-heading h1 {
   color: #fff4d9;
   width: auto;
   aspect-ratio: auto;
+  /* a pixel title's own outline, so it reads over cloud, sun and night alike */
   text-shadow:
-    0 4px 1px #381b21ad,
-    0 8px 32px #27173185;
+    3px 0 #2a1c4a,
+    -3px 0 #2a1c4a,
+    0 -3px #2a1c4a,
+    0 3px #2a1c4a,
+    3px 3px #2a1c4a,
+    -3px 3px #2a1c4a,
+    0 7px #2a1c4a,
+    3px 7px #2a1c4a,
+    -3px 7px #2a1c4a;
 }
 body .window-desk .wd-heading p {
-  color: var(--cream);
+  color: #fff8e6;
+  font: 500 clamp(17px, 1.7vw, 25px) / 1.3 EmPixel, monospace;
   text-shadow:
-    0 1px 3px #151421,
-    0 1px 8px #151421;
-  font-size: clamp(13px, 1.3vw, 19px);
-  margin-top: 16px;
+    2px 0 #2a1c4a,
+    -2px 0 #2a1c4a,
+    0 -2px #2a1c4a,
+    0 2px #2a1c4a,
+    2px 3px #2a1c4a,
+    -2px 3px #2a1c4a,
+    0 4px #2a1c4a;
+  margin-top: 20px;
 }
 body .window-desk .wd-heading {
-  top: 29%;
+  top: 25%;
 }
 body .window-desk .wd-garland {
   height: min(3.2vw, 45px);
-  opacity: 0.7;
 }
 body:has(.window-desk) .os-dock {
   padding-bottom: max(16px, env(safe-area-inset-bottom));
@@ -400,21 +412,6 @@ body:has(.window-desk) .os-dock {
   .studio-tabs button {
     padding: 7px 6px;
   }
-}
-
-html body .os-wallpaper,
-html[data-sky] body .os-wallpaper {
-  background-repeat: no-repeat;
-  background-image: url(/studio/night.png);
-  background-size: cover;
-  background-position: center;
-  image-rendering: pixelated;
-}
-html:is([data-sky="dusk"], [data-sky="dawn"]) body .os-wallpaper {
-  background-image: url(/studio/sunset.png);
-}
-html[data-sky="day"] body .os-wallpaper {
-  background-image: url(/studio/day.png);
 }
 
 body:has(.os-win:not([data-app="admin"])) .os-wallpaper::after {

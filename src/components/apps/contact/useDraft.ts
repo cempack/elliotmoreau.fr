@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { draft as onTheDesk } from "@/components/room/stage";
 import { loadDraft, saveDraft, type Draft } from "./mail";
 
 const EMPTY: Draft = { subject: "", body: "" };
@@ -58,6 +59,9 @@ export function useDraft() {
     }, 500);
     return () => window.clearTimeout(id);
   }, [draft]);
+
+  // the typewriter in the room types along
+  useEffect(() => onTheDesk.set({ subject: draft.subject, body: draft.body }), [draft.subject, draft.body]);
 
   const update = (patch: Partial<Draft>) => {
     setSaved(false);

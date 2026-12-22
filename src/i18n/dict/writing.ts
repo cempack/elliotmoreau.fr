@@ -52,7 +52,9 @@ const en = {
   openBlog: "Open blog.elliotmoreau.fr in a new tab",
   /* states */
   noneTitle: "No posts yet",
-  noneBody: "Nothing has been published so far. New posts appear on the blog first.",
+  /** the title on the blank book, while the shelf is empty */
+  firstBook: "Volume one",
+  noneBody: "The shelf is still empty. Leave your email and the first post comes to you when it’s out.",
   offlineTitle: "The blog didn’t answer",
   offlineBody: "Posts couldn’t be loaded just now. They’re all still on blog.elliotmoreau.fr.",
   visitBlog: "Open the blog",
@@ -107,7 +109,8 @@ const fr: typeof en = {
   blog: "Blog",
   openBlog: "Ouvrir blog.elliotmoreau.fr dans un nouvel onglet",
   noneTitle: "Pas encore d’articles",
-  noneBody: "Rien n’a encore été publié. Les nouveaux articles paraissent d’abord sur le blog.",
+  firstBook: "Premier tome",
+  noneBody: "L’étagère est encore vide. Laissez votre e-mail et le premier article viendra à vous dès sa sortie.",
   offlineTitle: "Le blog ne répond pas",
   offlineBody: "Impossible de charger les articles pour l’instant. Ils sont tous sur blog.elliotmoreau.fr.",
   visitBlog: "Ouvrir le blog",

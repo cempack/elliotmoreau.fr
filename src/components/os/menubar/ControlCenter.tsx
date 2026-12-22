@@ -3,7 +3,7 @@
 import "../menubar-panels.css";
 
 import { toggleClassic, useClassic } from "@/components/apps/home/deskMode";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { m } from "motion/react";
@@ -14,6 +14,8 @@ import { spring } from "@/lib/motion";
 import { skySound, useSky, type SkyMode } from "../sky";
 import { SkyView } from "./SkyArt";
 import { GLYPH_MOON, GLYPH_MUTE, GLYPH_SPEAKER, Pixels, SKY_GLYPH } from "./glyphs";
+import type { Lamp } from "@/components/room/room";
+import { useRoom } from "@/components/room/stage";
 import { useMenu } from "./Panel";
 import { fill } from "./util";
 
@@ -186,7 +188,45 @@ function FocusTile() {
   );
 }
 
-/** iOS-style Control Center: sky, sound, language, focus. */
+const LAMP_NAMES: { lamp: Lamp; en: string; fr: string }[] = [
+  { lamp: "lantern", en: "Ceiling", fr: "Plafond" },
+  { lamp: "desk", en: "Desk", fr: "Bureau" },
+  { lamp: "shelf", en: "Shelves", fr: "Étagères" },
+  { lamp: "neon", en: "Neon", fr: "Néon" },
+];
+
+/** The lamps of the room, each on its own switch. */
+function LampsTile() {
+  const { lang } = useI18n();
+  const r = useRoom();
+  const { blip } = useSound();
+  const [, redraw] = useState(0);
+  if (!r) return null;
+  return (
+    <div className="os-menubar-tile room-lamps" role="group" aria-label={lang === "fr" ? "Lampes" : "Lamps"}>
+      {LAMP_NAMES.map(({ lamp, ...name }) => {
+        const on = r.isOn(lamp);
+        return (
+          <button
+            key={lamp}
+            type="button"
+            aria-pressed={on}
+            onClick={() => {
+              r.toggle(lamp, !on);
+              blip("toggle");
+              redraw((n) => n + 1);
+            }}
+          >
+            <i aria-hidden />
+            {name[lang]}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** iOS-style Control Center: sky, lamps, sound, language, focus. */
 export function ControlCenterPanel() {
   const { t } = useI18n();
   const classic = useClassic();
@@ -194,6 +234,7 @@ export function ControlCenterPanel() {
   return (
     <div className="os-menubar-cc">
       <SkyTile />
+      <LampsTile />
 
       <div className="studio-desks">
         <button type="button" aria-pressed={!classic} onClick={() => classic && toggleClassic()}>

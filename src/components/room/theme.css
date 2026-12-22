@@ -1,0 +1,362 @@
+/* ─────────────────────────── the room's interface ───────────────────────────
+   With the room behind the site, everything over it is made of what lies
+   around in it: paper with cut corners for whatever pops up, a strip of
+   card for the Dock, and each app on its own object. The classic desktop
+   (no .room-layer) keeps its own look. */
+
+/* ── paper: every pop-up ── */
+body:has(.room-layer)
+  :is(
+    .os-menubar-panel,
+    .os-toast-stack,
+    .os-ctx-layer,
+    .os-picker,
+    .em-palette,
+    .em-sheet,
+    .app-admin-picker,
+    .st-tip,
+    .os-dock,
+    .os-tabbar,
+    .app-nf-alert,
+    .os-win:not([data-app="admin"])
+  ) {
+  --night: #f5e9cf;
+  --panel: #fcf4e1;
+  --cream: #2e2130;
+  --accent: #ad3521;
+  --quiet: #6d504d;
+  --rule: #2e213024;
+  --field: #fffaf0;
+  --field-edge: #2e213038;
+  --stage: #eadab8;
+  --stage-light: #dfcba3;
+  --sage: #2b6655;
+  --danger: #a3241a;
+  --highlight: #ad35211a;
+  --over: #2e21300f;
+  --popup-shadow: 0 1px 1px #1c101240, 0 10px 18px #1c101238, 0 26px 50px #1c10124d;
+  --popup-edge: 1px solid #fffaf0;
+  --popup-radius: 14px;
+  color-scheme: light;
+}
+body:has(.room-layer) :is(.os-menubar-panel.glass-thick, .os-ctx, .os-picker, .em-palette-panel, .os-toast.glass-thick, .app-admin-picker) {
+  corner-shape: bevel;
+}
+
+/* ── the top bar: words on the wall, no bar ── */
+body:has(.room-layer) .os-menubar-bg {
+  background: linear-gradient(rgb(24 13 16 / 0.72), rgb(24 13 16 / 0));
+  box-shadow: none;
+  inset: 0 0 -26px;
+}
+body:has(.room-layer) :is(.os-menubar-tint, .os-menubar-edge) {
+  display: none;
+}
+body:has(.room-layer) .os-menubar-btn {
+  text-shadow: 0 1px 4px rgb(24 13 16 / 0.7);
+}
+
+/* ── the Dock: a strip of card with the same five things on it ── */
+body:has(.room-layer) .os-dock .os-dock-plate {
+  background: var(--night);
+  border: 0;
+  border-radius: 12px;
+  corner-shape: bevel;
+  box-shadow: 0 1px 1px #1c101240, 0 12px 26px #1c101266;
+}
+body:has(.room-layer) .os-dock .os-dock-plate > * {
+  display: none;
+}
+body:has(.room-layer) .os-dock .os-dock-shelf {
+  padding: 5px 9px 7px;
+}
+body:has(.room-layer) .os-dock :is(.os-dock-item, .os-dock-link, .os-dock-icon, .os-dock-bounce, .os-dock-press) {
+  width: 40px;
+  height: 40px;
+}
+body:has(.room-layer) .os-dock .os-dock-sep {
+  background: var(--rule);
+  height: 26px;
+}
+body:has(.room-layer) .os-dock .os-dock-dot {
+  bottom: -5px;
+  background: var(--accent);
+}
+
+/* each icon's name is written under it */
+@media (min-width: 768px) and (min-height: 501px) {
+  body:has(.room-layer) .os-dock :is(.os-dock-item, .os-dock-link) {
+    width: 66px;
+    height: 60px;
+  }
+  body:has(.room-layer) .os-dock .os-dock-link {
+    align-content: start;
+    padding-top: 1px;
+    border-radius: 6px;
+  }
+  body:has(.room-layer) .os-dock .os-dock-item > .os-dock-tipwrap {
+    inset: auto -8px 5px;
+  }
+  body:has(.room-layer) .os-dock .os-dock-item > .os-dock-tipwrap .os-dock-tip {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    font-size: 12px;
+    opacity: 1;
+    transform: none;
+  }
+  body:has(.room-layer) .os-dock :is([aria-current="page"], [aria-pressed="true"]) ~ .os-dock-tipwrap .os-dock-tip {
+    color: var(--accent);
+    font-weight: 650;
+  }
+  body:has(.room-layer) .os-dock .os-dock-item > .os-dock-dot,
+  body:has(.room-layer) .os-dock .os-dock-item > .os-dock-tipwrap .os-dock-kbd {
+    display: none;
+  }
+  body:has(.room-layer) .os-dock .os-dock-list {
+    align-items: center;
+  }
+}
+
+/* ── the apps ── */
+@media (min-width: 1024px) and (min-height: 560px) {
+  body:has(.room-layer) .os-win:not([data-app="admin"], [data-zoomed]) {
+    --os-win-gap: 14px;
+    --os-win-dock-room: 102px;
+    --os-win-gutter: 0px;
+    --os-win-max: none;
+    width: min(58vw, 1000px);
+    margin-inline: auto 3vw;
+  }
+  /* the globe stands on the right of the room */
+  body:has(.room-layer) .os-win[data-app="atlas"]:not([data-zoomed]) {
+    margin-inline: 3vw auto;
+  }
+}
+/* narrow: the object on top, its app on a sheet below */
+@media (max-width: 1023px) and (min-height: 560px) {
+  body:has(.room-layer) .os-win:not([data-app="admin"], [data-zoomed]) {
+    --room-peek: 25svh;
+    --os-win-gap: calc(var(--room-peek) - var(--menubar-bottom));
+  }
+}
+
+/* arriving: the camera leaves first, the app follows */
+body:has(.room-layer) .os-win:not([data-app="admin"]) {
+  animation: room-app 0.62s cubic-bezier(0.2, 0.9, 0.25, 1) 0.5s both;
+}
+@keyframes room-app {
+  from {
+    opacity: 0;
+    translate: 46px 0;
+  }
+}
+body:has(.room-layer) .os-win[data-app="atlas"] {
+  animation-name: room-app-left;
+}
+@keyframes room-app-left {
+  from {
+    opacity: 0;
+    translate: -46px 0;
+  }
+}
+@media (max-width: 1023px) {
+  body:has(.room-layer) .os-win:not([data-app="admin"]) {
+    animation-name: room-app-up;
+  }
+}
+@keyframes room-app-up {
+  from {
+    opacity: 0;
+    translate: 0 80px;
+  }
+}
+
+/* ── Projects runs on the old computer: the window is its glass ── */
+@media (min-width: 1024px) and (min-height: 560px) {
+  body:has(.room-layer) .os-win[data-app="work"]:not([data-zoomed]) {
+    /* same sums as Room.glass() */
+    flex: none;
+    --g-h: min(100svh - 144px, (100vw - 220px) / 1.34);
+    width: calc(var(--g-h) * 1.34);
+    height: var(--g-h);
+    margin: calc(52px + (100svh - 144px - var(--g-h)) / 2) auto 0;
+    border-radius: 34px / 30px;
+    animation: room-crt 0.5s steps(9) 1.25s both;
+    box-shadow: 0 0 0 1px #0a0709, 0 0 70px rgb(150 220 205 / 0.13);
+  }
+  body:has(.room-layer) .os-win[data-app="work"]:not([data-zoomed])::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 9;
+    pointer-events: none;
+    border-radius: inherit;
+    background:
+      radial-gradient(120% 90% at 30% -12%, rgb(255 255 255 / 0.1), transparent 46%),
+      repeating-linear-gradient(rgb(0 0 0 / 0.13) 0 1px, transparent 1px 3px);
+    box-shadow:
+      inset 0 0 90px rgb(4 3 8 / 0.55),
+      inset 0 0 14px rgb(4 3 8 / 0.8);
+  }
+}
+@keyframes room-crt {
+  0% {
+    opacity: 0;
+    clip-path: inset(49.6% 0 49.6% 0);
+    filter: brightness(4);
+  }
+  45% {
+    opacity: 1;
+    clip-path: inset(49% 0 49% 0);
+    filter: brightness(3);
+  }
+  100% {
+    clip-path: inset(0);
+    filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body:has(.room-layer) .os-win:not([data-app="admin"]) {
+    animation: none;
+  }
+}
+
+::view-transition-group(.room-out) {
+  animation: none;
+}
+::view-transition-old(.room-out) {
+  animation: room-out 0.2s ease-in both;
+}
+@keyframes room-out {
+  to {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+
+/* ── the real things stand beside the apps, so their drawings step out ── */
+body:has(.room-layer) .os-win:not([data-zoomed]) .app-contact-tw {
+  display: none;
+}
+@media (min-width: 1024px) and (min-height: 560px) {
+  body:has(.room-layer) .os-win:not([data-zoomed]) .rx-deck {
+    display: none;
+  }
+}
+
+/* ── Mail: the letter itself ── */
+body:has(.room-layer) .os-win:not([data-app="admin"]) .os-win-light {
+  color: var(--quiet);
+}
+body:has(.room-layer) .os-win[data-app="contact"] .os-win-main {
+  background: #eadab8;
+}
+
+/* ── Blog: books on a sheet of card, not in a second room ── */
+body:has(.room-layer) .book-room {
+  background: radial-gradient(90% 60% at 50% 66%, #fdf5e2, #f0e0bd 78%);
+}
+body:has(.room-layer) .book-room > canvas,
+body:has(.room-layer) .book-room > [class^="room"]:not(.shelf-head) {
+  display: none;
+}
+
+/* the lamps, in Control Center */
+.os-menubar-cc .room-lamps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 6px 0;
+}
+.room-lamps button {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 10px 2px 8px;
+  border-radius: 7px;
+  color: var(--quiet);
+  font: 500 12px/1.2 var(--font-sans);
+}
+.room-lamps button:hover {
+  background: var(--over);
+}
+.room-lamps i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+.room-lamps button[aria-pressed="true"] {
+  color: var(--cream);
+}
+.room-lamps button[aria-pressed="true"] i {
+  background: #ffbf5e;
+  border-color: #c8671f;
+  box-shadow: 0 0 0 4px #ffbf5e4d;
+}
+
+/* the launcher dims the room rather than fogging it */
+body:has(.room-layer) .em-palette[data-visible]::backdrop {
+  background: rgb(20 11 14 / 0.6);
+  backdrop-filter: none;
+}
+
+/* phones: scenes run on under the tab bar instead of stopping short of it */
+@media (max-width: 767px) {
+  body:has(.room-layer) .os-win[data-app="writing"] .os-win-main {
+    background: var(--night);
+  }
+  body:has(.room-layer) .os-win[data-app="work"] .os-win-main {
+    background: #2a6f8c;
+  }
+}
+
+/* ── what still spoke in the old screen colours: open windows, and the 404 ── */
+body:has(.room-layer) :is(.os-ov, .app-nf) {
+  --color-label: #2e2130;
+  --color-label-2: #5d4348;
+  --color-label-3: #6d504d;
+  --color-signal: #ad3521;
+  --color-signal-deep: #8c2817;
+  --color-ion: #2b6655;
+  --color-ink-950: #fffaf0;
+  --color-ink-900: #f5e9cf;
+  --color-ink-800: #eadab8;
+  --hairline: #2e213024;
+}
+body:has(.room-layer) .os-ov-shot > .os-win {
+  width: 100%;
+  margin: 0;
+}
+body:has(.room-layer) .os-ov {
+  background: rgb(24 13 16 / 0.4);
+}
+body:has(.room-layer) .app-nf-matrix {
+  display: none;
+}
+body:has(.room-layer) .app-nf-alert .os-glass {
+  --os-glass-tint: #f5e9cf;
+}
+body:has(.room-layer) .app-nf-btn:not(.app-nf-btn--primary) {
+  background: #fffaf0;
+}
+body:has(.room-layer) .app-nf-btn:not(.app-nf-btn--primary):hover {
+  background: #eadab8;
+}
+
+/* the books fill the page the way they fill a shelf */
+@container (width >= 735px) and (height >= 520px) {
+  body:has(.room-layer) .bookcase {
+    gap: 3.4cqw;
+  }
+  body:has(.room-layer) .book {
+    width: min(27.5cqw, 44cqh);
+  }
+  body:has(.room-layer) .book[data-active="true"] {
+    width: min(31.5cqw, 51cqh);
+  }
+}

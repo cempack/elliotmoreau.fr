@@ -66,7 +66,9 @@ export const getSiteData = cache(async (): Promise<SiteData> => {
   const pick = <T,>(live: T | null | undefined, sample: T, empty: T): [T, Source] => {
     const has = Array.isArray(live) ? live.length > 0 : live != null;
     if (has) return [live as T, "live"];
-    return fx ? [sample, "sample"] : [empty, "none"];
+    if (fx) return [sample, "sample"];
+    // an empty list is still an answer: "nothing yet" and "didn't answer" have their own screens
+    return [empty, live == null ? "none" : "live"];
   };
   const [p, ps] = pick(posts, FIXTURE_POSTS, []);
   const [s, ss] = live.showSpotify ? pick(spotify, FIXTURE_SPOTIFY, null) : [null, "none" as const];

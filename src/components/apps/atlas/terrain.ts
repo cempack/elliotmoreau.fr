@@ -74,12 +74,48 @@ export function interpolate(start: Camera, end: Camera, progress: number): Camer
 }
 
 const palette = [
-  0xe7c99b, 0xcac995, 0xacc192, 0x88af86, 0x719b80, 0x5d8979, 0x47756b, 0x416461, 0x6b8176, 0x9ea89f,
-  0xd7d5c6, 0xfaf2df,
+  0xf4dca6, 0xd3dc96, 0xaed385, 0x86c078, 0x67a96e, 0x529268, 0x417c62, 0x44705f, 0x7a8a7a, 0xb2b8ac,
+  0xe4e6dc, 0xffffff,
 ];
-function tint(c: number, f: number) {
-  const channel = (shift: number) => Math.min(255, Math.max(0, ((c >> shift) & 255) * f)) | 0;
-  return 0xff000000 | (channel(0) << 16) | (channel(8) << 8) | channel(16);
+const DAYLIGHT = [1, 1, 1];
+function tint(c: number, f: number, wash: number[]) {
+  const channel = (shift: number, i: number) => Math.min(255, Math.max(0, ((c >> shift) & 255) * f * wash[i])) | 0;
+  return 0xff000000 | (channel(0, 2) << 16) | (channel(8, 1) << 8) | channel(16, 0);
+}
+/** The coast: shallows two shades deep and a line of foam, cut from the land's own outline. */
+function shallows(ctx: CanvasRenderingContext2D, img: ImageData, ratio: number, wash: number[]) {
+  const make = (paint: (c: CanvasRenderingContext2D) => void) => {
+    const c = document.createElement("canvas");
+    c.width = img.width;
+    c.height = img.height;
+    paint(c.getContext("2d")!);
+    return c;
+  };
+  const land = make((c) => c.putImageData(img, 0, 0));
+  const ink = (rgb: number[]) =>
+    make((c) => {
+      c.drawImage(land, 0, 0);
+      c.globalCompositeOperation = "source-in";
+      c.fillStyle = `rgb(${rgb.map((v, i) => Math.round(v * wash[i])).join(" ")})`;
+      c.fillRect(0, 0, c.canvas.width, c.canvas.height);
+    });
+  const ring = (rgb: number[], r: number, alpha: number, steps: number) => {
+    const from = ink(rgb);
+    const spread = make((c) => {
+      for (let k = 0; k < steps; k++) {
+        const t = (k / steps) * Math.PI * 2;
+        c.drawImage(from, Math.round(Math.cos(t) * r), Math.round(Math.sin(t) * r * 0.72 + 3 * ratio));
+      }
+    });
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(spread, 0, 0);
+  };
+  ctx.clearRect(0, 0, img.width, img.height);
+  ring([96, 196, 208], 15 * ratio, 0.34, 20);
+  ring([132, 222, 220], 8 * ratio, 0.5, 14);
+  ring([246, 255, 250], 2.4 * ratio, 0.8, 8);
+  ctx.globalAlpha = 1;
+  ctx.drawImage(land, 0, 0);
 }
 // Orthographic height field. Sample the sea plane back to front and raise
 // each pixel by its elevation. The same projection anchors the stops.
@@ -91,6 +127,7 @@ export function terrain(
   angle: number,
   camera: Camera,
   ratio = 1,
+  wash = DAYLIGHT,
 ) {
   const { W, H, b } = data;
   const heights = decode(data);
@@ -132,7 +169,7 @@ export function terrain(
   const blend = (a: number, b: number) => a + (b - a) * focus;
   const scale =
     Math.min(
-      (width * (mobile ? 0.94 : 0.73)) / Math.max(1, right - left),
+      (width * (mobile ? 0.94 : 0.64)) / Math.max(1, right - left),
       (height * (mobile ? 0.49 : 0.76)) / Math.max(1, (bottom - top) * tilt),
     ) * magnification;
   const index = Math.floor(stop);
@@ -147,7 +184,7 @@ export function terrain(
     [x1, y1] = centre(index + 1);
   const mx = blend(midX, x0 + (x1 - x0) * (stop - index));
   const my = blend(midY, y0 + (y1 - y0) * (stop - index));
-  const dx = width * blend(mobile ? 0.5 : 0.605, 0.5);
+  const dx = width * blend(mobile ? 0.5 : 0.645, 0.5);
   const dy = height * blend(mobile ? 0.6 : 0.53, mobile ? 0.48 : 0.45);
   const rise = Math.min(width * 0.12, height * 0.17, 85 * ratio) * Math.sqrt(magnification);
   const lift = (v: number) => (v <= 2 ? 0 : Math.round(4 * ratio + rise * (v / 255) ** 2));
@@ -171,7 +208,7 @@ export function terrain(
           a = value(i, j);
         if (!a) continue;
         if (a < 3) {
-          if (y < height) pixels[y * width + x] = 0xff8a8670;
+          if (y < height) pixels[y * width + x] = 0xffb8b08a;
           continue;
         }
         const peak = y - lift(a);
@@ -180,8 +217,8 @@ export function terrain(
         const noise = (Math.imul(hash ^ (hash >>> 13), 1274126177) >>> 0) / 4294967296;
         const bright = 0.96 + (value(i - 0.22, j - 0.27) - value(i + 0.22, j + 0.27)) * 0.009 + noise * 0.08;
         const base = palette[Math.min(11, Math.floor(a / 21))];
-        const light = tint(base, bright),
-          edge = tint(base, 0.68 * bright);
+        const light = tint(base, bright, wash),
+          edge = tint(base, 0.68 * bright, wash);
         for (let k = Math.min(height - 1, y + 7); k >= Math.max(0, peak); k--)
           pixels[k * width + x] =
             k <= peak + 1
@@ -199,7 +236,7 @@ export function terrain(
         }
       }
     }
-    ctx.putImageData(img, 0, 0);
+    shallows(ctx, img, ratio, wash);
     if (!focus || points.length < 2) return;
     ctx.save();
     ctx.globalAlpha = focus;

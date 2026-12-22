@@ -9,6 +9,32 @@ const en = {
   role: "Student at Epitech, Toulouse",
   desktop: "Desktop",
   deskLights: "Desk lights",
+  /** what the barges on the river carry (spoken, and on hover) */
+  barge: { playing: "Now playing", played: "Last played", push: "Last push to {repo}", post: "Latest post", building: "Working on {name}" },
+  /** the room: what its objects are, for whoever hears them rather than sees them, and what they say on hover */
+  room: {
+    label: "Elliot’s room in Toulouse. Each object opens an app.",
+    open: "{app}: {thing}. {line}",
+    things: { work: "the computer on the desk", blog: "the bookcase", contact: "the red typewriter", now: "the turntable", atlas: "the globe" },
+    lines: {
+      repos: "{n} projects",
+      posts: "{n} posts to read",
+      post: "One post to read",
+      noPosts: "First post on its way",
+      mail: "Write me a letter",
+      places: "Everywhere I’ve been",
+      playing: "Playing: {title}",
+      played: "Last played: {title}",
+      quiet: "What I’m up to",
+    },
+    lamp: "Paper lantern",
+    neon: "Neon sign",
+    dog: "Poupie, a Jack Russell. Say hello",
+    window: "The window. Change the time of day",
+    hint: "Follow the tags",
+    look: "Look around the room",
+    stops: ["Bookcase and turntable", "Window", "Desk", "Globe and map"],
+  },
   widgets: {
     label: "Widgets",
     clock: {
@@ -76,6 +102,30 @@ const fr: typeof en = {
   role: "Étudiant à Epitech, Toulouse",
   desktop: "Bureau",
   deskLights: "Éclairage du bureau",
+  barge: { playing: "En écoute", played: "Dernière écoute", push: "Dernier push sur {repo}", post: "Dernier article", building: "En ce moment sur {name}" },
+  room: {
+    label: "La chambre d’Elliot à Toulouse. Chaque objet ouvre une app.",
+    open: "{app} : {thing}. {line}",
+    things: { work: "l’ordinateur sur le bureau", blog: "la bibliothèque", contact: "la machine à écrire rouge", now: "la platine", atlas: "le globe" },
+    lines: {
+      repos: "{n} projets",
+      posts: "{n} articles à lire",
+      post: "Un article à lire",
+      noPosts: "Premier article bientôt",
+      mail: "Écrivez-moi une lettre",
+      places: "Partout où je suis allé",
+      playing: "En écoute : {title}",
+      played: "Dernière écoute : {title}",
+      quiet: "Ce que je fais en ce moment",
+    },
+    lamp: "Lampion en papier",
+    neon: "Enseigne néon",
+    dog: "Poupie, un Jack Russell. Dites bonjour",
+    window: "La fenêtre. Changer l’heure du jour",
+    hint: "Suivez les étiquettes",
+    look: "Regarder autour de la chambre",
+    stops: ["Bibliothèque et platine", "Fenêtre", "Bureau", "Globe et carte"],
+  },
   widgets: {
     label: "Widgets",
     clock: {

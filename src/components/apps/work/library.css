@@ -426,18 +426,56 @@
 .repo-thumb {
   aspect-ratio: 1.75;
 }
-.repo-thumb > div {
-  display: grid;
-  gap: 8px;
-  padding: 18px;
-  color: var(--quiet);
-  font-size: 14px;
+/* no screenshot: the project's own building from the City, on the river, in the hour's sky */
+.repo-thumb:has(> canvas),
+.repo-mini {
+  background:
+    linear-gradient(#0000 79%, var(--sky-water, #3c6c94) 0 81%, #0000 0 86%, var(--sky-water, #3c6c94) 0 87%, #0000 0),
+    linear-gradient(
+      var(--sky-1, #2c62b4) 0 15%,
+      var(--sky-2, #4c8bcf) 0 32%,
+      var(--sky-3, #7fb4de) 0 48%,
+      var(--sky-4, #b7d6e4) 0 61%,
+      var(--sky-5, #e8e3cf) 0 73%,
+      color-mix(in srgb, var(--sky-water, #3c6c94), var(--sky-4, #b7d6e4) 34%) 0
+    );
 }
-.repo-thumb p {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
+.repo-portrait {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  height: 100%;
+  width: auto;
+  max-width: none;
+  translate: -50%;
+}
+.repo-mini {
+  position: relative;
+  flex: none;
+  width: 60px;
+  height: 58px;
   overflow: hidden;
+  border-radius: 4px;
+}
+.repo-mini .repo-portrait {
+  height: 104%;
+}
+[data-view="1"] .repo-row {
+  align-items: start;
+}
+[data-view="1"] .repo-row .repo-desc {
+  text-wrap: pretty;
+  margin-top: 6px;
+  padding-right: 40px;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .repo-portrait {
+    transition: scale 0.24s steps(4);
+    transform-origin: 50% 88%;
+  }
+  .repo-row button:hover .repo-portrait {
+    scale: 1.07;
+  }
 }
 [data-view="2"] .repo-row {
   border-bottom: 1px solid var(--rule);

@@ -1,0 +1,24 @@
+/* the app scenes that share the wallpaper's light (SkyStage.tsx) */
+.sky-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  max-width: none;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+/* what's written over a scene: the desktop's own outlined pixel lettering */
+.scene-title {
+  color: #fff4d9;
+  text-shadow:
+    2px 0 #2a1c4a,
+    -2px 0 #2a1c4a,
+    0 -2px #2a1c4a,
+    0 2px #2a1c4a,
+    2px 2px #2a1c4a,
+    -2px 2px #2a1c4a,
+    0 5px #2a1c4a,
+    2px 5px #2a1c4a,
+    -2px 5px #2a1c4a;
+}

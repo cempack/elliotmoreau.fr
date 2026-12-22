@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import type { RepoInfo } from "@/lib/github";
 import { titleOf, plainOf } from "./kind";
-import { layout, paint } from "./skyline";
+import { colour, layout, paint } from "./skyline";
+import { SkyStage, useSkyLight } from "@/components/os/SkyStage";
 import "./city.css";
 
 export function CodeCity({
@@ -29,14 +30,22 @@ export function CodeCity({
   const { lang } = useI18n(),
     fr = lang === "fr";
   const canvas = useRef<HTMLCanvasElement>(null);
+  const over = useRef<HTMLCanvasElement>(null);
   const lots = useMemo(() => layout(repos), [repos]);
+  const light = useSkyLight();
   const [focus, setFocus] = useState("");
   const current = repos.find((r) => r.name === focus) ?? repos[0];
   const languages = Array.from(new Set(all.map((r) => r.language).filter(Boolean)));
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");
-    if (ctx) paint(ctx, lots);
-  }, [lots]);
+    if (ctx) paint(ctx, lots, light);
+  }, [lots, light]);
+  // the chosen building steps out in front of its neighbours
+  const chosen = current?.name;
+  useEffect(() => {
+    const ctx = over.current?.getContext("2d");
+    if (ctx && chosen) paint(ctx, lots, light, chosen, true);
+  }, [lots, light, chosen]);
   const step = (dir: number, plane?: HTMLDivElement) => {
     const next = repos[(repos.indexOf(current) + dir + repos.length) % repos.length];
     setFocus(next.name);
@@ -44,8 +53,9 @@ export function CodeCity({
   };
   return (
     <div className="code-city">
+      <SkyStage scene="bay" />
       <div className="city-heading">
-        <h2>Code City</h2>
+        <h2 className="scene-title">Code City</h2>
         <div>
           <input
             className="studio-field"
@@ -95,12 +105,14 @@ export function CodeCity({
               }
             }}
           >
-            <canvas ref={canvas} width="1280" height="760" aria-hidden />
+            <canvas ref={canvas} width="1280" height="760" data-dim={focus ? "" : undefined} aria-hidden />
+            <canvas ref={over} className="city-chosen" width="1280" height="760" aria-hidden />
             {lots.map(({ repo, left, top, scale }) => (
               <button
                 type="button"
                 key={repo.name}
                 data-repo={repo.name}
+                data-main={top < 24 ? "" : undefined}
                 data-edge={left < 20 ? "left" : left > 80 ? "right" : undefined}
                 aria-label={titleOf(repo)}
                 aria-pressed={repo === current}
@@ -121,6 +133,25 @@ export function CodeCity({
               </button>
             ))}
           </div>
+          <dl className="city-key">
+            <div>
+              <dt>{fr ? "Hauteur" : "Height"}</dt>
+              <dd>{fr ? "quantité de code" : "how much code"}</dd>
+            </div>
+            <div>
+              <dt>{fr ? "Toit" : "Roof"}</dt>
+              <dd>
+                {Array.from(new Set(repos.map((p) => p.language).filter(Boolean)))
+                  .slice(0, 6)
+                  .map((l) => (
+                    <span key={l}>
+                      <i style={{ background: colour(l) }} />
+                      {l}
+                    </span>
+                  ))}
+              </dd>
+            </div>
+          </dl>
           <div className="city-pick">
             <button
               disabled={repos.length < 2}
@@ -134,9 +165,9 @@ export function CodeCity({
               className="city-open"
               onClick={() => pick(current.name)}
             >
-              <span>{fr ? "Ouvrir" : "Open"}</span>
               <strong>{titleOf(current)}</strong>
               <small>{plainOf(current, lang)}</small>
+              <span>{fr ? "Ouvrir" : "Open"}</span>
             </button>
             <button disabled={repos.length < 2} aria-label={fr ? "Suivant" : "Next"} onClick={() => step(1)}>
               <Chevron />

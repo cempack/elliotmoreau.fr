@@ -13,6 +13,7 @@ import { Sheet, useSheetDismiss } from "@/components/ui/Sheet";
 import { APPS, appForPath, type AppId } from "../apps";
 import type { IconId } from "../icons";
 import { Terrier } from "./Terrier";
+import { useClassic } from "../../apps/home/deskMode";
 import { DockModel } from "./DockModel";
 import { DockArt } from "./DockArt";
 import { useTerminal } from "../Terminal";
@@ -57,6 +58,8 @@ const KBD_FIELDS =
   'input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="color"], [type="file"]), textarea, [contenteditable="true"]';
 
 export function MobileTabBar() {
+  // Poupie is in the room; the pixel terrier keeps the classic desktop company
+  const classic = useClassic();
   const { t, path, lang } = useI18n();
   const router = useRouter();
   const active = appForPath(usePathname());
@@ -162,7 +165,7 @@ export function MobileTabBar() {
   return (
     <>
       <nav aria-label={t.dock.label} className="os-tabbar" data-os-dock="" data-kbd={kbd || undefined} {...swipeHandlers}>
-        {active.id === "home" && <Terrier />}
+        {classic && active.id === "home" && <Terrier />}
         {/* the handle: tap it, or swipe up anywhere on the bar, for every open window;
             inside an app it's the home indicator (swipe up for the Desktop) */}
         <button type="button" className="os-tabbar-handle" aria-label={t.dock.windows} onClick={() => openOverview()}>

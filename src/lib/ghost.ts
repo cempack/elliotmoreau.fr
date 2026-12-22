@@ -70,6 +70,9 @@ export function normalisePost<T extends GhostPost>(post: T): T {
   return { ...post, reading_time: readingMinutes(post), url: postUrl(post) };
 }
 
+/** Ghost publishes "Coming soon" itself when a blog is created: it isn't a post anyone wrote. */
+export const isStarter = (post: Pick<GhostPost, "slug">) => post.slug === "coming-soon";
+
 export async function getLatestPosts(limit = 3, searchable = false): Promise<GhostPost[] | null> {
   if (!ghostConfigured()) return null;
   try {
@@ -82,7 +85,7 @@ export async function getLatestPosts(limit = 3, searchable = false): Promise<Gho
     const res = await fetch(u, { next: { revalidate: 3600 }, signal: AbortSignal.timeout(8000) });
     if (!res.ok) return null;
     const json = (await res.json()) as { posts?: GhostPost[] };
-    return (json.posts ?? []).map(normalisePost);
+    return (json.posts ?? []).filter((p) => !isStarter(p)).map(normalisePost);
   } catch {
     return null;
   }

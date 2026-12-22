@@ -55,6 +55,8 @@ export type City = {
   top: number;
   /** scene scale in art pixels (sizes the sun) */
   S: number;
+  /** the Pont Neuf: its ends, the row its parapet stands on, how much the deck rises midway, its waterline */
+  bridge: { xa: number; xb: number; deck: number; hump: number; water: number };
   twinkles: Twinkle[];
   plane: { y: number };
 };

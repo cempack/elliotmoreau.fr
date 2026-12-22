@@ -46,3 +46,7 @@ next-env.d.ts
 
 # agent worktrees
 /.claude/worktrees
+
+# the room's downloaded materials (scripts/room/fetch.py)
+/scripts/room/cache/
+__pycache__/
