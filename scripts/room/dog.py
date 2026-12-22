@@ -45,7 +45,7 @@ class Cubes:
         for m, cells in by.items():
             bm = bmesh.new()
             for i, j, k in cells:
-                bmesh.ops.create_cube(bm, size=s * 0.985, matrix=Matrix.Translation(((i + 0.5 - off[0]) * s, (j + 0.5 - off[1]) * s, (k + 0.5 - off[2]) * s)))
+                bmesh.ops.create_cube(bm, size=s, matrix=Matrix.Translation(((i + 0.5 - off[0]) * s, (j + 0.5 - off[1]) * s, (k + 0.5 - off[2]) * s)))
             bmesh.ops.bevel(bm, geom=bm.edges[:], offset=s * 0.09, segments=1, affect="EDGES")
             # faces pressed against the next cube are never seen
             bm.normal_update()
@@ -115,7 +115,7 @@ def pixel(t):
         b.fill((1, 3), y, (0, 4), WHITE)
     b.fill((1, 3), (-3, -2), (0, 1), WHITE).fill((1, 3), (2, 3), (0, 1), WHITE)
     # a real neck, as wide as the chest
-    b.fill((0, 2), (-3, 1), (6, 8), WHITE).fill((0, 3), (-2, 0), (6, 7), WHITE)
+    b.fill((0, 2), (-3, 1), (6, 11), WHITE).fill((0, 3), (-2, 0), (6, 7), WHITE)
     b.build(t, S)
     c = t.child("collar")
     k = Cubes()

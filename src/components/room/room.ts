@@ -665,7 +665,7 @@ export class Room {
       g.position.set(x * (1 - g.scale.x) + dx, 0.012 * (1 - g.scale.y), z * (1 - g.scale.z) + dz);
     };
     place(this.awake, up, 0.1, 2.5, by, 1);
-    place(this.curled, down, 0.78, 2.62, by * 0.72, 1 + Math.sin(now * 0.0014) * 0.018, NAP);
+    place(this.curled, down, 0.78, 2.62, by * 0.34, 1 + Math.sin(now * 0.0014) * 0.018, NAP);
     if (was !== this.pose || this.by !== by) {
       this.gl.shadowMap.needsUpdate = true;
       this.by = by;
@@ -678,13 +678,13 @@ export class Room {
     see.sub(this.camera.position).normalize().multiplyScalar(at.distanceTo(this.camera.position) * 0.55).add(this.camera.position);
     const d = see.sub(at).applyMatrix4(new Matrix4().extractRotation(head.pivot).invert()).normalize();
     const yaw = Math.max(-1, Math.min(1, Math.atan2(d.x, d.z)));
-    const pitch = Math.max(-0.4, Math.min(0.32, -Math.asin(d.y)));
+    const pitch = Math.max(-0.1, Math.min(0.12, -Math.asin(d.y)));
     this.gaze.x = toward(this.gaze.x, yaw, 5, dt);
     this.gaze.y = toward(this.gaze.y, pitch, 5, dt);
     const breath = Math.sin(now * 0.0026);
     // now and then the head tips to one side, the way dogs ask what you said
-    const ask = smooth(c01(Math.sin(now * 0.00041) * 6 - 4.6)) * 0.26;
-    head.turn.setFromEuler(new Euler(this.gaze.y, this.gaze.x, this.gaze.x * -0.14 + ask + this.wag * Math.sin(now * 0.004) * 0.16, "YXZ"));
+    const ask = smooth(c01(Math.sin(now * 0.00041) * 6 - 4.6)) * 0.09;
+    head.turn.setFromEuler(new Euler(this.gaze.y, this.gaze.x, this.gaze.x * -0.03 + ask + this.wag * Math.sin(now * 0.004) * 0.05, "YXZ"));
     head.shift.set(0, breath * 0.0014, 0);
     head.apply();
     body.scale.set(1 + breath * 0.008, 1 + breath * 0.003, 1);
@@ -917,7 +917,7 @@ export class Room {
   /** Poupie isn't always in the same spot */
   private basket(): readonly number[] {
     const at = this.pose > 0.5 ? SPOTS.poupie : [0.48, 0.02, 2.4 + NAP, 1.06, 0.26, 2.96 + NAP];
-    const x = this.by * (this.pose > 0.5 ? 1 : 0.72);
+    const x = this.by * (this.pose > 0.5 ? 1 : 0.34);
     return [at[0] + x, at[1], at[2], at[3] + x, at[4], at[5]];
   }
 

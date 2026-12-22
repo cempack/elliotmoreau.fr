@@ -303,6 +303,12 @@ for o in joined:
     lu = np.full(nl * 2, -1, np.float32)
     if o["big"] and "Light" in me.uv_layers:
         me.uv_layers["Light"].data.foreach_get("uv", lu)
+        old = f"{OUT}/m{len(meshes)}.npz"
+        if os.environ.get("CORNERS") and os.path.exists(old):
+            # unwrapping isn't quite the same twice: stay on last time's maps
+            was = np.load(old)["lu"].reshape(-1)
+            assert len(was) == len(lu), f"{o['node']} changed: bake the maps too"
+            lu = was
     vl_ = {}
     for g in GROUPS + ["paint"]:
         at = me.color_attributes.get(g)
