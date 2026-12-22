@@ -18,7 +18,8 @@ export const SAID = {
 };
 
 /** a book as it was modelled, and the shelf it stands on, in metres */
-const [WIDE, TALL, BASE, FRONT] = [0.238, 0.33, 1.49, 0.24];
+export const BOOK = { wide: 0.238, tall: 0.33 };
+const [WIDE, TALL, BASE, FRONT] = [BOOK.wide, BOOK.tall, 1.49, 0.24];
 const MIDDLE = -2.27;
 /** the newest is a larger format than the others */
 const [BIG, SMALL, GAP] = [1.15, 0.92, 0.035];

@@ -33,11 +33,18 @@ export function Prints() {
   useRoomEffect(
     (r) => {
       let dead = false;
+      const sweep = (books: Parameters<typeof r.shelve>[0]) =>
+        void import("../apps/writing/shelf3d").then(({ makeShelf }) => !dead && r.fix("shelf", makeShelf).stand(books));
       // the photos of the Blog are taken without books: the page lays today's over them (scripts/room/stills.mjs)
-      if (r.at === "blog" && sessionStorage.getItem("em-still")) return r.shelve([]);
+      if (r.at === "blog" && sessionStorage.getItem("em-still")) {
+        r.shelve([]);
+        return sweep([]);
+      }
       const out = posts.slice(0, HOLDS);
       const row = standing(offline ? 0 : Math.min(HOLDS, out.length + 1));
-      r.shelve(row.map((b, i) => ({ ...b, cloth: out[i] ? clothOf(out[i]) : "#9c7446" })));
+      const books = row.map((b, i) => ({ ...b, cloth: out[i] ? clothOf(out[i]) : "#9c7446" }));
+      r.shelve(books);
+      sweep(books);
       Promise.all([import("./prints"), import("../apps/writing/cover")]).then(([{ printed }, draw]) =>
         row.forEach(async (_, i) => {
           const p = out[i];
