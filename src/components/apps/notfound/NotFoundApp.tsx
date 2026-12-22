@@ -10,6 +10,7 @@ import { usePalette } from "@/components/ui/palette";
 import { APPS } from "@/components/os/apps";
 import { useSiteData } from "@/components/os/SiteData";
 import { room, useRoomEffect } from "@/components/room/stage";
+import type { Clear } from "@/components/room/room";
 import type { Sign } from "./sign";
 import { commandFor, middleTruncate, suggest } from "./suggest";
 
@@ -55,7 +56,7 @@ export function NotFoundApp({ standalone = false }: {
       let sign: Sign | null = null;
       let gone = false;
       r.short(true, 0.3);
-      const leave = r.seat(r.at, seat);
+      const leave = r.seat(r.at, (W, H) => seat(W, H, r.clear));
       import("./sign").then(({ makeSign }) => {
         if (gone) return;
         sign = r.fix("404", makeSign);
@@ -143,7 +144,7 @@ export function NotFoundApp({ standalone = false }: {
  * under it, two thirds of a phone's width, and to the left of the note on
  * a phone held sideways.
  */
-function seat(W: number, H: number) {
+function seat(W: number, H: number, [l, t, r, b]: Clear) {
   const fov = 34;
   const a = W / H;
   const high = Math.max(2.35, 1.95 / a);
@@ -151,7 +152,8 @@ function seat(W: number, H: number) {
   const flat = H < 500 && a > 1.2;
   // how far down the window the sign's middle hangs
   const down = flat ? 0.42 : a > 1 ? 0.225 : 0.2;
-  const y = 2.21 - (0.5 - down) * high;
-  const x = 1.95 + (flat ? 0.24 * high * a : 0);
+  // (the picture is slid along to whatever part of the window the place under it leaves clear)
+  const y = 2.21 - (0.5 - down + (t + b) / 2 - 0.5) * high;
+  const x = 1.95 + (flat ? 0.24 * high * a : 0) + ((l + r) / 2 - 0.5) * high * a;
   return { eye: [x, y, far] as [number, number, number], look: [x, y, 0] as [number, number, number], fov, lean: 0.12, gain: 1 };
 }

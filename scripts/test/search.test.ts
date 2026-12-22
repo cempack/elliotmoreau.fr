@@ -19,7 +19,8 @@ const ids = (q: string) => find(cards, q).map((c) => c.id);
 
 test("the thing with that name comes before the things that mention it", () => {
   assert.deepEqual(ids("atlas"), ["app-atlas", "place-br"]);
-  assert.equal(ids("lap")[0], "post-1");
+  assert.equal(ids("lapt")[0], "post-1");
+  assert.equal(ids("lap")[0], "post-2");
   assert.equal(ids("lac")[0], "post-2");
 });
 

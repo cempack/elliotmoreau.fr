@@ -282,7 +282,6 @@ const en = {
   },
   toast: {
     copied: "Copied to clipboard",
-    now: "now",
     sky: "Sky",
     skySet: "Following Toulouse time",
     skyPinned: "Pinned to {phase}",
@@ -585,7 +584,6 @@ const fr: typeof en = {
   },
   toast: {
     copied: "Copié dans le presse-papiers",
-    now: "maintenant",
     sky: "Ciel",
     skySet: "Suit l’heure de Toulouse",
     skyPinned: "Fixé sur : {phase}",

@@ -21,6 +21,11 @@ export function Fuse({ title, body, children, alert }: { title: ReactNode; body:
             <stop offset="0.4" stopColor="#d9a94e" />
             <stop offset="1" stopColor="#7d5519" />
           </linearGradient>
+          <radialGradient id="fu-soot">
+            <stop offset="0.35" stopColor="#170d0e" stopOpacity="0.85" />
+            <stop offset="0.7" stopColor="#170d0e" stopOpacity="0.4" />
+            <stop offset="1" stopColor="#170d0e" stopOpacity="0" />
+          </radialGradient>
         </defs>
         {/* the wire in, and out again */}
         <path d="M0 58H360" stroke="#1a1012" strokeWidth="9" />
@@ -35,7 +40,7 @@ export function Fuse({ title, body, children, alert }: { title: ReactNode; body:
             {i === 1 ? (
               <>
                 {/* burnt: soot round the glass, the wire in two */}
-                <path d="M-20-14C-31-30-15-43-3-39C9-46 24-35 20-20C27-9 15 1 0-2C-10 1-21-5-20-14Z" fill="#170d0e" opacity="0.62" />
+                <ellipse cx="1" cy="-11" rx="33" ry="38" fill="url(#fu-soot)" />
                 <circle r="15" fill="#241819" />
                 <path d="M-11 5C-8-1-6 1-4 -3M5-5C6 0 9 0 11 5" stroke="#d9a94e" strokeWidth="2.4" fill="none" strokeLinecap="round" />
                 <path d="M-3-12 1-4-3 0 3 9" stroke="#fff3d2" strokeWidth="1.2" fill="none" opacity="0.7" />
@@ -59,6 +64,7 @@ export function Fuse({ title, body, children, alert }: { title: ReactNode; body:
 }
 
 const CSS = `
+html:has(.fuse){scrollbar-gutter:auto}
 .fuse{box-sizing:border-box;width:min(440px,calc(100% - 24px));margin:auto;padding:22px 16px 16px;border-radius:3px;color:#2e2130;
 background:linear-gradient(#b98260,#7a4d35);background:linear-gradient(#c99a72,#7e5138),url(/kit/oak.webp) 0 0/420px;background-blend-mode:multiply;
 box-shadow:inset 0 1px 0 rgb(255 226 176/.55),0 1px 1px rgb(24 12 14/.4),0 6px 10px -2px rgb(24 12 14/.4),0 18px 34px -8px rgb(24 12 14/.6);

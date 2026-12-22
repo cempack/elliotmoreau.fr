@@ -2,13 +2,18 @@
    The dark room is the room's own (NotFoundApp.tsx, sign.ts), or its photo.
    On the wall under the sign: a note, and the one switch that works. */
 
+/* nothing scrolls here: the room goes to the edge */
+html:has(.nf) {
+  scrollbar-gutter: auto;
+}
 /* the photo, in the dark: before the room is there, and wherever it can't be */
 html:has(.nf:not([data-lit])) .room-layer.room-layer[data-place] .room-photo {
-  background: url("/room/still-404.webp") 50% 17% / cover;
+  background: url("/room/still-404.webp") 50% 22.5% / cover;
 }
 @media (max-aspect-ratio: 115 / 100) {
   html:has(.nf:not([data-lit])) .room-layer.room-layer[data-place] .room-photo {
     background-image: url("/room/still-404-tall.webp");
+    background-position-y: 20%;
   }
 }
 @media (max-height: 500px) and (min-aspect-ratio: 12 / 10) {

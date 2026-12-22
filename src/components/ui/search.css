@@ -225,6 +225,8 @@
 }
 .ix-face {
   --margin: 58px;
+  /* the lines run under the words, not through them */
+  --rule: 7px;
   position: relative;
   display: grid;
   grid-template: var(--strip) 1fr / var(--margin) 1fr auto;
@@ -234,7 +236,7 @@
   background:
     linear-gradient(90deg, transparent calc(var(--margin) - 4px), rgb(194 58 36 / 0.45) 0 calc(var(--margin) - 3px), transparent 0 calc(var(--margin) - 1px), rgb(194 58 36 / 0.45) 0 var(--margin), transparent 0),
     linear-gradient(transparent calc(var(--strip) - 1px), rgb(194 58 36 / 0.5) 0 var(--strip), transparent 0),
-    repeating-linear-gradient(transparent 0 21px, rgb(31 82 136 / 0.16) 0 22px) 0 var(--strip) no-repeat,
+    repeating-linear-gradient(transparent 0 21px, rgb(31 82 136 / 0.16) 0 22px) 0 calc(var(--strip) + var(--rule)) no-repeat,
     linear-gradient(var(--k-paper-shade), var(--k-paper-shade)),
     linear-gradient(#fffaf0f2, #f8edd3eb 60px, #f1e2c1eb),
     url("/kit/paper.webp") 0 0 / 256px;
@@ -485,6 +487,7 @@
   }
   .ix-face {
     --margin: 72px;
+    --rule: 9px;
   }
   .ix-title {
     margin-left: 16px;

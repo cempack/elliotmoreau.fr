@@ -59,7 +59,9 @@ const LEAVE = 170;
 /** px: a card's visible strip, a divider's tab, and an open card with a picture, with words, with neither */
 const SIZES = {
   finger: [54, 34, 158, 126, 66],
-  pointer: [46, 32, 172, 134, 62],
+  /** a tablet: fingers, and a bigger picture */
+  tablet: [54, 34, 190, 142, 66],
+  pointer: [46, 32, 180, 134, 62],
   /** a phone held sideways with its keyboard up: a hand's width is left */
   slit: [48, 27, 60, 60, 60],
 } as const;
@@ -107,7 +109,7 @@ export function CommandPalette({
   const pointer = useFinePointer();
   const wide = useMedia("(min-width: 768px) and (min-height: 500px)");
   const [slit, setSlit] = useState(false);
-  const [STRIP, TAB, ...OPENS] = SIZES[slit ? "slit" : wide && pointer ? "pointer" : "finger"];
+  const [STRIP, TAB, ...OPENS] = SIZES[slit ? "slit" : wide ? (pointer ? "pointer" : "tablet") : "finger"];
 
   // the letters appear at once; the cards follow as soon as there's time
   const query = useDeferredValue(typed.trim());

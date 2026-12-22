@@ -193,7 +193,7 @@
   background: linear-gradient(var(--k-brass-hi), var(--k-brass) 45%, var(--k-brass-lo));
   box-shadow: 0 1px 1px rgb(60 34 6 / 0.6);
 }
-.em-sheet-shut {
+.em-sheet > .em-sheet-shut {
   position: absolute;
   z-index: 1;
   top: 12px;
