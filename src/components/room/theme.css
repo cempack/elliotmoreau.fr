@@ -165,40 +165,61 @@ body:has(.room-layer) .os-win[data-bare]:has(.tome):not([data-app="admin"]) {
 .os-win[data-bare] .os-win-main > * > * {
   pointer-events: auto;
 }
+/* What closes, shrinks or leaves is the same row of keys everywhere: in a
+   window's bar, and where there is no window, on a piece of that bar. */
+body:has(.room-layer) .os-win:not([data-app="admin"]) .os-win-light,
+.os-bare-tools > * {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: auto;
+  min-width: 32px;
+  height: 30px;
+  border-radius: 5px;
+  color: #4b3638;
+  background: #fffaf0;
+  font: 580 14px var(--font-sans);
+  box-shadow: inset 0 0 0 1px #2e213038, inset 0 -2px 0 #2e21301f;
+}
+body:has(.room-layer) .os-win:not([data-app="admin"]) .os-win-lights {
+  gap: 4px;
+}
+body:has(.room-layer) .os-win:not([data-app="admin"]) .os-win-light:hover,
+.os-bare-tools > :hover {
+  color: #fff6e6;
+  background: #ad3521;
+}
+body:has(.room-layer) .os-win:not([data-app="admin"]) .os-win-light:active,
+.os-bare-tools > :active {
+  box-shadow: inset 0 0 0 1px #2e213038, inset 0 2px 0 #2e213033;
+}
 .os-bare-tools {
   position: absolute;
   z-index: 5;
   top: 6px;
   right: calc(3vw - 6px);
   display: flex;
-  gap: 8px;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 9px;
+  background: #f5e9cf;
+  box-shadow: 0 1px 1px #1c101240, 0 8px 16px #1c101259;
   pointer-events: auto;
 }
-.os-bare-tools > * {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-width: 40px;
-  height: 40px;
-  border-radius: 8px;
-  corner-shape: bevel;
-  background: #f5e9cf;
-  color: #2e2130;
-  font: 560 14px var(--font-sans);
-  box-shadow: 0 1px 1px #1c101240, 0 8px 16px #1c101259;
-}
-.os-bare-tools > :hover {
-  background: #fffaf0;
-  color: #ad3521;
-}
 .os-bare-tools > :focus-visible {
-  outline: 2px solid #ffcf8a;
-  outline-offset: 2px;
+  outline: 2px solid #ad3521;
+  outline-offset: 1px;
 }
-
 .os-bare-tools > .os-bare-word {
-  padding: 0 15px 0 10px;
+  padding: 0 11px 0 7px;
+}
+/* a finger needs more than a pointer does */
+@media (max-width: 1023px) {
+  .os-bare-tools > * {
+    min-width: 40px;
+    height: 38px;
+  }
 }
 /* arriving: the camera leaves first, the app follows */
 body:has(.room-layer) .os-win:not([data-app="admin"]) {
@@ -306,9 +327,6 @@ body:has(.room-layer) .os-win:not([data-zoomed]) .app-contact-tw {
 }
 
 /* ── Mail: the letter itself ── */
-body:has(.room-layer) .os-win:not([data-app="admin"]) .os-win-light {
-  color: var(--quiet);
-}
 body:has(.room-layer) .os-win[data-app="contact"] .os-win-main {
   background: #eadab8;
 }

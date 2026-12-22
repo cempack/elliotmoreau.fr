@@ -10,6 +10,21 @@
   left: 0;
   visibility: hidden;
 }
+.library-card::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  --hole: 50% calc(100% - 22px);
+  background:
+    /* the red line down the left, and the hole for the drawer's rod */
+    linear-gradient(90deg, transparent 17px, #c4513d80 17px 18px, transparent 18px),
+    /* the brass eyelet round the hole */
+    radial-gradient(circle at var(--hole), transparent 8px, #8a5f24 8.4px, #f0cd84 10px, #c8953f 12px, #8a5f24 13px, transparent 13.8px),
+    linear-gradient(175deg, #fdf4dd, #f1e3c0);
+  border-radius: 3px;
+  mask: radial-gradient(circle at var(--hole), transparent 8px, #000 8.8px);
+}
 .library-card {
   --line: 25px;
   --cream: #2e2130;
@@ -26,13 +41,8 @@
   padding: 0 24px 0 30px;
   rotate: 0.7deg;
   color: var(--cream);
-  background:
-    /* the red line down the left, and the hole for the drawer's rod */
-    linear-gradient(90deg, transparent 17px, #c4513d80 17px 18px, transparent 18px),
-    radial-gradient(circle at 50% calc(100% - 19px), #2a171a 0 7px, #00000040 7.6px, transparent 8.4px),
-    linear-gradient(175deg, #fdf4dd, #f1e3c0);
-  border-radius: 3px;
-  box-shadow: 0 0 0 0.5px #2e213040, 0 2px 2px #1c101240, 0 24px 38px -10px #12070ab3;
+  isolation: isolate;
+  filter: drop-shadow(0 1px 1px #1c101259) drop-shadow(0 18px 16px #12070a80);
 }
 .library-card header {
   display: flex;
@@ -114,7 +124,7 @@
 }
 .library-card footer {
   flex: none;
-  padding: 14px 0 38px;
+  padding: 14px 0 46px;
   border-top: 2px solid #c4513d;
 }
 .library-card footer h3 {
@@ -216,7 +226,7 @@
     padding-block: 10px 11px;
   }
   .library-card footer {
-    padding-bottom: 34px;
+    padding-bottom: 42px;
   }
   .library-card footer h3 {
     position: absolute;

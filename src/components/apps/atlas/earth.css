@@ -311,3 +311,19 @@
     padding-top: 22px;
   }
 }
+
+/* beside the room's globe the window is only a card wide: the name, three tabs, two keys */
+.os-win[data-app="atlas"]:has(.observatory[data-real]) .os-win-light--min {
+  display: none;
+}
+.os-win[data-app="atlas"]:has(.observatory[data-real]) .studio-tabs button {
+  padding-inline: 9px;
+}
+.atlas-caption small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+}
+.atlas-caption small span + span {
+  color: var(--quiet);
+}

@@ -12,6 +12,7 @@ SHOTS = {
     "tall": ((-0.1, -7.6, 1.7), (-0.1, 0, 1.4), 46),
     "desk": ((1.75, -2.2, 1.35), (1.75, -0.3, 1.18), 45),
     "library": ((-2.2, -2.2, 1.5), (-2.25, 0, 1.45), 45),
+    "blog": ((-1.95, -1.75, 1.62), (-1.95, -0.2, 1.56), 42),
     "records": ((-1.15, -1.75, 1.4), (-2.9, -1.62, 0.92), 48),
     "globe": ((1.5, -4.0, 1.35), (2.45, -2.0, 0.78), 34),
     "floor": ((0.3, -4.1, 1.1), (0.35, -2.5, 0.12), 40),
@@ -76,6 +77,11 @@ def spot(at, to, k, size, c=(1, 0.66, 0.36)):
 spot((1.62, -0.42, 1.38), (1.3, -0.5, 0.78), 34, 1.9)
 spot((2.72, -1.24, 2.3), (2.98, -1.3, 1.5), 24, 1.7)
 spot((-2.27, -0.62, 2.84), (-2.27, -0.2, 1.5), 55, 1.5)
+case = bpy.data.objects.new("case", bpy.data.lights.new("case", "AREA"))
+case.data.energy, case.data.color, case.data.shape, case.data.size, case.data.size_y = 7, (1, 0.62, 0.32), "RECTANGLE", 1.16, 0.02
+case.location = (-2.27, -0.285, 1.885)
+case.rotation_euler = (Vector((-2.27, -0.19, 1.5)) - case.location).to_track_quat("-Z", "Y").to_euler()
+s.collection.objects.link(case)
 # the rest of the flat, behind the visitor: a big soft window's worth of light
 fill = bpy.data.objects.new("fill", bpy.data.lights.new("fill", "AREA"))
 fill.data.energy = {"day": 190, "dusk": 45, "night": 9}[sky]

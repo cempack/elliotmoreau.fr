@@ -16,7 +16,7 @@
   width: min(100%, 1120px, 152svh);
   height: 100%;
   color: var(--cream);
-  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  font-family: var(--font-book), Georgia, serif;
   transform-style: preserve-3d;
 }
 /* the boards it's bound in, showing round the pages */
@@ -137,7 +137,8 @@
 }
 .tome-dek {
   margin-top: 13px;
-  font-size: 18.5px;
+  font-size: 17.5px;
+  font-style: italic;
   line-height: 1.5;
   color: #4b3638;
   text-wrap: pretty;
@@ -151,7 +152,8 @@
   width: 100%;
   padding: 8px 0;
   text-align: left;
-  font: 16px/1.4 inherit;
+  font-size: 15px;
+  line-height: 1.45;
   font-family: inherit;
   color: var(--quiet);
   border-bottom: 1px solid var(--rule);
@@ -183,11 +185,15 @@
 }
 
 /* ── the text ── */
+.tome-right .tome-prose.tome-prose {
+  font-family: inherit;
+}
 .tome .tome-prose {
   max-width: 34em;
   margin: 0;
-  font-size: 19px;
-  line-height: 1.66;
+  font-size: 17.5px;
+  line-height: 30px;
+  font-variant-numeric: oldstyle-nums;
   color: var(--cream);
 }
 .tome .tome-prose :is(p, li) {
@@ -198,8 +204,9 @@
 }
 .tome .tome-prose > p:first-child::first-letter {
   float: left;
-  margin: 7px 10px 0 0;
-  font: normal 62px/0.78 EmPixel, monospace;
+  /* its head level with the first line's, its foot on the second line */
+  margin: 5px 9px 0 0;
+  font: normal 60px/49px EmPixel, monospace;
   color: var(--accent);
 }
 .tome .tome-prose :is(h1, h2, h3) {
@@ -406,7 +413,7 @@
 @media (min-width: 1024px) and (max-width: 1420px) {
   .os-win:has(.tome) .os-bare-tools .os-bare-word {
     padding: 0;
-    width: 40px;
+    width: 32px;
     justify-content: center;
   }
   .os-win:has(.tome) .os-bare-word span {
@@ -454,6 +461,9 @@
   }
   .tome-art {
     aspect-ratio: 2 / 1;
+  }
+  .tome .tome-prose {
+    line-height: 29px;
   }
   .tome-meta {
     margin-top: 24px;

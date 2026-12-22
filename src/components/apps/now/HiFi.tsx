@@ -152,6 +152,14 @@ export function HiFi(sources: Sources) {
   const paused = on && heard.state === "paused";
   const says = sounding ? h.sounding : paused ? h.paused : onAir ? h.onAir : when ? h.played.replace("{when}", when) : "";
 
+  // one receiver at a time: on a narrow window it's the one at the foot of the page
+  useRoomEffect(
+    (room) => {
+      room.receiver(!narrow);
+      return () => room.receiver(true);
+    },
+    [narrow]
+  );
   const words = note.map(({ k, s }) => `${k}\n${s.title}`).join("\n\n");
   useRoomEffect(
     (room) => {

@@ -99,7 +99,7 @@ For the other covers, replace `computer` with the WebP filename without
 its extension (e.g. `camera`, `block` or `air`). The small transparent objects
 use the same command with `icons.py` and the PNG basename (e.g. `plane`). To regenerate the pixel landscapes and the cat, run
 `python scripts/studio/art.py` with Playwright and Chromium installed.
-The local Inter, JetBrains Mono and Pixelify Sans licenses are in
+The local Inter, JetBrains Mono, Literata and Pixelify Sans licenses are in
 `src/assets/fonts`.
 
 The Atlas uses precomputed terrain for the initial places and builds other

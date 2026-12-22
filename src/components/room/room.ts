@@ -52,7 +52,7 @@ export type Clear = [number, number, number, number];
 const SHOTS: Record<Place, Shot> = {
   home: { eye: [0.1, 1.66, 7.5], look: [0.02, 1.33, 0], fov: 37, lean: 1 },
   work: { eye: [1.99, 1.17, 1.5], look: [2.08, 1.08, 0.3], fov: 36, lean: 0.25, gain: 1.1 },
-  blog: { eye: [-1.95, 1.62, 1.75], look: [-1.95, 1.56, 0.2], fov: 42, lean: 0.12, gain: 1.55 },
+  blog: { eye: [-1.95, 1.62, 1.75], look: [-1.95, 1.56, 0.2], fov: 42, lean: 0.12, gain: 1.3 },
   now: { eye: [-0.7, 1.19, 1.38], look: [-2.5, 0.912, 1.38], fov: 33, lean: 0.12, gain: 2.1 },
   atlas: { eye: [1.35, 1.42, 4.0], look: [2.5, 0.8, 1.98], fov: 38, lean: 0.35, gain: 1.45 },
   contact: { eye: [0.98, 1.46, 2.2], look: [1.13, 1.09, 0.4], fov: 38, lean: 0.3, gain: 1.4 },
@@ -89,9 +89,9 @@ export const SPOTS = {
   amp: [-2.52, 0.664, 1.444, -2.52, 0.782, 2.076],
   row: [-2.54, 0.645, 0.699, -2.54, 0.954, 1.391],
   wall: [-2.99, 1.125, 1.675, -2.99, 1.361, 2.035],
-  book0: [-2.79, 1.49, 0.21, -2.585, 1.775, 0.25],
-  book1: [-2.15, 1.49, 0.21, -1.945, 1.775, 0.25],
-  book2: [-1.9, 1.49, 0.21, -1.695, 1.775, 0.25],
+  book0: [-2.714, 1.49, 0.2, -2.476, 1.82, 0.24],
+  book1: [-2.389, 1.49, 0.2, -2.151, 1.82, 0.24],
+  book2: [-2.064, 1.49, 0.2, -1.826, 1.82, 0.24],
 } as const;
 export type Spot = keyof typeof SPOTS;
 
@@ -458,8 +458,9 @@ export class Room {
     }
     g.setAttribute("uv1", new BufferAttribute(uv, 2));
     const m = new MeshStandardMaterial({ map: t, roughness: 0.92, metalness: 0, alphaTest: 0.5, lightMap: this.mix.target.texture, lightMapIntensity: 0 });
-    m.color.setScalar(1.35);
-    dress(m, this.shared, this.file.groups.length, { mapped: true });
+    // the wall's light is warm from the plaster; the paper is not plaster
+    m.color.setRGB(1.42, 1.58, 1.9);
+    dress(m, this.shared, this.file.groups.length, { mapped: true, print: true });
     this.pinned = new Mesh(g, m);
     this.pinned.receiveShadow = true;
     this.scene.add(this.pinned);
@@ -544,6 +545,8 @@ export class Room {
     // keep at least this much of the scene across
     const across = home ? 1.5 : 1.15;
     if (a >= across) return s;
+    // the three posts, side by side
+    if (s === SHOTS.blog) return { ...s, eye: [-2.27, 1.66, 1.75], look: [-2.27, 1.645, 0.2], fov: Math.min(76, (Math.atan(0.59 / a / 1.53) * 360) / Math.PI) };
     if (s === SHOTS.now) s = { ...s, eye: [s.eye[0], s.eye[1], 1.48], look: [s.look[0], s.look[1], 1.48] };
     if (!home) {
       const half = Math.tan((s.fov * Math.PI) / 360) * across;
@@ -675,6 +678,8 @@ export class Room {
   }
   private auto(l: Lamp) {
     if (this.fault) return l === "neon" ? this.o.calm ? 0.25 : this.lampOn.neon : 0;
+    // the strip over the posts comes on for whoever walks up to the bookcase
+    if (l === "shelf" && this.at === "blog") return 1;
     return l === "neon" ? 0.6 + 0.4 * this.hour.evening : this.hour.evening;
   }
   private goal(l: Lamp) {
@@ -720,6 +725,18 @@ export class Room {
    */
   private arm = 0;
   private drop = 1;
+  /** the receiver steps out where the page brings its own to the foot of the window; the turntable stands on the cabinet */
+  receiver(there: boolean) {
+    const amp = this.joints.get("amp");
+    const table = this.joints.get("turntable");
+    if (!amp || !table) return;
+    amp.scale.setScalar(there ? 1 : 0.0001);
+    table.shift.set(0, there ? 0 : -0.15 / 1.12, 0);
+    amp.apply();
+    table.apply();
+    this.gl.shadowMap.needsUpdate = true;
+    this.stale = true;
+  }
   private deck(dt: number) {
     const ready = this.drop >= 1;
     this.drop = Math.min(1, this.drop + dt / 1.1);

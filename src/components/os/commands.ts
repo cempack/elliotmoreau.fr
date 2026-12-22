@@ -54,7 +54,12 @@ const openPanel = (id: PanelId) => () => window.dispatchEvent(new CustomEvent<Pa
 const host = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
 const glyph = (cells: Cells) => createElement(PixelGlyph, { cells, size: 14 });
-const appGlyph = (app: IconId) => createElement(AppGlyph, { app, size: 18 });
+const PICTURE: Partial<Record<IconId, string>> = { home: "house", work: "crt", writing: "books", atlas: "globe", now: "tape", contact: "letter", terminal: "console" };
+/** the same picture as in the Dock */
+const appGlyph = (app: IconId) => {
+  const p = PICTURE[app];
+  return p ? createElement("img", { src: `/desk/${p}.png`, width: 28, height: 28, alt: "", className: "em-palette-object" }) : createElement(AppGlyph, { app, size: 18 });
+};
 
 /**
  * Spotlight command set: apps (localized paths, opened with the
@@ -87,7 +92,6 @@ export function useSpotlightCommands(): Command[] {
       id: `app-${app.id}`,
       group: sp.apps,
       label: s.apps[app.label],
-      hint: sp.app,
       keywords: `${app.id} ${app.path} open app`,
       icon: appGlyph(app.id),
       perform: () => router.push(path(app.path), { transitionTypes: ["app-open"] }),
@@ -96,7 +100,6 @@ export function useSpotlightCommands(): Command[] {
       id: "app-terminal",
       group: sp.apps,
       label: s.apps.terminal,
-      hint: sp.app,
       keywords: "terminal shell console cli bash",
       icon: appGlyph("terminal"),
       perform: () => setTerminal(true),
