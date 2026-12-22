@@ -61,7 +61,8 @@ function clearFor(place: Place): Clear {
 }
 /** sharpness, best first; a machine that can't keep up steps down */
 const RATIOS = [2, 1.5, 1.1, 0.8];
-const BASE = "/room/";
+/** the folder of this build's files (next.config.ts) */
+const BASE = process.env.ROOM_FILES ?? "/room/";
 
 export function RoomLayer() {
   const canvas = useRef<HTMLCanvasElement>(null);

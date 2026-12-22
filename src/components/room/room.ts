@@ -266,7 +266,7 @@ export class Room {
 
     this.crt = new ShaderMaterial({
       side: DoubleSide,
-      uniforms: { uTex: { value: picture("/room/t-screen.webp", { srgb: true }) }, uTime: this.shared.uTime, uDay: { value: 0 }, uUsed: { value: 0 } },
+      uniforms: { uTex: { value: picture(`${process.env.ROOM_FILES ?? "/room/"}t-screen.webp`, { srgb: true }) }, uTime: this.shared.uTime, uDay: { value: 0 }, uUsed: { value: 0 } },
       vertexShader: "varying vec2 vUv; varying vec3 vN, vV; void main(){ vUv = uv; vec4 w = modelMatrix*vec4(position,1.); vN = normal; vV = cameraPosition - w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }",
       fragmentShader: `uniform sampler2D uTex; uniform float uTime, uDay, uUsed; varying vec2 vUv; varying vec3 vN, vV;
         void main(){ vec3 c = texture2D(uTex, vUv).rgb*(1. - uUsed); float line = .9 + .1*sin(vUv.y*3.14159*2.*192.);

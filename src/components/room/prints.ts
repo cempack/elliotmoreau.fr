@@ -7,6 +7,8 @@ import { sleeveGrid } from "../apps/now/Cover";
  * the record that's on.
  */
 
+/** the folder of this build's files (next.config.ts) */
+const FILES = process.env.ROOM_FILES ?? "/room/";
 const FONT = "EmPixel";
 const cream = "#fbf3df";
 const ink = "#33203a";
@@ -180,7 +182,7 @@ export async function note(title: string, lines: [string, string][]) {
 export type Pin = { id: string; name: string; lat: number; lon: number; been: boolean; home: boolean };
 /** the world with every place pinned, and a red thread from home to the one that's open */
 export async function world(pins: Pin[], open: string | null) {
-  const [im] = await Promise.all([image("/room/t-earth.webp"), ready()]);
+  const [im] = await Promise.all([image(`${FILES}t-earth.webp`), ready()]);
   if (!im) return null;
   const K = 3;
   const W = 720 * K;
@@ -236,7 +238,7 @@ export async function world(pins: Pin[], open: string | null) {
 
 /** a luggage tag, its name in the visitor's language */
 export async function tag(spot: string, name: string) {
-  const [im] = await Promise.all([image(`/room/t-sign${spot}.webp`), ready()]);
+  const [im] = await Promise.all([image(`${FILES}t-sign${spot}.webp`), ready()]);
   if (!im) return null;
   const { c, g } = sheet(160, 200);
   g.drawImage(im, 0, 0);

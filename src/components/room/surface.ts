@@ -161,8 +161,15 @@ export function picture(url: string, o: { srgb?: boolean; wrap?: boolean; pixel?
   return t;
 }
 
+/** one layer of light; a download that fails or hangs is asked for once more */
 export const loadLayer = async (url: string) => {
-  const t = await loader.loadAsync(url);
+  const first = loader.loadAsync(url);
+  const hung = new Promise((_, no) => window.setTimeout(no, 12000));
+  const second = Promise.race([first, hung]).then(
+    () => first,
+    () => loader.loadAsync(`${url}?again`)
+  );
+  const t = await Promise.any([first, second]);
   t.colorSpace = LinearSRGBColorSpace;
   t.generateMipmaps = false;
   t.minFilter = LinearFilter;

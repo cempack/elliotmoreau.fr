@@ -1,6 +1,21 @@
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
 import type { NextConfig } from "next";
 
+/**
+ * The 3D room's files (public/room) are baked together and only fit each
+ * other and the code of the same build. So the page asks for them under a
+ * folder named after their contents: a browser or CDN may keep them for good,
+ * and never mixes them with those of another deploy.
+ */
+const ROOM = (() => {
+  const h = createHash("sha256");
+  for (const f of readdirSync("public/room").sort()) h.update(f).update(readFileSync(`public/room/${f}`));
+  return `/room/v-${h.digest("hex").slice(0, 12)}/`;
+})();
+
 const nextConfig: NextConfig = {
+  env: { ROOM_FILES: ROOM },
   images: {
     localPatterns: [{ pathname: "/api/repo/screen" }, { pathname: "/**", search: "" }],
     minimumCacheTTL: 1800,
@@ -37,6 +52,7 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: base },
       { source: "/:path*", has: [{ type: "header", key: "rsc" }], headers: fresh },
       { source: "/:path*", has: [{ type: "header", key: "accept", value: "(.*)text/html(.*)" }], headers: fresh },
+      { source: `${ROOM}:file`, headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       { source: "/admin", headers: admin },
       { source: "/:lang(en|fr)/admin", headers: admin },
       { source: "/api/admin/:path*", headers: admin },
@@ -51,7 +67,8 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return {
-      beforeFiles: [],
+      // only this build's own folder: another build's files must not be kept under its name
+      beforeFiles: [{ source: `${ROOM}:file`, destination: "/room/:file" }],
       // Only a locale may reach the [lang] routes. Paths the proxy lets
       // through untouched (anything with a dot, /_vercel, /apiary…) would
       // otherwise render a 404 for an unknown "lang" and cache it on disk
