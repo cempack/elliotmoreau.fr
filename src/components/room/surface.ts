@@ -113,7 +113,7 @@ const lightDecl = (n: number) => {
   };
 };
 
-export type SurfaceOptions = { mapped: boolean; painted?: boolean };
+export type SurfaceOptions = { mapped: boolean; painted?: boolean; worn?: boolean };
 
 /** teaches a standard material the baked light and the bent reflections */
 export function dress(m: MeshStandardMaterial, shared: Shared, groups: number, o: SurfaceOptions) {
@@ -137,10 +137,12 @@ export function dress(m: MeshStandardMaterial, shared: Shared, groups: number, o
       f = f.replace("#include <roughnessmap_fragment>", "float roughnessFactor = vSurface.x;");
       f = f.replace("#include <metalnessmap_fragment>", "float metalnessFactor = vSurface.y;");
     }
+    // leather that has been sat on: a soft sheen, where the model has it wet; the steel legs keep their shine
+    if (o.worn) f = f.replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nroughnessFactor = mix(.5 + .5*roughnessFactor, roughnessFactor, metalnessFactor);");
     s.vertexShader = v;
     s.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => `room-${o.mapped}-${!!o.painted}`;
+  m.customProgramCacheKey = () => `room-${o.mapped}-${!!o.painted}-${!!o.worn}`;
   return m;
 }
 
@@ -193,7 +195,7 @@ export function surface(file: RoomFile, name: string, base: string, mapped: bool
     m.lightMapIntensity = 0;
   }
   if (name.includes("leaves") || name === "linen") m.side = DoubleSide;
-  return dress(m, shared, file.groups.length, { mapped, painted: plain });
+  return dress(m, shared, file.groups.length, { mapped, painted: plain, worn: name.endsWith("lounge_chair") });
 }
 
 /** window panes, the turntable's lid: only what they reflect */

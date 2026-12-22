@@ -346,3 +346,16 @@ body:has(.room-layer) .app-nf-btn:not(.app-nf-btn--primary) {
 body:has(.room-layer) .app-nf-btn:not(.app-nf-btn--primary):hover {
   background: #eadab8;
 }
+
+/* the books fill the page the way they fill a shelf */
+@container (width >= 735px) and (height >= 520px) {
+  body:has(.room-layer) .bookcase {
+    gap: 3.4cqw;
+  }
+  body:has(.room-layer) .book {
+    width: min(27.5cqw, 44cqh);
+  }
+  body:has(.room-layer) .book[data-active="true"] {
+    width: min(31.5cqw, 51cqh);
+  }
+}
