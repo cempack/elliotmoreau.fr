@@ -82,7 +82,8 @@ body:has(.room-layer) .os-win.os-win[data-app="atlas"]:has(.at) {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 0 2px 12px;
+  /* (clear of the stamp, which stands out of the label) */
+  padding: 0 2px 34px;
 }
 .at-near .k-key[data-round] {
   font-size: 0;
@@ -146,9 +147,8 @@ body:has(.room-layer) .os-win.os-win[data-app="atlas"]:has(.at) {
   z-index: 3;
   position: relative;
   display: grid;
-  grid-template: "words stamp" auto "route route" auto "steps steps" auto / minmax(0, 1fr) auto;
+  grid-template: "words stamp" auto "more more" auto "route route" auto "steps steps" auto / minmax(0, 1fr) auto;
   column-gap: 12px;
-  row-gap: 8px;
   padding: 11px 14px 14px;
   filter: drop-shadow(0 1px 1px rgb(24 12 14 / 0.4)) drop-shadow(0 8px 12px rgb(24 12 14 / 0.38));
 }
@@ -221,30 +221,32 @@ body:has(.room-layer) .os-win.os-win[data-app="atlas"]:has(.at) {
   text-wrap: balance;
 }
 .at-facts,
-.at-note {
+.at-more {
   font: 450 14px/1.4 var(--font-sans);
 }
 .at-facts > span {
   display: block;
 }
-.at-note {
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px dashed var(--k-rule);
-}
 /* (as much as fits in the hand: a long note scrolls) */
 .at-more {
-  max-height: 4.6em;
+  grid-area: more;
+  max-height: 5.65em;
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--k-rule);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+}
+.at-more > p + p {
+  margin-top: 6px;
 }
 /* the stops of the trip: a strip to push along where there's no width for all of them */
 .at-route {
   grid-area: route;
   display: flex;
   gap: 8px;
-  margin: 0 -14px;
+  margin: 8px -14px 0;
   padding: 2px 14px 8px;
   overflow-x: auto;
   overscroll-behavior: contain;
@@ -282,6 +284,7 @@ body:has(.room-layer) .os-win.os-win[data-app="atlas"]:has(.at) {
   grid-area: steps;
   display: flex;
   gap: 12px;
+  margin-top: 10px;
 }
 .at-steps .k-key:not([data-round]) {
   flex: 1;
@@ -554,9 +557,8 @@ body:has(.room-layer) .os-win.os-win[data-app="atlas"]:has(.at) {
     --eye-x: 50%;
     --eye-y: 25px;
     align-self: start;
-    grid-template: "stamp words" auto "route route" auto "steps steps" auto / auto minmax(0, 1fr);
+    grid-template: "stamp words" auto "more more" auto "route route" auto "steps steps" auto / auto minmax(0, 1fr);
     column-gap: 20px;
-    row-gap: 18px;
     margin-top: 34px;
     padding: 52px 22px 22px;
     transform-origin: 50% 25px;
@@ -575,7 +577,7 @@ body:has(.room-layer) .os-win.os-win[data-app="atlas"]:has(.at) {
   .at-route {
     flex-wrap: wrap;
     gap: 10px;
-    margin: 0;
+    margin: 12px 0 0;
     padding: 0 0 4px;
   }
   .at-stamp {
@@ -590,9 +592,16 @@ body:has(.room-layer) .os-win.os-win[data-app="atlas"]:has(.at) {
     margin: 6px 0 8px;
   }
   .at-facts,
-  .at-note {
+  .at-more {
     font-size: 15px;
     line-height: 1.45;
+  }
+  .at-more {
+    margin-top: 14px;
+    padding-top: 12px;
+  }
+  .at-steps {
+    margin-top: 16px;
   }
   .at-more {
     max-height: min(32svh, 18em);

@@ -15,7 +15,7 @@ export type Block = {
 };
 
 /** low ground to summits, in poster paint */
-const PAINT = ["#b9c178", "#a3b56a", "#8fa862", "#b9b06b", "#cfae6c", "#c4935a", "#a9764c", "#b79a86", "#e9e2d6", "#fbf8f0"].map((c) => new Color(c));
+const PAINT = ["#9db55c", "#7fa650", "#6a9248", "#9aa04f", "#c9a254", "#bd8142", "#9c6238", "#a98873", "#e3dccf", "#fbf8f0"].map((c) => new Color(c));
 const SAWN = [new Color("#e9d8b4"), new Color("#a88459")];
 /** how thick the thinnest of it is, against its size */
 const FOOT = 0.035;

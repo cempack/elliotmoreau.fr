@@ -95,16 +95,18 @@ export function Tag({
             ))}
           </p>
         )}
-        {trip ? (
-          <p className="at-note at-rough">{a.relief.route}</p>
-        ) : (
-          <div className="at-more" data-lenis-prevent>
-            {place.tripFrom && place.tripTo && <p className="at-note">{fill(a.card.trip, { from: day(place.tripFrom), to: day(place.tripTo) })}</p>}
-            {note && <p className="at-note">{note}</p>}
-          </div>
-        )}
         </div>
       </div>
+      {trip ? (
+        <p className="at-more at-rough">{a.relief.route}</p>
+      ) : (
+        (note || (place.tripFrom && place.tripTo)) && (
+          <div key={`${place.id}-note`} className="at-more at-swap" data-lenis-prevent>
+            {place.tripFrom && place.tripTo && <p>{fill(a.card.trip, { from: day(place.tripFrom), to: day(place.tripTo) })}</p>}
+            {note && <p>{note}</p>}
+          </div>
+        )
+      )}
       {trip && (
         <div className="at-route" role="group" aria-label={a.relief.stops}>
           {stops.map(([city], k) => (

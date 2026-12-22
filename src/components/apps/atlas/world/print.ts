@@ -177,7 +177,7 @@ export class Print {
         s.fragmentShader = s.fragmentShader.replace(
           "#include <emissivemap_fragment>",
           `#include <emissivemap_fragment>
-           totalEmissiveRadiance += diffuseColor.rgb*vec3(1., .84, .64)*uLamp*(.2 + .42*smoothstep(-.1, 1.15, vSpot.y))*(1. - .35*smoothstep(.2, .62, abs(vSpot.x - .5)));`
+           totalEmissiveRadiance += diffuseColor.rgb*vec3(1., .84, .64)*uLamp*(.15 + .33*smoothstep(-.1, 1.15, vSpot.y))*(1. - .35*smoothstep(.2, .62, abs(vSpot.x - .5)));`
         );
     };
     m.customProgramCacheKey = () => `atlas-${name}`;

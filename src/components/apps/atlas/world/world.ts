@@ -61,11 +61,11 @@ const LAND_FAR = 1.35;
 /** how near two fingers may bring it */
 const ZOOM = { globe: 3.2, map: 3.4, land: 2.6 } as const;
 
-const PIN = { home: "#eab64a", been: "#b3281a", want: "#f7efdc" };
+const PIN = { home: "#eab64a", been: "#b3281a", want: "#2f74bd" };
 const STRING = "#c1281b";
 const BRASS = { color: "#e6b75c", rough: 0.3, metal: 0.35 };
 /** turned on a lathe: the light goes round it in streaks, which the room's own light is too even for */
-const LATHE = { color: "#f0c878", rough: 0.28, metal: 0.3, form: (p: Vector3) => 0.62 + 0.62 * Math.abs(Math.sin(Math.atan2(p.y, p.x) * 1.5 + 0.9)) ** 5 };
+const LATHE = { color: "#f0c878", rough: 0.28, metal: 0.3, form: (p: Vector3) => 0.58 + 0.86 * Math.abs(Math.sin(Math.atan2(p.y, p.x) * 1.5 + 0.9)) ** 5 };
 
 const c01 = (v: number) => Math.min(1, Math.max(0, v));
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -82,7 +82,7 @@ function pin(pile: Pile, m: Matrix4, color: string, r: number, long: number) {
   // (it hardly gets any light of its own: rounder than it would look)
   const form = (_: Vector3, n: Vector3) => {
     const up = n.dot(SHINE);
-    return up > 0.9 ? 1.75 : 0.42 + 0.58 * Math.max(0, 0.45 + 0.55 * up);
+    return up > 0.72 ? 0.85 + smooth((up - 0.72) / 0.28) * 0.85 : 0.4 + 0.45 * c01(0.45 + 0.76 * up);
   };
   pile.add(new SphereGeometry(r, 18, 13), { color, rough: 0.24, form }, m.clone().multiply(mat(0, long, 0)));
 }
@@ -221,11 +221,18 @@ export class World implements Fixture, Stage {
   /** the ring, pins and strings the room was modelled with stood for these */
   private clear() {
     const d = (p: Vector3) => p.distanceTo(C);
-    carve(this.h.part("room"), (p) => {
-      if (p.x > 2.9 && p.x < 2.9645 && p.y > 1.7 && p.y < 2.119 && p.z > 0.5 && p.z < 1.98) return true;
-      const r = d(p);
-      return r > 0.294 && r < 0.3245 && (r < 0.3192 || Math.abs(p.y - C.y) > 0.05);
-    });
+    carve(
+      this.h.part("room").filter((m) => (m.material as Material).name !== "relief"),
+      (p) => {
+        if (p.x > 2.9 && p.x < 2.9695 && p.y > 1.7 && p.y < 2.11 && p.z > 0.56 && p.z < 1.92) return true;
+        // (the lamp there was)
+        if (p.x > 2.7 && p.y > 2.165 && p.y < 2.4 && p.z > 0.9 && p.z < 1.6) return true;
+        const r = d(p);
+        return r > 0.294 && r < 0.3245 && (r < 0.3192 || Math.abs(p.y - C.y) > 0.05);
+      },
+      // the rings were modelled with a black lid right through the ball
+      (p) => Math.abs(p.y - C.y) < 0.02 && Math.hypot(p.x - C.x, p.z - C.z) < 0.315
+    );
   }
 
   private globe() {
@@ -262,10 +269,10 @@ export class World implements Fixture, Stage {
     // between the ball and the wood, where one looked down into the dark
     const rim = new Pile();
     const down: [number, number, number] = [-Math.PI / 2, 0, 0];
-    rim.add(new RingGeometry(0.2955, 0.3275, 120, 1), LATHE, mat(0, 0, 0, down));
+    rim.add(new RingGeometry(0.2955, 0.336, 120, 1), LATHE, mat(0, 0, 0, down));
     for (const [r, w, color] of [[0.297, 0.0012, "#ffe9b4"], [0.3185, 0.0007, "#6b4312"], [0.3205, 0.0004, "#6b4312"]] as const) rim.add(new RingGeometry(r, r + w, 120, 1), { color, rough: 0.4 }, mat(0, 0.0003, 0, down));
     const plate = this.shape(rim, this.light.ball, 1.15);
-    plate.position.copy(C).setY(C.y + 0.004);
+    plate.position.copy(C).setY(C.y + 0.0076);
     h.scene.add(this.ball, this.ring, plate);
   }
 
@@ -318,7 +325,7 @@ export class World implements Fixture, Stage {
     const b = new Pile();
     const { r } = BOARD;
     b.add(new CylinderGeometry(r, r, 0.014, 72), { color: "#7d4a28", rough: 0.5 }, mat(0, -0.009, 0));
-    b.add(new CylinderGeometry(r * 0.955, r * 0.955, 0.003, 72), { color: "#a5d3dc", rough: 0.62 }, mat(0, -0.0015, 0));
+    b.add(new CylinderGeometry(r * 0.955, r * 0.955, 0.003, 72), { color: "#5fb0dc", rough: 0.62 }, mat(0, -0.0015, 0));
     for (const [q, w] of [[0.92, 0.0016], [0.895, 0.0007]] as const) b.add(new RingGeometry(r * q - w, r * q, 72, 1), { color: "#f3e7c9", rough: 0.8 }, mat(0, 0.0004, 0, [-Math.PI / 2, 0, 0]));
     for (let k = 0; k < 24; k++) {
       const q = (k * Math.PI) / 12;
@@ -423,7 +430,7 @@ export class World implements Fixture, Stage {
       to.add(m);
       return m;
     };
-    this.pins = places.length ? [make(ball, this.light.ball, this.ball, 1.1), make(wall, this.light.wall, h.scene, 2.4)] : [];
+    this.pins = places.length ? [make(ball, this.light.ball, this.ball, 1.1), make(wall, this.light.wall, h.scene, 1.8)] : [];
     this.place();
     this.stir();
     const [words, faces] = await Promise.all([ink(title, h.small), postcards(been, lang, h.small)]);
@@ -469,7 +476,7 @@ export class World implements Fixture, Stage {
     g.setAttribute("uv", new BufferAttribute(Float32Array.from(uv), 2));
     g.computeVertexNormals();
     this.light.wall.even(g, 1.7);
-    const m = new MeshStandardMaterial({ map: t, roughness: 0.7, emissive: "#ffd9a8", emissiveMap: t, emissiveIntensity: this.lamp * 0.32 });
+    const m = new MeshStandardMaterial({ map: t, roughness: 0.7, emissive: "#ffd9a8", emissiveMap: t, emissiveIntensity: this.lamp * 0.26 });
     dress(m, h.shared, h.file.groups.length, { mapped: false, print: true });
     const mesh = new Mesh(g, m);
     mesh.receiveShadow = true;
@@ -618,12 +625,14 @@ export class World implements Fixture, Stage {
     if (view === "globe") return Math.min(w / (w < 520 ? 0.71 : 0.86), h / 0.545);
     if (view === "map") {
       // the postcards too where there's room for them
-      return Math.min(w / 1.5, h / (this.cards ? this.tall : 0.98));
+      return Math.min(w / 1.5, h / this.tall);
     }
     return Math.min(w / 0.47, h / 0.36);
   }
   private get tall() {
-    return this.cards && this.cards.ids.length > 6 ? 1.45 : 1.24;
+    // (where there's little height the map is what one came for)
+    if (!this.cards || this.zone.h < 340) return 0.98;
+    return this.cards.ids.length > 6 ? 1.45 : 1.24;
   }
   grab() {
     this.held = true;
@@ -788,7 +797,7 @@ export class World implements Fixture, Stage {
     const size = Math.min(0.36, (BOARD.r * 2 * 0.9 * long) / Math.hypot(d.W, d.H));
     const b = block(d, size, h.small);
     const lit = b.geometry.userData.lit as number[];
-    this.light.chest.wash(b.geometry, (i) => lit[i] * 0.66);
+    this.light.chest.wash(b.geometry, (i) => lit[i] * 0.37);
     const mesh = new Mesh(b.geometry, this.paint);
     mesh.receiveShadow = false;
     this.board.add(mesh);
@@ -880,7 +889,7 @@ export class World implements Fixture, Stage {
       const by = dt / 0.5;
       this.lamp = calm ? on : on ? Math.min(1, this.lamp + by) : Math.max(0, this.lamp - by);
       this.print.lamp.value = smooth(this.lamp);
-      if (this.cards) (this.cards.mesh.material as MeshStandardMaterial).emissiveIntensity = this.print.lamp.value * 0.32;
+      if (this.cards) (this.cards.mesh.material as MeshStandardMaterial).emissiveIntensity = this.print.lamp.value * 0.26;
       moved = true;
     }
     if (this.fly(dt)) moved = true;

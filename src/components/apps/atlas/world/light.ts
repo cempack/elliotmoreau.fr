@@ -134,23 +134,26 @@ export class Pile {
   }
 }
 
-/** takes away the triangles of the room's own model that lie wholly where `gone` says */
-export function carve(meshes: Mesh[], gone: (p: Vector3) => boolean) {
-  const p = new Vector3();
+/** takes away the triangles of the room's own model that lie wholly where `gone` says, or whose middle is where `lid` says */
+export function carve(meshes: Mesh[], gone: (p: Vector3) => boolean, lid: (p: Vector3) => boolean) {
+  const [p, q] = [new Vector3(), new Vector3()];
   for (const m of meshes) {
     const { index } = m.geometry;
     if (!index) continue;
     const at = m.geometry.getAttribute("position");
     const out = Uint8Array.from({ length: at.count }, (_, i) => (gone(p.fromBufferAttribute(at, i)) ? 1 : 0));
-    if (!out.includes(1)) continue;
     const a = index.array;
     let n = 0;
     for (let i = 0; i < a.length; i += 3) {
       if (out[a[i]] && out[a[i + 1]] && out[a[i + 2]]) continue;
+      p.set(0, 0, 0);
+      for (let k = 0; k < 3; k++) p.add(q.fromBufferAttribute(at, a[i + k]));
+      if (lid(p.divideScalar(3))) continue;
       a[n++] = a[i];
       a[n++] = a[i + 1];
       a[n++] = a[i + 2];
     }
+    if (n === a.length) continue;
     m.geometry.setDrawRange(0, n);
     index.needsUpdate = true;
   }
