@@ -1,0 +1,263 @@
+/* ─────────────────────── Blog: the library card ───────────────────────
+   Beside the bookcase; the covers on the shelf are links over the room. */
+.library {
+  position: relative;
+  height: 100%;
+}
+.library-book {
+  position: fixed;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+}
+.library-card::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  --hole: 50% 20px;
+  background:
+    /* the red line down the left, and the hole it hangs by */
+    linear-gradient(90deg, transparent 17px, #c4513d80 17px 18px, transparent 18px),
+    /* the brass eyelet round the hole */
+    radial-gradient(circle at var(--hole), transparent 8px, #8a5f24 8.4px, #f0cd84 10px, #c8953f 12px, #8a5f24 13px, transparent 13.8px),
+    linear-gradient(175deg, #fdf4dd, #f1e3c0);
+  border-radius: 3px;
+  mask: radial-gradient(circle at var(--hole), transparent 8px, #000 8.8px);
+}
+/* it hangs like the room's tags do, on a red string, from something further up */
+.library-card::after {
+  content: "";
+  position: absolute;
+  bottom: calc(100% - 21px);
+  left: calc(50% - 9px);
+  width: 18px;
+  height: 110px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 110' fill='none' stroke-width='2.4'%3E%3Cpath d='M9 0C5 40 4 84 5 104q4 7 8 0' stroke='%238f2a1c'/%3E%3Cpath d='M9 0c4 40 5 84 4 104' stroke='%23d1402f'/%3E%3C/svg%3E") 0 100% / 18px 110px no-repeat;
+  pointer-events: none;
+}
+.library-card {
+  --line: 25px;
+  --cream: #2e2130;
+  --quiet: #6b4f49;
+  --accent: #ad3521;
+  --rule: #2e213026;
+  position: absolute;
+  right: 3vw;
+  top: 58px;
+  width: min(31vw, 460px);
+  max-height: calc(100% - 66px);
+  display: flex;
+  flex-direction: column;
+  padding: 0 24px 0 30px;
+  rotate: 0.7deg;
+  color: var(--cream);
+  isolation: isolate;
+  filter: drop-shadow(0 1px 1px #1c101259) drop-shadow(0 18px 16px #12070a80);
+}
+.library-card header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 40px 0 11px;
+  border-bottom: 2px solid #c4513d;
+}
+.library-card h2 {
+  font: normal 29px/1.1 EmPixel, monospace;
+}
+.library-card header span,
+.library-when {
+  font: 13px/1.4 var(--font-mono);
+  color: var(--quiet);
+}
+.library-card > input {
+  flex: none;
+  margin: 12px 0 2px;
+  height: 40px;
+  padding: 0 12px;
+  font: 16px var(--font-sans);
+  color: inherit;
+  background: #fffaf0;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #2e213040;
+}
+.library-card > input::placeholder {
+  color: var(--quiet);
+}
+.library-card ol {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0 -10px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.library-card li + li {
+  border-top: 1px solid #6f8fae66;
+}
+.library-card li a {
+  display: grid;
+  gap: 4px;
+  padding: 13px 10px 14px;
+}
+.library-card li strong {
+  font: 640 18px/1.3 var(--font-sans);
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+.library-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+}
+.library-when svg {
+  color: var(--accent);
+}
+.library-card li a:hover {
+  background: #ad352112;
+}
+.library-card li a:hover strong {
+  color: var(--accent);
+}
+.library-card :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.library-none,
+.library-empty {
+  padding: 16px 10px;
+  font: 16px/1.5 var(--font-sans);
+}
+.library-empty {
+  padding: 16px 0 4px;
+}
+.library-card footer {
+  flex: none;
+  padding: 14px 0 20px;
+  border-top: 2px solid #c4513d;
+}
+.library-card footer h3 {
+  font: 620 15px/1.4 var(--font-sans);
+}
+.library-card footer > p {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 12px;
+  font: 14px/1.4 var(--font-sans);
+  color: var(--quiet);
+}
+.library-card footer > p a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.library-card footer > p a:hover {
+  color: var(--accent);
+}
+.library-card footer > p {
+  align-items: center;
+}
+.library-card footer > p a.library-88x31 {
+  justify-content: center;
+  gap: 7px;
+  width: 88px;
+  height: 31px;
+  color: #fff8ea;
+  background: #e0702a;
+  border: 2px solid;
+  border-color: #ffc08a #8f3a10 #8f3a10 #ffc08a;
+  font: normal 20px/1 EmPixel, monospace;
+}
+.library-88x31 path {
+  fill: currentColor;
+}
+.library-card footer > p a.library-88x31:hover {
+  color: #fff;
+  background: #ef8136;
+}
+.library-card footer > p a.library-88x31:active {
+  border-color: #8f3a10 #ffc08a #ffc08a #8f3a10;
+}
+.library-card .app-writing-news-form,
+.tome .app-writing-news-form {
+  margin-top: 8px;
+}
+:is(.library-card, .tome) .app-writing-news-row {
+  flex-direction: row;
+}
+:is(.library-card, .tome) .app-writing-news-input {
+  flex: 1;
+  height: 40px;
+  border-radius: 4px;
+  font-size: 16px;
+  color: #2e2130;
+  background: #fffaf0;
+  box-shadow: inset 0 0 0 1px #2e213040;
+}
+:is(.library-card, .tome) .app-writing-news-input::placeholder {
+  color: #6b4f49;
+}
+:is(.library-card, .tome) .app-writing-news-btn {
+  height: 40px;
+  border-radius: 4px;
+  color: #fff6e6;
+  background: #ad3521;
+}
+:is(.library-card, .tome) .app-writing-news-btn:hover {
+  background: #8f2716;
+}
+:is(.library-card, .tome) .app-writing-news-status {
+  color: #6b4f49;
+}
+:is(.library-card, .tome) .app-writing-news-status[data-tone="ok"] {
+  color: #2b6655;
+}
+:is(.library-card, .tome) .app-writing-news-status[data-tone="bad"],
+:is(.library-card, .tome) .app-writing-news-fallback {
+  color: #a3241a;
+}
+
+@media (max-width: 1023px) {
+  .library-card {
+    right: max(12px, calc(50% - 280px));
+    width: min(100% - 24px, 560px);
+    top: auto;
+    bottom: 6px;
+    max-height: 67%;
+    rotate: none;
+    padding: 0 18px 0 28px;
+  }
+  .library[style*="--lip"] .library-card:has(.library-empty) {
+    top: calc(var(--lip) + 32px);
+    bottom: auto;
+  }
+  /* here it's a nail in the shelf */
+  .library-card::after {
+    height: 44px;
+    background:
+      radial-gradient(circle at 8px 5px, #f7dc9d 1px, #c8953f 4px, #7d5520 5.4px, transparent 6px) 0 0 / 18px 12px no-repeat,
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 44' fill='none' stroke-width='2.4'%3E%3Cpath d='M9 4C5 14 4 28 5 38q4 7 8 0' stroke='%238f2a1c'/%3E%3Cpath d='M9 4c4 10 5 24 4 34' stroke='%23d1402f'/%3E%3C/svg%3E") 0 100% / 18px 44px no-repeat;
+  }
+  .library-card header {
+    padding: 36px 0 9px;
+  }
+  .library-card li a {
+    padding-block: 10px 11px;
+  }
+  .library-card footer {
+    padding-bottom: 16px;
+  }
+  .library-card footer h3 {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+/* with little height, the letters can wait for the end of a post */
+@media (max-width: 1023px) and (max-height: 760px) {
+  .library-card:not(:has(.library-empty)) footer :is(h3, form) {
+    display: none;
+  }
+}

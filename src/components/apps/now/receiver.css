@@ -185,6 +185,31 @@
   content: "·";
   margin-right: 9px;
 }
+.rx-listen {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+}
+.rx-listen button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--night);
+  font: 600 15px var(--font-sans);
+}
+.rx-listen button:active {
+  transform: translateY(1px);
+}
+.rx-listen small {
+  max-width: 44ch;
+  font: 13px/1.4 var(--font-sans);
+  color: var(--quiet);
+  text-wrap: balance;
+}
 .rx-detail progress {
   width: 70%;
   height: 4px;

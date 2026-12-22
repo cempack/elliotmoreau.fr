@@ -19,7 +19,7 @@ OUT = os.path.join(kit.CACHE, "bake")
 os.makedirs(OUT, exist_ok=True)
 GROUPS = ["sky", "flat", "sun", "lantern", "shelf", "desk", "neon"]
 # parts that move or change: each stays its own node
-LOOSE = ["disc", "arm", "earth", "post0", "post1", "post2", "screen", "letter", "carriage", "cover", "label", "sleeve", "dog", "dogsleep", "collar", "tagblog", "tagwork", "tagcontact", "tagnow", "tagatlas", "doghead", "earL", "earR", "eyeL", "eyeR", "lidL", "lidR", "tail", "curtain", "view", "lantern", "neon", "mushroom", "turntable", "lid", "keyboard", "mouse", "typewriter", "monitor"]
+LOOSE = ["disc", "arm", "earth", "post0", "post1", "post2", "screen", "letter", "carriage", "label", "lp0", "lp1", "lp2", "lp3", "lp4", "amp", "dog", "dogsleep", "collar", "tagblog", "tagwork", "tagcontact", "tagnow", "tagatlas", "doghead", "earL", "earR", "eyeL", "eyeR", "lidL", "lidR", "tail", "curtain", "view", "lantern", "neon", "mushroom", "turntable", "keyboard", "mouse", "typewriter", "monitor"]
 t0 = time.time()
 
 
@@ -192,11 +192,13 @@ def aim(o, to):
 
 
 bulbs = [
-    light("POINT", "mushroom", 24, WARM, (-2.69, -0.99, 0.93), shadow_soft_size=0.06),
+    light("POINT", "mushroom", 24, WARM, (-2.805, -0.77, 1.235), shadow_soft_size=0.07),
     aim(light("SPOT", "map", 24, WARM, (2.72, -1.24, 2.3), shadow_soft_size=0.05, spot_size=1.7, spot_blend=0.8), (2.98, -1.3, 1.5)),
     aim(light("SPOT", "globe", 26, WARM, (1.95, -2.75, 2.45), shadow_soft_size=0.08, spot_size=0.62, spot_blend=0.9), (2.38, -2.0, 0.8)),
     aim(light("SPOT", "desk", 34, WARM, (1.62, -0.42, 1.38), shadow_soft_size=0.03, spot_size=1.9, spot_blend=0.7), (1.3, -0.5, 0.78)),
     aim(light("SPOT", "shelf", 55, WARM, (-2.27, -0.62, 2.84), shadow_soft_size=0.05, spot_size=1.6, spot_blend=0.8), (-2.27, -0.2, 1.5)),
+    # the strip over the posts, tipped back onto the covers
+    aim(light("AREA", "case", 7, WARM, (-2.27, -0.285, 1.885), shape="RECTANGLE", size=1.16, size_y=0.02), (-2.27, -0.19, 1.5)),
 ]
 view = [o for o in joined if o["node"] == "view"]
 for o in view:

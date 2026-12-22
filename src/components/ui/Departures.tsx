@@ -49,6 +49,8 @@ function readSeen(): Seen | null {
 }
 
 const DRUM = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.:-/'";
+/** the frame round the flaps */
+const PAD = 8;
 const TW = 10;
 const TH = 16;
 const GAP = 1;
@@ -104,7 +106,12 @@ function layoutFor(width: number): Layout {
 }
 
 function cells(text: string, n: number, right = false) {
-  const f = fold(text).slice(0, n);
+  let f = fold(text);
+  // too long for its column: whole words only
+  if (f.length > n) {
+    const cut = f.slice(0, n + 1).lastIndexOf(" ");
+    f = f.slice(0, cut > n * 0.5 ? cut : n);
+  }
   const pad = Array(Math.max(0, n - f.length)).fill(" ");
   return right ? [...pad, ...f] : [...f, ...pad];
 }
@@ -163,7 +170,7 @@ export function DeparturesBoard({
   useEffect(() => {
     const el = wrap.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth - 2 * PAD));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -273,7 +280,7 @@ export function DeparturesBoard({
   }
 
   return (
-    <div ref={wrap} className="em-board" style={{ height: cssH || undefined }}>
+    <div ref={wrap} className="em-board" style={{ height: cssH ? cssH + 2 * PAD - 6 : undefined, paddingTop: PAD - 3 }}>
       <canvas ref={canvas} className="em-board-canvas" aria-hidden />
       {rows.map((r, i) => (
         <div
@@ -282,7 +289,7 @@ export function DeparturesBoard({
           role="option"
           aria-selected={i === active}
           className="em-board-row"
-          style={{ top: 22 + i * ROW_H, height: ROW_H }}
+          style={{ top: PAD - 3 + 22 + i * ROW_H, height: ROW_H }}
           onPointerMove={() => onHover(i)}
           onClick={() => onPick(i)}
         >

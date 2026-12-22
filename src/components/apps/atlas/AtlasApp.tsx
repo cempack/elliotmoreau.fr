@@ -225,7 +225,7 @@ export function AtlasApp() {
               />
               <div aria-live="polite">
                 <small>
-                  {a.status[place.home ? "home" : place.status]}　·　{place.region[lang]} {place.visited}
+                  <span>{a.status[place.home ? "home" : place.status]}</span> <span>{[place.region[lang], place.visited].filter(Boolean).join(" ")}</span>
                 </small>
                 <h2>{place.name[lang]}</h2>
                 <p>{place.note?.[lang] || (place.home ? a.card.homeLine : "")}</p>

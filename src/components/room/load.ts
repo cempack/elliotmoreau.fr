@@ -39,21 +39,42 @@ type Head = {
 export type RoomPart = { node: string; mat: string; mapped: boolean; geometry: BufferGeometry };
 export type RoomFile = Omit<Head, "meshes" | "pivots"> & { parts: RoomPart[]; pivots: Map<string, Matrix4> };
 
-export async function loadRoom(url: string, progress?: (part: number) => void): Promise<RoomFile> {
-  const res = await fetch(url);
+/** the whole file, unzipped; gives up when nothing has come for a while */
+async function download(url: string, progress?: (part: number) => void) {
+  const stop = new AbortController();
+  let quiet = 0;
+  const heard = () => {
+    window.clearTimeout(quiet);
+    quiet = window.setTimeout(() => stop.abort(), 12000);
+  };
+  heard();
+  try {
+    return await unzip(url, stop.signal, heard, progress);
+  } finally {
+    window.clearTimeout(quiet);
+  }
+}
+
+async function unzip(url: string, signal: AbortSignal, heard: () => void, progress?: (part: number) => void) {
+  const res = await fetch(url, { signal });
   if (!res.ok || !res.body) throw new Error(`${url}: ${res.status}`);
   const size = Number(res.headers.get("content-length")) || 0;
   let got = 0;
   const counted = res.body.pipeThrough(
     new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
       transform(chunk, c) {
+        heard();
         got += chunk.length;
         if (size) progress?.(Math.min(1, got / size));
         c.enqueue(chunk);
       },
     })
   );
-  const bytes = new Uint8Array(await new Response(counted.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+  return new Uint8Array(await new Response(counted.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+}
+
+export async function loadRoom(url: string, progress?: (part: number) => void): Promise<RoomFile> {
+  const bytes = await download(url, progress).catch(() => download(`${url}?again`, progress));
   const n = new DataView(bytes.buffer).getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + n))) as Head;
   const data = bytes.subarray(4 + n);

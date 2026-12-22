@@ -222,7 +222,7 @@ export const FIXTURE_SPOTIFY: SpotifyStatus = {
     artist: "M83",
     album: "Hurry Up, We're Dreaming",
     image: "",
-    url: "https://open.spotify.com",
+    url: "https://open.spotify.com/track/1eyzqe2QqGZUmfcPZtrIyt",
     progressMs: 96_000,
     durationMs: 243_000,
     playing: true,
@@ -328,10 +328,10 @@ waybar &amp; disown
 /** A sample day (outside production, when Spotify or GitHub can't be reached): plays and pushes over the last hours, relative to `now`. */
 export function fixtureDay(now = Date.now()): { tracks: DayTrack[]; pushes: DayPush[] } {
   const H = 3_600_000;
-  const plays: [number, string, string][] = [
-    [0.2, "Midnight City", "M83"], [0.6, "Lisztomania", "Phoenix"], [1.1, "1901", "Phoenix"], [1.9, "Digital Love", "Daft Punk"],
-    [2.4, "Something About Us", "Daft Punk"], [3.2, "Playground Love", "Air"], [4.6, "La femme d’argent", "Air"], [5.3, "Genesis", "Justice"],
-    [5.8, "D.A.N.C.E.", "Justice"], [6.7, "Wait", "M83"], [13.5, "Outro", "M83"], [14.1, "Alive", "Daft Punk"],
+  const plays: [number, string, string, string?][] = [
+    [0.2, "Midnight City", "M83", "1eyzqe2QqGZUmfcPZtrIyt"], [0.6, "Lisztomania", "Phoenix", "7fmJGzyvOcbh6UANsH8Cp6"], [1.1, "1901", "Phoenix", "1Ug5wxoHthwxctyWTUMGta"], [1.9, "Digital Love", "Daft Punk", "2VEZx7NWsZ1D0eJ4uv5Fym"],
+    [2.4, "Something About Us", "Daft Punk", "1NeLwFETswx8Fzxl2AFl91"], [3.2, "Playground Love", "Air", "5iGf8QFnltrfTCxT5u6YI4"], [4.6, "La femme d’argent", "Air", "6tEaLXZlN8b71vWV1SSsRf"], [5.3, "Genesis", "Justice", "3qVsBGUBYC7bfV5Pul6HWM"],
+    [5.8, "D.A.N.C.E.", "Justice", "0GyHND3iHS0jMz4dVLsC0N"], [6.7, "Wait", "M83", "3rTnGUeDrnZV22DvRuUuXr"], [13.5, "Outro", "M83", "2QVmiA93GVhWNTWQctyY1K"], [14.1, "Alive", "Daft Punk", "0HadrlP2mwJidGF3pyBX4H"],
   ];
   const pushes: [number, string, string][] = [
     [0.4, "elliotmoreau.fr", "tune the springs until they feel right"], [1.3, "elliotmoreau.fr", "the letter crosses the world"],
@@ -339,7 +339,7 @@ export function fixtureDay(now = Date.now()): { tracks: DayTrack[]; pushes: DayP
     [13.8, "omarchy-dos-moos-theme", "warmer ember"],
   ];
   return {
-    tracks: plays.map(([h, title, artist]) => ({ at: new Date(now - h * H).toISOString(), title, artist, image: "", url: "" })),
+    tracks: plays.map(([h, title, artist, id]) => ({ at: new Date(now - h * H).toISOString(), title, artist, image: "", url: id ? `https://open.spotify.com/track/${id}` : "" })),
     pushes: pushes.map(([h, repo, msg]) => ({ at: new Date(now - h * H).toISOString(), repo, msg })),
   };
 }

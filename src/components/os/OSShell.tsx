@@ -15,6 +15,7 @@ import "@/components/room/apps.css";
 import { MenuBar } from "./MenuBar";
 import { Dock } from "./Dock";
 import { WindowsOverview } from "./WindowsOverview";
+import { ListenCard } from "./listen/ListenCard";
 import { Intro } from "./Intro";
 import { ContextMenu } from "./context/ContextMenu";
 import { Beacon } from "./Beacon";
@@ -47,6 +48,7 @@ export function OSShell({ data, children }: { data: SiteData; children: React.Re
             <div className="os-stage relative z-10 flex min-h-svh flex-col overflow-x-clip">{children}</div>
             <WindowsOverview />
             <Dock />
+            <ListenCard />
             <Terminal />
             <ContextMenu />
             <Intro />

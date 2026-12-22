@@ -1,4 +1,5 @@
-import { CanvasTexture, NearestFilter, SRGBColorSpace } from "three";
+import { CanvasTexture, LinearFilter, NearestFilter, SRGBColorSpace } from "three";
+import { sleeveGrid } from "../apps/now/Cover";
 
 /**
  * What the page prints onto things in the room: the letter in the
@@ -6,6 +7,8 @@ import { CanvasTexture, NearestFilter, SRGBColorSpace } from "three";
  * the record that's on.
  */
 
+/** the folder of this build's files (next.config.ts) */
+const FILES = process.env.ROOM_FILES ?? "/room/";
 const FONT = "EmPixel";
 const cream = "#fbf3df";
 const ink = "#33203a";
@@ -61,23 +64,23 @@ export async function letter(subject: string, body: string, greeting: string) {
   g.fillStyle = cream;
   g.fillRect(0, 0, c.width, c.height);
   g.fillStyle = "#b23a2e";
-  g.font = `40px ${FONT}`;
-  const head = wrap(g, subject.trim(), 440).slice(0, 2);
-  head.forEach((l, i) => g.fillText(l, 54, 84 + i * 46));
+  g.font = `54px ${FONT}`;
+  const head = wrap(g, subject.trim(), 460).slice(0, 2);
+  head.forEach((l, i) => g.fillText(l, 46, 88 + i * 56));
   g.fillStyle = ink;
-  g.font = `34px ${FONT}`;
-  const top = head.length && head[0] ? 100 + head.length * 46 : 84;
+  g.font = `48px ${FONT}`;
+  const top = head.length && head[0] ? 104 + head.length * 56 : 92;
   // the platen hides the lower half of the page
-  const lines = wrap(g, body || greeting, 446);
-  const room = Math.floor((400 - top) / 42);
-  if (!body) g.globalAlpha = 0.55;
-  lines.slice(-Math.max(1, room)).forEach((l, i) => g.fillText(l, 54, top + i * 42));
+  const lines = wrap(g, body || greeting, 460);
+  const room = Math.floor((410 - top) / 54);
+  if (!body) g.globalAlpha = 0.9;
+  lines.slice(-Math.max(1, room)).forEach((l, i) => g.fillText(l, 46, top + i * 54));
   g.globalAlpha = 1;
   return texture(c);
 }
 
 /** a post as a cloth-bound book */
-export async function cover(o: { title: string; topic: string; cloth: string; art: string }) {
+export async function cover(o: { title: string; topic: string; cloth: string; art: string; /** one word, set as large as the cover takes */ big?: boolean }) {
   await ready();
   const { c, g } = sheet(500, 700);
   g.fillStyle = o.cloth;
@@ -102,7 +105,7 @@ export async function cover(o: { title: string; topic: string; cloth: string; ar
   g.font = `28px ${FONT}`;
   g.fillText(o.topic, 52, 80);
   g.fillStyle = "#fff5e3";
-  const size = o.title.length > 60 ? 42 : o.title.length > 34 ? 50 : 60;
+  const size = o.big ? 96 : o.title.length > 60 ? 42 : o.title.length > 34 ? 50 : 60;
   g.font = `${size}px ${FONT}`;
   wrap(g, o.title, 400)
     .slice(0, 5)
@@ -110,25 +113,82 @@ export async function cover(o: { title: string; topic: string; cloth: string; ar
   return texture(c);
 }
 
-/** the sleeve beside the turntable: the album's own cover, when it lets itself be read */
-export async function sleeve(src: string) {
-  const im = await image(src);
-  if (!im) return null;
-  const { c, g } = sheet(512, 512);
-  g.imageSmoothingEnabled = true;
-  g.drawImage(im, 0, 0, 512, 512);
-  try {
-    g.getImageData(0, 0, 1, 1);
-  } catch {
-    return null;
+/** a record's sleeve: the album's own cover when it lets itself be read, or one drawn from its name */
+export async function sleeve(src: string | null | undefined, seed: string, px = 480) {
+  const im = src ? await image(src) : null;
+  const { c, g } = sheet(px, px);
+  if (im) {
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = "high";
+    g.drawImage(im, 0, 0, px, px);
+    try {
+      g.getImageData(0, 0, 1, 1);
+      const t = texture(c);
+      t.magFilter = LinearFilter;
+      return t;
+    } catch {
+      return sleeve(null, seed, px);
+    }
   }
+  const n = 48;
+  const inks = sleeveGrid(seed, n);
+  inks.forEach((row, y) =>
+    row.forEach((ink, x) => {
+      g.fillStyle = ink;
+      g.fillRect((x * px) / n, (y * px) / n, px / n + 0.5, px / n + 0.5);
+    })
+  );
   return texture(c);
+}
+
+/** the note taped up by the turntable: a heading, then what it says as pairs of a small line and a big one */
+export async function note(title: string, lines: [string, string][]) {
+  await ready();
+  const { c, g } = sheet(616, 480);
+  const sans = getComputedStyle(document.body).fontFamily;
+  g.imageSmoothingEnabled = true;
+  g.fillStyle = "#fffdf4";
+  g.fillRect(8, 18, 600, 454);
+  // printer paper: a green band every other line, and the holes that fed it through
+  g.fillStyle = "#cfe6cf";
+  for (let y = 140; y < 460; y += 96) g.fillRect(8, y, 600, 48);
+  g.fillStyle = "#b9b19f";
+  for (const x of [48, 567]) for (let y = 18; y < 472; y += 12) g.fillRect(x, y, 2, 6);
+  g.globalCompositeOperation = "destination-out";
+  for (const x of [28, 588])
+    for (let y = 46; y < 470; y += 48) {
+      g.beginPath();
+      g.arc(x, y, 8, 0, Math.PI * 2);
+      g.fill();
+    }
+  g.globalCompositeOperation = "source-over";
+  g.fillStyle = ink;
+  g.font = `58px ${FONT}`;
+  g.fillText(title, 72, 106);
+  lines.slice(0, 2).forEach(([k, v], i) => {
+    const y = 186 + i * 140;
+    g.fillStyle = "#4c4a48";
+    g.font = `560 33px ${sans}`;
+    g.fillText(k, 72, y);
+    g.fillStyle = ink;
+    g.font = `680 48px ${sans}`;
+    let s = v;
+    while (g.measureText(s).width > 470 && s.length > 4) s = s.slice(0, -2).trimEnd() + "…";
+    g.fillText(s, 72, y + 52);
+    g.fillStyle = "#ad3521aa";
+    g.fillRect(72, y + 62, g.measureText(s).width, 3);
+  });
+  g.fillStyle = "#e3cf9c";
+  g.fillRect(222, 0, 172, 42);
+  const t = texture(c);
+  t.magFilter = LinearFilter;
+  return t;
 }
 
 export type Pin = { id: string; name: string; lat: number; lon: number; been: boolean; home: boolean };
 /** the world with every place pinned, and a red thread from home to the one that's open */
 export async function world(pins: Pin[], open: string | null) {
-  const [im] = await Promise.all([image("/room/t-earth.webp"), ready()]);
+  const [im] = await Promise.all([image(`${FILES}t-earth.webp`), ready()]);
   if (!im) return null;
   const K = 3;
   const W = 720 * K;
@@ -184,7 +244,7 @@ export async function world(pins: Pin[], open: string | null) {
 
 /** a luggage tag, its name in the visitor's language */
 export async function tag(spot: string, name: string) {
-  const [im] = await Promise.all([image(`/room/t-sign${spot}.webp`), ready()]);
+  const [im] = await Promise.all([image(`${FILES}t-sign${spot}.webp`), ready()]);
   if (!im) return null;
   const { c, g } = sheet(160, 200);
   g.drawImage(im, 0, 0);

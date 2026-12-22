@@ -403,8 +403,8 @@ p {
   display: grid;
   place-items: center;
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 28px;
+  height: 28px;
   color: var(--color-label-3);
 }
 .em-palette-option[aria-selected="true"] .em-palette-icon {
@@ -550,6 +550,10 @@ p {
   border-radius: 6px;
   background: #0d100e;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-border-active) 8%, transparent);
+}
+.em-palette-object {
+  max-width: none;
+  image-rendering: pixelated;
 }
 .em-board-canvas {
   display: block;

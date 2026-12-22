@@ -21,7 +21,15 @@ import { BLOG_URL, dateLong, fmt, primaryTag } from "./util";
 import { useContextMenu, useCopy } from "@/components/os/context/ContextMenu";
 
 import { useBookmarks, Volume } from "./Volumes";
+import { Library } from "./Library";
+import { useClassic } from "../home/deskMode";
+
+/** In the room it's the bookcase itself; the classic desktop keeps its window. */
 export function WritingApp({ catalog }: { catalog: GhostPost[] | null }) {
+  return useClassic() ? <WritingWindow catalog={catalog} /> : <Library catalog={catalog} />;
+}
+
+function WritingWindow({ catalog }: { catalog: GhostPost[] | null }) {
   const { saved, toggle } = useBookmarks();
   const [mode, view] = useState(0);
   const [topic, setTopic] = useState("");

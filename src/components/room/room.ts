@@ -1,6 +1,7 @@
 import {
   AgXToneMapping,
   BoxGeometry,
+  BufferAttribute,
   BufferGeometry,
   DirectionalLight,
   DoubleSide,
@@ -20,6 +21,7 @@ import {
   PlaneGeometry,
   PMREMGenerator,
   Quaternion,
+  Raycaster,
   RepeatWrapping,
   Euler,
   Scene,
@@ -32,7 +34,7 @@ import {
 } from "three";
 import { hourAt, type Hour } from "./hours";
 import type { RoomFile } from "./load";
-import { glass, LightMix, picture, surface, type Shared } from "./surface";
+import { dress, glass, LightMix, picture, surface, type Shared } from "./surface";
 
 
 /**
@@ -50,8 +52,8 @@ export type Clear = [number, number, number, number];
 const SHOTS: Record<Place, Shot> = {
   home: { eye: [0.1, 1.66, 7.5], look: [0.02, 1.33, 0], fov: 37, lean: 1 },
   work: { eye: [1.99, 1.17, 1.5], look: [2.08, 1.08, 0.3], fov: 36, lean: 0.25, gain: 1.1 },
-  blog: { eye: [-2.0, 1.62, 3.7], look: [-2.3, 1.56, 0.2], fov: 40, lean: 0.4, gain: 1.55 },
-  now: { eye: [-1.2, 1.62, 2.75], look: [-2.8, 0.8, 1.5], fov: 42, lean: 0.35, gain: 1.7 },
+  blog: { eye: [-2.04, 1.62, 1.75], look: [-2.04, 1.56, 0.2], fov: 42, lean: 0.12, gain: 1.3 },
+  now: { eye: [-0.7, 1.19, 1.38], look: [-2.5, 0.912, 1.38], fov: 33, lean: 0.12, gain: 2.1 },
   atlas: { eye: [1.35, 1.42, 4.0], look: [2.5, 0.8, 1.98], fov: 38, lean: 0.35, gain: 1.45 },
   contact: { eye: [0.98, 1.46, 2.2], look: [1.13, 1.09, 0.4], fov: 38, lean: 0.3, gain: 1.4 },
 };
@@ -83,11 +85,23 @@ export const SPOTS = {
   lantern: [0.41, 2.28, 2.09, 0.83, 2.72, 2.51],
   neon: [1.0, 2.08, 0.02, 2.9, 2.36, 0.12],
   window: [-0.98, 0.95, 0, 0.28, 2.4, 0],
+  // the front of the receiver, the row of records, and the bare wall over the turntable
+  amp: [-2.52, 0.664, 1.444, -2.52, 0.782, 2.076],
+  row: [-2.54, 0.645, 0.699, -2.54, 0.954, 1.391],
+  wall: [-2.99, 1.13, 1.7, -2.99, 1.356, 1.99],
+  book0: [-2.714, 1.49, 0.2, -2.476, 1.82, 0.24],
+  book1: [-2.389, 1.49, 0.2, -2.151, 1.82, 0.24],
+  book2: [-2.064, 1.49, 0.2, -1.826, 1.82, 0.24],
 } as const;
 export type Spot = keyof typeof SPOTS;
 
+/** how many records stand on the cabinet, and how far apart */
+const ROW = 5;
+const APART = 0.106;
+
 /** the longitude the globe was modelled facing the visitor with */
 const FRONT = -55;
+const DUSK = new Vector3(0.36, 0.31, 0.25);
 const LAMPS: Lamp[] = ["lantern", "shelf", "desk", "neon"];
 const LAMP_LEVEL: Record<Lamp, number> = { lantern: 0.62, shelf: 1.1, desk: 0.95, neon: 1.1 };
 
@@ -112,6 +126,9 @@ class Joint {
 const smooth = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 const c01 = (v: number) => Math.min(1, Math.max(0, v));
 const toward = (v: number, to: number, rate: number, dt: number) => v + (to - v) * (1 - Math.exp(-rate * dt));
+
+/** how far the arm swings in from its rest, in radians */
+const ARM_IN = 0.42;
 
 /** Poupie naps a little further up the rug than where the model has them, clear of the Dock */
 const NAP = -0.3;
@@ -177,6 +194,7 @@ export class Room {
   private readonly gaze = new Vector2();
   private blink = 2;
   private wag = 0;
+  private aloud = false;
   private twitch = 0;
 
   spinning = false;
@@ -249,7 +267,7 @@ export class Room {
 
     this.crt = new ShaderMaterial({
       side: DoubleSide,
-      uniforms: { uTex: { value: picture("/room/t-screen.webp", { srgb: true }) }, uTime: this.shared.uTime, uDay: { value: 0 }, uUsed: { value: 0 } },
+      uniforms: { uTex: { value: picture(`${process.env.ROOM_FILES ?? "/room/"}t-screen.webp`, { srgb: true }) }, uTime: this.shared.uTime, uDay: { value: 0 }, uUsed: { value: 0 } },
       vertexShader: "varying vec2 vUv; varying vec3 vN, vV; void main(){ vUv = uv; vec4 w = modelMatrix*vec4(position,1.); vN = normal; vV = cameraPosition - w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }",
       fragmentShader: `uniform sampler2D uTex; uniform float uTime, uDay, uUsed; varying vec2 vUv; varying vec3 vN, vV;
         void main(){ vec3 c = texture2D(uTex, vUv).rgb*(1. - uUsed); float line = .9 + .1*sin(vUv.y*3.14159*2.*192.);
@@ -362,10 +380,28 @@ export class Room {
         this.earth = (m as MeshStandardMaterial).map;
         if (this.earth) this.earth.wrapS = RepeatWrapping;
       }
+      if (p.mat.startsWith("cover")) this.evenLight(p.geometry);
       parent(p.node).add(mesh);
       const list = this.parts.get(p.node) ?? [];
       list.push(mesh);
       this.parts.set(p.node, list);
+    }
+  }
+
+  /** the bake can leave the edge of a cover in the dark: it borrows the light from the lit side */
+  private evenLight(g: BufferGeometry) {
+    const p = g.getAttribute("position");
+    const l = g.getAttribute("uv1");
+    if (!l) return;
+    g.computeBoundingBox();
+    const { min, max } = g.boundingBox!;
+    const right = Array.from({ length: p.count }, (_, i) => i).filter((i) => p.getX(i) > max.x - 0.002);
+    for (let i = 0; i < p.count; i++) {
+      const by = (p.getX(i) - min.x) / (max.x - min.x);
+      if (by > 0.98) continue;
+      const beside = right.reduce((a, b) => (Math.abs(p.getY(b) - p.getY(i)) < Math.abs(p.getY(a) - p.getY(i)) ? b : a));
+      const keep = 0.3;
+      l.setXY(i, l.getX(beside) + (l.getX(i) - l.getX(beside)) * keep, l.getY(beside) + (l.getY(i) - l.getY(beside)) * keep);
     }
   }
 
@@ -395,10 +431,47 @@ export class Room {
     });
     this.stale = true;
   }
+  /** a note taped to the wall by the turntable, in the light that falls on that wall */
+  private pinned: Mesh<PlaneGeometry, MeshStandardMaterial> | null = null;
+  pin(t: Texture | null) {
+    this.stale = true;
+    if (this.pinned) this.pinned.visible = !!t;
+    if (!t) return;
+    if (this.pinned) {
+      this.pinned.material.map?.dispose();
+      this.pinned.material.map = t;
+      return;
+    }
+    const [x, y0, z0, , y1, z1] = SPOTS.wall;
+    const g = new PlaneGeometry(z1 - z0, y1 - y0, 6, 4);
+    const turned = new Matrix4().makeRotationY(Math.PI / 2).setPosition(x, (y0 + y1) / 2, (z0 + z1) / 2);
+    g.applyMatrix4(turned);
+    // where each corner's light is on the room's light picture: behind it, on the wall
+    const walls = (this.parts.get("room") ?? []).filter((m) => m.geometry.hasAttribute("uv1"));
+    const p = g.getAttribute("position");
+    const uv = new Float32Array(p.count * 2);
+    const ray = new Raycaster();
+    for (let i = 0; i < p.count; i++) {
+      ray.set(new Vector3().fromBufferAttribute(p, i).setX(x + 0.2), new Vector3(-1, 0, 0));
+      const hit = ray.intersectObjects(walls, false).find((h) => h.uv1);
+      if (!hit) return void g.dispose();
+      hit.uv1!.toArray(uv, i * 2);
+    }
+    g.setAttribute("uv1", new BufferAttribute(uv, 2));
+    const m = new MeshStandardMaterial({ map: t, roughness: 0.92, metalness: 0, alphaTest: 0.5, lightMap: this.mix.target.texture, lightMapIntensity: 0 });
+    // the wall's light is warm from the plaster; the paper is not plaster
+    m.color.setRGB(1.35, 1.5, 1.8);
+    dress(m, this.shared, this.file.groups.length, { mapped: true, print: true });
+    this.pinned = new Mesh(g, m);
+    this.pinned.receiveShadow = true;
+    this.scene.add(this.pinned);
+  }
   /** what the old computer shows */
-  screen(t: Texture) {
+  screen(t: Texture): Texture {
+    const was = this.crt.uniforms.uTex.value as Texture;
     this.crt.uniforms.uTex.value = t;
     this.stale = true;
+    return was;
   }
   outside(t: Texture) {
     this.pane.uniforms.uTex.value = t;
@@ -473,6 +546,9 @@ export class Room {
     // keep at least this much of the scene across
     const across = home ? 1.5 : 1.15;
     if (a >= across) return s;
+    // the three posts, side by side
+    if (s === SHOTS.blog) return { ...s, eye: [-2.27, 1.66, 1.75], look: [-2.27, 1.645, 0.2], fov: Math.min(76, (Math.atan(0.59 / a / 1.53) * 360) / Math.PI) };
+    if (s === SHOTS.now) s = { ...s, eye: [s.eye[0], s.eye[1], 1.48], look: [s.look[0], s.look[1], 1.48] };
     if (!home) {
       const half = Math.tan((s.fov * Math.PI) / 360) * across;
       return { ...s, fov: Math.min(62, (Math.atan(half / a) * 360) / Math.PI) };
@@ -538,8 +614,10 @@ export class Room {
     this.pan = to;
     this.stale = true;
   }
-  play(on: boolean) {
+  /** the record turns; `aloud`: the visitor hears it, and so does Poupie */
+  play(on: boolean, aloud = false) {
     this.spinning = on;
+    this.aloud = aloud;
     this.stale = true;
   }
   /** `run` after every frame; the function returned stops it */
@@ -601,6 +679,8 @@ export class Room {
   }
   private auto(l: Lamp) {
     if (this.fault) return l === "neon" ? this.o.calm ? 0.25 : this.lampOn.neon : 0;
+    // the strip over the posts comes on for whoever walks up to the bookcase
+    if (l === "shelf" && this.at === "blog") return 1;
     return l === "neon" ? 0.6 + 0.4 * this.hour.evening : this.hour.evening;
   }
   private goal(l: Lamp) {
@@ -608,13 +688,17 @@ export class Room {
     return h == null ? this.auto(l) : h ? 1 : 0;
   }
 
+  /** how far the visitor is at the bookcase, where the evening is lifted enough to see into the shelves */
+  private browsing = 0;
   private relight() {
     const { file, hour: h, weights } = this;
     const up = smooth(this.wake);
     file.groups.forEach((g, i) => {
       const w = weights[i];
-      if (g === "sky" || g === "flat" || g === "sun") w.copy(h.weight[g]).multiplyScalar(up);
-      else w.setScalar(this.lampOn[g as Lamp] * LAMP_LEVEL[g as Lamp] * (g === "neon" ? 1 : up));
+      if (g === "sky" || g === "flat" || g === "sun") {
+        w.copy(h.weight[g]).multiplyScalar(up);
+        if (g === "flat") w.addScaledVector(DUSK, this.browsing * h.evening * up);
+      } else w.setScalar(this.lampOn[g as Lamp] * LAMP_LEVEL[g as Lamp] * (g === "neon" ? 1 : up));
     });
     const day = h.weight.flat.clone().multiplyScalar(0.5).addScaledVector(h.weight.sky, 0.32).multiplyScalar(up);
     this.sun.color.copy(h.direct).multiplyScalar(up);
@@ -638,6 +722,167 @@ export class Room {
     this.env = this.pm.fromScene(this.scene, 0, 0.05, 30, { size: this.o.small ? 128 : 256, position: this.shared.uBoxAt.value });
     this.scene.environment = this.env.texture;
     old?.dispose();
+  }
+
+  /**
+   * The turntable: the arm swings over and the record starts to turn. A new
+   * record first lifts the old one away, then comes down in its place.
+   */
+  private arm = 0;
+  private drop = 1;
+  /** the receiver steps out where the page brings its own to the foot of the window; the turntable stands on the cabinet */
+  receiver(there: boolean) {
+    const amp = this.joints.get("amp");
+    const table = this.joints.get("turntable");
+    if (!amp || !table) return;
+    amp.scale.setScalar(there ? 1 : 0.0001);
+    table.shift.set(0, there ? 0 : -0.15 / 1.12, 0);
+    amp.apply();
+    table.apply();
+    this.gl.shadowMap.needsUpdate = true;
+    this.stale = true;
+  }
+  private deck(dt: number) {
+    const ready = this.drop >= 1;
+    this.drop = Math.min(1, this.drop + dt / 1.1);
+    const was = this.arm;
+    this.arm = toward(was, this.spinning && ready ? 1 : 0, 3.2, dt);
+    if (this.spinning && this.arm > 0.9) this.spin += 3.49 * dt;
+    if (Math.abs(this.arm - was) < 1e-5 && !this.spinning && ready) return;
+    const arm = this.joints.get("arm");
+    arm?.turn.setFromEuler(new Euler(0, this.arm * ARM_IN, 0));
+    arm?.apply();
+    const up = Math.sin(Math.PI * this.drop) ** 2 * 0.24;
+    for (const n of ["disc", "label"]) {
+      const j = this.joints.get(n);
+      j?.turn.setFromEuler(new Euler(0, -this.spin, 0));
+      j?.shift.set(0, up, 0);
+      j?.apply();
+    }
+  }
+  /** the books on the shelf: how far each is out, 0 in its place and 1 in front of you */
+  private readonly books = [0, 0, 0];
+  private pulled: number | null = null;
+  private taken: number | null = null;
+  /** a book leans out of the row */
+  pull(slot: number | null) {
+    this.pulled = slot;
+    this.stale = true;
+  }
+  /** a book comes down to be read; null puts it back */
+  take(slot: number | null) {
+    this.taken = slot;
+    this.stale = true;
+  }
+  private dimmed = 0;
+  /** the lights go down for reading */
+  dim(by: number) {
+    this.dimmed = by;
+    this.stale = true;
+  }
+  private shelf(dt: number) {
+    this.books.forEach((was, i) => {
+      const to = this.taken === i ? 1 : this.pulled === i ? 0.09 : 0;
+      const v = this.o.calm ? to : Math.abs(to - was) < 0.0005 ? to : toward(was, to, to === 1 ? 5.5 : 8, dt);
+      const j = this.joints.get(`post${i}`);
+      if (!j || (v === was && this.books[i] === v && !this.o.calm)) return;
+      this.books[i] = v;
+      const home = new Vector3().setFromMatrixPosition(j.pivot);
+      const front = this.look.clone().sub(this.eye).normalize().multiplyScalar(0.62).add(this.eye);
+      front.y -= 0.14;
+      // out of the row first, then over to the middle
+      const over = smooth(c01((v - 0.12) / 0.88));
+      j.shift.set((front.x - home.x) * over, (front.y - home.y) * over + Math.min(v, 0.12) * 0.12, Math.min(v, 0.12) * 1.1 + (front.z - home.z - 0.13) * over);
+      j.turn.setFromEuler(new Euler(0.14 * over, 0, 0));
+      // once it's open in your hands there isn't a second one
+      j.scale.setScalar(v > 0.97 ? 0.001 : 1);
+      j.apply();
+    });
+  }
+  /**
+   * The records on the cabinet: record `n` is `n - at` places from the front.
+   * A few sleeves stand in for all of them, each taking over from the one that
+   * has just left. Going forward, the front one tips towards you and drops
+   * away, as when you flip through a crate.
+   */
+  private rowGoal = 0;
+  private rowAt = 0;
+  private count = ROW;
+  private readonly sleeves = new Map<number, Texture>();
+  private readonly holds: (number | null)[] = [0, 1, 2, 3, 4];
+  records(count: number) {
+    this.count = count || ROW;
+    this.arrange();
+  }
+  /** what record `n` looks like */
+  sleeve(n: number, t: Texture) {
+    this.sleeves.get(n)?.dispose();
+    this.sleeves.set(n, t);
+    this.holds.forEach((m, k) => m === n && this.dressSleeve(k, n));
+    this.stale = true;
+  }
+  hasSleeve(n: number) {
+    return this.sleeves.has(n);
+  }
+  forgetSleeves() {
+    this.sleeves.forEach((t) => t.dispose());
+    this.sleeves.clear();
+  }
+  /** bring record `to` to the front; `held`: it follows a hand, so there and then */
+  flip(to: number, held = false) {
+    this.rowGoal = to;
+    if (held || this.o.calm) {
+      this.rowAt = to;
+      this.arrange();
+    }
+    this.stale = true;
+  }
+  get front() {
+    return this.rowAt;
+  }
+  private dressSleeve(k: number, n: number) {
+    const t = this.sleeves.get(n);
+    for (const m of this.parts.get(`lp${k}`) ?? []) {
+      const mat = m.material as MeshStandardMaterial;
+      if (mat.name !== `lp${k}` || !t || mat.map === t) continue;
+      mat.map = t;
+      mat.needsUpdate = true;
+    }
+  }
+  private arrange() {
+    const first = this.joints.get("lp0");
+    if (!first) return;
+    const home = new Vector3();
+    const lean = new Quaternion();
+    first.pivot.decompose(home, lean, new Vector3());
+    const tip = new Quaternion();
+    const side = new Vector3(1, 0, 0);
+    for (let k = 0; k < ROW; k++) {
+      const j = this.joints.get(`lp${k}`);
+      if (!j) continue;
+      // the record this sleeve is just now: the one at most ROW - 1 places behind the front
+      const n = Math.ceil((this.rowAt - 0.999 - k) / ROW) * ROW + k;
+      const d = n - this.rowAt;
+      if (this.holds[k] !== n) {
+        this.holds[k] = n;
+        this.dressSleeve(k, n);
+      }
+      const gone = Math.max(0, -d);
+      const at = home.clone();
+      at.x += -0.013 * Math.max(0, d) + gone * 0.05;
+      at.z -= APART * Math.max(0, d);
+      at.y -= gone * gone * 0.62;
+      const m = new Matrix4().compose(at, lean.clone().multiply(tip.setFromAxisAngle(side, gone * 1.5 - (((n * 5) % 3) + 3) % 3 * 0.012)), new Vector3().setScalar(n < 0 || n >= this.count || gone > 0.97 ? 0.0001 : 1));
+      j.group.matrix.copy(m).multiply(j.pivot.clone().invert());
+      j.group.matrixWorldNeedsUpdate = true;
+    }
+    this.stale = true;
+  }
+  /** another record goes on */
+  swap() {
+    if (this.o.calm) return;
+    this.drop = 0;
+    this.stale = true;
   }
 
   /** asleep at night, unless someone says hello */
@@ -703,7 +948,7 @@ export class Room {
       ear?.turn.setFromEuler(new Euler(0, 0, s * (ask * 0.6 + this.wag * 0.1 * (1 + Math.sin(now * 0.02)) + (side === "R" ? this.twitch * Math.sin(now * 0.03) * 0.2 : 0))));
       ear?.apply();
     }
-    this.wag = Math.max(0, this.wag - dt * 0.35);
+    this.wag = Math.max(this.aloud ? 0.45 : 0, this.wag - dt * 0.35);
     // up in the air, it swings from side to side
     const tail = j("tail");
     tail?.turn.setFromEuler(new Euler(0, 0, Math.sin(now * (this.wag > 0.02 ? 0.024 : 0.005)) * (0.14 + this.wag * 0.5)));
@@ -737,6 +982,12 @@ export class Room {
         if (Math.abs(to - this.lampOn[l]) <= 0.004) this.lampOn[l] = to;
         changed = true;
       }
+    }
+    const browsing = this.at === "blog" ? 1 : 0;
+    if (this.browsing !== browsing) {
+      const v = toward(this.browsing, browsing, 4, dt);
+      this.browsing = calm || Math.abs(browsing - v) < 0.004 ? browsing : v;
+      changed = true;
     }
     if (this.fault && Math.random() < dt * 5) {
       this.lampOn.neon = Math.random() < 0.3 ? 0.35 + Math.random() * 0.65 : 0.04;
@@ -778,6 +1029,22 @@ export class Room {
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
 
+    // the armchair makes way for whoever wants to see the records
+    const aside = (this.at === "now" ? k : this.from === SHOTS.now ? 1 - k : 0) * 1.9;
+    if (aside !== this.aside) {
+      this.aside = aside;
+      for (const m of this.parts.get("prop.mid_century_lounge_chair") ?? []) m.position.x = aside;
+    }
+
+    this.shelf(dt);
+    if (this.rowAt !== this.rowGoal) {
+      const gap = this.rowGoal - this.rowAt;
+      this.rowAt = Math.abs(gap) < 0.002 ? this.rowGoal : this.rowAt + gap * (1 - Math.exp(-7.5 * dt));
+      this.arrange();
+    }
+    const dark = this.finish.uniforms.uDim;
+    dark.value = calm ? this.dimmed : toward(dark.value, this.dimmed, 4, dt);
+
     // Projects takes over the old computer's screen once the camera is there
     this.crt.uniforms.uUsed.value = this.at === "work" && this.W >= 1024 ? smooth(Math.min(1, Math.max(0, this.travel * 4 - 2.6))) : 0;
     const heat = this.shared.uHot;
@@ -798,13 +1065,7 @@ export class Room {
         j?.apply();
         n++;
       }
-      const speed = this.spinning ? 3.49 : 0;
-      this.spin += speed * dt;
-      const disc = this.joints.get("disc");
-      if (disc && speed) {
-        disc.turn.setFromEuler(new Euler(0, -this.spin, 0));
-        disc.apply();
-      }
+      this.deck(dt);
     } else if (this.stale) {
       this.poupie(0, 10);
       for (const s of this.tags.keys()) {
@@ -913,6 +1174,7 @@ export class Room {
     this.pass(this.finish, null);
   }
   private readonly wide: WebGLRenderTarget[] = [];
+  private aside = 0;
 
   /** Poupie isn't always in the same spot */
   private basket(): readonly number[] {

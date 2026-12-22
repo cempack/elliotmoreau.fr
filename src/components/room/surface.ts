@@ -113,7 +113,7 @@ const lightDecl = (n: number) => {
   };
 };
 
-export type SurfaceOptions = { mapped: boolean; painted?: boolean; worn?: boolean };
+export type SurfaceOptions = { mapped: boolean; painted?: boolean; worn?: boolean; /** something to read: the sun may not bleach it */ print?: boolean };
 
 /** teaches a standard material the baked light and the bent reflections */
 export function dress(m: MeshStandardMaterial, shared: Shared, groups: number, o: SurfaceOptions) {
@@ -130,6 +130,9 @@ export function dress(m: MeshStandardMaterial, shared: Shared, groups: number, o
     f = f.replace("#include <lights_physical_fragment>", `gBaked = ${o.mapped ? "texture2D(lightMap, vLightMapUv).rgb" : "vBaked"};
       if (uHot > .001) { vec3 q = max(max(uHotMin - vRoomPos, vRoomPos - uHotMax), 0.); gBaked = gBaked*(1. + uHot*.75*exp(-dot(q,q)*90.)) + uHot*.05*vec3(1.,.8,.6)*exp(-dot(q,q)*90.); }
       #include <lights_physical_fragment>`);
+    if (o.print) f = f.replace("#include <lights_fragment_begin>", "#include <lights_fragment_begin>\nreflectedLight.directDiffuse *= .3; reflectedLight.directSpecular *= .2;");
+    // nor may it burn out white paint
+    if (o.painted) f = f.replace("#include <lights_fragment_begin>", "#include <lights_fragment_begin>\nfloat pale = smoothstep(.3, .6, min(vPaint.r, min(vPaint.g, vPaint.b))); reflectedLight.directDiffuse *= 1. - .72*pale; reflectedLight.directSpecular *= 1. - .8*pale;");
     // the light picture is read once, above, for both kinds of light
     f = f.replace("#include <lights_fragment_maps>", "irradiance += PI * gBaked;\n#if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)\nradiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness);\n#endif");
     if (o.painted) {
@@ -142,7 +145,7 @@ export function dress(m: MeshStandardMaterial, shared: Shared, groups: number, o
     s.vertexShader = v;
     s.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => `room-${o.mapped}-${!!o.painted}-${!!o.worn}`;
+  m.customProgramCacheKey = () => `room-${o.mapped}-${!!o.painted}-${!!o.worn}-${!!o.print}`;
   return m;
 }
 
@@ -161,8 +164,15 @@ export function picture(url: string, o: { srgb?: boolean; wrap?: boolean; pixel?
   return t;
 }
 
+/** one layer of light; a download that fails or hangs is asked for once more */
 export const loadLayer = async (url: string) => {
-  const t = await loader.loadAsync(url);
+  const first = loader.loadAsync(url);
+  const hung = new Promise((_, no) => window.setTimeout(no, 12000));
+  const second = Promise.race([first, hung]).then(
+    () => first,
+    () => loader.loadAsync(`${url}?again`)
+  );
+  const t = await Promise.any([first, second]);
   t.colorSpace = LinearSRGBColorSpace;
   t.generateMipmaps = false;
   t.minFilter = LinearFilter;
@@ -195,7 +205,7 @@ export function surface(file: RoomFile, name: string, base: string, mapped: bool
     m.lightMapIntensity = 0;
   }
   if (name.includes("leaves") || name === "linen") m.side = DoubleSide;
-  return dress(m, shared, file.groups.length, { mapped, painted: plain, worn: name.endsWith("lounge_chair") });
+  return dress(m, shared, file.groups.length, { mapped, painted: plain, worn: name.endsWith("lounge_chair"), print: /^(lp|cover)\d/.test(name) });
 }
 
 /** window panes, the turntable's lid: only what they reflect */
