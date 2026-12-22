@@ -33,12 +33,14 @@ for g in G:
     p = f"{BAKE}/{g}.clean.npy"
     a = np.nan_to_num(np.load(p).astype(np.float32))
     peak[g] = float(np.percentile(a[a > 0], 99.7)) if (a > 0).any() else 1.0
+    # what is brighter than the picture can hold keeps its colour
+    a = a / np.maximum(a.max(2, keepdims=True) / peak[g], 1)
     im = Image.fromarray((np.clip(a / peak[g], 0, 1) ** 0.5 * 255 + 0.5).astype(np.uint8))
     im.save(f"{OUT}/l-{g}.webp", quality=84, method=5)
     im.resize((im.width // 2,) * 2, Image.BOX).save(f"{OUT}/l-{g}-s.webp", quality=82, method=5)
 
 # ── textures ──
-SIZES = {"parquet": 1536, "brick": 1536, "potted_plant_02_leaves": 1024, "mid_century_lounge_chair": 1024, "oak": 1024, "plaster": 1024, "earthmap": 2048, "relief": 1536, "rug": 1024}
+SIZES = {"parquet": 1536, "brick": 1536, "potted_plant_02_leaves": 1024, "mid_century_lounge_chair": 1024, "oak": 1024, "plaster": 1024, "rug": 1024}
 SMALL = {"Camera_01_body": 512, "Camera_01_lens_body": 256, "Camera_01_strap": 256, "croissant": 512, "desk_lamp_arm_01": 512, "potted_plant_04": 256, "potted_plant_02_pot": 512, "throw_pillows_01": 512, "tag": 256}
 SIZES.update(SMALL)
 done, materials = {}, {}
@@ -71,13 +73,13 @@ for name, m in D["materials"].items():
             out["color"] = [round(top, 4)] * 3
             im = Image.fromarray((to_srgb(a / top) * 255 + 0.5).astype(np.uint8))
             out["map"], out["wrap"] = write(name, im, 80), 1
+        elif name in ("earthmap", "relief"):
+            out["color"], out["pixel"] = [1, 1, 1], 1
+            out["map"] = write("earth", im, None)
         elif "/art/" in t["map"] or "scene-" in t["map"]:
             out["color"] = [1, 1, 1]
             out["map"] = write(name, im, None if im.width * im.height < 700000 else 88)
             out["pixel"] = 1
-        elif name in ("earthmap", "relief"):
-            out["color"] = [1, 1, 1]
-            out["map"] = write("earth", im.resize((2048, 1024), Image.LANCZOS), 82)
         elif name != "view":
             out["color"] = [1, 1, 1]
             base = os.path.basename(t["map"]).split("_diff")[0]
@@ -107,7 +109,17 @@ buf, head = bytearray(), []
 vpeak = {g: 1e-6 for g in G}
 raw = []
 for x in D["meshes"]:
-    z = np.load(f"{BAKE}/{x['key']}.npz")
+    z = dict(np.load(f"{BAKE}/{x['key']}.npz"))
+    if x["node"] == "earth":
+        # the ball is smooth and so is the light on it: keep only its slow part, no speckle
+        d = z["co"] - (z["co"].min(0) + z["co"].max(0)) / 2
+        d /= np.linalg.norm(d, axis=1, keepdims=True)
+        a, b, c = d.T
+        Y = np.stack([a * 0 + 1, a, b, c, a * b, b * c, a * c, a * a - b * b, 3 * c * c - 1], 1)
+        for k in [k for k in z if k.startswith("vl_") and k != "vl_paint"]:
+            v = np.nan_to_num(z[k])
+            fit = np.linalg.lstsq(Y, np.minimum(v, np.percentile(v, 98)), rcond=None)[0]
+            z[k] = np.maximum(Y @ fit, v.mean(0) * 0.12).astype(np.float32)
     raw.append((x, z))
     if not x["big"] and not x["glass"]:
         for g in G:

@@ -1,10 +1,10 @@
-import { CanvasTexture, LinearMipmapLinearFilter, NearestFilter, SRGBColorSpace } from "three";
+import { CanvasTexture, LinearMipmapLinearFilter, MirroredRepeatWrapping, NearestFilter, SRGBColorSpace } from "three";
 import { buildCity } from "../os/wallpaper/city";
 import { lampsAt, relight } from "../os/wallpaper/light";
 
 /** The view from the window: the pixel Garonne, painted for the real hour, in pixels big enough to be meant. */
-const W = 272;
-const H = 170;
+const W = 432;
+const H = 270;
 
 export class Outside {
   private readonly city = buildCity(W, H);
@@ -17,6 +17,8 @@ export class Outside {
     this.canvas.height = H;
     const t = (this.texture = new CanvasTexture(this.canvas));
     t.colorSpace = SRGBColorSpace;
+    // the room only shows a slice of the city: past its edges it carries on, mirrored
+    t.wrapS = t.wrapT = MirroredRepeatWrapping;
     t.magFilter = NearestFilter;
     t.minFilter = LinearMipmapLinearFilter;
   }

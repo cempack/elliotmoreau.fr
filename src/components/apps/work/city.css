@@ -230,3 +230,60 @@
     padding: 6px;
   }
 }
+
+/* what the buildings say */
+.city-key {
+  position: absolute;
+  right: 3.7%;
+  bottom: 5%;
+  z-index: 2;
+  margin: 0;
+  display: grid;
+  gap: 5px;
+  font: 500 13px/1.35 var(--font-sans);
+  color: var(--cream);
+  background: var(--night);
+  border-radius: 10px;
+  padding: 10px 13px;
+}
+.city-key div {
+  display: flex;
+  gap: 10px;
+}
+.city-key dt {
+  color: var(--quiet);
+  min-width: 48px;
+}
+.city-key dd {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 11px;
+  max-width: 250px;
+}
+.city-key dd span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.city-key i {
+  width: 10px;
+  height: 10px;
+}
+.city-pick .city-open > span {
+  display: inline-block;
+  margin-top: 9px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--night);
+  font: 600 13px/1.2 var(--font-sans);
+}
+.city-pick .city-open:hover > span {
+  background: var(--cream);
+}
+@container (width < 760px) {
+  .city-key {
+    display: none;
+  }
+}

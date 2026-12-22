@@ -11,6 +11,7 @@ import { SkyProvider } from "./sky";
 import { TerminalProvider, Terminal } from "./Terminal";
 import { Backdrop } from "@/components/room/Backdrop";
 import "@/components/room/theme.css";
+import "@/components/room/apps.css";
 import { MenuBar } from "./MenuBar";
 import { Dock } from "./Dock";
 import { WindowsOverview } from "./WindowsOverview";

@@ -98,8 +98,6 @@ export function RoomLayer() {
         );
         if (dead) return;
         const it = (made = new Room(cv, file, layers, { base: BASE, small, calm: calm() }));
-        // held upright, start on the side with the name, the desk and Poupie
-        if (window.innerWidth < window.innerHeight) it.pan = 0.7;
         it.go(placeRef.current, true);
 
         const best = Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2);

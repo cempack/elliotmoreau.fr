@@ -4,7 +4,7 @@ import bpy, bmesh
 from mathutils import Matrix, Vector
 from kit import CACHE, REPO, Thing, picture, prop, rot, material
 import art
-from dog import dog
+from dog import curled, dog
 
 W2, D, H = 3.0, 8.4, 3.05  # half the width, the depth, the height
 WIN = (-1.12, 0.42, 2.52)  # the window door: left, right, top
@@ -368,14 +368,21 @@ def typewriter(t):
     w.root.scale = (1.34,) * 3
     w.slab([(-0.2, 0), (0.2, 0), (0.2, 0.112), (-0.05, 0.112), (-0.072, 0.052), (-0.2, 0.034)], 0.33, "red", at=(0, 0, 0), turn=(0, 0, math.pi / 2), bevel=0.012).location = (0.165, 0.0, 0)
     w.slab([(-0.2, 0.0), (0.2, 0.0), (0.2, 0.03), (-0.2, 0.03)], 0.35, "reddark", turn=(0, 0, math.pi / 2), bevel=0.006).location = (0.175, 0.0, -0.002)
-    # keys on four stepped rows
+    # keys on four stepped rows, laid out the French way
+    caps = bmesh.new()
+    cuv = caps.loops.layers.uv.new("UVMap")
     for j in range(4):
         for i in range(11 - (j == 3)):
             kx = (i - 5) * 0.0262 + (j % 2) * 0.012
             ky = -0.18 + j * 0.03
             kz = 0.045 + j * 0.0145
             w.cyl(kx, ky, kz, 0.0035, 0.018, "steel", seg=8, bevel=0)
-            w.lathe(kx, ky, kz + 0.016, [(0.009, 0), (0.0112, 0.003), (0.0112, 0.006), (0.009, 0.0045), (0, 0.004)], "cream" if (i + j * 3) % 9 else "mustard", 16)
+            w.lathe(kx, ky, kz + 0.016, [(0.0085, 0), (0.0121, 0.004), (0.0108, 0.0072), (0.0100, 0.0062)], "black", 18)
+            ring = [caps.verts.new((kx + math.cos(k * math.pi / 10) * 0.0101, ky + math.sin(k * math.pi / 10) * 0.0101, kz + 0.0227)) for k in range(20)]
+            f = caps.faces.new(ring)
+            for k, l in enumerate(f.loops):
+                l[cuv].uv = ((i + 0.5 + math.cos(k * math.pi / 10) * 0.49) / 11, (j + 0.5 + math.sin(k * math.pi / 10) * 0.49) / 4)
+    w.mesh(caps, picture("keys", art.keys(), 0.3), smooth=None, uv="own")
     w.box(0, -0.207, 0.036, 0.15, 0.015, 0.009, "black", bevel=0.004)
     # type basket and ribbon spools
     w.lathe(0, 0.03, 0.105, [(0, 0), (0.075, 0), (0.08, 0.012), (0.0, 0.004)], "black", 28)
@@ -393,8 +400,22 @@ def typewriter(t):
         c.cyl(s * 0.2 - 0.012, 0, 0.018, 0.02, 0.026, "black", turn=(0, math.pi / 2, 0), seg=18)
     c.tube([(-0.2, -0.02, 0.03), (-0.235, -0.05, 0.05), (-0.25, -0.1, 0.045)], 0.004, "steel", 8)
     c.rod((-0.17, -0.027, 0.04), (0.17, -0.027, 0.04), 0.003, "steel", 8)
-    p = c.sheet(0, 0, 0, 0.215, 0.27, picture("letter", art.letter(), 0.95), turn=(0.22, 0, 0))
-    p.location = (0, 0.047, 0.165)
+    # the sheet comes up round the roller and leans back
+    bm = bmesh.new()
+    luv = bm.loops.layers.uv.new("UVMap")
+    R, tilt, long = 0.0236, 0.24, 0.262
+    path = [(-R * math.cos(a), 0.018 + R * math.sin(a)) for a in [-0.9 + k * (tilt + 0.9) / 8 for k in range(9)]]
+    y0, z0 = path[-1]
+    path += [(y0 + math.sin(tilt) * long * k / 10 + 0.012 * (k / 10) ** 3, z0 + math.cos(tilt) * long * k / 10) for k in range(1, 11)]
+    far = [0.0]
+    for (a0, b0), (a1, b1) in zip(path, path[1:]):
+        far.append(far[-1] + math.hypot(a1 - a0, b1 - b0))
+    rows = [[bm.verts.new((sx * 0.1075, y, z)) for sx in (-1, 1)] for y, z in path]
+    for k in range(len(rows) - 1):
+        f = bm.faces.new((rows[k][0], rows[k][1], rows[k + 1][1], rows[k + 1][0]))
+        for l, (u, v) in zip(f.loops, ((0, k), (1, k), (1, k + 1), (0, k + 1))):
+            l[luv].uv = (u, far[v] / far[-1])
+    p = c.mesh(bm, picture("letter", art.letter(), 0.95), smooth=80, uv="own")
     p.name = p.data.name = "letter"
 
 
@@ -591,7 +612,7 @@ def globe():
             f = bm.faces.new((V[j][i], V[j][i + 1], V[j + 1][i + 1], V[j + 1][i]))
             for l, (a, e) in zip(f.loops, ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))):
                 l[uv].uv = (a / nu, e / nv)
-    o = b.mesh(bm, picture("earthmap", f"{REPO}/public/studio/earth.webp", 0.35, interpolation="Linear"), smooth=180, uv="own")
+    o = b.mesh(bm, picture("earthmap", art.globe(), 0.35), smooth=180, uv="own")
     o.name = o.data.name = "earth"
     # two suitcases beside it
     s = Thing("cases", (1.42, -0.36, 0), 1.45)
@@ -611,7 +632,7 @@ def travels():
     t = Thing("map", (W2 - 0.005, -1.24, 1.2), -math.pi / 2)
     w, h = 1.4, 0.88
     t.box(0, -0.014, 0, w + 0.08, 0.028, h + 0.08, "oak", bevel=0.006)
-    t.sheet(0, -0.0285, h / 2 + 0.04, w, h, picture("relief", f"{REPO}/public/studio/earth.webp", 0.75, interpolation="Linear"))
+    t.sheet(0, -0.0285, h / 2 + 0.04, w, h, picture("relief", art.globe(), 0.75))
     pts = [(-0.02, 0.8), (-0.05, 0.83), (-0.47, 0.76), (-0.36, 0.75), (0.32, 0.62)]
     for i, (u, v) in enumerate(pts):
         x, z = u * w, v * h + 0.04
@@ -646,8 +667,8 @@ def middle():
             bmesh.ops.create_cube(bm, size=1, matrix=q @ Matrix.Diagonal((0.056, 0.0055, 0.004, 1)))
     t.mesh(bm, "cream", smooth=None)
     # the dog in the patch of sun, on the rug
-    dogs = Thing("dog", (0.52, -2.62, 0.012), -0.3, 1.12)
-    dog(dogs)
+    dog(Thing("dog", (0.1, -2.5, 0.012), -0.62, 1.0))
+    curled(Thing("dogsleep", (0.78, -2.62, 0.012), -0.12, 1.12))
     c = Thing("lounge", (-1.42, -1.55, 0), 0)
     prop("mid_century_lounge_chair", (0, 0, 0), 0.75, 1.0, c.root)
     prop("throw_pillows_01", (0.05, -0.02, 0.44), 0.55, 0.72, c.root, keep=lambda o: o.name.endswith("a") or "01_a" in o.name or o.name.endswith("_01"))
@@ -682,13 +703,13 @@ def lights():
 
 
 def tags():
-    """a luggage tag on a red string, on the five things that open: a sign, not a word"""
-    for n, at in (("blog", (-2.27, -0.352, 1.462)), ("work", (2.31, -0.63, 1.2)), ("contact", (1.44, -0.53, 1.05)), ("now", (-2.6, -2.385, 0.65)), ("atlas", (2.3, -2.425, 0.79))):
-        t = Thing(f"tag{n}", at, 0.0)
-        t.tube([(-0.004, 0, 0), (-0.007, -0.004, -0.035), (0, -0.005, -0.068), (0.007, -0.004, -0.035), (0.004, 0, 0)], 0.0016, "red", 6)
-        t.slab([(-0.026, -0.05), (0.026, -0.05), (0.043, -0.07), (0.043, -0.178), (-0.043, -0.178), (-0.043, -0.07)], 0.0022, "tagpaper", at=(0, -0.006, 0), bevel=0.0006)
-        t.lathe(0, -0.0068, -0.067, [(0.0045, 0), (0.0095, 0), (0.0095, 0.0012), (0.0045, 0.0012)], "coral", 20, turn=(math.pi / 2, 0, 0))
-        t.sheet(0, -0.0085, -0.128, 0.076, 0.076, picture(f"sign{n}", art.sign(n), 0.9))
+    """a luggage tag on a red string on the five things that open: a drawing, and the app's name"""
+    for n, at, k in (("blog", (-2.27, -0.352, 1.462), 1.6), ("work", (2.33, -0.63, 1.2), 1.3), ("contact", (1.45, -0.53, 1.09), 1.25), ("now", (-2.6, -2.385, 0.65), 1.35), ("atlas", (2.3, -2.425, 0.79), 1.35)):
+        t = Thing(f"tag{n}", at, 0.0, k)
+        t.tube([(-0.004, 0, 0), (-0.007, -0.004, -0.03), (0, -0.005, -0.056), (0.007, -0.004, -0.03), (0.004, 0, 0)], 0.0016, "red", 6)
+        t.slab([(-0.034, -0.04), (0.034, -0.04), (0.054, -0.062), (0.054, -0.196), (-0.054, -0.196), (-0.054, -0.062)], 0.0022, "tagpaper", at=(0, -0.006, 0), bevel=0.0006)
+        t.lathe(0, -0.0068, -0.056, [(0.0045, 0), (0.0095, 0), (0.0095, 0.0012), (0.0045, 0.0012)], "coral", 20, turn=(math.pi / 2, 0, 0))
+        t.sheet(0, -0.0085, -0.1295, 0.104, 0.13, picture(f"sign{n}", art.sign(n), 0.9))
 
 
 def view(sky="day"):

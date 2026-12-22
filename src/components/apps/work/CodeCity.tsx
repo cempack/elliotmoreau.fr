@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import type { RepoInfo } from "@/lib/github";
 import { titleOf, plainOf } from "./kind";
-import { layout, paint } from "./skyline";
+import { colour, layout, paint } from "./skyline";
 import { SkyStage, useSkyLight } from "@/components/os/SkyStage";
 import "./city.css";
 
@@ -104,6 +104,7 @@ export function CodeCity({
                 type="button"
                 key={repo.name}
                 data-repo={repo.name}
+                data-main={top < 24 ? "" : undefined}
                 data-edge={left < 20 ? "left" : left > 80 ? "right" : undefined}
                 aria-label={titleOf(repo)}
                 aria-pressed={repo === current}
@@ -124,6 +125,25 @@ export function CodeCity({
               </button>
             ))}
           </div>
+          <dl className="city-key">
+            <div>
+              <dt>{fr ? "Hauteur" : "Height"}</dt>
+              <dd>{fr ? "quantité de code" : "how much code"}</dd>
+            </div>
+            <div>
+              <dt>{fr ? "Toit" : "Roof"}</dt>
+              <dd>
+                {Array.from(new Set(repos.map((p) => p.language).filter(Boolean)))
+                  .slice(0, 5)
+                  .map((l) => (
+                    <span key={l}>
+                      <i style={{ background: colour(l) }} />
+                      {l}
+                    </span>
+                  ))}
+              </dd>
+            </div>
+          </dl>
           <div className="city-pick">
             <button
               disabled={repos.length < 2}
@@ -137,9 +157,9 @@ export function CodeCity({
               className="city-open"
               onClick={() => pick(current.name)}
             >
-              <span>{fr ? "Ouvrir" : "Open"}</span>
               <strong>{titleOf(current)}</strong>
               <small>{plainOf(current, lang)}</small>
+              <span>{fr ? "Ouvrir" : "Open"}</span>
             </button>
             <button disabled={repos.length < 2} aria-label={fr ? "Suivant" : "Next"} onClick={() => step(1)}>
               <Chevron />

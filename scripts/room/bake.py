@@ -19,7 +19,7 @@ OUT = os.path.join(kit.CACHE, "bake")
 os.makedirs(OUT, exist_ok=True)
 GROUPS = ["sky", "flat", "sun", "lantern", "shelf", "desk", "neon"]
 # parts that move or change: each stays its own node
-LOOSE = ["disc", "arm", "earth", "post0", "post1", "post2", "screen", "letter", "carriage", "cover", "label", "sleeve", "dog", "collar", "tagblog", "tagwork", "tagcontact", "tagnow", "tagatlas", "doghead", "earL", "earR", "eyeL", "eyeR", "lidL", "lidR", "tail", "curtain", "view", "lantern", "neon", "mushroom", "turntable", "lid", "keyboard", "mouse", "typewriter", "monitor"]
+LOOSE = ["disc", "arm", "earth", "post0", "post1", "post2", "screen", "letter", "carriage", "cover", "label", "sleeve", "dog", "dogsleep", "collar", "tagblog", "tagwork", "tagcontact", "tagnow", "tagatlas", "doghead", "earL", "earR", "eyeL", "eyeR", "lidL", "lidR", "tail", "curtain", "view", "lantern", "neon", "mushroom", "turntable", "lid", "keyboard", "mouse", "typewriter", "monitor"]
 t0 = time.time()
 
 
@@ -150,6 +150,14 @@ bpy.ops.uv.pack_islands(udim_source="CLOSEST_UDIM", rotate=True, margin_method="
 bpy.ops.object.mode_set(mode="OBJECT")
 say("packed")
 
+# metal has no diffuse of its own, so its baked light would come out black: bake it as paint, remember what it was
+metal = {}
+for m in bpy.data.materials:
+    b = m.use_nodes and next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if b and not b.inputs["Metallic"].links:
+        metal[m.name] = b.inputs["Metallic"].default_value
+        b.inputs["Metallic"].default_value = 0
+
 # ── the light ──
 w = bpy.data.worlds.new("w")
 S.world = w
@@ -184,8 +192,9 @@ def aim(o, to):
 
 
 bulbs = [
-    light("POINT", "mushroom", 9, WARM, (-2.69, -0.99, 0.93), shadow_soft_size=0.06),
+    light("POINT", "mushroom", 24, WARM, (-2.69, -0.99, 0.93), shadow_soft_size=0.06),
     aim(light("SPOT", "map", 24, WARM, (2.72, -1.24, 2.3), shadow_soft_size=0.05, spot_size=1.7, spot_blend=0.8), (2.98, -1.3, 1.5)),
+    aim(light("SPOT", "globe", 26, WARM, (1.95, -2.75, 2.45), shadow_soft_size=0.08, spot_size=0.62, spot_blend=0.9), (2.38, -2.0, 0.8)),
     aim(light("SPOT", "desk", 34, WARM, (1.62, -0.42, 1.38), shadow_soft_size=0.03, spot_size=1.9, spot_blend=0.7), (1.3, -0.5, 0.78)),
     aim(light("SPOT", "shelf", 55, WARM, (-2.27, -0.62, 2.84), shadow_soft_size=0.05, spot_size=1.6, spot_blend=0.8), (-2.27, -0.2, 1.5)),
 ]
@@ -237,11 +246,23 @@ for m in bpy.data.materials:
     m.node_tree.nodes.active = n
 
 verts = [o for o in joined if not o["big"] and not o["glass"] and o["node"] != "view"]
+# Poupie moves about: the room is lit without them, they are lit with the room
+dogs = [o for o in joined if o["node"] in ("dog", "dogsleep", "doghead", "collar", "tail", "earL", "earR", "eyeL", "eyeR")]
+still = [o for o in verts if o not in dogs]
+
+
+def there(on):
+    for o in dogs:
+        for k in ("visible_diffuse", "visible_glossy", "visible_shadow", "visible_transmission"):
+            setattr(o, k, on)
+
+
 which = os.environ.get("GROUPS", ",".join(GROUPS)).split(",")
 for g in which:
     setup(g)
     S.render.bake.use_pass_direct = g != "sun"
     S.render.bake.use_pass_indirect = True
+    there(False)
     for o in maps:
         o.data.uv_layers.active = o.data.uv_layers["Light"]
     choose(maps)
@@ -255,10 +276,12 @@ for g in which:
     for o in verts:
         at = o.data.color_attributes.get(g) or o.data.color_attributes.new(g, "FLOAT_COLOR", "POINT")
         o.data.color_attributes.active_color = at
-    choose(verts)
     C.samples = max(16, SAMPLES * 2)
     S.render.bake.target = "VERTEX_COLORS"
-    bpy.ops.object.bake(type="DIFFUSE", pass_filter={"INDIRECT"} | (set() if g == "sun" else {"DIRECT"}))
+    for some, on in ((still, False), (dogs, True)):
+        there(on)
+        choose(some)
+        bpy.ops.object.bake(type="DIFFUSE", pass_filter={"INDIRECT"} | (set() if g == "sun" else {"DIRECT"}))
     say(g, "corners")
 
 # ── what the page needs, as plain arrays ──
@@ -318,6 +341,6 @@ for m in bpy.data.materials:
         r = source(b.inputs[s])
         if r:
             tex[k] = r
-    mats[m.name] = {"color": list(b.inputs["Base Color"].default_value)[:3], "rough": b.inputs["Roughness"].default_value, "metal": b.inputs["Metallic"].default_value, "tex": tex, "kit": m.name in kit.MATERIALS, "blend": m.name in kit.MATERIALS and kit.MATERIALS[m.name][5]}
+    mats[m.name] = {"color": list(b.inputs["Base Color"].default_value)[:3], "rough": b.inputs["Roughness"].default_value, "metal": metal.get(m.name, b.inputs["Metallic"].default_value), "tex": tex, "kit": m.name in kit.MATERIALS, "blend": m.name in kit.MATERIALS and kit.MATERIALS[m.name][5]}
 json.dump({"size": SIZE, "meshes": meshes, "materials": mats, "pivots": pivots, "groups": which}, open(f"{OUT}/room.json", "w"), indent=1)
 say("written")

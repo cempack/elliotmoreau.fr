@@ -166,17 +166,22 @@ export function TerrainMap({ place, globe }: { place: PlaceRow; globe: () => voi
         onPointerCancel={release}
         onLostPointerCapture={release}
       />
+      {model && active < 0 && stops.length > 1 && (
+        <svg className="terrain-way" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden>
+          <polyline points={model.points.map((p) => `${p.x},${p.y}`).join(" ")} />
+        </svg>
+      )}
       {model?.points.map(
         ({ x, y }, n) =>
-          (active >= 0 || n === 0) &&
           (!island || n !== (active === 3 ? 0 : 3)) &&
           (n === active ||
+            (active < 0 && n === stops.length - 1) ||
             !model.points.some(
               (p, i) =>
                 (i === active || i < n) &&
                 (!island || i !== (active === 3 ? 0 : 3)) &&
                 i !== n &&
-                Math.hypot(p.x - x, p.y - y) < 26 * ratio,
+                Math.hypot(p.x - x, p.y - y) < (active < 0 ? 15 : 26) * ratio,
             )) &&
           x > 0 &&
           x < width &&
@@ -192,9 +197,9 @@ export function TerrainMap({ place, globe }: { place: PlaceRow; globe: () => voi
                   top: (y / height) * 100 + "%",
                 } as CSSProperties
               }
-              data-below={(y / height) * h < 58 || undefined}
+              data-below={(y / height) * h < 58 || (active < 0 && n === 0 && stops.length > 1) || undefined}
               aria-label={stops[n][0]}
-              data-featured={active < 0 && n === 0}
+              data-featured={active < 0 && (n === 0 || n === stops.length - 1)}
               aria-pressed={n === active}
               onClick={() => go(n)}
             >

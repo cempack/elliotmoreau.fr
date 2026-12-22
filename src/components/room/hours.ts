@@ -5,8 +5,8 @@ import { sunAt } from "@/lib/sun";
 
 type Key = { e: number; sky: [number, number, number, number]; flat: [number, number, number, number]; sun: [number, number, number, number]; exposure: number; view: number };
 const KEYS: Key[] = [
-  { e: -14, sky: [0.12, 0.22, 0.62, 0.95], flat: [0.5, 0.64, 1, 15], sun: [1, 0.5, 0.3, 0], exposure: 0.9, view: 0.62 },
-  { e: -6, sky: [0.36, 0.34, 0.75, 0.95], flat: [0.7, 0.7, 1, 22], sun: [1, 0.4, 0.2, 0], exposure: 0.75, view: 0.75 },
+  { e: -14, sky: [0.12, 0.22, 0.62, 0.95], flat: [0.52, 0.62, 1, 34], sun: [1, 0.5, 0.3, 0], exposure: 0.9, view: 0.62 },
+  { e: -6, sky: [0.36, 0.34, 0.75, 0.95], flat: [0.72, 0.7, 1, 34], sun: [1, 0.4, 0.2, 0], exposure: 0.75, view: 0.75 },
   { e: -1, sky: [0.86, 0.5, 0.6, 1.15], flat: [1, 0.72, 0.66, 32], sun: [1, 0.4, 0.18, 2], exposure: 0.55, view: 1 },
   { e: 4, sky: [0.92, 0.66, 0.62, 1.6], flat: [1, 0.82, 0.72, 110], sun: [1, 0.46, 0.2, 11], exposure: 0.35, view: 1.05 },
   { e: 12, sky: [0.75, 0.78, 0.9, 2.5], flat: [1, 0.92, 0.84, 230], sun: [1, 0.68, 0.42, 20], exposure: 0.22, view: 1.05 },
@@ -55,7 +55,8 @@ export function hourAt(ms: number): Hour {
   if (e < -4) {
     toward.set(-0.16, 0.6, -0.78).normalize();
     const m = c01((-4 - e) / 6);
-    direct.setRGB(0.45 * 2.4 * m, 0.62 * 2.4 * m, 2.4 * m);
+    // the moon: enough to draw the window on the floor, not enough to bleach the rug
+    direct.setRGB(0.42 * 0.95 * m, 0.62 * 0.95 * m, 0.95 * m);
   }
   const div = (v: readonly number[], by: readonly number[], k = 1) => new Vector3((v[0] / by[0]) * k, (v[1] / by[1]) * k, (v[2] / by[2]) * k);
   return {

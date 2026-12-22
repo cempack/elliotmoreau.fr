@@ -16,7 +16,20 @@ const cols: Record<string, string> = {
 const others = "#b9bbc6";
 
 export const colour = (language: string) => (Object.hasOwn(cols, language) ? cols[language] : others);
-type Lot = { repo: RepoInfo; x: number; y: number; h: number; n: number; main: boolean };
+/** what a project's building looks like: its name decides, so it never changes house */
+type Style = "tower" | "block" | "house" | "glass" | "dome" | "works" | "belfry";
+const STYLES: Style[] = ["block", "house", "glass", "dome", "works", "belfry"];
+/** how wide it stands on its plot, how much of its height it keeps, and what its roof adds */
+const SHAPE: Record<Style, { w: number; k: number; roof: number; wall?: string[] }> = {
+  tower: { w: 0.39, k: 1, roof: 70 },
+  block: { w: 0.54, k: 0.85, roof: 22 },
+  house: { w: 0.52, k: 0.55, roof: 40, wall: ["#d79078", "#cf7f69", "#e2ab8c"] },
+  glass: { w: 0.36, k: 1.2, roof: 30, wall: ["#8db4c4", "#9cc2c8", "#a7b6cf"] },
+  dome: { w: 0.5, k: 0.6, roof: 58, wall: ["#ead2ab", "#e9cba6", "#f0dcc0"] },
+  works: { w: 0.58, k: 0.42, roof: 62, wall: ["#b9706c", "#c67f6c", "#a8615c"] },
+  belfry: { w: 0.31, k: 1.05, roof: 66, wall: ["#d08a6f", "#c67f6c"] },
+};
+type Lot = { repo: RepoInfo; x: number; y: number; h: number; n: number; main: boolean; style: Style };
 function pt(x: number, y: number, z: number) {
   return [Math.round(640 + (x - y) * 117), Math.round(128 + (x + y) * 58 - z)];
 }
@@ -31,16 +44,17 @@ export function layout(repos: RepoInfo[]) {
   repos.forEach((repo, n) => {
     const { x, y } = cells[n],
       main = !n;
-    const h = main
-      ? 153
-      : Math.min(103, 28 + Math.round(Math.log(1 + (repo.size ?? (repo.stars + 1) * 200) / 35) * 11));
-    lots.push({ x, y, repo, h, main, n });
+    const code = Math.log(1 + (repo.size ?? (repo.stars + 1) * 200) / 35);
+    // neighbours never look alike
+    const style: Style = main ? "tower" : STYLES[(n * 5 + (repo.name.length % 2) * 3) % STYLES.length];
+    const h = main ? 150 : Math.round(Math.min(118, 26 + code * 14) * SHAPE[style].k);
+    lots.push({ x, y, repo, h, main, n, style });
   });
   const scale = 5 / dim;
   return lots
     .sort((a, b) => a.x + a.y - b.x - b.y)
     .map((l) => {
-      const [x, y] = pt(l.x + 0.5, l.y + 0.5, l.h + 46);
+      const [x, y] = pt(l.x + 0.5, l.y + 0.5, l.h + 30 + SHAPE[l.style].roof);
       return { ...l, left: (640 + (x - 640) * scale) / 12.8, top: (128 + (y - 128) * scale) / 7.6, scale };
     });
 }
@@ -129,24 +143,56 @@ export function paint(ctx: CanvasRenderingContext2D, lots: ReturnType<typeof lay
     );
     flat(x, y, z + h, w, d, mix(c, 1));
   }
-  function plot({ x: i, y: j, repo, n, h, main }: Lot) {
+  /** a hipped roof; `sharp` 1 meets in a point, 0 keeps a ridge */
+  function hip(x: number, y: number, z: number, w: number, h: number, c: string, sharp = 0.35) {
+    const e = (w / 2) * (0.55 + 0.45 * sharp),
+      m = y + w / 2;
+    const l = x + e,
+      q = x + w - e;
+    poly([[x, y, z], [x + w, y, z], [q, m, z + h], [l, m, z + h]], mix(c, 0.72));
+    poly([[x, y, z], [x, y + w, z], [l, m, z + h]], mix(c, 1.02));
+    poly([[x, y + w, z], [x + w, y + w, z], [q, m, z + h], [l, m, z + h]], mix(c, 0.92));
+    poly([[x + w, y, z], [x + w, y + w, z], [q, m, z + h]], mix(c, 0.64));
+    // courses of tile
+    for (let k = 1; k < 5; k++) {
+      const t = k / 5;
+      const at = (p: number[], o: number[]) => p.map((v, i) => v + (o[i] - v) * t);
+      const [A, B] = [at([x, y + w, z], [l, m, z + h]), at([x + w, y + w, z], [q, m, z + h])];
+      poly([A, B, [B[0], B[1], B[2] + 1], [A[0], A[1], A[2] + 1]], mix(c, 0.74));
+    }
+  }
+  /** a round slab, for domes */
+  function disc(u: number, v: number, z: number, R: number, h: number, c: string) {
+    const ring = (at: number) => Array.from({ length: 20 }, (_, i) => [u + Math.cos((i * Math.PI) / 10) * R, v + Math.sin((i * Math.PI) / 10) * R, at]);
+    const lo = ring(z);
+    for (let i = 0; i < 20; i++) {
+      const j = (i + 1) % 20;
+      const [p, q] = [lo[i], lo[j]];
+      const n = Math.cos(((i + 0.5) * Math.PI) / 10),
+        s = Math.sin(((i + 0.5) * Math.PI) / 10);
+      if (n + s < -0.05) continue;
+      poly([p, q, [q[0], q[1], z + h], [p[0], p[1], z + h]], mix(c, 0.8 + s * 0.16 - n * 0.16));
+    }
+    poly(ring(z + h), mix(c, 1.06));
+  }
+  function plot({ x: i, y: j, repo, n, h, main, style }: Lot) {
     // its own dice, so a building is the same one wherever it's drawn
     seed = 632 + n * 7919;
     const x = i + 0.075,
       y = j + 0.075;
     const c = colour(repo.language);
-    const skyscraper = main || h > 96;
+    const shape = SHAPE[style];
     box(x, y, 0, 0.85, 0.85, 6, "#c9b7a8");
     flat(x + 0.018, y + 0.018, 6, 0.814, 0.814, mix("#b5a59c", 1));
     const ox = x + 0.16,
       oy = y + 0.16;
-    const shade = choose(["#d79078", "#e2ab8c", "#c67f6c", "#e9cba6", "#b9706c"]);
+    const shade = choose(shape.wall ?? ["#d79078", "#e2ab8c", "#c67f6c", "#e9cba6", "#b9706c"]);
     for (let q = 0; q < 3; q++) {
       const a = x + 0.1 + 0.32 * q;
       box(a, y + 0.778, 6, 0.02, 0.02, 14, "#4a4358");
       if (night > 0.3) flat(a - 0.012, y + 0.768, 23, 0.044, 0.044, "#ffe0a0");
     }
-    const width = skyscraper ? 0.39 : 0.54,
+    const width = shape.w,
       pad = (0.54 - width) / 2,
       X = ox + pad,
       Y = oy + pad;
@@ -156,6 +202,7 @@ export function paint(ctx: CanvasRenderingContext2D, lots: ReturnType<typeof lay
     box(X, Y, 30, width, width, h, shade);
     const z = 30 + h,
       steps = Math.round(width / 0.073);
+    const pane = style === "glass" ? 0.86 : style === "works" ? 0.8 : 0.58;
     for (let f = 0; f < 2; f++) {
       const map = (a: number, b: number) => (f ? [X + width, Y + a, b] : [X + a, Y + width, b]);
       const wall = (u: number, l: number, w: number, H: number, col: string) =>
@@ -167,47 +214,93 @@ export function paint(ctx: CanvasRenderingContext2D, lots: ReturnType<typeof lay
         for (let m = 0; m < steps; m++) {
           const on = r() < 0.06 + night * (main ? 0.72 : 0.42);
           const u = 0.03 + (m * (width - 0.045)) / steps,
-            w = ((width - 0.045) / steps) * 0.58;
+            w = ((width - 0.045) / steps) * pane;
           // a stone sill under tall French windows; the lit ones ignore the hour
           wall(u - 0.004, 31 + k, w + 0.008, 1.4, mix("#f3e6ce", f ? 0.6 : 0.95));
-          wall(u, 32.4 + k, w, 5.4, on ? mix(r() < 0.3 ? c : "#ffd592", f ? 0.86 : 1, true) : mix(choose(["#4d5f80", "#5b7393", "#3f4c6c"]), f ? 0.72 : 1));
+          wall(u, 32.4 + k, w, style === "glass" ? 7.4 : 5.4, on ? mix(r() < 0.3 ? c : "#ffd592", f ? 0.86 : 1, true) : mix(choose(style === "glass" ? ["#5f93ad", "#79b0c0", "#4c7f9f"] : ["#4d5f80", "#5b7393", "#3f4c6c"]), f ? 0.72 : 1));
         }
       }
       wall(0.008, 31, 0.014, h, mix(shade, 1.12));
       wall(width - 0.023, 31, 0.016, h, mix(shade, 0.6));
     }
-    box(X - 0.015, Y - 0.015, z, width + 0.03, width + 0.03, 3, "#efe0c6");
-    box(X - 0.02, Y - 0.02, z + 3, width + 0.04, width + 0.04, 3, c);
-    box(X, Y, z + 6, width, width, 5, shade);
-    flat(X + 0.032, Y + 0.032, z + 11, width - 0.064, width - 0.064, mix(c, 0.8));
     const a = X + width / 2,
       b = Y + width / 2;
-    if (main || n % 4 === 0) {
+    const cornice = () => {
+      box(X - 0.015, Y - 0.015, z, width + 0.03, width + 0.03, 3, "#efe0c6");
+      box(X - 0.02, Y - 0.02, z + 3, width + 0.04, width + 0.04, 3, c);
+    };
+    const flag = (u: number, v: number, at: number) => {
+      box(u - 0.006, v - 0.006, at, 0.012, 0.012, 24, "#efe0c6");
+      poly([[u, v, at + 24], [u + 0.1, v, at + 20], [u, v, at + 14]], mix(c, 1.05));
+    };
+    if (style === "tower") {
+      cornice();
       for (let f = 0; f < 3; f++) {
         const L = width * 0.65 - f * 0.056;
-        box(a - L / 2, b - L / 2, z + 11 + f * 7, L, L, 6, f % 2 ? shade : c);
+        box(a - L / 2, b - L / 2, z + 6 + f * 7, L, L, 7, f % 2 ? shade : c);
       }
-      box(a - 0.018, b - 0.018, z + 29, 0.036, 0.036, 24, "#c4b8aa");
-      box(a - 0.01, b - 0.01, z + 53, 0.02, 0.02, 12, "#ebc780");
-      box(a - 0.015, b - 0.015, z + 65, 0.03, 0.03, 4, "#ff835b");
-      if (main) {
-        const [px, py] = pt(a, b, z + 69);
-        ctx.fillStyle = "#ffde89";
-        ctx.shadowColor = "#ff9550";
-        ctx.shadowBlur = 15;
-        ctx.fillRect(px - 3, py - 3, 6, 6);
-        ctx.shadowBlur = 0;
+      box(a - 0.018, b - 0.018, z + 27, 0.036, 0.036, 24, "#c4b8aa");
+      box(a - 0.01, b - 0.01, z + 51, 0.02, 0.02, 12, "#ebc780");
+      const [px, py] = pt(a, b, z + 66);
+      ctx.fillStyle = "#ffde89";
+      ctx.shadowColor = "#ff9550";
+      ctx.shadowBlur = 15;
+      ctx.fillRect(px - 3, py - 3, 6, 6);
+      ctx.shadowBlur = 0;
+    } else if (style === "house") {
+      // four slopes of roof tile, dormers in the language's colour
+      cornice();
+      hip(X - 0.03, Y - 0.03, z + 6, width + 0.06, 24, c);
+      for (let k = 0; k < 2; k++) box(X + 0.09 + k * 0.22, Y + width - 0.05, z + 7, 0.09, 0.05, 9, "#efe0c6");
+      box(X + 0.08, Y + 0.1, z + 14, 0.05, 0.05, 20, shade);
+    } else if (style === "glass") {
+      box(X, Y, z, width, width, 4, "#dfe9ea");
+      box(X + 0.05, Y + 0.05, z + 4, width - 0.1, width - 0.1, 9, c);
+      box(X + 0.11, Y + 0.11, z + 13, width - 0.22, width - 0.22, 5, "#dfe9ea");
+      box(a + 0.04, b - 0.05, z + 18, 0.012, 0.012, 20, "#c4b8aa");
+    } else if (style === "dome") {
+      cornice();
+      box(a - 0.18, b - 0.18, z + 6, 0.36, 0.36, 9, "#efe0c6");
+      for (let k = 0; k < 7; k++) {
+        const R = 0.165 * Math.sqrt(1 - (k / 7.4) ** 2);
+        disc(a, b, z + 15 + k * 3.6, R, 3.8, c);
       }
-    } else {
+      box(a - 0.02, b - 0.02, z + 40, 0.04, 0.04, 8, "#efe0c6");
+      box(a - 0.007, b - 0.007, z + 48, 0.014, 0.014, 8, "#ebc780");
+    } else if (style === "works") {
+      box(X - 0.01, Y - 0.01, z, width + 0.02, width + 0.02, 2, "#efe0c6");
+      // a saw-tooth roof, its glass to the north
+      for (let k = 0; k < 4; k++) {
+        const u = X + (k * width) / 4,
+          w = width / 4;
+        poly([[u, Y, z + 2], [u + w, Y, z + 15], [u + w, Y + width, z + 15], [u, Y + width, z + 2]], mix(c, 1));
+        poly([[u, Y + width, z + 2], [u + w, Y + width, z + 15], [u + w, Y + width, z + 2]], mix(shade, 0.86));
+        poly([[u + w, Y, z + 2], [u + w, Y + width, z + 2], [u + w, Y + width, z + 15], [u + w, Y, z + 15]], night > 0.3 ? "#ffd792" : mix("#7ea5b8", 0.85));
+      }
+      box(X + 0.06, Y + 0.06, z + 2, 0.075, 0.075, 52, shade);
+      box(X + 0.053, Y + 0.053, z + 46, 0.089, 0.089, 4, "#efe0c6");
+    } else if (style === "belfry") {
+      // pink brick going up in stages, the way Saint-Sernin does
+      box(X - 0.015, Y - 0.015, z, width + 0.03, width + 0.03, 3, "#efe0c6");
       for (let k = 0; k < 2; k++) {
-        box(X + 0.075, Y + 0.07 + k * 0.135, z + 11, 0.158, 0.103, 9, "#e6d7c0");
-        for (let m = 0; m < 4; m++)
-          flat(X + 0.09 + m * 0.032, Y + 0.085 + k * 0.135, z + 20, 0.016, 0.063, mix("#6b6472", 1));
+        const L = width - 0.07 - k * 0.07,
+          at = z + 3 + k * 17;
+        box(a - L / 2, b - L / 2, at, L, L, 14, shade);
+        for (const u of [-0.06, 0.02]) {
+          poly([[a + u, b + L / 2, at + 3], [a + u + 0.04, b + L / 2, at + 3], [a + u + 0.04, b + L / 2, at + 11], [a + u, b + L / 2, at + 11]], night > 0.3 ? "#ffd792" : mix("#4a3446", 1));
+          poly([[a + L / 2, b + u, at + 3], [a + L / 2, b + u + 0.04, at + 3], [a + L / 2, b + u + 0.04, at + 11], [a + L / 2, b + u, at + 11]], night > 0.3 ? "#ffd792" : mix("#4a3446", 0.7));
+        }
+        box(a - L / 2 - 0.012, b - L / 2 - 0.012, at + 14, L + 0.024, L + 0.024, 3, "#efe0c6");
       }
-      if (width > 0.44) {
-        box(X + 0.32, Y + 0.19, z + 11, 0.136, 0.253, 3, "#3a3450");
-        for (let l = 0; l < 4; l++) flat(X + 0.327, Y + 0.2 + l * 0.06, z + 14, 0.12, 0.045, mix("#5d74b4", 1));
-      }
+      hip(a - 0.09, b - 0.09, z + 37, 0.18, 28, c, 1);
+    } else {
+      cornice();
+      box(X, Y, z + 6, width, width, 4, shade);
+      flat(X + 0.032, Y + 0.032, z + 10, width - 0.064, width - 0.064, mix(c, 0.8));
+      box(X + 0.075, Y + 0.09, z + 10, 0.158, 0.12, 9, "#e6d7c0");
+      box(X + 0.31, Y + 0.17, z + 10, 0.136, 0.253, 3, "#3a3450");
+      for (let l = 0; l < 4; l++) flat(X + 0.317, Y + 0.18 + l * 0.06, z + 13, 0.12, 0.045, mix("#5d74b4", 1));
+      flag(X + 0.12, Y + 0.34, z + 10);
     }
     if (n % 3 === 0) for (let k = 0; k < 3; k++) tree(x + 0.782, y + 0.17 + k * 0.185);
   }

@@ -31,7 +31,8 @@ const en = {
     neon: "Neon sign",
     dog: "Poupie, a Jack Russell. Say hello",
     hint: "Follow the tags",
-    look: "Swipe to look around",
+    look: "Look around the room",
+    stops: ["Bookcase and turntable", "Window", "Desk", "Globe and map"],
   },
   widgets: {
     label: "Widgets",
@@ -120,7 +121,8 @@ const fr: typeof en = {
     neon: "Enseigne néon",
     dog: "Poupie, un Jack Russell. Dis bonjour",
     hint: "Suis les étiquettes",
-    look: "Glisse pour regarder autour",
+    look: "Regarder autour de la chambre",
+    stops: ["Bibliothèque et platine", "Fenêtre", "Bureau", "Globe et carte"],
   },
   widgets: {
     label: "Widgets",

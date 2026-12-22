@@ -17,7 +17,7 @@ body:has(.room-layer)
     .st-tip,
     .os-dock,
     .os-tabbar,
-    .os-win[data-app="writing"]
+    .os-win:not([data-app="admin"])
   ) {
   --night: #f5e9cf;
   --panel: #fcf4e1;
@@ -211,20 +211,7 @@ body:has(.room-layer) .os-win:not([data-zoomed]) .app-contact-tw {
 }
 
 /* ── Mail: the letter itself ── */
-body:has(.room-layer) .os-win[data-app="contact"] {
-  --night: #f5e9cf;
-  --panel: #fcf4e1;
-  --cream: #2e2130;
-  --accent: #ad3521;
-  --quiet: #6d504d;
-  --rule: #2e213024;
-  --field: #fffaf0;
-  --field-edge: #2e213038;
-  --stage: #eadab8;
-  --stage-light: #dfcba3;
-  color-scheme: light;
-}
-body:has(.room-layer) .os-win:is([data-app="contact"], [data-app="writing"]) .os-win-light {
+body:has(.room-layer) .os-win:not([data-app="admin"]) .os-win-light {
   color: var(--quiet);
 }
 body:has(.room-layer) .os-win[data-app="contact"] .os-win-main {

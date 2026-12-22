@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/client";
@@ -31,6 +31,10 @@ const SWITCHES: { spot: Extract<Spot, "lantern" | "neon">; lamp: Lamp; text: "la
   { spot: "lantern", lamp: "lantern", text: "lamp" },
   { spot: "neon", lamp: "neon", text: "neon" },
 ];
+
+/** a phone's four views of the room (room.ts, STOPS), and the one it opens on */
+const LAST = 3;
+const FIRST = 2;
 
 /** where it stands on the photo, until the live room says so itself */
 function seat(spot: keyof typeof seats.wide) {
@@ -100,25 +104,56 @@ export function RoomHome() {
     return () => timers.forEach((n) => window.clearTimeout(n));
   }, [r]);
 
-  // held upright, a phone sees part of the room: a swipe looks along it
+  // held upright, a phone sees a quarter of the room at a time
+  const [stop, setStop] = useState(FIRST);
+  const look = useCallback(
+    (n: number) => {
+      const to = Math.max(0, Math.min(LAST, n));
+      setStop(to);
+      if (!r) return;
+      r.pan = to;
+      r.stale = true;
+    },
+    [r]
+  );
+  // it glances aside once, to show there is more
+  useEffect(() => {
+    if (!r || window.innerWidth / window.innerHeight >= 1.15 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const a = window.setTimeout(() => r.pan === FIRST && (r.pan = FIRST - 0.34), 1500);
+    const b = window.setTimeout(() => Math.abs(r.pan - FIRST + 0.34) < 0.01 && (r.pan = FIRST), 2150);
+    return () => {
+      window.clearTimeout(a);
+      window.clearTimeout(b);
+    };
+  }, [r]);
+
+  // a swipe looks along the room
   useEffect(() => {
     const el = root.current;
     if (!el || !r) return;
-    let from: { x: number; pan: number; id: number } | null = null;
+    let from: { x: number; pan: number; id: number; at: number } | null = null;
     let moved = false;
     const narrow = () => window.innerWidth / window.innerHeight < 1.15;
     const down = (e: PointerEvent) => {
       moved = false;
-      if (narrow() && e.isPrimary) from = { x: e.clientX, pan: r.pan, id: e.pointerId };
+      if (narrow() && e.isPrimary) from = { x: e.clientX, pan: r.pan, id: e.pointerId, at: performance.now() };
     };
     const move = (e: PointerEvent) => {
       if (!from || e.pointerId !== from.id) return;
       const d = e.clientX - from.x;
       if (Math.abs(d) > 8) moved = true;
-      r.pan = Math.max(-1, Math.min(1, from.pan - (d / window.innerWidth) * 1.15));
+      // past the last view it gives a little, then comes back
+      const to = from.pan - d / (window.innerWidth * 0.82);
+      r.pan = to < 0 ? to * 0.25 : to > LAST ? LAST + (to - LAST) * 0.25 : to;
       r.stale = true;
     };
-    const up = () => (from = null);
+    const up = (e: PointerEvent) => {
+      if (!from || e.pointerId !== from.id) return;
+      const d = e.clientX - from.x;
+      const flick = Math.abs(d) > 24 && performance.now() - from.at < 320 ? -Math.sign(d) : 0;
+      look(flick ? Math.round(from.pan) + flick : Math.round(r.pan));
+      from = null;
+    };
     const click = (e: MouseEvent) => {
       if (!moved) return;
       e.preventDefault();
@@ -137,7 +172,7 @@ export function RoomHome() {
       window.removeEventListener("pointercancel", up);
       el.removeEventListener("click", click, true);
     };
-  }, [r]);
+  }, [r, look]);
 
   const hold = (s: Spot) => (el: HTMLElement | null) => {
     if (el) spots.current.set(s, el);
@@ -151,9 +186,8 @@ export function RoomHome() {
       setOver(s);
       // bring it into view on a narrow screen
       if (r && window.innerWidth / window.innerHeight < 1.15) {
-        const at = { work: 1, contact: 0.6, atlas: 1, blog: -1, now: -1 }[s as string];
-        if (at != null) r.pan = at;
-        r.stale = true;
+        const at = { work: 2, contact: 2, atlas: 3, blog: 0, now: 0 }[s as string];
+        if (at != null) look(at);
       }
     },
     onBlur: () => setOver((v) => (v === s ? null : v)),
@@ -163,6 +197,11 @@ export function RoomHome() {
     <section ref={root} className="app-home-scene room-home" aria-label={w.label} data-live={r ? "" : undefined}>
       <h1 className="sr-only">{t.home.name}</h1>
       <p className="room-role">{t.home.role}</p>
+      <div className="room-stops" role="group" aria-label={w.look}>
+        {w.stops.map((name, i) => (
+          <button key={name} type="button" aria-label={name} aria-current={stop === i ? "true" : undefined} onClick={() => look(i)} />
+        ))}
+      </div>
       <nav aria-label={w.hint}>
         {DOORS.map(({ spot, app }) => {
           const name = t.shell.apps[appDef(app).label];

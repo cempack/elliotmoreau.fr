@@ -57,6 +57,21 @@ const SHOTS: Record<Place, Shot> = {
   contact: { eye: [0.98, 1.46, 2.2], look: [1.13, 1.09, 0.4], fov: 38, lean: 0.3, gain: 1.4 },
 };
 
+/**
+ * A phone held upright is too narrow for the whole room, so it gets four
+ * views of its own, side by side, and a swipe steps from one to the next.
+ */
+const STOPS: Shot[] = [
+  { eye: [-1.5, 1.5, 6.2], look: [-2.08, 0.98, 0], fov: 40, lean: 0.4 },
+  { eye: [-0.3, 1.5, 6.4], look: [-0.36, 0.95, 0], fov: 40, lean: 0.4 },
+  { eye: [1.6, 1.5, 6.3], look: [1.95, 0.95, 0], fov: 40, lean: 0.4 },
+  { eye: [1.35, 1.5, 5.6], look: [2.72, 1.0, 1.0], fov: 40, lean: 0.4 },
+];
+/** the view a phone starts on: the name, the desk and Poupie */
+export const FIRST_STOP = 2;
+export const LAST_STOP = STOPS.length - 1;
+const upright = (a: number) => a < 1.15;
+
 /** what can be opened, switched or petted: a box round each, in metres */
 export const SPOTS = {
   blog: [-2.94, 1.08, 0, -1.6, 2.74, 0.36],
@@ -64,7 +79,7 @@ export const SPOTS = {
   contact: [0.86, 0.78, 0.15, 1.42, 1.34, 0.72],
   now: [-2.96, 0.64, 0.7, -2.46, 1.12, 2.0],
   atlas: [2.06, 0.3, 1.62, 2.88, 1.14, 2.4],
-  poupie: [0.2, 0.02, 2.35, 0.86, 0.46, 3.18],
+  poupie: [-0.16, 0.02, 2.24, 0.3, 0.5, 2.78],
   lantern: [0.41, 2.28, 2.09, 0.83, 2.72, 2.51],
   neon: [1.0, 2.08, 0.02, 2.9, 2.36, 0.12],
 } as const;
@@ -73,7 +88,7 @@ export type Spot = keyof typeof SPOTS;
 /** the longitude the globe was modelled facing the visitor with */
 const FRONT = -55;
 const LAMPS: Lamp[] = ["lantern", "shelf", "desk", "neon"];
-const LAMP_LEVEL: Record<Lamp, number> = { lantern: 0.3, shelf: 1, desk: 1.05, neon: 1.15 };
+const LAMP_LEVEL: Record<Lamp, number> = { lantern: 0.62, shelf: 1.1, desk: 0.95, neon: 1.1 };
 
 /** a part that turns about its own pivot, written in room coordinates */
 class Joint {
@@ -94,6 +109,7 @@ class Joint {
 }
 
 const smooth = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
+const c01 = (v: number) => Math.min(1, Math.max(0, v));
 const toward = (v: number, to: number, rate: number, dt: number) => v + (to - v) * (1 - Math.exp(-rate * dt));
 
 export class Room {
@@ -141,18 +157,22 @@ export class Room {
   private lasts = 1.7;
   private readonly pointer = new Vector2();
   private readonly lean = new Vector2();
-  pan = 0;
-  private panNow = 0;
+  /** which of a phone's views is in front, and anything between two of them */
+  pan = FIRST_STOP;
+  private panNow = FIRST_STOP;
   private W = 1;
   private H = 1;
   private readonly eye = new Vector3();
   private readonly look = new Vector3();
 
-  // Poupie
+  // Poupie: up on four feet, or curled up on the rug
+  private readonly awake = new Group();
+  private readonly curled = new Group();
+  private pose = 1;
+  private upUntil = 0;
   private readonly gaze = new Vector2();
   private blink = 2;
   private wag = 0;
-  private asleep = 0;
   private twitch = 0;
 
   spinning = false;
@@ -203,24 +223,24 @@ export class Room {
     s.target.position.set(0, 0.9, 3);
     this.scene.add(s, s.target);
 
-    const glowing = (hot: [number, number, number], paper: boolean) =>
+    const glowing = (hot: [number, number, number], paper: boolean, body: [number, number, number] = [1, 1, 1]) =>
       new ShaderMaterial({
-        uniforms: { uOn: { value: 1 }, uTint: { value: new Vector3(...hot) }, uDay: { value: new Vector3() }, uTime: this.shared.uTime },
+        uniforms: { uOn: { value: 1 }, uBody: { value: new Vector3(...body) }, uTint: { value: new Vector3(...hot) }, uDay: { value: new Vector3() }, uTime: this.shared.uTime },
         vertexShader: "varying vec3 vN, vV; varying float vY; void main(){ vec4 w = modelMatrix*vec4(position,1.); vN = normal; vV = cameraPosition - w.xyz; vY = position.y; gl_Position = projectionMatrix*viewMatrix*w; }",
         fragmentShader: paper
-          ? `varying vec3 vN, vV; varying float vY; uniform vec3 uTint, uDay; uniform float uOn;
+          ? `varying vec3 vN, vV; varying float vY; uniform vec3 uTint, uDay, uBody; uniform float uOn;
              void main(){ vec3 n = normalize(vN); float f = max(dot(n, normalize(vV)), 0.); float rib = .9 + .1*sin(vY*430.);
-               vec3 c = uDay * (.55 + .45*n.y*.5 + .2*f) + uTint * uOn * (.35 + .95*pow(f, 1.4)) * rib; gl_FragColor = vec4(c, 1.); }`
+               vec3 c = uDay * uBody * (.55 + .45*n.y*.5 + .2*f) + uTint * uOn * (.35 + .95*pow(f, 1.4)) * rib; gl_FragColor = vec4(c, 1.); }`
           : `varying vec3 vN, vV; uniform vec3 uTint, uDay; uniform float uOn;
              void main(){ float f = max(dot(normalize(vN), normalize(vV)), 0.); vec3 off = vec3(.75,.6,.56)*uDay + pow(1.-f, 3.)*uDay;
                vec3 c = mix(off, uTint*5. + vec3(3.2,1.9,1.5)*pow(f, 2.2), uOn); gl_FragColor = vec4(c, 1.); }`,
       });
-    this.glow = { neon: glowing([1, 0.15, 0.055], false), lantern: glowing([2.1, 1.3, 0.66], true), lampglow: glowing([3.4, 1.7, 0.66], true) };
+    this.glow = { neon: glowing([1, 0.15, 0.055], false), lantern: glowing([2.1, 1.3, 0.66], true), lampglow: glowing([3, 1.15, 0.42], true, [0.62, 0.13, 0.05]) };
 
     this.pane = new ShaderMaterial({
       uniforms: { uTex: { value: picture("/studio/day.png", { srgb: true, pixel: true }) }, uGain: { value: 1 } },
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-      fragmentShader: "uniform sampler2D uTex; uniform float uGain; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(uTex, vUv).rgb*uGain, 1.); }",
+      fragmentShader: "uniform sampler2D uTex; uniform float uGain; varying vec2 vUv; void main(){ vec2 q = (vUv - vec2(.5, .5))*1.7 + vec2(.8, .46); gl_FragColor = vec4(texture2D(uTex, q).rgb*uGain, 1.); }",
     });
 
     this.crt = new ShaderMaterial({
@@ -236,6 +256,25 @@ export class Room {
           gl_FragColor = vec4(c, 1.); }`,
     });
     this.furnish(n);
+
+    // the dogs were lit without touching the floor: a soft shadow under each
+    const soft = new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }",
+      fragmentShader: "varying vec2 vUv; void main(){ float d = length(vUv - .5)*2.; gl_FragColor = vec4(.05, .015, .02, .62*pow(max(1. - d, 0.), 1.35)); }",
+    });
+    for (const [who, x, z, w, d, turn] of [
+      [this.awake, 0.04, 2.45, 0.34, 0.56, -0.62],
+      [this.curled, 0.77, 2.63, 0.62, 0.56, 0],
+    ] as const) {
+      const m = new Mesh(new PlaneGeometry(w, d), soft);
+      m.rotation.set(-Math.PI / 2, 0, turn);
+      m.position.set(x, 0.0145, z);
+      m.renderOrder = 1;
+      who.add(m);
+      this.scene.add(who);
+    }
 
     // nothing but the window lets the sun in: solid walls that only cast shadows
     const wall = new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
@@ -334,7 +373,8 @@ export class Room {
     const j = new Joint(at);
     this.joints.set(node, j);
     const up = /^(ear|eye|lid)[LR]$/.test(node) ? "doghead" : node === "disc" || node === "arm" || node === "label" ? "turntable" : null;
-    (up ? this.joint(up)!.group : this.scene).add(j.group);
+    const home = /^(dog|doghead|tail|collar)$/.test(node) ? this.awake : node === "dogsleep" ? this.curled : this.scene;
+    (up ? this.joint(up)!.group : home).add(j.group);
     j.apply();
     return j;
   }
@@ -426,12 +466,17 @@ export class Room {
     // keep at least this much of the scene across
     const across = home ? 1.5 : 1.15;
     if (a >= across) return s;
-    const half = Math.tan((s.fov * Math.PI) / 360) * across;
-    const fov = Math.min(home ? 47 : 62, (Math.atan(half / a) * 360) / Math.PI);
-    if (!home) return { ...s, fov };
-    // a phone held upright sees a third of the room: a swipe looks along it
-    const x = this.panNow * 1.95;
-    return { eye: [s.eye[0] + x * 0.62, s.eye[1], s.eye[2]], look: [s.look[0] + x, s.look[1], s.look[2]], fov, lean: s.lean, gain: s.gain };
+    if (!home) {
+      const half = Math.tan((s.fov * Math.PI) / 360) * across;
+      return { ...s, fov: Math.min(62, (Math.atan(half / a) * 360) / Math.PI) };
+    }
+    const n = Math.min(LAST_STOP, Math.max(0, this.panNow));
+    const i = Math.min(LAST_STOP - 1, Math.floor(n));
+    const [p, q, k] = [STOPS[i], STOPS[i + 1], n - i];
+    const l = (u: number[], v: number[]) => u.map((x, j) => x + (v[j] - x) * k) as [number, number, number];
+    // tall enough for the wall, and wide enough for the name on it
+    const fov = (Math.atan(Math.max(3.35, 2.16 / a) / 2 / 6.3) * 360) / Math.PI;
+    return { eye: l(p.eye, q.eye), look: l(p.look, q.look), fov, lean: 0.4 };
   }
 
   go(p: Place, now = false) {
@@ -537,32 +582,58 @@ export class Room {
     old?.dispose();
   }
 
+  /** asleep at night, unless someone says hello */
+  private get tired() {
+    return this.hour.elevation < -8 && this.upUntil <= 0;
+  }
   private poupie(now: number, dt: number) {
     const j = (n: string) => this.joints.get(n);
     const head = j("doghead");
     const body = j("dog");
     if (!head || !body) return;
-    const night = this.hour.elevation < -8 && this.wag < 0.05;
-    this.asleep = toward(this.asleep, night ? 1 : 0, night ? 0.5 : 2.5, dt);
-    const z = this.asleep;
+    this.upUntil -= dt;
+    // one pose folds away, then the other pops up in its place
+    const to = this.tired ? 0 : 1;
+    const was = this.pose;
+    this.pose = this.o.calm ? to : was + Math.sign(to - was) * Math.min(Math.abs(to - was), dt * 2.6);
+    const pop = (v: number) => (v <= 0 ? 0 : v >= 1 ? 1 : 1 - (1 - v) ** 3 * Math.cos(v * 9));
+    const up = pop(this.pose * 2 - 1);
+    const down = pop(1 - this.pose * 2);
+    // on a phone Poupie waits by the desk, where the first view looks
+    const by = upright(this.W / this.H) ? 1.42 : 0;
+    const place = (g: Group, v: number, x: number, z: number, dx: number, squash: number) => {
+      g.visible = v > 0.01;
+      g.scale.set(2 - Math.min(v, 1) > 1.6 ? 1.6 : 1 + (1 - v) * 0.3, Math.max(0.01, v) * squash, 1 + (1 - v) * 0.3);
+      g.position.set(x * (1 - g.scale.x) + dx, 0.012 * (1 - g.scale.y), z * (1 - g.scale.z));
+    };
+    place(this.awake, up, 0.1, 2.5, by, 1);
+    place(this.curled, down, 0.78, 2.62, by * 0.5, 1 + Math.sin(now * 0.0014) * 0.018);
+    if (was !== this.pose || this.by !== by) {
+      this.gl.shadowMap.needsUpdate = true;
+      this.by = by;
+    }
+    if (!this.awake.visible) return;
     // look where the visitor points, or at the visitor
     const at = new Vector3().setFromMatrixPosition(head.pivot);
+    at.x += by;
     const see = new Vector3(this.pointer.x, this.pointer.y, 0.6).unproject(this.camera);
     see.sub(this.camera.position).normalize().multiplyScalar(at.distanceTo(this.camera.position) * 0.55).add(this.camera.position);
     const d = see.sub(at).applyMatrix4(new Matrix4().extractRotation(head.pivot).invert()).normalize();
-    const yaw = Math.max(-1, Math.min(1, Math.atan2(d.x, d.z))) * (1 - z);
-    const pitch = Math.max(-0.45, Math.min(0.5, -Math.asin(d.y))) * (1 - z);
+    const yaw = Math.max(-1, Math.min(1, Math.atan2(d.x, d.z)));
+    const pitch = Math.max(-0.4, Math.min(0.32, -Math.asin(d.y)));
     this.gaze.x = toward(this.gaze.x, yaw, 5, dt);
     this.gaze.y = toward(this.gaze.y, pitch, 5, dt);
-    const breath = Math.sin(now * (z > 0.5 ? 0.0016 : 0.0026));
-    head.turn.setFromEuler(new Euler(this.gaze.y + z * 0.42, this.gaze.x + z * 0.12, this.gaze.x * -0.16 + z * 0.12 + this.wag * Math.sin(now * 0.004) * 0.16, "YXZ"));
-    head.shift.set(0, breath * 0.0014 - z * 0.012, z * 0.02);
+    const breath = Math.sin(now * 0.0026);
+    // now and then the head tips to one side, the way dogs ask what you said
+    const ask = smooth(c01(Math.sin(now * 0.00041) * 6 - 4.6)) * 0.26;
+    head.turn.setFromEuler(new Euler(this.gaze.y, this.gaze.x, this.gaze.x * -0.14 + ask + this.wag * Math.sin(now * 0.004) * 0.16, "YXZ"));
+    head.shift.set(0, breath * 0.0014, 0);
     head.apply();
-    body.scale.set(1 + breath * 0.008, 1 + breath * 0.004, 1);
+    body.scale.set(1 + breath * 0.008, 1 + breath * 0.003, 1);
     body.apply();
     this.blink -= dt;
     if (this.blink < -0.16) this.blink = 1.5 + Math.random() * 4.5;
-    const shut = Math.max(z, this.blink < 0 ? Math.sin((-this.blink / 0.16) * Math.PI) : 0);
+    const shut = this.blink < 0 ? Math.sin((-this.blink / 0.16) * Math.PI) : 0;
     this.twitch = Math.max(0, this.twitch - dt * 3);
     if (Math.random() < dt * 0.12) this.twitch = 1;
     for (const side of ["L", "R"] as const) {
@@ -570,17 +641,21 @@ export class Room {
       eye?.scale.set(1 + shut * 0.15, Math.max(0.1, 1 - shut), 1);
       eye?.apply();
       const ear = j(`ear${side}`);
-      ear?.turn.setFromEuler(new Euler(0, 0, (side === "L" ? -1 : 1) * (0.12 * z - this.wag * 0.12 * (1 + Math.sin(now * 0.02)) - (side === "R" ? this.twitch * Math.sin(now * 0.03) * 0.2 : 0))));
+      const s = side === "L" ? -1 : 1;
+      ear?.turn.setFromEuler(new Euler(0, 0, s * (ask * 0.6 + this.wag * 0.1 * (1 + Math.sin(now * 0.02)) + (side === "R" ? this.twitch * Math.sin(now * 0.03) * 0.2 : 0))));
       ear?.apply();
     }
     this.wag = Math.max(0, this.wag - dt * 0.35);
+    // up in the air, it swings from side to side
     const tail = j("tail");
-    tail?.turn.setFromEuler(new Euler(z * 0.7, Math.sin(now * (this.wag > 0.02 ? 0.022 : 0.0035)) * (0.08 + this.wag * 0.75) * (1 - z), 0));
+    tail?.turn.setFromEuler(new Euler(0, 0, Math.sin(now * (this.wag > 0.02 ? 0.024 : 0.005)) * (0.14 + this.wag * 0.5)));
     tail?.apply();
   }
+  private by = 0;
   /** someone said hello to the dog */
   pet() {
     this.wag = 1;
+    this.upUntil = 24;
     this.stale = true;
   }
 
@@ -725,9 +800,16 @@ export class Room {
   }
   private readonly wide: WebGLRenderTarget[] = [];
 
+  /** Poupie isn't always in the same spot */
+  private basket(): readonly number[] {
+    const at = this.pose > 0.5 ? SPOTS.poupie : [0.48, 0.02, 2.4, 1.06, 0.26, 2.96];
+    const x = this.by * (this.pose > 0.5 ? 1 : 0.5);
+    return [at[0] + x, at[1], at[2], at[3] + x, at[4], at[5]];
+  }
+
   /** where something stands on screen, in CSS px; null when it's out of sight */
   rect(s: Spot, by: PerspectiveCamera = this.camera): { x: number; y: number; w: number; h: number } | null {
-    const b = SPOTS[s];
+    const b = s === "poupie" ? this.basket() : SPOTS[s];
     const v = new Vector3();
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (let i = 0; i < 8; i++) {
