@@ -13,7 +13,7 @@ import { atLocalHour, crossLocal, sunDay, type SkyPhase } from "@/lib/sun";
 
 type Listener = () => void;
 
-function store<T>(initial: T) {
+export function store<T>(initial: T) {
   let value = initial;
   const subs = new Set<Listener>();
   return {

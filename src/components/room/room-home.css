@@ -1,0 +1,106 @@
+.room-home {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.room-spot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  background: none;
+  border: 0;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+}
+.room-home:not([data-live]) .room-spot {
+  display: none;
+}
+.room-spot:focus-visible::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border: 3px solid #fff3dc;
+  box-shadow: 0 0 0 3px #2b1f2d, inset 0 0 0 3px #2b1f2d;
+}
+/* the luggage tag, read up close */
+.room-tag {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 14px);
+  display: grid;
+  gap: 1px;
+  min-width: 132px;
+  max-width: 230px;
+  padding: 26px 16px 12px;
+  background: #f6e7c6;
+  color: #2b1f2d;
+  text-align: center;
+  pointer-events: none;
+  clip-path: polygon(22px 0, calc(100% - 22px) 0, 100% 20px, 100% 100%, 0 100%, 0 20px);
+  transform-origin: 50% 12px;
+  opacity: 0;
+  transform: translateX(-50%) translateY(10px) rotate(-5deg);
+  transition: opacity 0.14s ease, transform 0.42s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+.room-tag::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+  background: #3a2620;
+  box-shadow: 0 0 0 3px #ef6a4c;
+  border-radius: 50%;
+}
+.room-tag b {
+  font-family: var(--font-pixel);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1.1;
+}
+.room-tag i {
+  font-style: normal;
+  font-size: 13px;
+  line-height: 1.3;
+  color: #6b4a45;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.room-door[data-over] .room-tag {
+  opacity: 1;
+  transform: translateX(-50%) rotate(0deg);
+}
+/* near the top or the edge of the window the tag hangs inside instead */
+.room-door[data-spot="blog"] .room-tag {
+  bottom: auto;
+  top: 34%;
+}
+.room-door[data-spot="now"] .room-tag {
+  left: 64%;
+}
+.room-door[data-spot="atlas"] .room-tag {
+  left: 40%;
+}
+.room-role {
+  position: absolute;
+  left: 24px;
+  bottom: 26px;
+  margin: 0;
+  color: #fff3dc;
+  font-size: 14px;
+  text-shadow: 0 1px 6px rgb(28 16 18 / 0.8);
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-tag {
+    transition: opacity 0.12s;
+    transform: translateX(-50%);
+  }
+}

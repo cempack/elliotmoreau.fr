@@ -81,7 +81,7 @@ export class LightMix {
 
 /** reflections: the room as seen from its middle, bent to its walls, and only as bright as the spot it lands on */
 const REFLECT = /* glsl */ `
-uniform vec3 uBoxMin, uBoxMax, uBoxAt; uniform float uMeanLight;
+uniform vec3 uBoxMin, uBoxMax, uBoxAt, uHotMin, uHotMax; uniform float uMeanLight, uHot;
 varying vec3 vRoomPos;
 vec3 gBaked;
 vec3 getIBLIrradiance(const in vec3 normal) { return PI * gBaked; }
@@ -101,7 +101,7 @@ vec3 getIBLRadiance(const in vec3 viewDir, const in vec3 normal, const in float 
 }
 `;
 
-export type Shared = Record<"uWeight" | "uPeak" | "uBoxMin" | "uBoxMax" | "uBoxAt" | "uMeanLight" | "uTime", IUniform>;
+export type Shared = Record<"uWeight" | "uPeak" | "uBoxMin" | "uBoxMax" | "uBoxAt" | "uMeanLight" | "uTime" | "uHot" | "uHotMin" | "uHotMax", IUniform>;
 
 const lightDecl = (n: number) => {
   const vecs = Math.ceil((n * 3) / 4);
@@ -113,7 +113,7 @@ const lightDecl = (n: number) => {
   };
 };
 
-export type SurfaceOptions = { mapped: boolean; painted?: boolean; fur?: number };
+export type SurfaceOptions = { mapped: boolean; painted?: boolean };
 
 /** teaches a standard material the baked light and the bent reflections */
 export function dress(m: MeshStandardMaterial, shared: Shared, groups: number, o: SurfaceOptions) {
@@ -127,7 +127,9 @@ export function dress(m: MeshStandardMaterial, shared: Shared, groups: number, o
     v = v.replace("#include <worldpos_vertex>", `#include <worldpos_vertex>\nvRoomPos = (modelMatrix * vec4(transformed, 1.)).xyz;\n${o.mapped ? "" : l.sum}\n${o.painted ? "vPaint = aColor.rgb * aColor.rgb; vSurface = aSurface.xy;" : ""}`);
     f = f.replace("#include <envmap_physical_pars_fragment>", REFLECT);
     f = f.replace("#include <common>", `#include <common>\n${o.mapped ? "" : "varying vec3 vBaked;"}\n${o.painted ? "varying vec3 vPaint; varying vec2 vSurface;" : ""}`);
-    f = f.replace("#include <lights_physical_fragment>", `gBaked = ${o.mapped ? "texture2D(lightMap, vLightMapUv).rgb" : "vBaked"};\n#include <lights_physical_fragment>`);
+    f = f.replace("#include <lights_physical_fragment>", `gBaked = ${o.mapped ? "texture2D(lightMap, vLightMapUv).rgb" : "vBaked"};
+      if (uHot > .001) { vec3 q = max(max(uHotMin - vRoomPos, vRoomPos - uHotMax), 0.); gBaked = gBaked*(1. + uHot*.75*exp(-dot(q,q)*90.)) + uHot*.05*vec3(1.,.8,.6)*exp(-dot(q,q)*90.); }
+      #include <lights_physical_fragment>`);
     // the light picture is read once, above, for both kinds of light
     f = f.replace("#include <lights_fragment_maps>", "irradiance += PI * gBaked;\n#if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)\nradiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness);\n#endif");
     if (o.painted) {
@@ -192,53 +194,6 @@ export function surface(file: RoomFile, name: string, base: string, mapped: bool
   }
   if (name.includes("leaves") || name === "linen") m.side = DoubleSide;
   return dress(m, shared, file.groups.length, { mapped, painted: plain });
-}
-
-/**
- * Short fur: the skin drawn again and again, each time a hair further out,
- * keeping only the strands that reach that far.
- */
-export function fur(shared: Shared, groups: number, layers: number): ShaderMaterial {
-  const l = lightDecl(groups);
-  return new ShaderMaterial({
-    uniforms: { ...shared, uLong: { value: 0.006 }, uDense: { value: 900 }, uSun: { value: new Vector3() }, uSunDir: { value: new Vector3(0, 1, 0) }, uWag: { value: 0 } },
-    vertexShader: /* glsl */ `
-      ${l.decl}
-      attribute vec4 aColor; attribute float aHair;
-      uniform float uLong; varying vec3 vPaint, vN, vAt, vView; varying float vH;
-      void main(){
-        float layer = float(gl_InstanceID);
-        vH = layer / ${(layers - 1).toFixed(1)};
-        ${l.sum}
-        vPaint = aColor.rgb*aColor.rgb; vN = normal; vAt = position;
-        // hairs lie back along the body and down
-        vec3 lay = vec3(0., -.35, 0.) + normalize(vec3(.35, 0., -.8)) * .55;
-        lay -= normal * dot(lay, normal);
-        vec3 p = position + (normal * (1. - vH*.28) + lay * vH * .8) * uLong * vH;
-        vec4 w = modelMatrix * vec4(p, 1.);
-        vView = cameraPosition - w.xyz;
-        gl_Position = projectionMatrix * viewMatrix * w;
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform float uDense; uniform vec3 uSun, uSunDir;
-      varying vec3 vPaint, vN, vAt, vView, vBaked; varying float vH;
-      float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
-      void main(){
-        vec3 a = abs(normalize(vN));
-        vec2 q = (a.x > a.y && a.x > a.z ? vAt.zy : a.y > a.z ? vAt.xz : vAt.xy) * uDense;
-        vec2 cell = floor(q);
-        float r = hash(cell), k = hash(cell + 7.3);
-        float d = length(fract(q) - .5 - (vec2(k, r) - .5)*.3);
-        if (vH > 0. && (r*.75 + .25 < vH || d > .62*(1. - vH*.8))) discard;
-        vec3 n = normalize(vN);
-        vec3 c = vPaint * mix(.5, 1.12, vH) * mix(.86, 1.12, k);
-        float rim = pow(1. - max(dot(normalize(vView), n), 0.), 3.);
-        vec3 lit = vBaked * (1. + rim*.8) + uSun * max(dot(n, uSunDir)*.8 + .2, 0.) * .3183;
-        gl_FragColor = vec4(c * lit, 1.);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-  });
 }
 
 /** window panes, the turntable's lid: only what they reflect */

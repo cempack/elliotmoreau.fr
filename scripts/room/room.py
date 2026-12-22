@@ -174,9 +174,9 @@ def books(t, x0, x1, y, z, h, lean=True, seed=0):
         tilt = r.uniform(-0.09, 0.09) if lean and r.random() < 0.08 else 0
         o = t.box(x + w / 2, y + d / 2, z, w - 0.0015, d, bh, m, bevel=0.0035, turn=(0, tilt, 0))
         # no two spines faded alike
-        k, h = r.uniform(0.55, 1.2), [r.uniform(0.82, 1.18) for _ in range(3)]
+        k, tint = r.uniform(0.55, 1.2), [r.uniform(0.82, 1.18) for _ in range(3)]
         at = o.data.color_attributes.new("paint", "FLOAT_COLOR", "POINT")
-        at.data.foreach_set("color", [k * h[0], k * h[1], k * h[2], 1.0] * len(o.data.vertices))
+        at.data.foreach_set("color", [k * tint[0], k * tint[1], k * tint[2], 1.0] * len(o.data.vertices))
         t.box(x + w / 2, y + d / 2 + 0.003, z + 0.004, w - 0.007, d - 0.002, bh - 0.002, "page", bevel=0)
         band = "brass" if m in ("navy", "green", "leather", "reddark") else "cream" if m != "cream" and m != "paper" else "navy"
         if r.random() < 0.7:

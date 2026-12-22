@@ -53,7 +53,7 @@ export function hourAt(ms: number): Hour {
   const reach = inside * (0.55 + 0.75 * Math.cos(el));
   const direct = new Color(sun[0] * inside, sun[1] * inside, sun[2] * inside);
   if (e < -4) {
-    toward.set(0.36, 0.56, -0.745).normalize();
+    toward.set(-0.16, 0.6, -0.78).normalize();
     const m = c01((-4 - e) / 6);
     direct.setRGB(0.45 * 2.4 * m, 0.62 * 2.4 * m, 2.4 * m);
   }

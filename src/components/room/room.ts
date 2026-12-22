@@ -1,13 +1,11 @@
 import {
-  ACESFilmicToneMapping,
-  AgXToneMapping,
-  Box3,
   Color,
+  AgXToneMapping,
+  BoxGeometry,
+  BufferGeometry,
   DirectionalLight,
   Group,
   HalfFloatType,
-  InstancedBufferAttribute,
-  InstancedBufferGeometry,
   LinearFilter,
   LinearSRGBColorSpace,
   Material,
@@ -32,10 +30,8 @@ import {
 } from "three";
 import { hourAt, type Hour } from "./hours";
 import type { RoomFile } from "./load";
-import { fur, glass, LightMix, picture, surface, type Shared } from "./surface";
+import { glass, LightMix, picture, surface, type Shared } from "./surface";
 
-void ACESFilmicToneMapping;
-void MeshBasicMaterial;
 
 /**
  * Elliot's room, running. Everything that moves in it lives here: the
@@ -45,6 +41,8 @@ void MeshBasicMaterial;
 export type Place = "home" | "work" | "blog" | "now" | "atlas" | "contact";
 export type Lamp = "lantern" | "shelf" | "desk" | "neon";
 type Shot = { eye: [number, number, number]; look: [number, number, number]; fov: number; lean?: number };
+/** the part of the window a place leaves free for its object, as fractions: left, top, right, bottom */
+export type Clear = [number, number, number, number];
 
 /** where you stand for each app */
 const SHOTS: Record<Place, Shot> = {
@@ -109,10 +107,13 @@ export class Room {
   private readonly sun = new DirectionalLight(0xffffff, 1);
   private readonly parts = new Map<string, Mesh[]>();
   private readonly joints = new Map<string, Joint>();
-  private readonly furs: ShaderMaterial[] = [];
-  private readonly shells: Mesh[] = [];
   private readonly glow: Record<"neon" | "lantern" | "lampglow", ShaderMaterial>;
-  private readonly view: ShaderMaterial;
+  private readonly pane: ShaderMaterial;
+  private readonly crt: ShaderMaterial;
+  /** paints what is outside; kept here so it outlives a change of hour */
+  view: import("./outside").Outside | null = null;
+  /** called once each frame is drawn */
+  after: (() => void) | null = null;
   private readonly pm: PMREMGenerator;
   private env: WebGLRenderTarget | null = null;
   private envDue = 0;
@@ -175,6 +176,9 @@ export class Room {
       uBoxAt: { value: new Vector3(0.2, 1.45, 3.4) },
       uMeanLight: { value: 0.2 },
       uTime: { value: 0 },
+      uHot: { value: 0 },
+      uHotMin: { value: new Vector3() },
+      uHotMax: { value: new Vector3() },
     };
     this.mix = new LightMix(layers, file.groups.map((g) => file.peak[g]), this.weights, o.small ? 1024 : 2048);
     this.pm = new PMREMGenerator(gl);
@@ -207,13 +211,39 @@ export class Room {
       });
     this.glow = { neon: glowing([1, 0.15, 0.055], false), lantern: glowing([2.1, 1.3, 0.66], true), lampglow: glowing([3.4, 1.7, 0.66], true) };
 
-    this.view = new ShaderMaterial({
+    this.pane = new ShaderMaterial({
       uniforms: { uTex: { value: picture("/studio/day.png", { srgb: true, pixel: true }) }, uGain: { value: 1 } },
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }",
       fragmentShader: "uniform sampler2D uTex; uniform float uGain; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(uTex, vUv).rgb*uGain, 1.); }",
     });
 
+    this.crt = new ShaderMaterial({
+      uniforms: { uTex: { value: picture("/room/t-screen.webp", { srgb: true }) }, uTime: this.shared.uTime, uDay: { value: 0 } },
+      vertexShader: "varying vec2 vUv; varying vec3 vN, vV; void main(){ vUv = uv; vec4 w = modelMatrix*vec4(position,1.); vN = normal; vV = cameraPosition - w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }",
+      fragmentShader: `uniform sampler2D uTex; uniform float uTime, uDay; varying vec2 vUv; varying vec3 vN, vV;
+        void main(){ vec3 c = texture2D(uTex, vUv).rgb; float line = .9 + .1*sin(vUv.y*3.14159*2.*192.);
+          float roll = smoothstep(.0, .1, fract(vUv.y + uTime*.11)) * smoothstep(1., .9, fract(vUv.y + uTime*.11));
+          vec2 q = vUv - .5; c = (c*1.5 + vec3(.012,.03,.026))*line*(.96 + .04*roll)*(1. - dot(q,q)*.7);
+          vec3 r = reflect(-normalize(vV), normalize(vN)); c += uDay*vec3(.7,.85,1.)*smoothstep(.75, 1., r.z)*smoothstep(.2,.6,-r.x+.3)*.05;
+          gl_FragColor = vec4(c, 1.); }`,
+    });
     this.furnish(n);
+
+    // nothing but the window lets the sun in: solid walls that only cast shadows
+    const wall = new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+    for (const [x0, y0, z0, x1, y1, z1] of [
+      [-3.6, 3.07, -0.4, 3.6, 3.5, 9],
+      [-3.6, -0.2, -0.4, -3.03, 3.5, 9],
+      [3.03, -0.2, -0.4, 3.6, 3.5, 9],
+      [-3.6, -0.2, -0.3, -1.14, 3.5, -0.04],
+      [0.44, -0.2, -0.3, 3.6, 3.5, -0.04],
+      [-1.2, 2.54, -0.3, 0.5, 3.5, -0.04],
+    ]) {
+      const m = new Mesh(new BoxGeometry(x1 - x0, y1 - y0, z1 - z0), wall);
+      m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+      m.castShadow = true;
+      this.scene.add(m);
+    }
 
     this.quad.frustumCulled = false;
     this.flatScene.add(this.quad);
@@ -258,35 +288,15 @@ export class Room {
     const materials = new Map<string, Material>();
     const aniso = Math.min(this.gl.capabilities.getMaxAnisotropy(), o.small ? 4 : 8);
     const pane = glass();
-    const skin = o.small ? 12 : 20;
     const parent = (node: string): Group | Scene => this.joint(node)?.group ?? this.scene;
     for (const p of file.parts) {
       let m: Material;
       const key = `${p.mat}|${p.mapped}`;
       if (p.mat === "glass") m = pane;
-      else if (p.mat === "view") m = this.view;
+      else if (p.mat === "view") m = this.pane;
+      else if (p.mat === "screen") m = this.crt;
       else if (p.mat === "neon" || p.mat === "lantern" || p.mat === "lampglow") m = this.glow[p.mat];
-      else if (p.mat === "fur") {
-        const f = fur(this.shared, groups, skin);
-        const long = { ear: 0.0022, doghead: 0.0042, tail: 0.0085, lid: 0.0012 }[p.node.replace(/[LR]$/, "")] ?? 0.0075;
-        f.uniforms.uLong.value = long;
-        f.uniforms.uDense.value = p.node === "dog" ? 620 : 820;
-        this.furs.push(f);
-        const g = new InstancedBufferGeometry();
-        g.index = p.geometry.index;
-        for (const [k, a] of Object.entries(p.geometry.attributes)) g.setAttribute(k, a);
-        g.setAttribute("aHair", new InstancedBufferAttribute(new Float32Array(skin), 1));
-        g.instanceCount = skin;
-        const mesh = new Mesh(g, f);
-        mesh.frustumCulled = false;
-        this.shells.push(mesh);
-        parent(p.node).add(mesh);
-        // the shadow is the skin's alone
-        const cast = new Mesh(p.geometry, new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
-        cast.castShadow = true;
-        parent(p.node).add(cast);
-        continue;
-      } else {
+      else {
         m = materials.get(key) ?? surface(file, p.mat, o.base, p.mapped, this.mix, this.shared, aniso);
         materials.set(key, m);
       }
@@ -296,6 +306,7 @@ export class Room {
       mesh.castShadow = lit;
       mesh.receiveShadow = lit;
       if (p.mat === "glass") mesh.renderOrder = 5;
+      if (p.mat === "screen") this.measureTube(p.geometry);
       parent(p.node).add(mesh);
       const list = this.parts.get(p.node) ?? [];
       list.push(mesh);
@@ -327,8 +338,13 @@ export class Room {
     });
     this.stale = true;
   }
+  /** what the old computer shows */
+  screen(t: Texture) {
+    this.crt.uniforms.uTex.value = t;
+    this.stale = true;
+  }
   outside(t: Texture) {
-    this.view.uniforms.uTex.value = t;
+    this.pane.uniforms.uTex.value = t;
     this.stale = true;
   }
 
@@ -349,9 +365,49 @@ export class Room {
     this.stale = true;
   }
 
+  /** the old computer's glass: its middle, and which way it faces */
+  private readonly tube = { at: new Vector3(2.1, 1.1, 0.62), out: new Vector3(0, 0, 1), w: 0.335, h: 0.25 };
+  private measureTube(g: BufferGeometry) {
+    const p = g.getAttribute("position");
+    const n = g.getAttribute("normal");
+    const { at, out } = this.tube;
+    at.set(0, 0, 0);
+    out.set(0, 0, 0);
+    for (let i = 0; i < p.count; i++) {
+      at.add(new Vector3().fromBufferAttribute(p, i));
+      out.add(new Vector3().fromBufferAttribute(n, i));
+    }
+    at.divideScalar(p.count);
+    out.normalize();
+  }
+
+  /**
+   * How big the glass may be on screen, in CSS px, when Projects runs on it.
+   * Wide windows get the whole 4:3 tube; a phone gets as much as it can read.
+   */
+  glass(): { x: number; y: number; w: number; h: number } {
+    const top = 52;
+    const roomH = this.H - top - 40;
+    const wide = Math.min(this.W - 72, (roomH * this.tube.w) / this.tube.h);
+    const h = Math.min(roomH, (wide * this.tube.h) / this.tube.w);
+    const w = (h * this.tube.w) / this.tube.h;
+    return { x: (this.W - w) / 2, y: top + (roomH - h) / 2, w, h };
+  }
+
   /** a shot, opened up or panned so the room fits this window */
   private frameShot(s: Shot): Shot {
     const a = this.W / this.H;
+    if (s === SHOTS.work) {
+      // square to the glass, at the distance where it fills its place exactly
+      const g = this.glass();
+      const fov = 30;
+      const far = ((this.tube.h / g.h) * this.H) / (2 * Math.tan((fov * Math.PI) / 360));
+      const down = ((g.y + g.h / 2 - this.H / 2) / g.h) * this.tube.h;
+      const look = this.tube.at.clone();
+      look.y += down;
+      const eye = look.clone().addScaledVector(this.tube.out, far);
+      return { eye: eye.toArray(), look: look.toArray(), fov, lean: 0 };
+    }
     const home = s === SHOTS.home;
     // keep at least this much of the scene across
     const across = home ? 1.5 : 1.15;
@@ -380,6 +436,29 @@ export class Room {
     return this.travel < 1;
   }
 
+  /** where the object should sit while its app covers the rest of the window */
+  clear: Clear = [0, 0, 1, 1];
+  private readonly off = new Vector2();
+
+  /** warm light on what the pointer is over, and its tag swings */
+  private hot: Spot | null = null;
+  hover(s: Spot | null) {
+    if (s === this.hot) return;
+    this.hot = s;
+    if (s) {
+      const b = SPOTS[s];
+      this.shared.uHotMin.value.set(b[0], b[1], b[2]);
+      this.shared.uHotMax.value.set(b[3], b[4], b[5]);
+      this.nudge(s);
+    }
+    this.stale = true;
+  }
+  nudge(s: Spot, force = 2.6) {
+    const t = this.tags.get(s);
+    if (t) t.speed += force;
+  }
+  private readonly tags = new Map<Spot, { at: number; speed: number }>((["blog", "work", "contact", "now", "atlas"] as const).map((s) => [s, { at: 0, speed: 0 }]));
+
   point(x: number, y: number) {
     this.pointer.set(x, y);
   }
@@ -392,10 +471,6 @@ export class Room {
     this.sun.intensity = 1;
     this.sun.position.copy(this.sun.target.position).addScaledVector(h.toward, 11);
     this.sun.visible = h.direct.r + h.direct.g + h.direct.b > 0.02;
-    for (const f of this.furs) {
-      f.uniforms.uSun.value.set(h.direct.r, h.direct.g, h.direct.b);
-      f.uniforms.uSunDir.value.copy(h.toward);
-    }
     this.gl.shadowMap.needsUpdate = true;
     this.relight();
   }
@@ -427,7 +502,8 @@ export class Room {
     this.glow.neon.uniforms.uOn.value = this.lampOn.neon;
     this.glow.lantern.uniforms.uOn.value = this.lampOn.lantern;
     this.glow.lampglow.uniforms.uOn.value = this.lampOn.shelf;
-    this.view.uniforms.uGain.value = h.view;
+    this.pane.uniforms.uGain.value = h.view;
+    this.crt.uniforms.uDay.value = h.weight.flat.x;
     this.exposure = h.exposure;
     const mean = 0.16 * h.weight.sky.y + 0.3 * h.weight.flat.y + 0.03 * h.weight.sun.y + 0.12 * this.lampOn.lantern + 0.04 * (this.lampOn.shelf + this.lampOn.desk) + 0.02 * this.lampOn.neon;
     this.shared.uMeanLight.value = mean;
@@ -438,12 +514,9 @@ export class Room {
   private mixDue = true;
 
   private reflect() {
-    const hide = [...this.shells];
-    hide.forEach((m) => (m.visible = false));
     const old = this.env;
     this.env = this.pm.fromScene(this.scene, 0, 0.05, 30, { size: this.o.small ? 128 : 256, position: this.shared.uBoxAt.value });
     this.scene.environment = this.env.texture;
-    hide.forEach((m) => (m.visible = true));
     old?.dispose();
   }
 
@@ -465,22 +538,22 @@ export class Room {
     this.gaze.x = toward(this.gaze.x, yaw, 5, dt);
     this.gaze.y = toward(this.gaze.y, pitch, 5, dt);
     const breath = Math.sin(now * (z > 0.5 ? 0.0016 : 0.0026));
-    head.turn.setFromEuler(new Euler(this.gaze.y + z * 0.32, this.gaze.x + z * 0.5, this.gaze.x * -0.16 + z * 0.12 + this.wag * Math.sin(now * 0.004) * 0.16, "YXZ"));
-    head.shift.set(0, -0.152 * z + breath * 0.0012, 0.085 * z);
+    head.turn.setFromEuler(new Euler(this.gaze.y + z * 0.42, this.gaze.x + z * 0.12, this.gaze.x * -0.16 + z * 0.12 + this.wag * Math.sin(now * 0.004) * 0.16, "YXZ"));
+    head.shift.set(0, breath * 0.0014 - z * 0.012, z * 0.02);
     head.apply();
-    body.scale.set(1 + breath * 0.006, 1 + breath * 0.009, 1);
+    body.scale.set(1 + breath * 0.008, 1 + breath * 0.004, 1);
     body.apply();
     this.blink -= dt;
     if (this.blink < -0.16) this.blink = 1.5 + Math.random() * 4.5;
     const shut = Math.max(z, this.blink < 0 ? Math.sin((-this.blink / 0.16) * Math.PI) : 0);
     this.twitch = Math.max(0, this.twitch - dt * 3);
     if (Math.random() < dt * 0.12) this.twitch = 1;
-    for (const [side, s] of [["L", -1], ["R", 1]] as const) {
-      const lid = j(`lid${side}`);
-      lid?.turn.setFromEuler(new Euler(shut * 2.55, 0, 0));
-      lid?.apply();
+    for (const side of ["L", "R"] as const) {
+      const eye = j(`eye${side}`);
+      eye?.scale.set(1 + shut * 0.15, Math.max(0.1, 1 - shut), 1);
+      eye?.apply();
       const ear = j(`ear${side}`);
-      ear?.turn.setFromEuler(new Euler(0.12 * z - (s > 0 ? this.twitch : 0) * Math.sin(now * 0.03) * 0.16 - this.wag * 0.1, 0, 0));
+      ear?.turn.setFromEuler(new Euler(0, 0, (side === "L" ? -1 : 1) * (0.12 * z - this.wag * 0.12 * (1 + Math.sin(now * 0.02)) - (side === "R" ? this.twitch * Math.sin(now * 0.03) * 0.2 : 0))));
       ear?.apply();
     }
     this.wag = Math.max(0, this.wag - dt * 0.35);
@@ -526,12 +599,34 @@ export class Room {
     this.eye.y += Math.sin(k * Math.PI) * 0.12;
     cam.position.copy(this.eye).add(new Vector3(this.lean.x * 0.34 * lean, this.lean.y * 0.13 * lean, 0));
     cam.fov = a.fov + (b.fov - a.fov) * k;
+    // slide the picture so the object lands in the part of the window left clear
+    const c = this.at === "home" ? ([0, 0, 1, 1] as Clear) : this.clear;
+    const ox = ((c[0] + c[2]) / 2 - 0.5) * this.W;
+    const oy = ((c[1] + c[3]) / 2 - 0.5) * this.H;
+    if (calm || this.travel >= 1 && this.off.lengthSq() === 0) this.off.set(ox, oy);
+    else this.off.set(toward(this.off.x, ox, 4.2, dt), toward(this.off.y, oy, 4.2, dt));
+    if (Math.abs(this.off.x) + Math.abs(this.off.y) > 0.5) cam.setViewOffset(this.W, this.H, -this.off.x, -this.off.y, this.W, this.H);
+    else cam.clearViewOffset();
     cam.lookAt(this.look);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
 
+    const heat = this.shared.uHot;
+    heat.value = calm ? (this.hot ? 1 : 0) : toward(heat.value, this.hot ? 1 : 0, 8, dt);
+
     if (!calm) {
       this.poupie(now, dt);
+      // the tags hang from their strings and catch the draught from the window
+      let n = 0;
+      for (const [s, t] of this.tags) {
+        const wind = Math.sin(now * 0.0011 + n * 1.7) * Math.sin(now * 0.00043 + n) * 0.35;
+        t.speed += (-46 * t.at - 1.9 * t.speed + wind) * Math.min(dt, 0.033);
+        t.at += t.speed * Math.min(dt, 0.033);
+        const j = this.joints.get(`tag${s}`);
+        j?.turn.setFromEuler(new Euler(t.at * 0.25, t.at * 0.6, t.at));
+        j?.apply();
+        n++;
+      }
       const speed = this.spinning ? 3.49 : 0;
       this.spin += speed * dt;
       const disc = this.joints.get("disc");
@@ -599,12 +694,12 @@ export class Room {
   private readonly wide: WebGLRenderTarget[] = [];
 
   /** where something stands on screen, in CSS px; null when it's out of sight */
-  rect(s: Spot): { x: number; y: number; w: number; h: number } | null {
+  rect(s: Spot, by: PerspectiveCamera = this.camera): { x: number; y: number; w: number; h: number } | null {
     const b = SPOTS[s];
     const v = new Vector3();
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (let i = 0; i < 8; i++) {
-      v.set(b[i & 1 ? 3 : 0], b[i & 2 ? 4 : 1], b[i & 4 ? 5 : 2]).project(this.camera);
+      v.set(b[i & 1 ? 3 : 0], b[i & 2 ? 4 : 1], b[i & 4 ? 5 : 2]).project(by);
       if (v.z > 1) return null;
       const x = ((v.x + 1) / 2) * this.W;
       const y = ((1 - v.y) / 2) * this.H;
@@ -628,5 +723,3 @@ export class Room {
   }
 }
 
-export const colour = (c: string) => new Color(c);
-export const bounds = (s: Spot) => new Box3(new Vector3(...(SPOTS[s].slice(0, 3) as [number, number, number])), new Vector3(...(SPOTS[s].slice(3) as [number, number, number])));
