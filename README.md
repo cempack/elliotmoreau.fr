@@ -35,7 +35,8 @@ python preview.py out.png    a photo of the model, to check it (day|dusk|night, 
 python bake.py 2048 14       seven layers of light: sky, flat, sun, and each lamp
 python denoise.py            cleans them
 python pack.py               writes public/room/
-node stills.mjs <base url>   the photos, and where the links go on them
+node stills.mjs <base url>   the photos, and where the links go on them (build and start the
+                             site with EM_NO_FIXTURES=1, or the sample posts end up in them)
 ```
 
 Each lamp is its own layer, so the page adds them up as they are switched. Poupie is

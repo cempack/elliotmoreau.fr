@@ -146,8 +146,12 @@ export function Library({ catalog }: { catalog: GhostPost[] | null }) {
               <a href={BLOG_URL} target="_blank" rel="noopener" aria-label={w.openBlog}>
                 blog.elliotmoreau.fr <Out />
               </a>
-              <a href={RSS_URL} target="_blank" rel="noopener">
-                {w.rss}
+              {/* a button the size they all were: 88 by 31 */}
+              <a href={RSS_URL} target="_blank" rel="noopener" className="library-88x31" aria-label={w.rss}>
+                <svg viewBox="0 0 11 11" width="22" height="22" shapeRendering="crispEdges" aria-hidden>
+                  <path d="M1 8h2v2H1zM1 4h2v1h1v1h1v1h1v3H5V8H4V7H3V6H1zM1 1h3v1h2v1h1v1h1v1h1v2h1v3H9V7H8V5H7V4H6V3H4V2H1z" />
+                </svg>
+                RSS
               </a>
             </p>
           </footer>

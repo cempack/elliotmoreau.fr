@@ -524,7 +524,15 @@ def records():
     for i in range(18):
         t.box(-w / 2 + 0.045 + i * 0.0295, -d / 2 + 0.014, 0.188, 0.022, 0.016, h - 0.22, "oak", bevel=0.005)
     # the turntable
-    k = t.child("turntable", (-0.2, -0.02, h + 0.002))
+    # the receiver under it: the page lights its display and its keys
+    a = t.child("amp", (-0.26, 0, h + 0.002))
+    for x in (-0.27, 0.27):
+        for y in (-0.14, 0.14):
+            a.cyl(x, y, 0, 0.018, 0.014, "rubber")
+    a.box(0, 0.004, 0.014, 0.66, 0.38, 0.136, "walnut", bevel=0.005)
+    a.box(0, -0.188, 0.022, 0.634, 0.012, 0.118, "champagne", bevel=0.003)
+    a.box(-0.115, -0.1935, 0.032, 0.384, 0.006, 0.098, "black", bevel=0.002)
+    k = t.child("turntable", (-0.26, 0, h + 0.152))
     k.root.scale = (1.12,) * 3
     k.box(0, 0, 0.012, 0.46, 0.37, 0.07, "walnut", bevel=0.008)
     k.box(0, 0, 0.081, 0.45, 0.36, 0.005, "black", bevel=0.002)
@@ -534,7 +542,7 @@ def records():
     p = k.child("disc", (-0.055, 0, 0.088))
     p.lathe(0, 0, 0, [(0.15, 0), (0.156, 0.004), (0.156, 0.014), (0.15, 0.017), (0, 0.017)], "steel", 64)
     p.lathe(0, 0, 0.0175, [(0.1525, 0), (0.1525, 0.002), (0.147, 0.003)] + [(0.145 - i * 0.0062, 0.003 - (0.0009 if i % 2 else 0)) for i in range(15)] + [(0.052, 0.003), (0, 0.003)], "vinyl", 72, smooth=8)
-    lb = p.lathe(0, 0, 0.0207, [(0.05, 0), (0, 0.0002)], "coral", 40)
+    lb = p.round(0, 0, 0.0211, 0.05, picture("label", art.label(), 0.5))
     lb.name = lb.data.name = "label"
     p.cyl(0, 0, 0.02, 0.0035, 0.012, "steel", 10)
     a = k.child("arm", (0.165, 0.115, 0.086), (0, 0, 0.36))
@@ -546,36 +554,32 @@ def records():
     k.cyl(0.19, -0.13, 0.086, 0.016, 0.012, "steel")
     k.box(0.19, -0.075, 0.086, 0.012, 0.045, 0.004, "steel")
     k.box(0.19, -0.075, 0.09, 0.01, 0.01, 0.006, "coral", bevel=0.002)
-    # its lid, up
-    g = k.child("lid", (0, 0.182, 0.086), (-1.22, 0, 0))
-    for x, y, lw, ld, lh in ((0, -0.18, 0.45, 0.004, 0.06), (-0.223, 0, 0.004, 0.36, 0.06), (0.223, 0, 0.004, 0.36, 0.06)):
-        o = g.box(x, y - 0.18 + (0 if y else 0), 0, lw, ld, lh, "glass", bevel=0)
-        o.name = o.data.name = "glass.lid"
-    o = g.box(0, -0.18, 0.058, 0.45, 0.364, 0.004, "glass", bevel=0)
-    o.name = o.data.name = "glass.lid"
     # speakers
-    for s, sx in ((-1, 0.27), (1, 0.75)):
-        q = t.child(f"speaker{s}", (sx, 0.05, h + 0.002), (0, 0, -s * 0.12 - 0.3))
+    for s, sx in ((-1, 0.24), (1, 0.73)):
+        q = t.child(f"speaker{s}", (sx, 0.085, h + 0.002), (0, 0, -s * 0.12 - 0.3))
         q.box(0, 0, 0, 0.2, 0.24, 0.32, "walnut", bevel=0.006)
         q.box(0, -0.119, 0.008, 0.184, 0.008, 0.304, "black", bevel=0.003)
         q.lathe(0, -0.123, 0.115, [(0.078, 0), (0.08, 0.006), (0.07, 0.008), (0.062, 0.002), (0.03, -0.018), (0.026, -0.008), (0, -0.002)], "rubber", 36, turn=(math.pi / 2, 0, 0))
         q.lathe(0, -0.123, 0.115, [(0.079, 0.004), (0.083, 0.006), (0.083, 0.001)], "brass", 36, turn=(math.pi / 2, 0, 0))
         q.lathe(0, -0.123, 0.247, [(0.036, 0), (0.038, 0.005), (0.026, 0.004), (0.012, 0.006), (0, 0.01)], "cream", 28, turn=(math.pi / 2, 0, 0))
-    # what's playing, leaning on the wall; a mushroom lamp
-    c = t.child("sleeve", (0.17, -0.09, h + 0.002), (0, 0, -math.pi / 2 + 0.25))
-    c.root.rotation_euler = (-0.14, 0, -math.pi / 2 + 0.3)
-    c.box(0, 0, 0, 0.312, 0.005, 0.312, "white", bevel=0.001)
-    o = c.sheet(0, -0.0032, 0.156, 0.31, 0.31, picture("cover", art.sleeve(), 0.55))
-    o.name = o.data.name = "cover"
-    l = t.child("mushroom", (0.51, -0.03, h + 0.002))
+    # the last records played, leaning on the speakers, the newest in front; a mushroom lamp behind
+    for i in range(5):
+        c = t.child(f"lp{i}", (0.265 + i * 0.106, -0.178 + i * 0.013, h + 0.002))
+        c.root.rotation_euler = (-0.13, 0, 0)
+        for x, z, lw, lh in ((0, 0, 0.312, 0.003), (0, 0.309, 0.312, 0.003), (-0.1545, 0, 0.003, 0.312), (0.1545, 0, 0.003, 0.312)):
+            c.box(x, 0, z, lw, 0.005, lh, "white", bevel=0)
+        c.sheet(0, 0.0022, 0.156, 0.31, 0.31, "white", turn=(0, 0, math.pi), n=6)
+        c.sheet(0, -0.0026, 0.156, 0.311, 0.311, picture(f"lp{i}", art.sleeve(i), 0.42), n=6)
+    l = t.child("mushroom", (0.485, 0.085, h + 0.002))
+    l.root.scale = (1.3,) * 3
     l.lathe(0, 0, 0, [(0.07, 0), (0.078, 0.01), (0.05, 0.05), (0.026, 0.12), (0.022, 0.2), (0.03, 0.215)], "coral", 36)
     l.lathe(0, 0, 0.2, [(0.03, 0.0), (0.12, -0.012), (0.128, 0.0), (0.12, 0.045), (0.09, 0.085), (0.045, 0.107), (0, 0.112)], "lampglow", 40)
     # three prints over it
     for i, (sc, m) in enumerate((("7-1", "black"), ("8-1", "oak"))):
-        f = t.child(f"poster{i}", (0.02 + i * 0.6, d / 2 + 0.03, 1.4))
+        f = t.child(f"poster{i}", (0.02 + i * 0.6, d / 2 + 0.03, 1.5))
         f.box(0, 0, 0, 0.5, 0.02, 0.36, m, bevel=0.004)
-        f.box(0, -0.006, 0.014, 0.472, 0.016, 0.332, "paper", bevel=0)
-        f.sheet(0, -0.0145, 0.18, 0.4, 0.2167 * 1.0, picture(f"scene{sc}", f"{REPO}/public/studio/scene-{sc}.png", 0.5))
+        # mat and print are one sheet, so no light is lost in the step between them
+        f.sheet(0, -0.0112, 0.18, 0.476, 0.336, picture(f"framed{sc}", art.framed(sc), 0.6), n=10)
 
 
 def globe():

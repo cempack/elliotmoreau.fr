@@ -24,6 +24,7 @@ export function Prints() {
   const { song, state } = useListening();
   const heard = state === "playing";
   const art = song ? song.cover : track?.cover;
+  const name = song ? `${song.title} ${song.artist}` : track ? `${track.title} ${track.artist}` : "Elliot";
   const greeting = lang === "fr" ? "Cher Elliot," : "Dear Elliot,";
 
   useRoomEffect(
@@ -57,18 +58,17 @@ export function Prints() {
   }, [playing, heard]);
   useRoomEffect(
     (r) => {
-      if (!art) return;
       let dead = false;
       import("./prints")
-        .then(({ sleeve }) => sleeve(art))
+        .then(({ sleeve }) => sleeve(art, name, 256))
         .then((tex) => {
-          if (tex && !dead) r.show("cover", tex);
+          if (tex && !dead) r.show("label", tex);
         });
       return () => {
         dead = true;
       };
     },
-    [art]
+    [art, name]
   );
   useRoomEffect(
     (r) => {

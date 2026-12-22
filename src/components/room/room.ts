@@ -1,6 +1,7 @@
 import {
   AgXToneMapping,
   BoxGeometry,
+  BufferAttribute,
   BufferGeometry,
   DirectionalLight,
   DoubleSide,
@@ -20,6 +21,7 @@ import {
   PlaneGeometry,
   PMREMGenerator,
   Quaternion,
+  Raycaster,
   RepeatWrapping,
   Euler,
   Scene,
@@ -32,7 +34,7 @@ import {
 } from "three";
 import { hourAt, type Hour } from "./hours";
 import type { RoomFile } from "./load";
-import { glass, LightMix, picture, surface, type Shared } from "./surface";
+import { dress, glass, LightMix, picture, surface, type Shared } from "./surface";
 
 
 /**
@@ -51,7 +53,7 @@ const SHOTS: Record<Place, Shot> = {
   home: { eye: [0.1, 1.66, 7.5], look: [0.02, 1.33, 0], fov: 37, lean: 1 },
   work: { eye: [1.99, 1.17, 1.5], look: [2.08, 1.08, 0.3], fov: 36, lean: 0.25, gain: 1.1 },
   blog: { eye: [-1.95, 1.62, 1.75], look: [-1.95, 1.56, 0.2], fov: 42, lean: 0.12, gain: 1.55 },
-  now: { eye: [-0.75, 1.3, 1.35], look: [-2.9, 1.02, 1.35], fov: 42, lean: 0.2, gain: 1.7 },
+  now: { eye: [-0.7, 1.19, 1.38], look: [-2.5, 0.912, 1.38], fov: 33, lean: 0.12, gain: 2.1 },
   atlas: { eye: [1.35, 1.42, 4.0], look: [2.5, 0.8, 1.98], fov: 38, lean: 0.35, gain: 1.45 },
   contact: { eye: [0.98, 1.46, 2.2], look: [1.13, 1.09, 0.4], fov: 38, lean: 0.3, gain: 1.4 },
 };
@@ -83,11 +85,19 @@ export const SPOTS = {
   lantern: [0.41, 2.28, 2.09, 0.83, 2.72, 2.51],
   neon: [1.0, 2.08, 0.02, 2.9, 2.36, 0.12],
   window: [-0.98, 0.95, 0, 0.28, 2.4, 0],
+  // the front of the receiver, the row of records, and the bare wall over the turntable
+  amp: [-2.52, 0.664, 1.444, -2.52, 0.782, 2.076],
+  row: [-2.54, 0.645, 0.699, -2.54, 0.954, 1.391],
+  wall: [-2.99, 1.125, 1.675, -2.99, 1.361, 2.035],
   book0: [-2.79, 1.49, 0.21, -2.585, 1.775, 0.25],
   book1: [-2.15, 1.49, 0.21, -1.945, 1.775, 0.25],
   book2: [-1.9, 1.49, 0.21, -1.695, 1.775, 0.25],
 } as const;
 export type Spot = keyof typeof SPOTS;
+
+/** how many records stand on the cabinet, and how far apart */
+const ROW = 5;
+const APART = 0.106;
 
 /** the longitude the globe was modelled facing the visitor with */
 const FRONT = -55;
@@ -369,7 +379,7 @@ export class Room {
         this.earth = (m as MeshStandardMaterial).map;
         if (this.earth) this.earth.wrapS = RepeatWrapping;
       }
-      if (p.mat === "cover0") this.evenLight(p.geometry);
+      if (p.mat.startsWith("cover")) this.evenLight(p.geometry);
       parent(p.node).add(mesh);
       const list = this.parts.get(p.node) ?? [];
       list.push(mesh);
@@ -377,7 +387,7 @@ export class Room {
     }
   }
 
-  /** the bake left the edge of this cover in the dark: it borrows the light from the lit side */
+  /** the bake can leave the edge of a cover in the dark: it borrows the light from the lit side */
   private evenLight(g: BufferGeometry) {
     const p = g.getAttribute("position");
     const l = g.getAttribute("uv1");
@@ -389,7 +399,7 @@ export class Room {
       const by = (p.getX(i) - min.x) / (max.x - min.x);
       if (by > 0.98) continue;
       const beside = right.reduce((a, b) => (Math.abs(p.getY(b) - p.getY(i)) < Math.abs(p.getY(a) - p.getY(i)) ? b : a));
-      const keep = 0.45;
+      const keep = 0.3;
       l.setXY(i, l.getX(beside) + (l.getX(i) - l.getX(beside)) * keep, l.getY(beside) + (l.getY(i) - l.getY(beside)) * keep);
     }
   }
@@ -420,10 +430,46 @@ export class Room {
     });
     this.stale = true;
   }
+  /** a note taped to the wall by the turntable, in the light that falls on that wall */
+  private pinned: Mesh<PlaneGeometry, MeshStandardMaterial> | null = null;
+  pin(t: Texture | null) {
+    this.stale = true;
+    if (this.pinned) this.pinned.visible = !!t;
+    if (!t) return;
+    if (this.pinned) {
+      this.pinned.material.map?.dispose();
+      this.pinned.material.map = t;
+      return;
+    }
+    const [x, y0, z0, , y1, z1] = SPOTS.wall;
+    const g = new PlaneGeometry(z1 - z0, y1 - y0, 6, 4);
+    const turned = new Matrix4().makeRotationY(Math.PI / 2).setPosition(x, (y0 + y1) / 2, (z0 + z1) / 2);
+    g.applyMatrix4(turned);
+    // where each corner's light is on the room's light picture: behind it, on the wall
+    const walls = (this.parts.get("room") ?? []).filter((m) => m.geometry.hasAttribute("uv1"));
+    const p = g.getAttribute("position");
+    const uv = new Float32Array(p.count * 2);
+    const ray = new Raycaster();
+    for (let i = 0; i < p.count; i++) {
+      ray.set(new Vector3().fromBufferAttribute(p, i).setX(x + 0.2), new Vector3(-1, 0, 0));
+      const hit = ray.intersectObjects(walls, false).find((h) => h.uv1);
+      if (!hit) return void g.dispose();
+      hit.uv1!.toArray(uv, i * 2);
+    }
+    g.setAttribute("uv1", new BufferAttribute(uv, 2));
+    const m = new MeshStandardMaterial({ map: t, roughness: 0.92, metalness: 0, alphaTest: 0.5, lightMap: this.mix.target.texture, lightMapIntensity: 0 });
+    m.color.setScalar(1.35);
+    dress(m, this.shared, this.file.groups.length, { mapped: true });
+    this.pinned = new Mesh(g, m);
+    this.pinned.receiveShadow = true;
+    this.scene.add(this.pinned);
+  }
   /** what the old computer shows */
-  screen(t: Texture) {
+  screen(t: Texture): Texture {
+    const was = this.crt.uniforms.uTex.value as Texture;
     this.crt.uniforms.uTex.value = t;
     this.stale = true;
+    return was;
   }
   outside(t: Texture) {
     this.pane.uniforms.uTex.value = t;
@@ -498,6 +544,7 @@ export class Room {
     // keep at least this much of the scene across
     const across = home ? 1.5 : 1.15;
     if (a >= across) return s;
+    if (s === SHOTS.now) s = { ...s, eye: [s.eye[0], s.eye[1], 1.48], look: [s.look[0], s.look[1], 1.48] };
     if (!home) {
       const half = Math.tan((s.fov * Math.PI) / 360) * across;
       return { ...s, fov: Math.min(62, (Math.atan(half / a) * 360) / Math.PI) };
@@ -730,6 +777,85 @@ export class Room {
       j.apply();
     });
   }
+  /**
+   * The records on the cabinet: record `n` is `n - at` places from the front.
+   * A few sleeves stand in for all of them, each taking over from the one that
+   * has just left. Going forward, the front one tips towards you and drops
+   * away, as when you flip through a crate.
+   */
+  private rowGoal = 0;
+  private rowAt = 0;
+  private count = ROW;
+  private readonly sleeves = new Map<number, Texture>();
+  private readonly holds: (number | null)[] = [0, 1, 2, 3, 4];
+  records(count: number) {
+    this.count = count || ROW;
+    this.arrange();
+  }
+  /** what record `n` looks like */
+  sleeve(n: number, t: Texture) {
+    this.sleeves.get(n)?.dispose();
+    this.sleeves.set(n, t);
+    this.holds.forEach((m, k) => m === n && this.dressSleeve(k, n));
+    this.stale = true;
+  }
+  hasSleeve(n: number) {
+    return this.sleeves.has(n);
+  }
+  forgetSleeves() {
+    this.sleeves.forEach((t) => t.dispose());
+    this.sleeves.clear();
+  }
+  /** bring record `to` to the front; `held`: it follows a hand, so there and then */
+  flip(to: number, held = false) {
+    this.rowGoal = to;
+    if (held || this.o.calm) {
+      this.rowAt = to;
+      this.arrange();
+    }
+    this.stale = true;
+  }
+  get front() {
+    return this.rowAt;
+  }
+  private dressSleeve(k: number, n: number) {
+    const t = this.sleeves.get(n);
+    for (const m of this.parts.get(`lp${k}`) ?? []) {
+      const mat = m.material as MeshStandardMaterial;
+      if (mat.name !== `lp${k}` || !t || mat.map === t) continue;
+      mat.map = t;
+      mat.needsUpdate = true;
+    }
+  }
+  private arrange() {
+    const first = this.joints.get("lp0");
+    if (!first) return;
+    const home = new Vector3();
+    const lean = new Quaternion();
+    first.pivot.decompose(home, lean, new Vector3());
+    const tip = new Quaternion();
+    const side = new Vector3(1, 0, 0);
+    for (let k = 0; k < ROW; k++) {
+      const j = this.joints.get(`lp${k}`);
+      if (!j) continue;
+      // the record this sleeve is just now: the one at most ROW - 1 places behind the front
+      const n = Math.ceil((this.rowAt - 0.999 - k) / ROW) * ROW + k;
+      const d = n - this.rowAt;
+      if (this.holds[k] !== n) {
+        this.holds[k] = n;
+        this.dressSleeve(k, n);
+      }
+      const gone = Math.max(0, -d);
+      const at = home.clone();
+      at.x += -0.013 * Math.max(0, d) + gone * 0.05;
+      at.z -= APART * Math.max(0, d);
+      at.y -= gone * gone * 0.62;
+      const m = new Matrix4().compose(at, lean.clone().multiply(tip.setFromAxisAngle(side, gone * 1.5)), new Vector3().setScalar(n < 0 || n >= this.count || gone > 0.97 ? 0.0001 : 1));
+      j.group.matrix.copy(m).multiply(j.pivot.clone().invert());
+      j.group.matrixWorldNeedsUpdate = true;
+    }
+    this.stale = true;
+  }
   /** another record goes on */
   swap() {
     if (this.o.calm) return;
@@ -883,6 +1009,11 @@ export class Room {
     }
 
     this.shelf(dt);
+    if (this.rowAt !== this.rowGoal) {
+      const gap = this.rowGoal - this.rowAt;
+      this.rowAt = Math.abs(gap) < 0.002 ? this.rowGoal : this.rowAt + gap * (1 - Math.exp(-7.5 * dt));
+      this.arrange();
+    }
     const dark = this.finish.uniforms.uDim;
     dark.value = calm ? this.dimmed : toward(dark.value, this.dimmed, 4, dt);
 

@@ -144,8 +144,8 @@ export function Tome({ post, html, newer, older, sample }: { post: GhostPost; ht
       bare
       toolbar={
         <>
-          <Link href={back} className="os-bare-word">
-            <Chevron back /> {w.shelf}
+          <Link href={back} className="os-bare-word" title={w.shelf}>
+            <Chevron back /> <span>{w.shelf}</span>
           </Link>
           <button type="button" onClick={copy} aria-label={w.copyLink} title={w.copyLink}>
             <PixelGlyph cells={G_COPY} size={14} />

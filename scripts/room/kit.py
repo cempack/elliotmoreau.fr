@@ -61,6 +61,7 @@ MATERIALS = {
     "dogtan": ("#dc8f49", 0.62, 0, None, 1, 0),
     "dogrust": ("#a85f2c", 0.62, 0, None, 1, 0),
     "dogtongue": ("#ef8f8a", 0.5, 0, None, 1, 0),
+    "champagne": ("#cbb995", 0.36, 0, None, 1, 0),
     "mushroom": ("#e2623f", 0.3, 0, None, 1, 0),
     "dognose": ("#130f14", 0.2, 0, None, 1, 0),
     "dogvinyl": ("#fbf5ea", 0.32, 0, None, 1, 0),
@@ -329,6 +330,20 @@ class Thing:
                 for l, (a, b) in zip(f.loops, ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))):
                     l[uv].uv = (a / n, b / n)
         return self.mesh(bm, mat, Matrix.Translation((x, y, z)) @ rot(turn), smooth=80, uv="own")
+
+
+    def round(self, x, y, z, r, mat, seg=48):
+        """a printed disc lying flat, its picture square around it"""
+        bm = bmesh.new()
+        uv = bm.loops.layers.uv.new("UVMap")
+        ring = [(math.cos(k * math.tau / seg), math.sin(k * math.tau / seg)) for k in range(seg)]
+        o, v = bm.verts.new((0, 0, 0)), [bm.verts.new((a * r, b * r, 0)) for a, b in ring]
+        for k in range(seg):
+            n = (k + 1) % seg
+            f = bm.faces.new((o, v[k], v[n]))
+            for l, (a, b) in zip(f.loops, ((0, 0), ring[k], ring[n])):
+                l[uv].uv = (0.5 + a / 2, 0.5 + b / 2)
+        return self.mesh(bm, mat, Matrix.Translation((x, y, z)), smooth=80, uv="own", closed=False)
 
 
 def rot(e):

@@ -1,5 +1,6 @@
 "use client";
 
+import { Defrag } from "./Defrag";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -189,6 +190,7 @@ export function RoomHome() {
     <section ref={root} className="app-home-scene room-home" aria-label={w.label} data-live={r ? "" : undefined}>
       <h1 className="sr-only">{t.home.name}</h1>
       <p className="room-role">{t.home.role}</p>
+      <Defrag />
       <div className="room-stops" role="group" aria-label={w.look}>
         {w.stops.map((name, i) => (
           <button key={name} type="button" aria-label={name} aria-current={stop === i ? "true" : undefined} onClick={() => look(i)} />

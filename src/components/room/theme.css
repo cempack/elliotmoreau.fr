@@ -365,9 +365,6 @@ body:has(.room-layer) .em-palette[data-visible]::backdrop {
 
 /* phones: scenes run on under the tab bar instead of stopping short of it */
 @media (max-width: 767px) {
-  body:has(.room-layer) .os-win[data-app="writing"] .os-win-main {
-    background: var(--night);
-  }
   body:has(.room-layer) .os-win[data-app="work"] .os-win-main {
     background: #2a6f8c;
   }

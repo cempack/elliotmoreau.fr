@@ -1,4 +1,5 @@
-import { CanvasTexture, NearestFilter, SRGBColorSpace } from "three";
+import { CanvasTexture, LinearFilter, NearestFilter, SRGBColorSpace } from "three";
+import { sleeveGrid } from "../apps/now/Cover";
 
 /**
  * What the page prints onto things in the room: the letter in the
@@ -110,19 +111,70 @@ export async function cover(o: { title: string; topic: string; cloth: string; ar
   return texture(c);
 }
 
-/** the sleeve beside the turntable: the album's own cover, when it lets itself be read */
-export async function sleeve(src: string) {
-  const im = await image(src);
-  if (!im) return null;
-  const { c, g } = sheet(512, 512);
-  g.imageSmoothingEnabled = true;
-  g.drawImage(im, 0, 0, 512, 512);
-  try {
-    g.getImageData(0, 0, 1, 1);
-  } catch {
-    return null;
+/** a record's sleeve: the album's own cover when it lets itself be read, or one drawn from its name */
+export async function sleeve(src: string | null | undefined, seed: string, px = 480) {
+  const im = src ? await image(src) : null;
+  const { c, g } = sheet(px, px);
+  if (im) {
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = "high";
+    g.drawImage(im, 0, 0, px, px);
+    try {
+      g.getImageData(0, 0, 1, 1);
+      const t = texture(c);
+      t.magFilter = LinearFilter;
+      return t;
+    } catch {
+      return sleeve(null, seed, px);
+    }
   }
+  const n = 48;
+  const inks = sleeveGrid(seed, n);
+  inks.forEach((row, y) =>
+    row.forEach((ink, x) => {
+      g.fillStyle = ink;
+      g.fillRect((x * px) / n, (y * px) / n, px / n + 0.5, px / n + 0.5);
+    })
+  );
   return texture(c);
+}
+
+/** the note taped up by the turntable: a heading, then what it says as pairs of a small line and a big one */
+export async function note(title: string, lines: [string, string][]) {
+  await ready();
+  const { c, g } = sheet(640, 420);
+  const sans = getComputedStyle(document.body).fontFamily;
+  g.imageSmoothingEnabled = true;
+  g.fillStyle = "#fff3c4";
+  g.fillRect(12, 20, 616, 384);
+  // it curls a little at the foot
+  const curl = g.createLinearGradient(0, 300, 0, 404);
+  curl.addColorStop(0, "#fff7d000");
+  curl.addColorStop(0.7, "#fff7d088");
+  curl.addColorStop(1, "#c9a95a44");
+  g.fillStyle = curl;
+  g.fillRect(12, 300, 616, 104);
+  g.fillStyle = ink;
+  g.font = `58px ${FONT}`;
+  g.fillText(title, 52, 108);
+  lines.slice(0, 2).forEach(([k, v], i) => {
+    const y = 166 + i * 118;
+    g.fillStyle = "#6f5138";
+    g.font = `500 29px ${sans}`;
+    g.fillText(k, 52, y);
+    g.fillStyle = ink;
+    g.font = `640 39px ${sans}`;
+    let s = v;
+    while (g.measureText(s).width > 536 && s.length > 4) s = s.slice(0, -2).trimEnd() + "…";
+    g.fillText(s, 52, y + 46);
+    g.fillStyle = "#ad352188";
+    g.fillRect(52, y + 55, g.measureText(s).width, 3);
+  });
+  g.fillStyle = "#e6d6ae";
+  g.fillRect(230, 0, 180, 46);
+  const t = texture(c);
+  t.magFilter = LinearFilter;
+  return t;
 }
 
 export type Pin = { id: string; name: string; lat: number; lon: number; been: boolean; home: boolean };

@@ -86,10 +86,11 @@ export function useChannels({ listen, day, pushes }: Sources) {
 function parisDates(language: string) {
   const format = (dateStyle?: "medium", timeStyle?: "short") =>
     new Intl.DateTimeFormat(language, { timeZone: "Europe/Paris", dateStyle, timeStyle });
-  return { day: format("medium"), time: format(undefined, "short"), full: format("medium", "short") };
+  const short = new Intl.DateTimeFormat(language, { timeZone: "Europe/Paris", day: "numeric", month: "short" });
+  return { short, day: format("medium"), time: format(undefined, "short"), full: format("medium", "short") };
 }
 const dates = { fr: parisDates("fr-FR"), en: parisDates("en-GB") };
-export function localStamp(iso: string | undefined, fr: boolean, part: "day" | "time" | "full" = "full") {
+export function localStamp(iso: string | undefined, fr: boolean, part: "day" | "time" | "full" | "short" = "full") {
   if (!iso) return "";
   return dates[fr ? "fr" : "en"][iso.includes("T") ? part : "day"].format(new Date(iso));
 }

@@ -119,6 +119,38 @@
   font: 400 19px/1.2 EmPixel, var(--font-sans);
   text-shadow: 0 1px 6px rgb(28 16 18 / 0.8);
 }
+/* what has arrived of the room, as a disk being tidied */
+.room-defrag {
+  position: absolute;
+  left: 24px;
+  bottom: 60px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  color: #2e2130;
+  background: #f5e9cf;
+  box-shadow: 0 8px 16px #1c101259;
+  font: 500 14px/1 var(--font-sans);
+}
+.room-defrag-disk {
+  display: grid;
+  grid-template-columns: repeat(20, 6px);
+  gap: 1px;
+  padding: 2px;
+  background: #fffaf0;
+  box-shadow: inset 1px 1px 0 #8d7b62, inset -1px -1px 0 #fff;
+}
+.room-defrag-disk i {
+  height: 8px;
+  background: #e6d7b6;
+}
+.room-defrag-disk i[data-s="1"] {
+  background: #ef6a4c;
+}
+.room-defrag-disk i[data-s="2"] {
+  background: #2f7d74;
+}
 .room-stops {
   display: none;
 }
@@ -130,6 +162,12 @@
     bottom: auto;
     text-align: center;
     font-size: 15px;
+  }
+  .room-defrag {
+    left: 50%;
+    translate: -50% 0;
+    bottom: calc(var(--em-dock-clear, 104px) + 6px);
+    white-space: nowrap;
   }
   .room-home[data-live] .room-stops {
     position: absolute;

@@ -115,7 +115,7 @@
 .library-card footer {
   flex: none;
   padding: 14px 0 38px;
-  border-top: 1px solid #6f8fae66;
+  border-top: 2px solid #c4513d;
 }
 .library-card footer h3 {
   font: 620 15px/1.4 var(--font-sans);
@@ -135,6 +135,30 @@
 }
 .library-card footer > p a:hover {
   color: var(--accent);
+}
+.library-card footer > p {
+  align-items: center;
+}
+.library-card footer > p a.library-88x31 {
+  justify-content: center;
+  gap: 7px;
+  width: 88px;
+  height: 31px;
+  color: #fff8ea;
+  background: #e0702a;
+  border: 2px solid;
+  border-color: #ffc08a #8f3a10 #8f3a10 #ffc08a;
+  font: normal 20px/1 EmPixel, monospace;
+}
+.library-88x31 path {
+  fill: currentColor;
+}
+.library-card footer > p a.library-88x31:hover {
+  color: #fff;
+  background: #ef8136;
+}
+.library-card footer > p a.library-88x31:active {
+  border-color: #8f3a10 #ffc08a #ffc08a #8f3a10;
 }
 .library-card .app-writing-news-form,
 .tome .app-writing-news-form {
@@ -181,15 +205,22 @@
     width: min(100% - 24px, 560px);
     top: auto;
     bottom: 6px;
-    max-height: 56%;
+    max-height: 67%;
     rotate: none;
     padding: 0 18px 0 28px;
   }
   .library-card header {
     padding: 15px 0 9px;
   }
+  .library-card li a {
+    padding-block: 10px 11px;
+  }
   .library-card footer {
     padding-bottom: 34px;
+  }
+  .library-card footer h3 {
+    position: absolute;
+    clip-path: inset(50%);
   }
 }
 /* with little height, the letters can wait for the end of a post */

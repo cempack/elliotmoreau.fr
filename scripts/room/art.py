@@ -164,18 +164,56 @@ def letter():
     return p
 
 
-def sleeve():
+def sleeve(i=0):
+    """what stands in for the records' covers until the page knows them"""
     W = 48
-    im = Image.new("RGB", (W, W), "#1f3d5c")
+    sky, sun, ground = [
+        (["#2b4a72", "#6a4a80", "#b4567a", "#ef7a5a", "#ffb26a"], "#ffe6a8", "#1d2440"),
+        (["#123c42", "#1b5f5e", "#3a8a78", "#8cc29a", "#e7dfa2"], "#fff3cf", "#0d2329"),
+        (["#4a1c2c", "#7c2836", "#b9412f", "#e8783a", "#f7b653"], "#fff0c4", "#2a1119"),
+        (["#1c2347", "#2f3a78", "#5a5aa8", "#9a86c8", "#e6b9cf"], "#fbeedd", "#141832"),
+        (["#e9c46a", "#e9a84e", "#dd7f45", "#b7533f", "#74364a"], "#fff6d8", "#3b1e32"),
+    ][i]
+    im = Image.new("RGB", (W, W), ground)
     d = ImageDraw.Draw(im)
-    for i, c in enumerate(["#2b4a72", "#6a4a80", "#b4567a", "#ef7a5a", "#ffb26a"]):
-        d.rectangle((0, i * 6, W, i * 6 + 6), fill=c)
-    d.ellipse((14, 13, 34, 33), fill="#ffe6a8")
-    d.rectangle((0, 30, W, W), fill="#1d2440")
+    for k, c in enumerate(sky):
+        d.rectangle((0, k * 6, W, k * 6 + 6), fill=c)
+    x = (24, 15, 31, 24, 34)[i]
+    d.ellipse((x - 10, 13, x + 10, 33), fill=sun)
+    d.rectangle((0, 30, W, W), fill=ground)
     for y, w in ((32, 14), (35, 10), (38, 12), (41, 6)):
-        d.line((24 - w // 2, y, 24 + w // 2, y), fill="#ffb26a")
-    p = f"{OUT}/sleeve.png"
+        d.line((x - w // 2, y, x + w // 2, y), fill=sky[-1])
+    p = f"{OUT}/sleeve{i}.png"
     im.resize((W * 10, W * 10), Image.NEAREST).save(p)
+    return p
+
+
+def label():
+    W = 64
+    im = Image.new("RGB", (W, W), "#d8553a")
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 38, W, W), fill="#f3dcb0")
+    d.rectangle((0, 36, W, 37), fill="#2e2130")
+    for y, a, b in ((44, 18, 46), (48, 22, 42), (52, 26, 38)):
+        d.line((a, y, b, y), fill="#2e2130")
+    p = f"{OUT}/label.png"
+    im.resize((256, 256), Image.NEAREST).save(p)
+    return p
+
+
+def framed(scene):
+    """a print of ours in its mat"""
+    art = Image.open(f"{REPO}/public/studio/scene-{scene}.png").convert("RGB")
+    k = art.width / 0.4
+    im = Image.new("RGB", (round(0.476 * k), round(0.336 * k)), "#f2e7cf")
+    x, y = (im.width - art.width) // 2, round((im.height - art.height) * 0.46)
+    d = ImageDraw.Draw(im)
+    d.rectangle((x - 3, y - 3, x + art.width + 2, y + art.height + 2), fill="#fffaf0")
+    d.line((x - 3, y - 3, x + art.width + 2, y - 3), fill="#cdbd9c")
+    d.line((x - 3, y - 3, x - 3, y + art.height + 2), fill="#cdbd9c")
+    im.paste(art, (x, y))
+    p = f"{OUT}/framed-{scene}.png"
+    im.save(p)
     return p
 
 

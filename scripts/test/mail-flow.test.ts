@@ -159,7 +159,7 @@ test("tokens are stored hashed and encrypted, never in the clear", async () => {
   assert.notEqual(row.token_enc, token);
   assert.equal(crypto.decryptToken(row.token_enc), token);
   const [v, iv, ct, tag] = row.token_enc.split(".");
-  assert.equal(crypto.decryptToken([v, iv, ct.slice(0, -2) + "AA", tag].join(".")), null, "tampering is detected");
+  assert.equal(crypto.decryptToken([v, iv, (ct[0] === "A" ? "B" : "A") + ct.slice(1), tag].join(".")), null, "tampering is detected");
 });
 
 test("listThreads and admin helpers", () => {
