@@ -368,6 +368,12 @@
     letter-spacing: -0.05em;
   }
 }
+@media (max-width: 359px) {
+  .shelf-name {
+    padding-inline: 2px;
+    letter-spacing: -0.085em;
+  }
+}
 /* ── a phone held sideways: every name beside its icon, on the edge ── */
 @media (max-height: 500px) {
   .shelf {

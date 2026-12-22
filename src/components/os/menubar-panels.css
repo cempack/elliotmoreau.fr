@@ -294,6 +294,14 @@
   .cal-top {
     grid-column: 1 / -1;
   }
+  /* nothing lately: the page alone, still under the clock */
+  .cal:not(:has(.cal-lately)) {
+    grid-template-columns: 1fr;
+  }
+  .hang[data-hang="notifications"]:not(:has(.cal-lately)) {
+    max-width: 420px;
+    margin-left: min(120px, 10vw);
+  }
   .cal-pad {
     margin-right: 0;
   }
@@ -492,6 +500,10 @@
   text-shadow: 0 -1px 0 rgb(30 12 6 / 0.75);
   cursor: pointer;
 }
+/* on: the slot under the lever glows, so it reads at a glance */
+.board .k-switch[aria-checked="true"]::before {
+  background: linear-gradient(#5a2c0c 40%, #ffb648 78%, #ffe2a0);
+}
 .board-lang {
   display: none;
   gap: 10px;
@@ -517,6 +529,18 @@
   }
 }
 @media (max-width: 359px) {
+  .cal-num {
+    font-size: 100px;
+  }
+  .cal-day {
+    gap: 8px;
+  }
+  .cal-facts > div {
+    gap: 7px;
+  }
+  .cal-facts {
+    letter-spacing: -0.05em;
+  }
   .board {
     padding-inline: 6px;
   }
@@ -537,6 +561,16 @@
     margin: 0;
     padding: 34px 0 10px;
     box-shadow: none;
+  }
+}
+@media (max-height: 500px) and (max-width: 739px) {
+  .board {
+    grid-template-columns: 252px 1fr;
+    padding-inline: 10px;
+  }
+  .board-switch {
+    width: 56px;
+    letter-spacing: -0.04em;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -844,10 +878,15 @@
   font-size: 14px;
   text-align: center;
 }
+.leaf-power {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
 .leaf-power .k-key {
-  min-height: 40px;
-  padding: 0 10px;
+  min-height: 44px;
+  padding: 0 4px;
   font-size: 13px;
+  letter-spacing: -0.03em;
 }
 .leaf-tag .k-link {
   cursor: pointer;
@@ -866,16 +905,13 @@
   .leaf-terminal {
     display: inline-flex;
   }
-  .leaf-power {
-    flex-wrap: nowrap;
-  }
-  .leaf-power .k-key {
-    min-height: 44px;
-    padding-inline: 4px;
-    letter-spacing: -0.03em;
-  }
   .leaf-keys .k-key:first-child {
     flex-basis: 100%;
+  }
+}
+@media (max-width: 379px), (min-width: 600px) {
+  .leaf-power svg {
+    display: none;
   }
 }
 /* held sideways: who and what on the left, the keys on the right */
@@ -915,9 +951,6 @@
   }
   .leaf-power {
     grid-area: power;
-  }
-  .leaf-power svg {
-    display: none;
   }
   .leaf-made {
     grid-area: made;
