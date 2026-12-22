@@ -16,18 +16,19 @@ const cols: Record<string, string> = {
 const others = "#b9bbc6";
 
 export const colour = (language: string) => (Object.hasOwn(cols, language) ? cols[language] : others);
-/** what a project's building looks like: its name decides, so it never changes house */
+/** what a project's building looks like: small ones are houses, workshops and domes, big ones go up */
 type Style = "tower" | "block" | "house" | "glass" | "dome" | "works" | "belfry";
-const STYLES: Style[] = ["block", "house", "glass", "dome", "works", "belfry"];
-/** how wide it stands on its plot, how much of its height it keeps, and what its roof adds */
-const SHAPE: Record<Style, { w: number; k: number; roof: number; wall?: string[] }> = {
-  tower: { w: 0.39, k: 1, roof: 70 },
-  block: { w: 0.54, k: 0.85, roof: 22 },
-  house: { w: 0.52, k: 0.55, roof: 40, wall: ["#d79078", "#cf7f69", "#e2ab8c"] },
-  glass: { w: 0.36, k: 1.2, roof: 30, wall: ["#8db4c4", "#9cc2c8", "#a7b6cf"] },
-  dome: { w: 0.5, k: 0.6, roof: 58, wall: ["#ead2ab", "#e9cba6", "#f0dcc0"] },
-  works: { w: 0.58, k: 0.42, roof: 62, wall: ["#b9706c", "#c67f6c", "#a8615c"] },
-  belfry: { w: 0.31, k: 1.05, roof: 66, wall: ["#d08a6f", "#c67f6c"] },
+const LOW: Style[] = ["house", "works", "dome"];
+const HIGH: Style[] = ["glass", "block", "belfry"];
+/** how wide it stands on its plot, and what its roof adds; the walls' height is the code's alone */
+const SHAPE: Record<Style, { w: number; roof: number; wall?: string[] }> = {
+  tower: { w: 0.39, roof: 70 },
+  block: { w: 0.54, roof: 22 },
+  house: { w: 0.52, roof: 40, wall: ["#d79078", "#cf7f69", "#e2ab8c"] },
+  glass: { w: 0.36, roof: 30, wall: ["#8db4c4", "#9cc2c8", "#a7b6cf"] },
+  dome: { w: 0.5, roof: 58, wall: ["#ead2ab", "#e9cba6", "#f0dcc0"] },
+  works: { w: 0.58, roof: 62, wall: ["#b9706c", "#c67f6c", "#a8615c"] },
+  belfry: { w: 0.31, roof: 66, wall: ["#d08a6f", "#c67f6c"] },
 };
 type Lot = { repo: RepoInfo; x: number; y: number; h: number; n: number; main: boolean; style: Style };
 function pt(x: number, y: number, z: number) {
@@ -41,13 +42,14 @@ export function layout(repos: RepoInfo[]) {
   const cells = Array.from({ length: dim * dim }, (_, i) => ({ x: i % dim, y: Math.floor(i / dim) }));
   const dist = ({ x, y }: (typeof cells)[number]) => (x - mid) ** 2 + (y - mid) ** 2;
   cells.sort((a, b) => dist(a) - dist(b));
+  const tall = (r: RepoInfo) => Math.round(Math.min(116, 12 + Math.log(1 + (r.size ?? (r.stars + 1) * 200) / 35) * 17));
+  const middle = repos.map(tall).sort((a, b) => a - b)[Math.floor(repos.length / 2)];
   repos.forEach((repo, n) => {
     const { x, y } = cells[n],
       main = !n;
-    const code = Math.log(1 + (repo.size ?? (repo.stars + 1) * 200) / 35);
-    // neighbours never look alike
-    const style: Style = main ? "tower" : STYLES[(n * 5 + (repo.name.length % 2) * 3) % STYLES.length];
-    const h = main ? 150 : Math.round(Math.min(118, 26 + code * 14) * SHAPE[style].k);
+    const h = main ? 150 : tall(repo);
+    const kinds = h < middle ? LOW : HIGH;
+    const style: Style = main ? "tower" : kinds[n % kinds.length];
     lots.push({ x, y, repo, h, main, n, style });
   });
   const scale = 5 / dim;

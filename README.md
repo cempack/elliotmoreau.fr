@@ -1,25 +1,54 @@
 # elliotmoreau.fr — emOS
 
-Personal site of Elliot Moreau, a student at Epitech in Toulouse, built as **emOS**: the site works like my
-Omarchy desktop. A waybar-style top bar whose workspaces appear as you open apps, bordered tiled
-windows over a pixel-art Toulouse riverfront whose sky follows the time in Toulouse, every
-page an app, Spotlight, a Terminal, a right-click menu that knows where you
-are, and a skippable 3D startup sequence that turns a vintage computer
-towards the visitor. Reduced motion skips the intro and object turns.
+Personal site of Elliot Moreau, a student at Epitech in Toulouse. The home page is
+a room in 3D, lit by the real hour in Toulouse, and its objects are the apps: the
+old computer opens Projects, the bookcase Blog, the globe Atlas, the turntable Now
+and the red typewriter Mail. Around it sits **emOS**: a top bar, a Dock, Spotlight,
+a Terminal and a right-click menu that knows where you are.
 Bilingual (EN at `/`, FR at `/fr`).
 
 Stack: Next.js 16 (App Router) · React 19 · TypeScript · Tailwind v4 ·
 `motion` · Lenis. Self-hosted on Coolify, behind Cloudflare.
 
-## Window Desk
+## The room
 
-The same compact Dock opens the apps from every screen. Click the string
-lights to turn them off or on.
-Open Control Center to switch between Window desk and Classic desktop.
-Classic desktop brings back the draggable icons and widgets. To watch
-the opening again, choose emOS → Replay intro with reduced motion off.
+`src/components/room/` runs it. `RoomLayer` sits behind every page: it shows a photo
+of the room at first paint, loads the real one when the page is idle, and walks the
+camera to an app's object when its route opens. `room.ts` holds the scene, the camera
+shots, the lamps and Poupie; `hours.ts` the light through the day; `outside.ts` the
+view from the window; `Prints.tsx` what the page prints on things (book covers, the
+record sleeve, the letter as it is typed, the pins on the globe). `theme.css` and
+`apps.css` give the pop-ups and app windows their paper.
 
-The Dock and boot animation share the pixel models in
+- With no WebGL, or on a machine that can't keep up, the photos stay and every link
+  works over them. `?room=off` forces that, `?room=on` the opposite.
+- Reduced motion cuts from one place to the next and draws only when something changes.
+- A phone held upright gets four views of its own; a swipe steps between them.
+- Control Center switches the lamps, and goes back to the classic desktop.
+
+The room is modelled and lit ahead of time in Blender (`pip install bpy numpy pillow`,
+Python 3.13), from `scripts/room/`:
+
+```
+python fetch.py              CC0 materials and props from Poly Haven, into cache/
+python preview.py out.png    a photo of the model, to check it (day|dusk|night, size, shot)
+python bake.py 2048 14       seven layers of light: sky, flat, sun, and each lamp
+python denoise.py            cleans them
+python pack.py               writes public/room/
+node stills.mjs <base url>   the photos, and where the links go on them
+```
+
+Each lamp is its own layer, so the page adds them up as they are switched. Poupie is
+lit apart from the room, because they move.
+
+## Around it
+
+The same compact Dock opens the apps from every screen. Classic desktop brings
+back the draggable icons and widgets. On a first visit the name lights up tube by
+tube in the dark, then the room wakes around it; to watch it again, choose
+emOS → Replay intro with reduced motion off.
+
+The Dock's icons are pixel models from
 `src/components/apps/home/miniatures.ts`. After editing their geometry or
 materials run `npx tsx scripts/desk/print.ts` to regenerate the still PNGs
 and the 17-frame Dock strips. Fine pointers can turn the miniatures with
@@ -27,7 +56,7 @@ CSS alone. A Jack Russell sleeps above the bar and opens Now.
 
 Projects starts with the visible repositories and the order, descriptions
 and featured choice from Admin. Code City draws one building per
-repository with its lights keyed to language. The first project sits in
+repository: its height is the amount of code, its roof the language. The first project sits in
 the middle. Index and Grid offer category filters and local bookmarks.
 The project gallery opens full-size screenshots and the Files tab links to GitHub. Only the selected repository loads
 its history, languages, root files and releases. Grid previews use
@@ -38,7 +67,8 @@ Next.js scales and caches the images. Projects without screenshots use
 README examples, descriptions and repository files. Select 3D to rotate
 the machine or zoom into the screen.
 
-Atlas opens on a rotatable relief map. The dashed lines in
+Atlas opens on the room's globe: drag it, or pick a place and it turns there.
+Terrain is a rotatable relief map on a printed chart. The dashed lines in
 `src/components/apps/atlas/terrain.ts` connect remembered stops in Canada
 and Ireland. Home and upcoming places have no routes. Regenerate the
 detailed terrain with `npx tsx --conditions=react-server scripts/route-relief.ts`. The globe keeps the selected place, live sunlight, city
