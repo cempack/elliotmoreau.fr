@@ -4,32 +4,19 @@ import "./dock.css";
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { appForPath } from "./apps";
-import { DesktopDock } from "./dock/DesktopDock";
-import { MobileTabBar } from "./dock/MobileTabBar";
+import { Shelf } from "./dock/Shelf";
 import { useAppShortcuts, visibleIcon } from "./dock/launch";
 import { takeKeyboardClose } from "./window/dock";
 
-
 /**
- * CONTRACT (owner: dock agent)
- * Fixed bottom glass dock. Pixel app icons from APPS (+ separator +
- * Terminal toggle via useTerminal()). Fine pointers: macOS magnification
- * following the pointer on springs (icons grow toward the cursor, neighbors
- * ease), tooltip labels; running/active dot under the current app; press
- * feedback on pointer-down. Navigation uses <Link transitionTypes={["app-open"]}>.
- * Mobile: becomes an iOS-style bottom bar (safe-area aware, 44px+ targets).
- * Keys 1–6 open apps when no input is focused.
+ * The Dock: the shelf along the foot of the screen (dock/Shelf.tsx), and
+ * what goes with it: keys 1 to 6, its rise once the boot clears, and focus
+ * coming back to an app's icon when its window is closed from the keyboard.
  *
- * Height: `var(--dock-h)` is the space the dock occupies at the bottom of
- * the viewport (76px desktop; on phones the floating tab bar: its handle
- * band, the 62px capsule and the gap under it, home indicator included;
- * inside an app, where the bar steps away, just the home indicator's
- * strip). Pad with it.
- * Every icon carries `[data-dock-launch="<app id>"]`, so a window can
- * measure the icon it grows out of (window/dock.ts).
- * View transitions: while a transition runs (only then: a name would make
- * it a backdrop root and drop its glass) the dock is `os-dock` (phone:
- * `os-tabbar`) and holds still above the pages transitioning beneath it.
+ * `var(--dock-h)` is the room it takes at the foot of the viewport; pad
+ * with it. Every icon carries `[data-dock-launch="<app id>"]`, so a window
+ * can measure the icon it grows out of (window/dock.ts). A view that needs
+ * the foot of a wide screen asks for it with `useLowShelf` (dock/low.ts).
  */
 export function Dock() {
   const pathname = usePathname();
@@ -37,12 +24,7 @@ export function Dock() {
   useAppShortcuts(active.id);
   useRiseAfterIntro();
   useFocusAfterKeyboardClose(pathname);
-  return (
-    <>
-      <DesktopDock />
-      <MobileTabBar />
-    </>
-  );
+  return <Shelf />;
 }
 
 /**

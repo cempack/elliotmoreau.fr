@@ -15,7 +15,7 @@ import {
 import { isLand } from "../atlas/land";
 
 // One unit is a keycap. The low-resolution camera and limited inks are
-// shared by the startup computer, the windowsill and the app switcher.
+// shared by the startup computer, the windowsill and the shelf.
 const inks = {
   shell: "433739 77615b a8846e cba783 e3c9a4 f8e1bc fff2d7",
   paper: "574760 946f77 d49579 ecc195 f9dda9 fff8d8",
@@ -32,7 +32,7 @@ const dark = colour("19191e"),
   teal = colour("395f52");
 const mark=["11111000","11001100","11111100","11000000","11111100"]
 const L = norm([-0.42, 0.82, 0.58]);
-export const poses = { house: -0.34, console: 0.18, windows: -0.32, crt: 0.39, books: -0.31, globe: 0.05, tape: -0.32, letter: -0.42 };
+export const poses = { house: -0.34, console: 0.18, crt: 0.39, books: -0.31, globe: 0.05, tape: -0.32, letter: -0.42 };
 export type Model = keyof typeof poses;
 export function miniature(id: Model, size: number) {
   const faces: Face[] = [];
@@ -57,13 +57,6 @@ export function miniature(id: Model, size: number) {
     for (let i=0; i<5; i++) block(-7+Math.min(i,4-i)*2, 8+i*1.6, 3, 2.4, 2, .5, "paper");
     block(4,8,3,7,2,.5,"gold");
     block(0,18,3,22,3,.5,"green");
-  } else if (id === "windows") {
-    for(let i=0;i<3;i++) {
-      const x=4-i*4, z=i*3;
-      block(x,8-i*3,z,18,14,2,["red","gold","blue"][i]);
-      block(x,9-i*3,z+1,16,10,.5,"paper");
-      block(x-3,15-i*3,z+1.5,7,1,.4,"shell");
-    }
   } else if (id === "crt") {
     // Two-part ivory case. Unit coordinates are shared by the dock and boot camera.
     block(0,0,-1,17,1.5,15,"black")

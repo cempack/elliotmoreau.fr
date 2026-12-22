@@ -550,31 +550,6 @@ details.tw-small {
   box-shadow: 0 1px 2px #2b18144d;
 }
 
-/* the machine has the foot of the page: the Dock waits under its edge */
-@media (min-width: 1024px) and (min-height: 560px) {
-  body:has(.tw[data-room]) .os-dock {
-    transition: translate 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  body:has(.tw[data-room]) .os-dock:not(:hover, :focus-within, :active) {
-    translate: 0 100%;
-  }
-  body:has(.tw[data-room]) .os-dock::before {
-    content: "";
-    position: absolute;
-    left: 50%;
-    bottom: 100%;
-    width: 340px;
-    height: 26px;
-    margin-left: -170px;
-    background: linear-gradient(#f6e9cd 0 0) center 14px / 132px 6px no-repeat;
-    filter: drop-shadow(0 1px 2px #1c1012);
-    transition: opacity 0.2s;
-  }
-  body:has(.tw[data-room]) .os-dock:is(:hover, :focus-within)::before {
-    opacity: 0;
-  }
-}
-
 @media (max-width: 1023px), (max-height: 559px) {
   .tw {
     --w: min(560px, calc(100vw - 20px));

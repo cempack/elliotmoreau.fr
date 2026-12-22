@@ -31,15 +31,7 @@ export function dockIconCenter(app: AppId, href: string): Point {
   }
   if (el) {
     const r = el.getBoundingClientRect();
-    // inside an app the phone's tab bar has slid away (or is sliding):
-    // aim at where the icon rests once it's back, not at where it hides
-    let dy = 0;
-    const bar = el.closest<HTMLElement>(".os-tabbar-list");
-    if (bar) {
-      const t = getComputedStyle(bar).transform;
-      if (t && t !== "none") dy = new DOMMatrixReadOnly(t).m42;
-    }
-    if (r.width > 0) return { x: r.left + r.width / 2, y: r.top + r.height / 2 - dy };
+    if (r.width > 0) return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   }
   return { x: vw / 2, y: vh - 40 };
 }
@@ -61,7 +53,7 @@ export function takeKeyboardClose() {
 
 /** Bottom edge of the menu bar in viewport px (its height plus any top inset). */
 export function menubarBottom() {
-  const bar = document.querySelector<HTMLElement>("[data-os-menubar], .os-menubar");
+  const bar = document.querySelector<HTMLElement>("[data-os-menubar]");
   if (bar) {
     const r = bar.getBoundingClientRect();
     if (r.height > 0 && r.top <= 1) return r.bottom;

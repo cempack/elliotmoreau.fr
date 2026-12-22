@@ -1,22 +1,19 @@
 "use client";
 
 import "../menubar-panels.css";
-
 import { useI18n } from "@/i18n/client";
 import { timeAgo } from "@/lib/format";
-import type { SpotifyStatus, TrackInfo } from "@/lib/spotify";
-import { Out } from "@/components/Out";
 import { ListenButton } from "../listen/ListenButton";
 import { Cassette } from "./Cassette";
-
-export type Music = { status: SpotifyStatus | null; track: TrackInfo | null; playing: boolean };
+import { Knob } from "./Panel";
+import type { Music } from "./triggers";
 
 /**
- * The now-playing panel: the cassette (which keeps its own time, so
- * nothing here re-renders while a song plays), what it says for
- * assistive tech, and the way out to Spotify.
+ * The tape deck: the cassette in its window (which keeps its own time, so
+ * nothing here re-renders while a song plays), what's on it on a paper
+ * label, and a row of piano keys.
  */
-export function MusicPanel({ music }: { music: Music }) {
+export function Deck({ music }: { music: Music }) {
   const { t, lang } = useI18n();
   const { track, playing, status } = music;
   const p = t.shell.player;
@@ -24,24 +21,19 @@ export function MusicPanel({ music }: { music: Music }) {
   const artists = status?.artists?.slice(0, 5) ?? [];
   const state = playing ? p.nowPlaying : status?.now ? p.paused : track ? p.lastPlayed : p.nothing;
   return (
-    <div className="os-menubar-music">
+    <div className="deck">
+      <Knob />
       <Cassette
         track={track}
         playing={playing}
         status={status}
-        head={
-          <p className="os-menubar-kicker os-menubar-music-kicker">
-            {state}
-            {!playing && track?.playedAt && <span className="os-menubar-dim"> · {timeAgo(track.playedAt, lang)}</span>}
-          </p>
-        }
-        foot={
+        state={!playing && track?.playedAt ? `${state}, ${timeAgo(track.playedAt, lang)}` : state}
+        keys={
           track?.url && (
             <>
-              <ListenButton className="os-menubar-action os-tape-open" songs={[track]} />
-              <a className="os-menubar-action os-tape-open" href={track.url} target="_blank" rel="noopener noreferrer">
-                <span>{p.openSpotify}</span>
-                <Out />
+              <ListenButton className="k-key" songs={[track]} />
+              <a className="k-key" href={track.url} target="_blank" rel="noopener noreferrer" aria-label={p.openSpotify}>
+                Spotify
               </a>
             </>
           )

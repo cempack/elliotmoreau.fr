@@ -99,7 +99,7 @@ html[data-intro-up="first"]:not([data-intro="done"]) body {
   }
 }
 
-html[data-intro-up="first"]:not([data-intro="done"]) :is(.os-menubar, .os-tabbar, .os-dock) {
+html[data-intro-up="first"]:not([data-intro="done"]) :is(.beam, .shelf) {
   visibility: hidden;
 }
 /* and the live weather holds off too (the arrival lands on the bare wallpaper, pixel for

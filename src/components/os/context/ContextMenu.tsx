@@ -11,7 +11,6 @@ import { PixelGlyph, type Cells } from "@/components/glyphs";
 import { useSound } from "@/lib/sound";
 import { copyText } from "@/lib/clipboard";
 import { claimSurface, useSurfaceYield } from "../surface";
-import { openOverview } from "../overview";
 import { useTerminal } from "../Terminal";
 import { SKY_PHASES, skySound, useSky, type SkyMode } from "../sky";
 import { replayArrival } from "../menubar/util";
@@ -121,7 +120,6 @@ export function ContextMenu() {
     {
       items: [
         search,
-        { label: c.overview, shortcut: shortcut("↑", "ctrl"), onSelect: openOverview },
         { label: term.open ? c.closeTerminal : c.terminal, onSelect: () => term.setOpen(!term.open) },
       ],
     },

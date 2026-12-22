@@ -21,7 +21,6 @@ import { BLOG_URL, fill, replayArrival, restartOS } from "./menubar/util";
 import { shutdownOS } from "./Intro";
 import { useFullscreen } from "@/lib/fullscreen";
 import { setSystemCursor, useSystemCursor } from "@/lib/cursorPref";
-import { openOverview } from "./overview";
 import { useMedia } from "@/hooks/env";
 import { useSpotifyStatus } from "@/hooks/useSpotifyStatus";
 import { DeadLetter } from "./DeadLetter";
@@ -106,14 +105,6 @@ export function useSpotlightCommands(): Command[] {
     });
 
     const actions: Command[] = [
-      {
-        id: "overview",
-        group: sp.actions,
-        label: sp.overview,
-        hint: "Ctrl ↑",
-        keywords: "windows overview mission control expose exposé fenêtres apps open switcher",
-        perform: openOverview,
-      },
       {
         id: "copy-email",
         group: sp.actions,

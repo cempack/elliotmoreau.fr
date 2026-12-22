@@ -107,14 +107,16 @@
   --glass-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.65);
   --glass-shadow-thick: 0 40px 120px -40px rgba(0, 0, 0, 0.8);
   --hairline: rgba(255, 255, 255, 0.1);
-  --menubar-h: 2.5rem;
+  --menubar-h: 2.75rem;
   /* the top inset (the status bar or a notch: viewport-fit is cover, and
      installed to the home screen the page runs under it) and where the menu
      bar really ends. Anything laid out below the bar clears --menubar-bottom,
      never --menubar-h alone, or the bar covers its top edge. */
   --safe-top: env(safe-area-inset-top, 0px);
   --menubar-bottom: calc(var(--menubar-h) + var(--safe-top));
-  --dock-h: 4.125rem; /* 54px toolbar, 12px under it */
+  /* the shelf (os/dock.css): its front edge, and the icons standing on it */
+  --dock-h: 4.875rem;
+  --em-dock-clear: calc(var(--dock-h) + 1.25rem);
 
   /* foundation component defaults (palette, sheet, segmented) */
   --ui-bg: var(--color-ink-900);
@@ -129,29 +131,19 @@
   --ui-blur: 12px; /* applied twice (chained) */
 }
 
-@media (max-width: 767px) {
+@media (max-width: 599px) {
   :root {
-    /* the dock becomes a floating tab bar: a 12px band for its handle,
-       the 62px glass capsule, then the room under it (like iOS, the
-       capsule shares part of the home indicator's inset). --dock-h is
-       everything it occupies: windows run under it and pad their content
-       clear of it (window.css). */
-    --os-tabbar-gap: max(10px, calc(env(safe-area-inset-bottom, 0px) - 12px));
-    --dock-h: calc(74px + var(--os-tabbar-gap));
+    --dock-h: calc(4.75rem + max(0px, env(safe-area-inset-bottom, 0px) - 10px));
   }
 }
-/* short landscape screens (phones on their side): every pixel of height
-   counts, so the dock compacts (dock.css) and says so here */
-@media (min-width: 768px) and (max-height: 500px) {
+/* a phone held sideways: every pixel of height counts. The shelf is one low
+   row, and inside an app only its top edge shows */
+@media (max-height: 500px) {
   :root {
-    --dock-h: 3.875rem; /* the 76px dock at 0.8 */
+    --dock-h: calc(3rem + max(0px, env(safe-area-inset-bottom, 0px) - 10px));
   }
-}
-@media (max-width: 767px) and (max-height: 500px) {
-  :root {
-    /* on its side: an 8px handle band and a 48px capsule, icon beside name */
-    --os-tabbar-gap: max(6px, calc(env(safe-area-inset-bottom, 0px) - 14px));
-    --dock-h: calc(56px + var(--os-tabbar-gap));
+  :root:has(.shelf[data-low]) {
+    --dock-h: 0.75rem;
   }
 }
 

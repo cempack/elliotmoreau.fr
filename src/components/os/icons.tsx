@@ -26,7 +26,7 @@ import {
  * 32 (tab bar), 48 (dock) and 64–72 (magnified).
  */
 
-export type IconId = AppId | "terminal" | "spotlight" | "more" | "overview";
+export type IconId = AppId | "terminal" | "spotlight";
 
 // The theme's pixel-art tones (artPalette), by role: resolved at render so
 // the icons follow the live Dos Moos palette.
@@ -44,8 +44,6 @@ export const ICON_ACCENT: Record<IconId, string> = {
   admin: "var(--color-ember)",
   terminal: "var(--color-label-3)",
   spotlight: "var(--color-lilac)",
-  more: "var(--color-label-3)",
-  overview: "var(--color-ion)",
 };
 
 type Glyph = {
@@ -213,28 +211,6 @@ const GLYPHS: Record<IconId, Glyph> = {
     ],
   },
   // Terminal: a terminal window, a prompt and its cursor on the dark screen
-  // Open windows: three windows floating over the river, the one you're in picked out
-  overview: {
-    pal: { W: "paper", k: "ink900", E: "ember", I: "ion", J: "ionLight", d: "ionDeep" },
-    rows: [
-      "................",
-      "................",
-      "................",
-      "......EEEE......",
-      ".WWWW.EkkE.WWWW.",
-      ".WkkW.EkkE.WkkW.",
-      ".WkkW.EEEE.WkkW.",
-      ".WWWW......WWWW.",
-      "................",
-      "................",
-      ".IIIIIIIIIIIIII.",
-      ".IJJIIIJJIIIJJI.",
-      ".IIIIIIIIIIIIII.",
-      "..dddddddddddd..",
-      "................",
-      "................",
-    ],
-  },
   terminal: {
     pal: { B: "paper3", F: "flare", E: "ember", S: "signal", k: "ink950", C: "ember", U: "paper" },
     rows: [
@@ -274,28 +250,6 @@ const GLYPHS: Record<IconId, Glyph> = {
       "..........gggg..",
       "...........gggg.",
       "............ggg.",
-      "................",
-      "................",
-    ],
-  },
-  // More: four tiny app tiles
-  more: {
-    pal: { S: "signal", I: "ion", E: "ember", L: "lilac" },
-    rows: [
-      "................",
-      "................",
-      "...SSSS..IIII...",
-      "..SSSSSSIIIIII..",
-      "..SSSSSSIIIIII..",
-      "..SSSSSSIIIIII..",
-      "..SSSSSSIIIIII..",
-      "...SSSS..IIII...",
-      "...EEEE..LLLL...",
-      "..EEEEEELLLLLL..",
-      "..EEEEEELLLLLL..",
-      "..EEEEEELLLLLL..",
-      "..EEEEEELLLLLL..",
-      "...EEEE..LLLL...",
       "................",
       "................",
     ],
@@ -450,7 +404,7 @@ export function AppIcon({
   const cell = glyphCell(size);
   const gp = cell * 16;
   const off = Math.round((size - gp) / 2);
-  const neutral = app === "terminal" || app === "more";
+  const neutral = app === "terminal";
 
   return (
     <span
