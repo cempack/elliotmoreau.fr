@@ -192,7 +192,8 @@ html[data-sky="night"] .tw-tabs .k-tab:not([aria-current]) {
   caret-color: var(--red);
 }
 .tw :is(input, textarea)::placeholder {
-  color: #59444f;
+  color: #4a3642;
+  font-style: italic;
   opacity: 1;
 }
 .tw :is(input, textarea)::selection {
@@ -717,6 +718,19 @@ body:has(.tw[data-typing]) .os-win[data-app="contact"] .os-bare-tools {
   }
 }
 
+@media (max-width: 350px) {
+  .tw-tabs.tw-tabs {
+    gap: 3px;
+    margin-right: 54px;
+    padding-left: 8px;
+  }
+  .tw-tabs .k-tab {
+    min-width: 44px;
+    padding: 0 4px;
+    font-size: 13px;
+  }
+}
+
 /* the way out, at the end of the row of tabs */
 @media (max-width: 1023px), (max-height: 559px) {
   .os-win[data-app="contact"]:has(.tw) .os-bare-tools {
@@ -743,6 +757,9 @@ body:has(.tw[data-typing]) .os-win[data-app="contact"] .os-bare-tools {
     align-items: stretch;
     padding: 0;
   }
+  .tw[data-typing] .tw-foot {
+    top: auto;
+  }
   .tw-foot .tw-air {
     justify-content: center;
   }
@@ -767,7 +784,7 @@ body:has(.tw[data-typing]) .os-win[data-app="contact"] .os-bare-tools {
   }
   .os-win .tw-sheet.tw-sheet {
     flex: 0 1 auto;
-    padding: 26px 0 8px;
+    padding: 26px 0 20px;
   }
   .tw-tabs {
     margin-right: 0;
@@ -792,14 +809,15 @@ body:has(.tw[data-typing]) .os-win[data-app="contact"] .os-bare-tools {
     flex: 1 1 auto;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 6px 38px 22px;
-    mask: linear-gradient(transparent, #000 8px calc(100% - 12px), transparent);
+    padding: 6px 38px 24px;
+    /* a line fades out well before it could touch the metal bar */
+    mask: linear-gradient(transparent, #000 8px calc(100% - 24px), transparent calc(100% - 2px));
   }
   .tw-line {
     height: 34px;
   }
   .tw-line[data-short] {
-    margin-right: 168px;
+    margin-right: 136px;
   }
   .tw-ideas {
     gap: 10px;
@@ -819,8 +837,15 @@ body:has(.tw[data-typing]) .os-win[data-app="contact"] .os-bare-tools {
     top: 28px;
     right: 28px;
     display: flex;
-    min-height: 56px;
-    padding: 0 20px 0 17px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    width: 126px;
+    min-height: 62px;
+    padding: 0;
+  }
+  .tw-letter > .tw-air i + i {
+    display: none;
   }
   .tw-foot {
     left: calc(var(--x) - var(--w) * 0.03);
@@ -845,8 +870,9 @@ body:has(.tw[data-typing]) .os-win[data-app="contact"] .os-bare-tools {
     right: 24px;
     width: 172px;
   }
-  .tw-said h2:has(~ .tw-mark) {
-    padding-right: 170px;
+  .tw-said h2:has(~ .tw-mark),
+  .tw-said:has(.tw-mark) h2 + p {
+    padding-right: 190px;
   }
 
   /* the machine has the foot of the page: the Dock waits under its edge */

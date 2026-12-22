@@ -110,13 +110,11 @@ export async function typeset(root: HTMLElement, tall: number, { skip, whole = f
   for (const el of root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")) {
     if (hidden(el) || el.tabIndex < 0) continue;
     const cs = getComputedStyle(el);
-    const { up, down } = pen(cs);
+    // the hint is for whoever writes, not for whoever reads
+    if (!el.value && whole) continue;
+    const { up, down } = pen(el.value ? cs : getComputedStyle(el, "::placeholder"));
     const r = el.getBoundingClientRect();
     const x = r.left - left + parseFloat(cs.paddingLeft);
-    if (!el.value) {
-      if (whole) continue;
-      g.fillStyle = ink(getComputedStyle(el, "::placeholder").color);
-    }
     const said = el.value || el.placeholder;
     if (el instanceof HTMLTextAreaElement) {
       const line = parseFloat(cs.lineHeight);

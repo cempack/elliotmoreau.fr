@@ -181,7 +181,7 @@ export function useMachine(root: El, slip: El, sheet: El, tabs: El, shown: strin
         t.style.transform = `matrix(1, ${((b - a) / t.offsetWidth).toFixed(4)}, 0, 1, 0, ${((a + b) / 2).toFixed(2)})`;
       }
     };
-    /** and the open one is the paper: it takes its colour from the picture just drawn */
+    /** and the open one is the paper: it takes its colour from the picture just drawn, between the stripes and the first line */
     const tone = (p: Page) => {
       const t = nav.querySelector<HTMLElement>("[aria-current]");
       if (!t) return true;
@@ -189,7 +189,7 @@ export function useMachine(root: El, slip: El, sheet: El, tabs: El, shown: strin
       const k = r.gl.getPixelRatio();
       const u = (t.offsetLeft + t.offsetWidth / 2) / p.w;
       const px = new Uint8Array(16 * 2 * 4);
-      gl.readPixels(Math.round((p.x + u * p.w) * k) - 8, gl.drawingBufferHeight - Math.round((p.base - out + m.edge(u) + 2) * k), 16, 2, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      gl.readPixels(Math.round((p.x + u * p.w) * k) - 8, gl.drawingBufferHeight - Math.round((p.base - out + m.edge(u) + 16) * k), 16, 2, gl.RGBA, gl.UNSIGNED_BYTE, px);
       const c = [0, 1, 2].map((i) => Math.round(px.reduce((s, v, j) => (j % 4 === i ? s + v : s), 0) / 32));
       // nothing was drawn this time
       if (c[0] + c[1] + c[2] === 0) return false;
