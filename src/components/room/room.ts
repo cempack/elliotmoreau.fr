@@ -1,5 +1,4 @@
 import {
-  Color,
   AgXToneMapping,
   BoxGeometry,
   BufferGeometry,
@@ -43,7 +42,7 @@ import { glass, LightMix, picture, surface, type Shared } from "./surface";
 
 export type Place = "home" | "work" | "blog" | "now" | "atlas" | "contact";
 export type Lamp = "lantern" | "shelf" | "desk" | "neon";
-type Shot = { eye: [number, number, number]; look: [number, number, number]; fov: number; lean?: number; /** how far the eye opens up close to it */ gain?: number };
+type Shot = { eye: [number, number, number]; look: [number, number, number]; fov: number; lean?: number; /** how far the eye opens up close to it */ gain?: number; /** never widened for a narrow window */ exact?: boolean };
 /** the part of the window a place leaves free for its object, as fractions: left, top, right, bottom */
 export type Clear = [number, number, number, number];
 
@@ -192,7 +191,6 @@ export class Room {
     gl.shadowMap.autoUpdate = false;
     gl.info.autoReset = false;
 
-    const n = file.groups.length;
     this.weights = file.groups.map(() => new Vector3());
     this.shared = {
       uWeight: { value: this.weights },
@@ -255,7 +253,7 @@ export class Room {
           vec3 r = reflect(-normalize(vV), gl_FrontFacing ? normalize(vN) : -normalize(vN)); c += uDay*vec3(.7,.85,1.)*smoothstep(.55, 1., r.y*.6 - r.x*.8)*.03;
           gl_FragColor = vec4(c, 1.); }`,
     });
-    this.furnish(n);
+    this.furnish();
 
     // the dogs were lit without touching the floor: a soft shadow under each
     const soft = new ShaderMaterial({
@@ -330,7 +328,7 @@ export class Room {
   }
 
   /** put every part where it belongs, with its material */
-  private furnish(groups: number) {
+  private furnish() {
     const { file, o } = this;
     const materials = new Map<string, Material>();
     const aniso = Math.min(this.gl.capabilities.getMaxAnisotropy(), o.small ? 4 : 8);
@@ -451,6 +449,7 @@ export class Room {
   /** a shot, opened up or panned so the room fits this window */
   private frameShot(s: Shot): Shot {
     const a = this.W / this.H;
+    if (s.exact) return s;
     if (s === SHOTS.work && this.W >= 1024 && this.H >= 560) {
       // square to the glass, at the distance where it fills its place exactly
       const g = this.glass();
@@ -462,6 +461,8 @@ export class Room {
       const eye = look.clone().addScaledVector(this.tube.out, far);
       return { ...s, eye: eye.toArray(), look: look.toArray(), fov, lean: 0 };
     }
+    // with only a card beside it, the globe comes closer
+    if (s === SHOTS.atlas && this.W >= 1024 && this.clear[0] < 0.48) return { ...s, look: [2.45, 0.8, 1.98], fov: 27 };
     const home = s === SHOTS.home;
     // keep at least this much of the scene across
     const across = home ? 1.5 : 1.15;
@@ -480,7 +481,9 @@ export class Room {
   }
 
   go(p: Place, now = false) {
-    if (p === this.at && this.travel >= 1) return;
+    if (p === this.at) return;
+    this.wake = 1;
+    this.lasts = 1.7;
     const k = smooth(Math.min(1, this.travel));
     const a = this.frameShot(this.from);
     const b = this.frameShot(this.to);
@@ -491,6 +494,26 @@ export class Room {
     this.travel = now || this.o.calm ? 1 : 0;
     this.stale = true;
   }
+  /** 0 in the dark with only the sign on, 1 once the hour's light is in */
+  private wake = 1;
+  /**
+   * The first look at the room: the sign alone in the dark, `share` of the
+   * window wide, then a step back as the light of the hour comes in.
+   */
+  arrive(share: number) {
+    if (this.o.calm || this.at !== "home") return;
+    const tan = Math.tan((37 * Math.PI) / 360);
+    const far = Math.min(8.2, 1.84 / share / (2 * tan * (this.W / this.H)));
+    const y = 2.21;
+    this.from = { eye: [1.95, y, far], look: [1.95, y, 0], fov: 37, lean: 0, exact: true };
+    this.to = SHOTS.home;
+    this.travel = 0;
+    this.lasts = 3.4;
+    this.wake = 0;
+    this.lampOn.neon = 1;
+    this.off.set(0, 0);
+    this.relight();
+  }
   get moving() {
     return this.travel < 1;
   }
@@ -498,6 +521,32 @@ export class Room {
   /** where the object should sit while its app covers the rest of the window */
   clear: Clear = [0, 0, 1, 1];
   private readonly off = new Vector2();
+
+  /** the part of the window that's free just now */
+  free(c: Clear) {
+    this.clear = c;
+    this.stale = true;
+  }
+  /** a phone's view: 0 to LAST_STOP, or between two */
+  swing(to: number) {
+    this.pan = to;
+    this.stale = true;
+  }
+  play(on: boolean) {
+    this.spinning = on;
+    this.stale = true;
+  }
+  /** `run` after every frame; the function returned stops it */
+  onFrame(run: () => void) {
+    this.after = run;
+    run();
+    return () => {
+      if (this.after === run) this.after = null;
+    };
+  }
+  setPainter(o: import("./outside").Outside) {
+    this.view = o;
+  }
 
   /** warm light on what the pointer is over, and its tag swings */
   private hot: Spot | null = null;
@@ -554,23 +603,25 @@ export class Room {
 
   private relight() {
     const { file, hour: h, weights } = this;
+    const up = smooth(this.wake);
     file.groups.forEach((g, i) => {
       const w = weights[i];
-      if (g === "sky" || g === "flat" || g === "sun") w.copy(h.weight[g]);
-      else w.setScalar(this.lampOn[g as Lamp] * LAMP_LEVEL[g as Lamp]);
+      if (g === "sky" || g === "flat" || g === "sun") w.copy(h.weight[g]).multiplyScalar(up);
+      else w.setScalar(this.lampOn[g as Lamp] * LAMP_LEVEL[g as Lamp] * (g === "neon" ? 1 : up));
     });
-    const day = h.weight.flat.clone().multiplyScalar(0.5).addScaledVector(h.weight.sky, 0.32);
+    const day = h.weight.flat.clone().multiplyScalar(0.5).addScaledVector(h.weight.sky, 0.32).multiplyScalar(up);
+    this.sun.color.copy(h.direct).multiplyScalar(up);
     for (const m of Object.values(this.glow)) m.uniforms.uDay.value.copy(day);
     this.glow.neon.uniforms.uOn.value = this.lampOn.neon;
-    this.glow.lantern.uniforms.uOn.value = this.lampOn.lantern;
-    this.glow.lampglow.uniforms.uOn.value = this.lampOn.shelf;
-    this.pane.uniforms.uGain.value = h.view;
+    this.glow.lantern.uniforms.uOn.value = this.lampOn.lantern * up;
+    this.glow.lampglow.uniforms.uOn.value = this.lampOn.shelf * up;
+    this.pane.uniforms.uGain.value = h.view * up;
     this.crt.uniforms.uDay.value = h.weight.flat.x;
-    this.exposure = h.exposure;
-    const mean = 0.16 * h.weight.sky.y + 0.3 * h.weight.flat.y + 0.03 * h.weight.sun.y + 0.12 * this.lampOn.lantern + 0.04 * (this.lampOn.shelf + this.lampOn.desk) + 0.02 * this.lampOn.neon;
+    this.exposure = 1.9 + (h.exposure - 1.9) * up;
+    const mean = up * (0.16 * h.weight.sky.y + 0.3 * h.weight.flat.y + 0.03 * h.weight.sun.y + 0.12 * this.lampOn.lantern + 0.04 * (this.lampOn.shelf + this.lampOn.desk)) + 0.02 * this.lampOn.neon;
     this.shared.uMeanLight.value = mean;
     this.mixDue = true;
-    this.envDue = 1;
+    if (this.wake >= 1) this.envDue = 1;
     this.stale = true;
   }
   private mixDue = true;
@@ -673,10 +724,15 @@ export class Room {
         changed = true;
       }
     }
+    if (this.wake < 1) {
+      this.wake = Math.min(1, this.wake + dt / 2.7);
+      changed = true;
+    }
     if (changed) this.relight();
     this.shared.uTime.value = now / 1000;
 
     if (this.travel < 1) this.travel = Math.min(1, this.travel + dt / this.lasts);
+    else this.lasts = 1.7;
     this.panNow = calm ? this.pan : toward(this.panNow, this.pan, 7, dt);
     this.lean.x = calm ? 0 : toward(this.lean.x, this.pointer.x, 3, dt);
     this.lean.y = calm ? 0 : toward(this.lean.y, this.pointer.y, 3, dt);
@@ -719,6 +775,8 @@ export class Room {
         t.at += t.speed * Math.min(dt, 0.033);
         const j = this.joints.get(`tag${s}`);
         j?.turn.setFromEuler(new Euler(t.at * 0.25, t.at * 0.6, t.at));
+        // once an app is open the tags have done their job
+        j?.scale.setScalar(Math.max(0.001, this.at === "home" ? (this.travel < 1 ? k : 1) : 1 - Math.min(1, k * 2)));
         j?.apply();
         n++;
       }
@@ -729,12 +787,22 @@ export class Room {
         disc.turn.setFromEuler(new Euler(0, -this.spin, 0));
         disc.apply();
       }
-    } else if (this.stale) this.poupie(0, 10);
+    } else if (this.stale) {
+      this.poupie(0, 10);
+      for (const s of this.tags.keys()) {
+        const j = this.joints.get(`tag${s}`);
+        j?.scale.setScalar(this.at === "home" ? 1 : 0.001);
+        j?.apply();
+      }
+    }
     // the globe turns under light that stays put, so its map slides rather
     // than the ball: idle it drifts, in Atlas it goes to the place that's open
     const earth = this.earth;
     if (earth && (!calm || this.stale)) {
-      if (this.facing == null) earth.offset.x += dt * 0.006;
+      if (this.facing == null) {
+        this.push = calm ? 0 : toward(this.push, 0, 2.4, dt);
+        earth.offset.x += dt * (0.006 + this.push);
+      }
       else {
         const d = this.facing - earth.offset.x;
         earth.offset.x += (d - Math.round(d)) * (calm ? 1 : 1 - Math.exp(-2.2 * dt));
@@ -745,6 +813,23 @@ export class Room {
     this.stale = calm && this.envDue > 0;
     return true;
   }
+  /** the world with its pins: once round the globe, once on the wall */
+  world(ball: Texture, sheet: Texture) {
+    ball.wrapS = RepeatWrapping;
+    if (this.earth) ball.offset.copy(this.earth.offset);
+    this.show("earthmap", ball);
+    this.earth = ball;
+    this.show("relief", sheet);
+  }
+  /** turn the globe by hand: a drag of `px` across it, then it coasts */
+  spinGlobe(px: number) {
+    if (!this.earth) return;
+    this.facing = null;
+    this.push = Math.max(-1.2, Math.min(1.2, (-px / 1500) * 60));
+    this.earth.offset.x -= px / 1500;
+    this.stale = true;
+  }
+  private push = 0;
   private earth: Texture | null = null;
   private facing: number | null = null;
   /** turn the globe to a longitude; null lets it drift again */

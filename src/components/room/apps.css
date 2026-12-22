@@ -210,3 +210,109 @@ body:has(.room-layer) .rx-art {
   border-radius: 0;
   box-shadow: 0 1px 1px #2e213066, 0 14px 26px #2e213059;
 }
+
+/* ── Atlas, Globe: the globe itself, and a card about the place it shows ── */
+@media (min-width: 1024px) and (min-height: 560px) {
+  body:has(.room-layer) .os-win[data-app="atlas"]:has([data-real]):not([data-zoomed]) {
+    width: min(32vw, 440px);
+    min-width: 372px;
+  }
+}
+.observatory[data-real] {
+  flex-direction: column-reverse;
+}
+.observatory[data-real] .atlas-view {
+  display: none;
+}
+.observatory[data-real] > aside {
+  width: auto;
+  flex: 1;
+  min-height: 0;
+  border: 0;
+}
+.observatory[data-real] .atlas-focus {
+  flex: none;
+}
+.observatory[data-real] .atlas-caption {
+  position: relative;
+  max-height: none;
+  align-items: flex-start;
+  gap: 20px;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  padding: 22px 24px 20px;
+}
+.observatory[data-real] .atlas-caption h2 {
+  font: 500 40px/1 EmPixel, var(--font-sans);
+  letter-spacing: -0.03em;
+}
+.observatory[data-real] .atlas-turn {
+  position: absolute;
+  right: 18px;
+  top: 14px;
+}
+.observatory[data-real] .atlas-turn span {
+  display: none;
+}
+.observatory[data-real] .atlas-caption small {
+  display: block;
+  padding-right: 90px;
+}
+/* the hand on the globe: everything the card leaves free */
+.globe-grip {
+  position: fixed;
+  z-index: 1;
+  inset: 60px 0 100px max(36vw, 440px);
+  cursor: grab;
+  touch-action: pan-y;
+}
+.globe-grip:active {
+  cursor: grabbing;
+}
+@media (max-width: 1023px) {
+  .globe-grip {
+    inset: 48px 0 auto 0;
+    height: 25svh;
+  }
+}
+/* trips: on the same paper */
+body:has(.room-layer) .trip-book .app-atlas-stats {
+  background: none;
+  box-shadow: none;
+}
+body:has(.room-layer) .trip-book .app-atlas-stats-list {
+  background: #fcf4e1;
+  border-radius: 0;
+  box-shadow: 0 0 0 2px #2e2130;
+}
+body:has(.room-layer) .app-atlas-pc {
+  color: #fff5e3;
+  border-radius: 0;
+  box-shadow: 0 0 0 7px #fcf4e1, 0 0 0 8px #2e213033, 0 16px 26px -12px #2e213080;
+}
+body:has(.room-layer) .app-atlas-pc-text * {
+  color: inherit;
+}
+
+/* titles on paper don't need their night outline */
+body:has(.room-layer) .shelf-head .scene-title {
+  color: #2e2130;
+  text-shadow: none;
+}
+/* Projects: hard corners all the way in */
+body:has(.room-layer) .os-win[data-app="work"] :is(.repo-filters label, .repo-filters input, .repo-filters .studio-picker) {
+  border-radius: 0;
+}
+
+@media (max-width: 900px) {
+  .observatory[data-real] > aside {
+    display: block;
+    padding: 6px 8px 90px;
+  }
+  .observatory[data-real] .atlas-mobile {
+    display: none;
+  }
+  .observatory[data-real] .atlas-caption {
+    padding: 16px 18px 14px;
+  }
+}

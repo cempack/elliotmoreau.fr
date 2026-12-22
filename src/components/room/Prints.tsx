@@ -3,15 +3,16 @@
 import { useSyncExternalStore } from "react";
 import { useI18n } from "@/i18n/client";
 import { useSpotifyStatus } from "@/hooks/useSpotifyStatus";
-import { useSiteData } from "../os/SiteData";
+import { usePlaces, useSiteData } from "../os/SiteData";
+import { appDef } from "../os/apps";
 import { clothOf, printOf } from "../apps/writing/cloth";
-import { draft, useRoomEffect } from "./stage";
+import { chosen, draft, useRoomEffect } from "./stage";
 
 const EMPTY = { subject: "", body: "" };
 
 /** Keeps the room's own printed matter true: the latest posts, the record that's on, the letter being typed. */
 export function Prints() {
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
   const data = useSiteData();
   const { track, playing } = useSpotifyStatus(data.spotify);
   const typed = useSyncExternalStore(draft.subscribe, draft.get, () => EMPTY);
@@ -43,8 +44,7 @@ export function Prints() {
     [posts, soon]
   );
   useRoomEffect((r) => {
-    r.spinning = playing;
-    r.stale = true;
+    r.play(playing);
   }, [playing]);
   useRoomEffect(
     (r) => {
@@ -76,6 +76,42 @@ export function Prints() {
       };
     },
     [typed, greeting]
+  );
+  const places = usePlaces();
+  const open = useSyncExternalStore(chosen.subscribe, chosen.get, () => null);
+  useRoomEffect(
+    (r) => {
+      let dead = false;
+      const pins = places.map((p) => ({ id: p.id, name: p.name[lang], lat: p.lat, lon: p.lon, been: p.status === "been", home: p.home }));
+      import("./prints")
+        .then(({ world }) => world(pins, open))
+        .then((both) => {
+          if (both && !dead) r.world(...both);
+          else both?.forEach((x) => x.dispose());
+        });
+      return () => {
+        dead = true;
+      };
+    },
+    [places, open, lang]
+  );
+  const names = t.shell.apps;
+  useRoomEffect(
+    (r) => {
+      // they come out of the workshop in English
+      if (lang !== "fr") return;
+      let dead = false;
+      import("./prints").then(({ tag }) => {
+        for (const app of ["work", "writing", "contact", "now", "atlas"] as const) {
+          const spot = app === "writing" ? "blog" : app;
+          tag(spot, names[appDef(app).label]).then((tex) => tex && !dead && r.show(`sign${spot}`, tex));
+        }
+      });
+      return () => {
+        dead = true;
+      };
+    },
+    [lang, names]
   );
   return null;
 }

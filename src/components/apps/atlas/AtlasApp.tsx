@@ -1,4 +1,5 @@
 "use client";
+import { createPortal } from "react-dom";
 import { AnimatePresence } from "motion/react";
 import { Picker } from "@/components/Picker";
 import { Chevron, Expand } from "@/components/Out";
@@ -15,7 +16,7 @@ import { AppWindow } from "@/components/os/AppWindow";
 import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
 import { useAtlas } from "./useAtlas";
-import { useRoomEffect } from "@/components/room/stage";
+import { chosen, share, useRoom, useRoomEffect } from "@/components/room/stage";
 import { PlacesList } from "./PlacesList";
 import { Stats } from "./Stats";
 import { Postcards } from "./Postcards";
@@ -27,7 +28,10 @@ export function AtlasApp() {
   const { t, lang, path } = useI18n();
   const a = t.atlas;
   const { blip } = useSound();
-  const [mode, setMode] = useState(1);
+  // with the room, its own globe is the one to turn; without it, the map comes first
+  const live = useRoom();
+  const [picked, setMode] = useState<number | null>(null);
+  const mode = picked ?? (live ? 0 : 1);
   const [expanded, setExpanded] = useState(false);
   const initial = byId("canada")?.id ?? home.id;
   const [selectedId, setSelectedId] = useState(initial);
@@ -43,6 +47,23 @@ export function AtlasApp() {
       return () => r.face(null);
     },
     [place.lon]
+  );
+  const real = !!live && mode === 0;
+  useEffect(() => {
+    chosen.set(place.id);
+  }, [place.id]);
+  useEffect(() => {
+    const fit = () => share.set(real ? Math.min(0.32, 440 / window.innerWidth) : null);
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [real]);
+  useEffect(
+    () => () => {
+      chosen.set(null);
+      share.set(null);
+    },
+    []
   );
   const i = ordered.indexOf(place);
   const step = (delta: number) => {
@@ -150,13 +171,23 @@ export function AtlasApp() {
           />
         </div>
       ) : (
-        <div ref={rootRef} className="observatory" data-expanded={expanded}>
+        <div ref={rootRef} className="observatory" data-expanded={expanded} data-real={real || undefined}>
+          {real &&
+            createPortal(
+              <div
+                className="globe-grip"
+                aria-hidden
+                onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+                onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && live?.spinGlobe(e.movementX)}
+              />,
+              document.body
+            )}
           <aside aria-label={a.placesLabel}>
             <PlacesList selectedId={place.id} onSelect={select} thumbId="atlas-selection" />
           </aside>
           <div className="atlas-focus">
-            <div className="atlas-view">
-              {mode === 0 ? (
+            <div className="atlas-view" hidden={real}>
+              {real ? null : mode === 0 ? (
                 <Earth place={place} recenter={recenter} onSelect={select} />
               ) : (
                 <div className="trip-book">

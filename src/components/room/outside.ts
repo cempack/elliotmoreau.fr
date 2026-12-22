@@ -1,4 +1,4 @@
-import { CanvasTexture, LinearMipmapLinearFilter, MirroredRepeatWrapping, NearestFilter, SRGBColorSpace } from "three";
+import { CanvasTexture, LinearMipmapLinearFilter, ClampToEdgeWrapping, MirroredRepeatWrapping, NearestFilter, SRGBColorSpace } from "three";
 import { buildCity } from "../os/wallpaper/city";
 import { lampsAt, relight } from "../os/wallpaper/light";
 
@@ -18,7 +18,8 @@ export class Outside {
     const t = (this.texture = new CanvasTexture(this.canvas));
     t.colorSpace = SRGBColorSpace;
     // the room only shows a slice of the city: past its edges it carries on, mirrored
-    t.wrapS = t.wrapT = MirroredRepeatWrapping;
+    t.wrapS = ClampToEdgeWrapping;
+    t.wrapT = MirroredRepeatWrapping;
     t.magFilter = NearestFilter;
     t.minFilter = LinearMipmapLinearFilter;
   }

@@ -16,6 +16,11 @@ export const loaded = store(0);
 /** the letter being written in Mail: the typewriter in the room types it too */
 export const draft = store({ subject: "", body: "" });
 
+/** the place open in Atlas, for the globe and the map on the wall */
+export const chosen = store<string | null>(null);
+/** how much of a wide window the open app covers, when it isn't the usual share */
+export const share = store<number | null>(null);
+
 export const useRoom = () => useSyncExternalStore(room.subscribe, room.get, () => null);
 export const useRoomStatus = () => useSyncExternalStore(status.subscribe, status.get, () => "wait" as const);
 

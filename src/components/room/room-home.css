@@ -126,7 +126,8 @@
   .room-role {
     left: 0;
     right: 0;
-    bottom: calc(var(--em-dock-clear, 104px) + 26px);
+    top: calc(var(--menubar-bottom, 44px) + 14px);
+    bottom: auto;
     text-align: center;
     font-size: 15px;
   }

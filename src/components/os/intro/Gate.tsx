@@ -3,18 +3,28 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
+import { loaded, room, status } from "@/components/room/stage";
 import { rememberArrival } from "../intro-script";
 import { playStartupChord } from "./chime";
-import { miniature } from "@/components/apps/home/miniatures";
-import { clamp, ease } from "@/lib/pixel3d";
+import { SIGN, TUBES } from "./tubes";
 
-// A real camera move. As the yaw and pitch unwind, the focal point travels
-// from the centre of the case to the glass. The sky opens through the CRT.
+/** how much of the window the sign takes; the live room starts from the same size */
+const SHARE = 0.72;
+/** the tubes take at least this long to light, and wait no longer than that for the room */
+const SHORTEST = 1500;
+const LONGEST = 9000;
+
+/**
+ * Coming in: a dark room, and the name in unlit glass on its wall. The
+ * tubes light one by one as the room arrives; when the last one catches,
+ * the drawing gives way to the real sign, in the same place, and the light
+ * of the hour comes in as you step back.
+ */
 export default function Gate({ onDone }: { onDone: () => void }) {
   const { t } = useI18n();
   const { muted } = useSound();
-  const canvas = useRef<HTMLCanvasElement>(null);
   const root = useRef<HTMLDivElement>(null);
+  const [lit, light] = useState(0);
   const [leaving, leave] = useState(false);
   const done = useRef(onDone);
   useEffect(() => {
@@ -32,28 +42,29 @@ export default function Gate({ onDone }: { onDone: () => void }) {
     const siblings = Array.from(el.parentElement?.children ?? []).filter((n) => n !== el && !n.hasAttribute("inert"));
     siblings.forEach((n) => n.setAttribute("inert", ""));
     html.dataset.introUp = "first";
-    const ctx = canvas.current?.getContext("2d");
-    let raf = 0,
-      timer = 0,
-      closing = false;
+    let raf = 0;
+    let timer = 0;
+    let closing = false;
     const release = () => {
       delete html.dataset.introUp;
       siblings.forEach((n) => n.removeAttribute("inert"));
     };
-    function finish(gesture = false) {
+    const finish = (gesture = false) => {
       if (closing) return;
       closing = true;
       cancelAnimationFrame(raf);
+      light(TUBES.length);
+      room.get()?.arrive(SHARE);
       leave(true);
       release();
       rememberArrival();
-      window.dispatchEvent(new CustomEvent("em:intro-done", { detail: { delay: 60 } }));
+      window.dispatchEvent(new CustomEvent("em:intro-done", { detail: { delay: gesture ? 60 : 1500 } }));
       if (!muted) playStartupChord({ onlyIfAllowed: !gesture });
       timer = window.setTimeout(() => {
         html.dataset.intro = "done";
         done.current();
-      }, 490);
-    }
+      }, 720);
+    };
     const skip = (event: Event) => {
       if (closing || (event instanceof KeyboardEvent && (event.repeat || event.ctrlKey || event.metaKey || event.altKey))) return;
       event.preventDefault();
@@ -61,45 +72,42 @@ export default function Gate({ onDone }: { onDone: () => void }) {
       finish(true);
     };
     const start = performance.now();
-    const render = miniature("crt", 168);
-    const frame = ctx?.createImageData(168, 168);
-    let last = -100;
+    let shown = 0;
+    let full = 0;
     const tick = (now: number) => {
-      const s = (now - start) / 1000;
-      if (s > 2.65 || !ctx || !frame) return finish();
-      if (now - last > 30) {
-        last = now;
-        const turn = ease(clamp(s / 1.82, 0, 1));
-        const push = clamp((s - 1.82) / 0.88, 0, 1) ** 3;
-        frame.data.set(
-          render(1.48 * (1 - turn), 0.38 * (1 - turn), s < 0.92 ? -1 : 0, 0.64 + turn * 0.41 + push * 2.7, [
-            0,
-            12 + turn * 1.6,
-            8.3 * turn,
-          ]),
-        );
-        ctx.putImageData(frame, 0, 0);
-      }
+      const s = now - start;
+      const state = status.get();
+      const here = state === "on" || state === "off";
+      const got = here ? 1 : 0.06 + loaded.get() * 0.88;
+      const n = Math.floor(Math.min(got, s / SHORTEST) * TUBES.length + 0.001);
+      if (n > shown) light((shown = n));
+      if (n >= TUBES.length && !full) full = now;
+      // a breath once the whole name is lit
+      if ((full && now - full > 420) || s > LONGEST) return finish();
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    const fallback = window.setTimeout(() => finish(), 3200);
     window.addEventListener("keydown", skip, true);
     window.addEventListener("pointerdown", skip, true);
     return () => {
       cancelAnimationFrame(raf);
       clearTimeout(timer);
-      clearTimeout(fallback);
       release();
       window.removeEventListener("keydown", skip, true);
       window.removeEventListener("pointerdown", skip, true);
     };
   }, [muted]);
   return (
-    <div ref={root} className="em-intro studio-boot" data-leaving={leaving || undefined}>
-      <canvas ref={canvas} width="168" height="168" aria-hidden />
-      <strong>emOS</strong>
-      <div className="boot-meter" aria-hidden />
+    <div ref={root} className="em-intro sign-in" data-leaving={leaving || undefined} role="status" aria-label="Elliot Moreau">
+      <svg viewBox={`0 0 ${SIGN.w} ${SIGN.h}`} aria-hidden style={{ width: `${SHARE * 100}vw` }}>
+        {TUBES.map((d, i) => (
+          <g key={i} data-on={i < lit || undefined}>
+            <path d={d} />
+            <path d={d} />
+            <path d={d} />
+          </g>
+        ))}
+      </svg>
       <span>{t.system.intro.skip}</span>
       <span>{t.system.intro.skipTouch}</span>
     </div>

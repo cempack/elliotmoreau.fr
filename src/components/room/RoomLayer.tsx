@@ -7,7 +7,7 @@ import { useSky } from "../os/sky";
 import { pinnedMs, sunScrub } from "../os/wallpaper/sunClock";
 import { publishSky } from "../os/wallpaper/publish";
 import type { Clear, Place, Room } from "./room";
-import { loaded, room, status, useRoom } from "./stage";
+import { loaded, room, share, status, useRoom } from "./stage";
 import { Prints } from "./Prints";
 import "./room.css";
 
@@ -49,7 +49,7 @@ function clearFor(place: Place): Clear {
   // the Dock covers the foot of the picture
   if (place === "home") return [0, 0, 1, wide ? 0.9 : 0.94];
   if (!wide) return window.innerHeight >= 560 ? [0, 0.05, 1, 0.27] : [0, 0, 1, 1];
-  const app = Math.min(0.58, 1000 / window.innerWidth) + 0.03;
+  const app = (share.get() ?? Math.min(0.58, 1000 / window.innerWidth)) + 0.03;
   return place === "atlas" ? [app, 0, 1, 0.94] : [0, 0, 1 - app, 0.94];
 }
 const RATIOS = [2, 1.5, 1.1, 0.8];
@@ -193,7 +193,7 @@ export function RoomLayer() {
     import("./outside").then(({ Outside }) => {
       if (dead) return;
       painter = r.view ?? new Outside();
-      r.view = painter;
+      r.setPainter(painter);
       paint();
     });
     const un = sunScrub.subscribe(() => {
@@ -213,8 +213,9 @@ export function RoomLayer() {
   useEffect(() => {
     placeRef.current = place;
     if (!r) return;
-    r.clear = clearFor(place);
+    r.free(clearFor(place));
     r.go(place);
+    return share.subscribe(() => r.free(clearFor(place)));
   }, [r, place]);
 
   return (

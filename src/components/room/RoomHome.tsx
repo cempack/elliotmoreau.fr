@@ -54,7 +54,6 @@ export function RoomHome() {
   const { blip } = useSound();
   const router = useRouter();
   const root = useRef<HTMLElement>(null);
-  const spots = useRef(new Map<Spot, HTMLElement>());
   const [over, setOver] = useState<Spot | null>(null);
 
   const lines = useMemo(() => {
@@ -71,9 +70,10 @@ export function RoomHome() {
 
   // the links follow what they cover
   useEffect(() => {
-    if (!r) return;
+    if (!r || !root.current) return;
+    const spots = Array.from(root.current.querySelectorAll<HTMLElement>("[data-spot]"), (el) => [el.dataset.spot as Spot, el] as const);
     const place = () => {
-      for (const [s, el] of spots.current) {
+      for (const [s, el] of spots) {
         const b = r.rect(s);
         if (!b || r.at !== "home") {
           el.style.visibility = "hidden";
@@ -85,11 +85,7 @@ export function RoomHome() {
         el.style.height = `${b.h.toFixed(1)}px`;
       }
     };
-    r.after = place;
-    place();
-    return () => {
-      if (r.after === place) r.after = null;
-    };
+    return r.onFrame(place);
   }, [r]);
 
   useEffect(() => {
@@ -111,16 +107,15 @@ export function RoomHome() {
       const to = Math.max(0, Math.min(LAST, n));
       setStop(to);
       if (!r) return;
-      r.pan = to;
-      r.stale = true;
+      r.swing(to);
     },
     [r]
   );
   // it glances aside once, to show there is more
   useEffect(() => {
     if (!r || window.innerWidth / window.innerHeight >= 1.15 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const a = window.setTimeout(() => r.pan === FIRST && (r.pan = FIRST - 0.34), 1500);
-    const b = window.setTimeout(() => Math.abs(r.pan - FIRST + 0.34) < 0.01 && (r.pan = FIRST), 2150);
+    const a = window.setTimeout(() => r.pan === FIRST && r.swing(FIRST - 0.34), 1500);
+    const b = window.setTimeout(() => Math.abs(r.pan - FIRST + 0.34) < 0.01 && r.swing(FIRST), 2150);
     return () => {
       window.clearTimeout(a);
       window.clearTimeout(b);
@@ -144,8 +139,7 @@ export function RoomHome() {
       if (Math.abs(d) > 8) moved = true;
       // past the last view it gives a little, then comes back
       const to = from.pan - d / (window.innerWidth * 0.82);
-      r.pan = to < 0 ? to * 0.25 : to > LAST ? LAST + (to - LAST) * 0.25 : to;
-      r.stale = true;
+      r.swing(to < 0 ? to * 0.25 : to > LAST ? LAST + (to - LAST) * 0.25 : to);
     };
     const up = (e: PointerEvent) => {
       if (!from || e.pointerId !== from.id) return;
@@ -174,10 +168,6 @@ export function RoomHome() {
     };
   }, [r, look]);
 
-  const hold = (s: Spot) => (el: HTMLElement | null) => {
-    if (el) spots.current.set(s, el);
-    else spots.current.delete(s);
-  };
   const point = (s: Spot) => ({
     onPointerEnter: (e: React.PointerEvent) => e.pointerType === "mouse" && setOver(s),
     onPointerLeave: () => setOver((v) => (v === s ? null : v)),
@@ -208,7 +198,6 @@ export function RoomHome() {
           return (
             <Link
               key={spot}
-              ref={hold(spot)}
               href={path(appDef(app).path)}
               transitionTypes={["app-open"]}
               className="room-spot room-door"
@@ -232,7 +221,6 @@ export function RoomHome() {
         <button
           key={spot}
           type="button"
-          ref={hold(spot)}
           className="room-spot room-switch"
           data-spot={spot}
           style={seat(spot)}
@@ -244,7 +232,7 @@ export function RoomHome() {
           }}
         />
       ))}
-      <button type="button" ref={hold("poupie")} className="room-spot room-switch" data-spot="poupie" style={seat("poupie")} aria-label={w.dog} onClick={() => r?.pet()} onPointerEnter={() => r?.pet()} />
+      <button type="button" className="room-spot room-switch" data-spot="poupie" style={seat("poupie")} aria-label={w.dog} onClick={() => r?.pet()} onPointerEnter={() => r?.pet()} />
     </section>
   );
 }
