@@ -11,7 +11,6 @@ body
     .os-ov,
     .os-dock,
     .os-tabbar,
-    .os-term,
     .os-off,
     .os-crash,
     .em-palette,
@@ -47,20 +46,7 @@ body
   --radius-window: 14px;
 }
 body
-  :is(
-    .os-menubar-panel.glass-thick,
-    .os-toast.glass-thick,
-    .os-ctx,
-    .os-picker,
-    .app-admin-picker,
-    .em-palette-panel,
-    .postal-review,
-    .os-crash,
-    .app-nf-alert-glass,
-    .os-term-win,
-    .em-sheet.os-more,
-    .app-atlas-sheet-glass
-  ) {
+  :is(.os-menubar-panel.glass-thick, .os-toast.glass-thick, .os-ctx, .os-picker, .app-admin-picker, .em-palette-panel, .postal-review, .os-crash, .app-nf-alert-glass, .em-sheet.os-more, .app-atlas-sheet-glass) {
   background: var(--night);
   color: var(--cream);
   border: var(--popup-edge);
@@ -270,20 +256,6 @@ body :is(.os-dock-tip, .map-pin span, .app-atlas-globe-tip, .st-tip) {
   box-shadow: 0 3px 10px #0003;
   font: 500 13px/1.4 var(--font-sans);
 }
-body .os-term-titlebar,
-body .os-term-sheethead {
-  background: var(--night);
-  border-color: var(--rule);
-}
-body .os-term-scroll {
-  background: var(--stage);
-}
-body .os-term .os-term-dim {
-  color: var(--quiet);
-}
-body :is(.os-term-win, .os-term-sheet) {
-  --color-ion: var(--sage);
-}
 @media (pointer: coarse) {
   body :is(.os-picker-opt, .app-admin-picker-opt, .em-palette-option:not([data-custom])) {
     min-height: 44px;
@@ -317,16 +289,7 @@ body
 }
 body
   .os-win
-  :is(
-    .app-contact-profile-note,
-    .app-contact-live-desc,
-    .app-contact-sent-note,
-    .app-contact-lead,
-    .app-atlas-note,
-    .app-writing-empty-body,
-    .app-now-hint,
-    .repo-help
-  ) {
+  :is(.app-contact-profile-note, .app-contact-live-desc, .app-contact-sent-note, .app-contact-lead, .app-atlas-note, .app-writing-empty-body, .app-now-hint) {
   color: var(--quiet);
   font: 450 14px/1.5 var(--font-sans);
 }

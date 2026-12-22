@@ -80,9 +80,6 @@ body .os-win:not([data-app="admin"]) .os-win-title {
     background: var(--app-mark) center / contain no-repeat;
   }
 }
-.os-win[data-app="work"] {
-  --app-mark: url(/desk/crt.png);
-}
 .os-win[data-app="writing"] {
   --app-mark: url(/desk/books.png);
 }
@@ -148,7 +145,7 @@ body .os-win .os-win-bar .os-win-toolbar {
 button > .os-chevron:only-child {
   margin: auto;
 }
-:is(.city-pick, .atlas-turn, .repo-film, .rx-tuning, .shelfdesk) button:has(.os-chevron) {
+:is(.atlas-turn, .rx-tuning, .shelfdesk) button:has(.os-chevron) {
   display: inline-grid;
   place-items: center;
   padding: 0;
@@ -157,12 +154,12 @@ button > .os-chevron:only-child {
   border-radius: 6px;
   border: 0;
 }
-:is(.city-pick, .atlas-turn, .repo-film, .shelfdesk) button:has(.os-chevron):hover {
+:is(.atlas-turn, .shelfdesk) button:has(.os-chevron):hover {
   color: var(--accent);
   background: #ffffff0b;
 }
 @media (pointer: coarse) {
-  :is(.city-pick, .atlas-turn, .repo-film, .shelfdesk) button:has(.os-chevron) {
+  :is(.atlas-turn, .shelfdesk) button:has(.os-chevron) {
     min-height: 40px;
     min-width: 40px;
   }
@@ -421,8 +418,4 @@ body:has(.os-win:not([data-app="admin"])) .os-wallpaper::after {
   background: #10111b42;
   z-index: 4;
   pointer-events: none;
-}
-
-.city-pick button:disabled:has(.os-chevron) {
-  display: none;
 }

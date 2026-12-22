@@ -1,10 +1,7 @@
 import type { RepoInfo } from "@/lib/github";
-import { PROJECT_KINDS, type ProjectKind } from "@/lib/content";
+import type { ProjectKind } from "@/lib/content";
 
 export type { ProjectKind };
-
-/** The shelves, in the order Projects shows them. */
-export const KINDS: readonly ProjectKind[] = PROJECT_KINDS;
 
 /** the admin panel's note for it (attached on the server), if any */
 const note = (r: RepoInfo) => r.note;
@@ -60,19 +57,4 @@ export function actionOf(r: RepoInfo, kind: ProjectKind): Action {
   if (kind === "game") return "play";
   if (STORE.test(site)) return "get";
   return "open";
-}
-
-/** Repos by shelf, in shelf order; within one, the order set in the admin
-    panel, then the rest most recently worked on first. */
-export function shelves(repos: RepoInfo[]) {
-  const time = (r: RepoInfo) => Date.parse(r.pushedAt) || 0;
-  const byRank = (a: RepoInfo, b: RepoInfo) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || time(b) - time(a);
-  const by = new Map<ProjectKind, RepoInfo[]>();
-  for (const r of repos) {
-    const k = kindOf(r);
-    const list = by.get(k) ?? [];
-    list.push(r);
-    by.set(k, list);
-  }
-  return KINDS.filter((k) => by.has(k)).map((kind) => ({ kind, repos: by.get(kind)!.sort(byRank) }));
 }

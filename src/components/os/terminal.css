@@ -1,224 +1,130 @@
-/* ─────────────────────────── emOS Terminal ───────────────────────────
-   An app window like the others (the same title bar, glass and Hyprland
-   border, which lights up while the Terminal has focus), JetBrains Mono
-   inside, and one warm thing: the prompt's chevron and the cursor, in the
-   theme's cursor yellow. The window is a stack of layers so each
-   transform has a single owner:
-     .os-term-pos    drag position (x/y motion values)
-     .os-term-anim   open/close (scale around the dock icon + opacity)
-     .os-term-shake  the easter-egg shake (CSS `translate`)
-     .os-term-win    size (zoom), shadow; .os-term-glass is the blurred
-                     backdrop on an inset child, never the shadowed parent */
-
-.os-term-pos {
-  position: fixed;
-  left: 0;
-  top: 0;
-  z-index: 70;
-}
-.os-term-anim {
-  will-change: transform;
-}
+/* ─────────────────────────── the Terminal ───────────────────────────
+   A program of the old computer (apps/work): it fills the glass, in the
+   colours of that tube. Away from the computer the same session comes down
+   as a small screen of its own, from under the menu bar. */
 
 .os-term {
-  --os-term-fs: 13px;
-  --os-term-pad: 1.125rem;
-  color: var(--color-label-2);
-  font-family: var(--font-mono);
-  font-size: var(--os-term-fs);
-  line-height: 1.62;
-  letter-spacing: 0;
-  font-variant-ligatures: none;
-}
-/* the theme's own selection colours (colors.toml), like a real terminal */
-.os-term ::selection {
-  background: var(--color-selection-bg);
-  color: var(--color-selection-fg);
-}
-
-.os-term-win {
-  position: relative;
-  outline: none;
+  --tube: #12261f;
+  --tube-2: #1b3a2f;
+  --tube-3: #2f5a49;
+  --mint: #9beac0;
+  --leaf: #7cc9a3;
+  --pale: #e6f6e6;
+  --amber: #ffc46b;
+  --coral: #f59276;
+  --color-label: var(--pale);
+  --color-label-2: #cfe6d6;
+  --color-label-3: var(--leaf);
+  --color-signal: var(--mint);
+  --color-ion: var(--amber);
+  --color-ember: var(--amber);
+  --color-flare: var(--coral);
+  --color-cursor: var(--amber);
+  --color-ink-950: #0b1914;
+  --color-ink-900: var(--tube);
+  --color-ink-600: var(--tube-3);
+  --color-ink-500: var(--tube-3);
+  --hairline: var(--tube-3);
+  --os-term-pad: 16px;
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
-  border-radius: var(--radius-window);
-  box-shadow:
-    0 40px 90px -40px rgba(0, 0, 0, 0.8),
-    0 18px 36px -24px rgba(0, 0, 0, 0.6);
+  color: var(--color-label-2);
+  background: var(--tube);
+  font: 400 15px/1.6 var(--font-jetbrains), ui-monospace, monospace;
+  font-variant-ligatures: none;
+  color-scheme: dark;
+  outline: none;
 }
-.os-term {
-  --color-label: var(--cream);
-  --color-label-2: var(--quiet);
-  --color-label-3: var(--quiet);
-  --color-signal: var(--accent);
-  --color-ion: var(--sage);
-  --os-term-pad: 24px;
-  background: var(--night);
-  border: 1px solid #ffffff27;
-  overflow: hidden;
+@media (min-width: 1024px) {
+  .os-term {
+    --os-term-pad: 28px;
+  }
 }
-.os-term-glass {
-  display: none;
+.os-term ::selection {
+  background: var(--amber);
+  color: var(--tube);
 }
-.term-app-mark {
-  width: 28px;
-  height: 28px;
-  background: url(/desk/console.png) center/contain no-repeat;
-  image-rendering: pixelated;
+.os-term :is(button, a):focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 0;
 }
-.os-term .os-win-heading {
-  gap: 9px;
-}
-.os-term .os-win-title {
-  font: 600 17px/1.2 var(--font-sans);
-  letter-spacing: -0.03em;
-}
-.os-term .os-win-light {
-  width: 33px;
-  height: 32px;
-  color: var(--quiet);
-  border-radius: 5px;
-}
-.os-term .os-win-light:hover {
-  background: var(--field-edge);
-  color: var(--cream);
-}
-.os-term .os-win-light--close:hover {
-  background: #ad413a;
-}
-.os-term .os-win-lights {
-  gap: 2px;
-}
-.os-term-titlebar,
-.os-term-sheethead {
-  border-bottom: 1px solid var(--rule);
-}
-.os-term-win .os-term-titlebar {
-  height: 54px;
-  padding-inline: 16px 10px;
-}
-.os-term .os-win-sub--path {
-  font: 12px var(--font-mono);
-  color: var(--quiet);
-  margin-left: 10px;
-}
-.os-term .os-term-dockline {
-  background: var(--field);
-}
-.os-term-win .os-term-line {
-  padding: 17px var(--os-term-pad);
-  font-size: 15px;
-}
-.os-term-win .os-term-scroll {
-  mask-image: none;
-  padding-block: 22px;
-}
-.os-term .os-term-welcome {
-  gap: 18px;
-  font: 14px/1.55 var(--font-sans);
-}
-.os-term-welcome header {
+
+/* ── over another app: a small screen on its own bracket ── */
+.os-term-small {
+  position: fixed;
+  z-index: 70;
+  top: 0;
+  left: 50%;
+  width: min(860px, 100vw - 32px);
+  height: min(600px, 74svh);
+  margin-left: calc(min(860px, 100vw - 32px) / -2);
   display: flex;
-  align-items: center;
-  gap: 14px;
+  flex-direction: column;
+  padding: calc(var(--menubar-bottom) + 10px) 14px 0;
+  border-radius: 0 0 20px 20px;
+  background: linear-gradient(174deg, #4a2f24, #37211b 45%, #29171a);
+  box-shadow:
+    inset 0 -2px 2px #140a0b,
+    inset 1.5px 0 0 #ffdcae26,
+    inset -1.5px 0 0 #0004,
+    0 0 0 1px #1b0f10,
+    0 26px 54px -14px rgb(20 8 6 / 0.7);
 }
-.os-term-welcome h2 {
-  font:
-    550 31px/1.1 EmPixel,
-    monospace;
-  letter-spacing: -0.04em;
-  color: var(--cream);
+.os-term-small .os-term {
+  position: relative;
+  inset: auto;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  box-shadow: 0 0 0 3px #120b0c;
 }
-.os-term-welcome h2 span,
-.term-launch button span {
-  color: var(--accent);
+.os-term-small .os-term::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: repeating-linear-gradient(rgb(0 0 0 / 0.13) 0 1px, transparent 1px 3px);
+  box-shadow: inset 0 0 34px rgb(2 10 7 / 0.55);
 }
-.os-term-welcome header p {
-  font: 12px/1.5 var(--font-mono);
-  margin-top: 5px;
-}
-.term-launch {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px 18px;
-}
-.term-launch button {
-  padding: 11px 6px;
-  display: grid;
-  grid-template-columns: 10ch 1fr;
-  gap: 9px;
-  align-items: baseline;
-  color: var(--quiet);
-  font-size: 13px;
-  border-bottom: 1px solid var(--rule);
-  text-align: left;
-}
-.term-launch button span {
-  font: 550 14px/1.5 var(--font-mono);
-}
-.term-launch button:hover {
-  background: var(--panel);
-  color: var(--cream);
-}
-.os-term-welcome .os-term-cmdlink {
-  font-family: var(--font-mono);
-}
-@container (width<595px) {
-  .term-launch {
-    grid-template-columns: 1fr;
-  }
-  .term-launch button {
-    padding-block: 9px;
-  }
-  .os-term-welcome h2 {
-    font-size: 25px;
-  }
-  .os-term-welcome header svg {
-    flex: none;
-  }
-}
-
-/* ───────── title bar ───────── */
-
-.os-term-titlebar {
+.os-term-lip {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 1rem;
-  height: 3rem;
-  padding: 0 0.625rem 0 var(--os-term-pad);
-  cursor: var(--cursor-grab, grab);
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
+  justify-content: space-between;
+  height: 62px;
+  padding: 0 2px 2px 6px;
 }
-.os-term-win.is-dragging .os-term-titlebar {
-  cursor: var(--cursor-grabbing, grabbing);
+@media (max-width: 767px), (max-height: 559px) {
+  .os-term-small {
+    left: 0;
+    width: 100%;
+    margin: 0;
+    height: min(560px, 78svh);
+    padding-inline: max(6px, env(safe-area-inset-left)) max(6px, env(safe-area-inset-right));
+  }
+  .os-term-small[data-typing] {
+    top: 0;
+    height: calc(var(--vv-top) + var(--vv-h));
+    padding-top: max(var(--menubar-bottom), var(--vv-top));
+    padding-bottom: 6px;
+    border-radius: 0;
+  }
+  .os-term-small[data-typing] .os-term-lip {
+    display: none;
+  }
 }
-/* the heading and the lights are the app windows' own (window.css); the
-   path gives way first when the window is narrow */
-.os-term-heading {
-  flex: 1 1 auto;
-}
-.os-term-heading .os-win-sub--path {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.os-term-heading-sep {
-  color: var(--color-label-3);
-}
-.os-term-heading .os-win-title,
-.os-term:not(:focus-within) .os-win-light {
-  transition: color 0.25s var(--ease-out-quint);
-}
-/* in the background, the title and the controls step back */
-.os-term:not(:focus-within) .os-win-title {
-  color: var(--color-label-2);
-}
-.os-term:not(:focus-within) .os-win-lights:not(:hover) .os-win-light {
-  color: var(--color-label-3);
+@media (max-height: 559px) {
+  .os-term-small {
+    height: 100svh;
+    border-radius: 0;
+  }
+  .os-term-lip {
+    height: 52px;
+  }
 }
 
 /* ───────── session ───────── */
@@ -235,12 +141,9 @@
   container-type: inline-size;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0.875rem var(--os-term-pad) 1.125rem;
-  scrollbar-gutter: stable;
+  padding: 18px var(--os-term-pad);
   scrollbar-width: thin;
-  scrollbar-color: var(--color-ink-600) transparent;
-  /* lines scrolling up fade out under the title bar instead of being cut */
-  mask-image: linear-gradient(to bottom, transparent, #000 0.875rem);
+  scrollbar-color: var(--tube-3) transparent;
 }
 .os-term-log {
   display: flex;
@@ -268,9 +171,15 @@
   overflow-wrap: anywhere;
 }
 .os-term-welcome {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  display: grid;
+  gap: 8px;
+}
+.os-term-welcome h2 {
+  font: 500 33px/1 EmPixel, monospace;
+  color: var(--amber);
+}
+.os-term-welcome h2 span {
+  color: var(--leaf);
 }
 
 /* where you are, in the accent, then the chevron in the cursor's yellow */
@@ -297,10 +206,71 @@
 
 /* ───────── prompt line ───────── */
 
+.os-term-dockline {
+  flex: none;
+  background: #0b1914;
+}
 .os-term-line {
   display: flex;
   align-items: baseline;
   min-width: 0;
+  padding: 11px var(--os-term-pad) 15px;
+  font-size: 16px; /* less, and iOS zooms the page on focus */
+}
+/* what a phone's keyboard lacks, then what could come next */
+.os-term-help-row {
+  display: flex;
+  border-bottom: 2px solid var(--tube-3);
+}
+.os-term-keys {
+  flex: none;
+  display: flex;
+  border-right: 2px solid var(--tube-3);
+}
+.os-term-help-row button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 46px;
+  padding: 0 12px;
+  font: 400 15px/1 var(--font-jetbrains), monospace;
+  color: var(--mint);
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.os-term-keys button {
+  padding: 0 10px;
+  color: var(--amber);
+}
+.os-term-keys button:disabled {
+  color: var(--tube-3);
+}
+.os-term-help-row button:not(:disabled):active {
+  color: var(--tube);
+  background: var(--amber);
+}
+@media (hover: hover) {
+  .os-term-chips button:hover {
+    color: var(--tube);
+    background: var(--mint);
+  }
+}
+.os-term-help-row button:focus-visible {
+  outline-offset: -3px;
+}
+.os-term-chips {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.os-term-chips::-webkit-scrollbar {
+  display: none;
 }
 .os-term-field {
   position: relative;
@@ -368,15 +338,10 @@
 
 /* ───────── output ───────── */
 
-/* section heads are the apps' kickers: small capitals, spaced, quiet */
 .os-term-head {
   margin-bottom: 6px;
-  color: var(--color-label-3);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  line-height: 1.4;
-  text-transform: uppercase;
+  color: var(--amber);
+  font: 500 22px/1.2 EmPixel, monospace;
 }
 .os-term-head:not(:first-child) {
   margin-top: 12px;
@@ -481,7 +446,7 @@
   min-width: 0;
 }
 
-/* help: three groups in one grid, so the descriptions line up down the list */
+/* help: both groups in one grid, so the descriptions line up down the list */
 .os-term-cmds {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -533,61 +498,54 @@
   color: var(--color-label-3);
 }
 
-.os-term-repos,
+/* the disks, in as many columns as fit */
+.os-term-disks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 0 3ch;
+}
+.os-term-disks li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2ch;
+  min-width: 0;
+}
+.os-term-disks .os-term-cmdlink {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-decoration: none;
+  color: var(--pale);
+}
+.os-term-disks .os-term-swatch {
+  margin-right: 1.2ch;
+}
+
 .os-term-posts,
-.os-term-palette,
 .os-term-history {
   display: grid;
   gap: 0 2ch;
 }
-.os-term-repos {
-  grid-template-columns: max-content max-content max-content minmax(0, 1fr);
-}
 .os-term-posts {
   grid-template-columns: max-content minmax(0, 1fr) max-content;
-}
-.os-term-palette {
-  grid-template-columns: max-content max-content max-content minmax(0, 1fr);
-  align-items: center;
 }
 .os-term-history {
   grid-template-columns: max-content minmax(0, 1fr);
 }
-.os-term-repos > li,
 .os-term-posts > li,
-.os-term-palette > li,
 .os-term-history > li {
   display: contents;
 }
-.os-term-stars {
-  color: var(--color-ember);
-}
-.os-term-repo {
-  font-weight: 600;
-}
-.os-term-lang {
-  color: var(--color-label-3);
-}
-.os-term-desc,
 .os-term-posts .os-term-link {
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.os-term-desc {
-  color: var(--color-label-3);
-}
 .os-term-date {
   color: var(--color-label-3);
-}
-.os-term-pal-name {
-  font-weight: 600;
-  color: var(--color-label);
-}
-.os-term-pal-desc {
-  color: var(--color-label-3);
-  min-width: 0;
 }
 .os-term-history .os-term-cmdlink {
   color: var(--color-label);
@@ -603,10 +561,6 @@
 .os-term-excerpt {
   color: var(--color-label-2);
   margin: 2px 0;
-}
-.os-term-echo-out {
-  white-space: pre-wrap;
-  color: var(--color-label);
 }
 
 /* neofetch */
@@ -651,7 +605,7 @@
   box-shadow: none;
 }
 
-/* narrow terminals (phone sheet, small windows): stack what was side by side */
+/* narrow screens: stack what was side by side */
 @container (max-width: 560px) {
   .os-term-help,
   .os-term-kv {
@@ -665,20 +619,6 @@
   .os-term-cmds dd,
   .os-term-help dd {
     margin: 0 0 6px 2ch;
-  }
-  .os-term-repos {
-    grid-template-columns: max-content minmax(0, 1fr) max-content;
-  }
-  .os-term-repos .os-term-desc {
-    grid-column: 2 / -1;
-    margin-bottom: 4px;
-    white-space: normal;
-  }
-  .os-term-palette {
-    grid-template-columns: max-content max-content minmax(0, 1fr);
-  }
-  .os-term-palette .os-term-pal-desc {
-    display: none;
   }
   .os-term-fetch {
     flex-direction: column;
@@ -697,9 +637,8 @@
   }
 }
 
-/* rm -rf /: the glass shudders */
-.os-term-shake.is-shaking,
-.os-term-sheet.is-shaking {
+/* rm -rf /: the screen shudders */
+.os-term[data-shaking] {
   animation: os-term-shake 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
 @keyframes os-term-shake {
@@ -722,176 +661,33 @@
   }
 }
 
-/* ───────── phone: bottom sheet ───────── */
-
-.os-term-sheetwrap {
-  position: fixed;
-  inset: 0;
-  z-index: 70;
-  pointer-events: none;
-}
-.os-term-scrim {
-  position: absolute;
-  inset: 0;
-  background: color-mix(in srgb, var(--color-ink-950) 50%, transparent);
-  pointer-events: auto;
-}
-.os-term-sheet {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: var(--os-term-kb, 0px);
-  height: min(70svh, calc(100svh - var(--os-term-kb, 0px) - 48px));
-  display: flex;
-  flex-direction: column;
-  border-radius: var(--radius-window) var(--radius-window) 0 0;
-  padding-bottom: max(0px, calc(env(safe-area-inset-bottom) - var(--os-term-kb, 0px)));
-  box-shadow: 0 -24px 60px -24px rgba(0, 0, 0, 0.75);
-  pointer-events: auto;
-  outline: none;
-}
-.os-term-sheet .os-term-glass {
-  background: color-mix(in srgb, var(--color-ink-900) 96%, transparent);
-}
-.os-term-sheethead {
-  flex: none;
-  display: flex;
-  align-items: center;
-  height: 56px;
-  padding: 6px 56px 0 var(--os-term-pad);
-  touch-action: none;
-}
-.os-term-grabber {
-  position: absolute;
-  top: 6px;
-  left: 50%;
-  width: 36px;
-  height: 5px;
-  margin-left: -18px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.28);
-}
-.os-term-done {
-  position: absolute;
-  right: 8px;
-  top: 8px;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--color-label-2);
-  cursor: var(--cursor-pointer, pointer);
-}
-/* same chip as the app window sheet's close (.os-win-x) */
-.os-term-done::before {
-  content: "";
-  grid-area: 1 / 1;
-  width: 30px;
-  height: 30px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 0 0 1px var(--hairline);
-}
-.os-term-done svg {
-  position: relative;
-  grid-area: 1 / 1;
-}
-/* phones: 14px type, 20px gutters, like the windows' */
-.os-term-sheet.os-term {
-  --os-term-fs: 14px;
-  --os-term-pad: 20px;
-  line-height: 1.55;
-}
-.os-term-sheet .os-term-scroll {
-  padding: 14px var(--os-term-pad);
-  scrollbar-gutter: auto;
-}
-.os-term-dockline {
-  flex: none;
-  border-top: 1px solid var(--hairline);
-}
-.os-term-chips {
-  display: flex;
-  gap: 8px;
-  padding: 12px var(--os-term-pad) 4px;
-  scroll-padding-inline: var(--os-term-pad);
-  overflow-x: auto;
-  scrollbar-width: none;
-  overscroll-behavior-x: contain;
-}
-.os-term-chips::-webkit-scrollbar {
-  display: none;
-}
-.os-term-chip {
-  position: relative;
-  flex: none;
-  height: 36px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--night);
-  box-shadow: inset 0 0 0 1px var(--hairline);
-  color: var(--color-label);
-  font: 500 13px/36px var(--font-mono);
-  white-space: nowrap;
-  cursor: var(--cursor-pointer, pointer);
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  transition:
-    background-color 0.15s,
-    scale 0.3s var(--ease-spring);
-}
-.os-term-chip::after {
-  content: "";
-  position: absolute;
-  inset: -4px -4px;
-}
-.os-term-chip:active {
-  background: color-mix(in srgb, var(--color-signal) 16%, transparent);
-  scale: 0.96;
-  transition-duration: 0.06s;
-}
-.os-term-sheet .os-term-line {
-  padding: 10px var(--os-term-pad) 14px;
-  font-size: 16px; /* ≥16px or iOS zooms the page on focus */
-}
-.os-term-sheet .os-term-prompt {
-  font-size: 13px;
+/* under a finger, every line that can be chosen is a full target */
+@media (pointer: coarse) {
+  .os-term-cmds .os-term-cmdlink,
+  .os-term-help .os-term-cmdlink,
+  .os-term-disks .os-term-cmdlink,
+  .os-term-ls .os-term-cmdlink,
+  .os-term-posts .os-term-link {
+    display: block;
+    padding-block: 9px;
+  }
+  .os-term-cmds dd,
+  .os-term-help dd {
+    margin-top: -9px;
+  }
+  .os-term-ls {
+    gap: 0 2.4ch;
+  }
 }
 
 /* ───────── preferences ───────── */
 @media (prefers-reduced-motion: reduce) {
-  .os-term-caret {
-    animation: none;
-  }
-  .os-term-shake.is-shaking,
-  .os-term-sheet.is-shaking {
+  .os-term-caret,
+  .os-term[data-shaking] {
     animation: none;
   }
   .os-term-stagger > * {
     animation-delay: 0s;
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .os-term-glass {
-    backdrop-filter: none;
-    background: var(--color-ink-900);
-  }
-}
-@media (prefers-contrast: more) {
-  .os-term-glass {
-    background: var(--color-ink-950);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
-  }
-  .os-term-dim,
-  .os-term-help dd,
-  .os-term-kv dt,
-  .os-term-desc {
-    color: var(--color-label-2);
   }
 }
 
