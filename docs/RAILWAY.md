@@ -125,6 +125,7 @@ NEXT_PUBLIC_BLOG_URL=https://blog.elliotmoreau.fr
 SPOTIFY_CLIENT_ID=
 SPOTIFY_CLIENT_SECRET=
 SPOTIFY_REFRESH_TOKEN=
+YOUTUBE_API_KEY=
 
 # ── mail: filled in with docs/MAIL-SETUP.md ────────────
 # SMTP_HOST= SMTP_PORT= SMTP_USER= SMTP_PASS= SMTP_SECURE=
@@ -153,6 +154,7 @@ openssl rand -base64 24   # ADMIN_SETUP_TOKEN
 | `GHOST_ADMIN_KEY` | newsletter signup | Same integration. Server-only. |
 | `NEXT_PUBLIC_BLOG_URL` | blog links | Baked in at build time: change it, then redeploy. |
 | `SPOTIFY_*` | music | Client ID and secret: developer.spotify.com → your app → Settings. Refresh token: run `node scripts/spotify-token.mjs` on your computer (see below). |
+| `YOUTUBE_API_KEY` | whole songs in Now | Optional. console.cloud.google.com → enable *YouTube Data API v3* → Credentials → API key, restricted to that API. Stays on the server. Without it only well-known songs are found, and the others play as Spotify's clip. |
 | `THEME_WEBHOOK_SECRET` | instant theme updates | Optional. The site re-reads Dos Moos from its repo every 10 minutes; with this set and a webhook on the theme repo (below), a push shows up at once. |
 | `SMTP_*`, `IMAP_*`, `MAIL_*` | Mail | See docs/MAIL-SETUP.md. Without them the site still works and Mail falls back to opening your mail app. |
 

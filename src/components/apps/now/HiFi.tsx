@@ -15,20 +15,13 @@ import { useListening, useLive } from "@/components/os/listen/useListening";
 import type { Stand } from "./stand";
 import { drawSleeve, looks, type Record } from "./sleeves";
 import { localStamp, useChannels, type Signal, type Sources } from "./signals";
-import { useStage, type Stage } from "./useStage";
+import { still, useStage, type Stage } from "./useStage";
 import { DaySheet } from "./DaySheet";
 import { Digits } from "./Digits";
 import { fmtMs } from "./lib";
 
 /** the room's own copy of Now, once it has one */
 let stand: Stand | null = null;
-const still = () => {
-  try {
-    return sessionStorage.getItem("em-still") !== null;
-  } catch {
-    return false;
-  }
-};
 
 /**
  * Now: the hi-fi. What Elliot has been playing stands in a row of real
@@ -159,7 +152,8 @@ export function HiFi(sources: Sources) {
       if (!platter || !last || platter === last) return;
       const i = records.findIndex((x) => x.url === last);
       s.fly(sleeves[i]?.key ?? null);
-      r?.swap();
+      // (a visitor's own record moves the arm by itself: Prints.tsx)
+      if (!heard.song) r?.swap();
     },
     [platter]
   );
@@ -295,7 +289,7 @@ export function HiFi(sources: Sources) {
                 e.currentTarget.setPointerCapture(e.pointerId);
               }
               // the sleeve stays under the finger; past the ends it gives a little
-              const raw = front - dx / (stage.sleeve(0, 0).w * (p?.kind === "stack" ? 1.05 : 0.6));
+              const raw = front - dx / (stage.sleeve(0, 0).w * (p?.kind === "stack" ? 0.9 : 0.6));
               const at = raw < 0 ? raw * 0.2 : raw > count - 1 ? count - 1 + (raw - count + 1) * 0.2 : raw;
               const flick = e.timeStamp - d.t < 260 && Math.abs(dx) > 24;
               d.to = flick ? front - Math.sign(dx) : Math.round(at + (dx < 0 ? 0.2 : -0.2));
@@ -333,7 +327,7 @@ export function HiFi(sources: Sources) {
         )}
 
         {stage && (
-          <div className="hifi-set" style={{ ...box(stage.amp), "--u": `${stage.amp.w / 100}px` } as React.CSSProperties} data-rows={stage.amp.h >= 82 && p?.kind !== "row" ? 2 : 1} data-lit={lit || undefined}>
+          <div className="hifi-set" style={{ ...box(stage.amp), "--u": `${stage.amp.w / 100}px` } as React.CSSProperties} data-lit={lit || undefined}>
             <div className="hifi-glass k-screen">
               <p className="hifi-says">
                 <span>{says}</span>

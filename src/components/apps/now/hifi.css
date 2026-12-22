@@ -71,24 +71,24 @@ html[data-sky="night"] .hifi-sleeve canvas {
 
 /* ── the receiver: one unit is a hundredth of its width ── */
 .hifi-set {
-  --gap: max(5px, calc(var(--u) * 1.6));
+  --gap: max(6px, calc(var(--u) * 1.8));
   display: grid;
   /* the same split as the model: display on the left, keys on the right */
-  grid-template-columns: calc(var(--u) * 61.6) minmax(0, 1fr);
+  grid-template-columns: calc(var(--u) * 60.4) minmax(0, 1fr);
   gap: calc(var(--u) * 1.9);
   padding: 0 calc(var(--u) * 1.8) 0 calc(var(--u) * 1.4);
   align-items: center;
 }
 .hifi-glass {
   min-width: 0;
-  height: 84%;
+  height: 88%;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   overflow: hidden;
-  padding: clamp(5px, calc(var(--u) * 1.5), 11px) clamp(9px, calc(var(--u) * 2.2), 16px);
+  padding: clamp(5px, calc(var(--u) * 1.5), 12px) clamp(9px, calc(var(--u) * 2.2), 16px);
   border-radius: 3px;
-  font: normal clamp(14px, calc(var(--u) * 2.6), 20px) / 1.15 EmPixel, monospace;
+  font: normal clamp(15px, calc(var(--u) * 3), 20px) / 1.15 EmPixel, monospace;
 }
 .hifi-says,
 .hifi-by {
@@ -110,7 +110,7 @@ html[data-sky="night"] .hifi-sleeve canvas {
 }
 .hifi-glass h2 {
   overflow: hidden;
-  font: normal clamp(20px, calc(var(--u) * 5.2), 34px) / 1.12 EmPixel, monospace;
+  font: normal clamp(21px, calc(var(--u) * 5.4), 34px) / 1.12 EmPixel, monospace;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -119,20 +119,22 @@ html[data-sky="night"] .hifi-sleeve canvas {
 }
 .hifi-digits {
   flex: none;
-  height: 0.86em;
+  height: 0.9em;
   margin-left: auto;
   filter: drop-shadow(0 0 3px color-mix(in srgb, currentColor 50%, transparent));
 }
+/* by the thumb: Listen over the two that turn the records */
 .hifi-keys {
   display: grid;
-  grid-template-columns: 1fr max(36px, calc(var(--u) * 8)) max(36px, calc(var(--u) * 8));
-  gap: var(--gap);
-  align-items: center;
+  grid-template: 1fr 1fr / 1fr 1fr;
+  gap: 8px var(--gap);
+  height: 88%;
+  padding-bottom: 5px;
 }
 .hifi-set .k-key {
-  min-height: 0;
-  height: clamp(40px, calc(var(--u) * 9), 56px);
+  height: 100%;
   min-width: 0;
+  min-height: 0;
   padding: 0 4px;
   gap: 7px;
   border-radius: 6px;
@@ -142,7 +144,10 @@ html[data-sky="night"] .hifi-sleeve canvas {
 .hifi-set .k-key::after {
   content: "";
   position: absolute;
-  inset: -4px calc(var(--gap) / -2) -7px;
+  inset: -4px calc(var(--gap) / -2) -8px;
+}
+.hifi-set .hifi-play {
+  grid-column: 1 / -1;
 }
 .hifi-play span {
   overflow: hidden;
@@ -151,26 +156,6 @@ html[data-sky="night"] .hifi-sleeve canvas {
 }
 .hifi-play svg {
   flex: none;
-}
-/* by the thumb: Listen over the two that turn the records */
-.hifi-set[data-rows="2"] {
-  grid-template-columns: calc(var(--u) * 60.4) minmax(0, 1fr);
-}
-.hifi-set[data-rows="2"] .hifi-glass {
-  height: 88%;
-}
-.hifi-set[data-rows="2"] .hifi-keys {
-  grid-template-columns: 1fr 1fr;
-  height: 88%;
-  grid-template-rows: 1fr 1fr;
-  gap: 8px var(--gap);
-  padding-bottom: 5px;
-}
-.hifi-set[data-rows="2"] .k-key {
-  height: 100%;
-}
-.hifi-set[data-rows="2"] .hifi-play {
-  grid-column: 1 / -1;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -334,14 +319,15 @@ html[data-sky="night"] .hifi-sleeve canvas {
   text-underline-offset: 3px;
 }
 .hifi-day li span {
-  grid-row: 2;
+  grid-area: 2 / 1 / auto / -1;
   overflow: hidden;
   font-weight: 400;
   color: var(--k-ink-2);
   text-overflow: ellipsis;
 }
 .hifi-day li time {
-  grid-column: 2;
+  grid-area: 1 / 2;
+  align-self: center;
   font-size: 13px;
   font-weight: 400;
   color: var(--k-ink-2);

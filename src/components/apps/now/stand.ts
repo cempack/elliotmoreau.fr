@@ -41,6 +41,7 @@ const POOL = 8;
 const [BEHIND, AHEAD] = [2, 5];
 type Rgb = [number, number, number];
 const CREAM: Rgb = [0.8, 0.7, 0.52];
+const SHELL: Rgb = [0.5, 0.115, 0.04];
 const DARK: Rgb = [0.012, 0.01, 0.011];
 const BRASS: Rgb = [0.72, 0.46, 0.14];
 const CARD: Rgb = [0.74, 0.66, 0.52];
@@ -59,6 +60,8 @@ export class Stand implements Fixture {
   private readonly shade: ShaderMaterial;
   private readonly glow: ShaderMaterial;
   private readonly teleShade: Mesh;
+  /** under the records that lean on the cabinet */
+  private readonly rowShade = new Mesh();
   /** the room's own way of painting small things */
   private readonly paintwork: Material;
   /** the light where the records are, as the room keeps it on corners */
@@ -109,15 +112,20 @@ export class Stand implements Fixture {
     this.teleShade = new Mesh(under, this.shade);
     this.teleShade.renderOrder = 1;
     this.root.add(this.tele, this.teleShade);
+    this.rowShade.geometry = under;
+    this.rowShade.material = this.shade;
+    this.rowShade.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
+    this.rowShade.renderOrder = 1;
+    this.root.add(this.rowShade);
 
     // an oak ledge, two pins under it
     const oak = (host.part("room").find((m) => (m.material as Material).name === "walnut" && !m.geometry.hasAttribute("uv1"))?.material as Material) ?? this.paintwork;
-    const plank = this.keep(this.lit_(planed(new RoundedBoxGeometry(0.1, 0.022, 0.74, 2, 0.003)), 1.25));
+    const plank = this.keep(this.lit_(planed(new RoundedBoxGeometry(0.152, 0.022, 0.74, 2, 0.003)), 1.25));
     const rail = this.keep(this.lit_(planed(new RoundedBoxGeometry(0.008, 0.02, 0.74, 2, 0.002)), 1.1));
     const p = new Mesh(plank, oak);
-    p.position.set(-2.93, -0.011, 1.76);
+    p.position.set(-2.922, -0.011, 1.76);
     const lip = new Mesh(rail, oak);
-    lip.position.set(-2.877, -0.006, 1.76);
+    lip.position.set(-2.844, -0.006, 1.76);
     const cast = new Mesh(under, this.shade);
     cast.rotation.y = Math.PI / 2;
     cast.scale.set(0.84, 0.16, 1);
@@ -186,7 +194,7 @@ export class Stand implements Fixture {
   }
 
   /**
-   * A portable set from the seventies: a cream case with its picture on the
+   * A portable set from the seventies: an orange shell, a cream front with its picture on the
    * left, a brass knob and a loudspeaker on the right, rabbit ears. In
    * units of the picture's height, its foot at the origin, facing +z. The
    * front has a true hole: that is where the page puts YouTube's player.
@@ -194,14 +202,18 @@ export class Stand implements Fixture {
   private television() {
     const [x0, x1] = [-TV_W / 2, TV_W / 2];
     const hole = { l: x0 + TV.left, r: x0 + TV.left + TV.w, b: TV.bottom, t: TV.bottom + 1 };
-    const front = rounded(x0, 0, x1, TV_H, 0.09);
-    front.holes.push(rect(hole.l, hole.b, hole.r, hole.t));
-    const bezel = rounded(x0 + 0.03, 0.03, hole.r + 0.03, TV_H - 0.03, 0.05);
+    const rim = rounded(x0, 0, x1, TV_H, 0.1);
+    rim.holes.push(rounded(x0 + 0.022, 0.022, x1 - 0.022, TV_H - 0.022, 0.08));
+    const front = rounded(x0 + 0.018, 0.018, x1 - 0.018, TV_H - 0.018, 0.08);
+    // (the dark surround covers its edge)
+    front.holes.push(rect(hole.l - 0.02, hole.b - 0.02, hole.r + 0.02, hole.t + 0.02));
+    const bezel = rounded(x0 + 0.036, 0.045, hole.r + 0.036, TV_H - 0.036, 0.05);
     bezel.holes.push(rect(hole.l, hole.b, hole.r, hole.t));
     const col = (hole.r + 0.03 + x1) / 2 + 0.002;
     const parts: [BufferGeometry, Rgb, number, number?][] = [
+      [new ExtrudeGeometry(rim, { depth: 0.14, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.01, bevelSegments: 2, curveSegments: 6 }).translate(0, 0, -0.12), SHELL, 0.34],
       [new ExtrudeGeometry(front, { depth: 0.1, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2, curveSegments: 6 }).translate(0, 0, -0.112), CREAM, 0.42],
-      [new RoundedBoxGeometry(TV_W - 0.04, TV_H - 0.04, TV.deep - 0.1, 3, 0.09).translate(0, TV_H / 2, -0.1 - (TV.deep - 0.1) / 2), CREAM, 0.48],
+      [new RoundedBoxGeometry(TV_W - 0.03, TV_H - 0.03, TV.deep - 0.1, 3, 0.09).translate(0, TV_H / 2, -0.1 - (TV.deep - 0.1) / 2), SHELL, 0.4],
       [new ExtrudeGeometry(bezel, { depth: 0.012, bevelEnabled: false, curveSegments: 5 }).translate(0, 0, -0.004), DARK, 0.35],
       // the tube itself, dark until someone listens
       [new BoxGeometry(TV.w + 0.03, 1.03, 0.012).translate((hole.l + hole.r) / 2, (hole.b + hole.t) / 2, -0.03), [0.02, 0.026, 0.026], 0.1],
@@ -212,7 +224,7 @@ export class Stand implements Fixture {
     for (const s of [-1, 1]) {
       const rod = new CylinderGeometry(0.007, 0.009, 0.62, 8).translate(0, 0.31, 0);
       parts.push([rod.rotateZ(-s * 0.52).translate(-0.12 + s * 0.02, TV_H - 0.01, -0.34), [0.6, 0.6, 0.58], 0.28, 1]);
-      parts.push([new CylinderGeometry(0.02, 0.026, 0.05, 12).translate(s * TV_W * 0.34, -0.018, -0.14), DARK, 0.7]);
+      parts.push([new CylinderGeometry(0.02, 0.026, 0.05, 12).translate(s * TV_W * 0.16, -0.018, -0.14), DARK, 0.7]);
     }
     parts.push([new CylinderGeometry(0.04, 0.05, 0.04, 20).translate(-0.12, TV_H + 0.004, -0.34), DARK, 0.5]);
     const set = new Mesh(this.keep(this.painted(parts)), this.paintwork);
@@ -377,6 +389,15 @@ export class Stand implements Fixture {
       pose(s.group, q.at, q.turn + (p.ledge == null ? 0 : ((n * 5) % 3) * 0.008), q.lean + (((n * 5) % 3) - 1) * 0.008);
       s.group.scale.setScalar(q.size);
     });
+    // as long as the row is, and gone where they stand on the ledge
+    const left = Math.min(3, Math.max(0, this.songs.length - 1 - this.at));
+    this.rowShade.visible = p.ledge == null && this.songs.length > 0;
+    if (this.rowShade.visible) {
+      const a = sleeveAt(p, 0, w).at[2] + SLEEVE / 2 + 0.05;
+      const b = sleeveAt(p, left, w).at[2] - SLEEVE / 2 - 0.05;
+      this.rowShade.position.set(-2.56, 0.6435, (a + b) / 2);
+      this.rowShade.scale.set(a - b, 0.17, 1);
+    }
     const { at, pitch, size } = p.tv;
     // where it can't stay, it comes in from the side
     const away = p.kind === "row" ? 0 : (1 - w) * (p.kind === "stack" ? 0.95 : -1.1);

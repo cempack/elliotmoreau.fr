@@ -25,7 +25,7 @@ export const TV_W = TV.left + TV.w + TV.right;
 export const TV_H = TV.top + 1 + TV.bottom;
 /** how high its knob is */
 export const TV_KNOB = 0.94;
-const PICTURE = 204;
+const PICTURE = 208;
 
 /** the receiver's front plate, and how the model splits it: display on the left, keys on the right */
 const AMP = { x: -2.523, z0: 1.443, z1: 2.077, foot: 0.642, y0: 0.022, y1: 0.14, high: 0.15 };
@@ -45,6 +45,8 @@ export type Plan = {
   tall: number;
   /** the top of the ledge over the turntable, if there is one */
   ledge: number | null;
+  /** the sleeves on it are this many times larger than life, where there's wall to spare */
+  big: number;
   /** the television's foot, square to the camera so that its hole is a true rectangle on the screen */
   tv: { at: V3; pitch: number; size: number };
 };
@@ -96,7 +98,7 @@ function row(W: number, H: number): Plan {
   const look: V3 = [-2.5, 0.912, 1.38];
   // at least the cabinet's width
   const fov = Math.max(33, (2 * Math.atan((H / 2) * (0.8 / ((W / 2) * 1.85)))) / D2R);
-  const p: Plan = { kind: "row", W, H, shot: { eye, look, fov, lean: 0 }, tall: 1, ledge: null, tv: { at: [-2.76, 0.962, 1.265], pitch: 0, size: 0.268 } };
+  const p: Plan = { kind: "row", W, H, shot: { eye, look, fov, lean: 0 }, tall: 1.25, ledge: null, big: 1, tv: { at: [-2.76, 0.962, 1.265], pitch: 0, size: 0.268 } };
   return screen(p);
 }
 
@@ -111,7 +113,7 @@ function screen(p: Plan): Plan {
 function near(W: number, H: number, free: Free): Plan {
   const tall = 1.2;
   const eyeAt = -0.72;
-  const base = { kind: "near" as const, W, H, tall, ledge: null };
+  const base = { kind: "near" as const, W, H, tall, ledge: null, big: 1 };
   // the receiver and the television side by side, and all of it between the bars
   const across = Math.min((W - free.side * 2) / 1.33, (H - free.top - 58) / 0.44);
   const far = Math.hypot(1.8, 0.27);
@@ -145,7 +147,7 @@ function stack(W: number, H: number, free: Free): Plan {
     const make = (y: number): Plan => {
       const rise = 0.42;
       const fov = (2 * Math.atan(H / 2 / ((wide / (AMP.z1 - AMP.z0)) * Math.hypot(far, rise)))) / D2R;
-      return { kind: "stack", W, H, tall, ledge: 1.1, shot: { eye: [AMP.x + far, y + rise, 1.76], look: [AMP.x, y, 1.76], fov, lean: 0 }, tv: { at: [-2.86, 1.1, 1.76], pitch: 0, size: big } };
+      return { kind: "stack", W, H, tall, ledge: 1.1, big: 1, shot: { eye: [AMP.x + far, y + rise, 1.76], look: [AMP.x, y, 1.76], fov, lean: 0 }, tv: { at: [-2.86, 1.1, 1.76], pitch: 0, size: big } };
     };
     const y = solve(0.2, 2, (v) => amp(make(v)).y + amp(make(v)).h - foot);
     const p = screen(make(y));
@@ -170,6 +172,8 @@ function stack(W: number, H: number, free: Free): Plan {
     }
     const ledge = Math.min(highest, Math.max(lowest, 1.12));
     p.ledge = ledge;
+    const life = sleeveBox(p, 0, 0);
+    p.big = Math.max(1, Math.min(1.24, (life.y + life.h - free.top - 8) / life.h));
     p.tv.at = [-2.86, ledge, 1.76];
     p.tv.at[2] = solve(1, 3, (v) => amp(p).x - tv(p, v).shell.x);
     return p;
@@ -201,19 +205,19 @@ export function sleeveAt(p: Plan, d: number, watching: number): Place {
     const more = Math.max(Math.abs(d) - 1, 0);
     const k = ease(a);
     const arc = Math.sin(a * Math.PI) * (d < 0 ? 0.05 : 0.02);
-    const open = -side * (k * 0.172 + Math.min(more, 3) * 0.05);
+    const open = 0.07 - side * (k * 0.172 + Math.min(more, 3) * 0.052) * p.big;
     const aside = p.tv.at[2] - (TV_W * p.tv.size) / 2;
     const z = mix(1.76 + open, Math.min(aside, 1.62) - 0.022 - d * 0.012, watching);
-    return { at: [-2.86 - k * 0.012 - more * 0.01 + arc, p.ledge + 0.001, z], turn: mix(side * k * 0.3, 0, watching), lean: 0.12, size: 1 - Math.max(0, Math.abs(d) - 3.2) };
+    return { at: [mix(-2.88 - k * 0.012 - more * 0.007 + arc, -2.945, watching), p.ledge + 0.001, z], turn: mix(-side * k * 0.22, 0, watching), lean: 0.12, size: mix(p.big, 1, watching) * (1 - Math.min(1, Math.max(0, Math.abs(d) - 3.1) / 0.8)) };
   }
   // leaning on each other along the cabinet; one that has been passed tips forward and drops out of sight
   const shift = p.kind === "near" ? watching * 0.4 : 0;
   const back = Math.min(Math.max(d, 0), 3.4);
   const gone = Math.max(0, -d);
   return {
-    at: [-2.555 - 0.015 * back + gone * 0.07, TOP + 0.001 - gone * gone * 0.62, 1.235 - 0.13 * back - shift],
-    turn: 0.1,
-    lean: 0.17 - gone * 1.5,
+    at: [-2.532 - 0.018 * back + gone * 0.07, TOP + 0.001 - gone * gone * 0.62, 1.235 - 0.13 * back - shift],
+    turn: 0.06,
+    lean: 0.145 - gone * 1.5,
     size: gone > 0.97 || d > 3.6 ? 0 : 1,
   };
 }
@@ -221,12 +225,12 @@ export function sleeveAt(p: Plan, d: number, watching: number): Place {
 /** a sleeve's outline on the screen */
 export function sleeveBox(p: Plan, d: number, watching: number): Box {
   const s = sleeveAt(p, d, watching);
-  const h = SLEEVE / 2;
+  const [h, high] = [(SLEEVE * s.size) / 2, SLEEVE * s.size];
   const corner = (u: number, v: number): V3 => {
     const x = -Math.sin(s.lean) * v;
     return [s.at[0] + x - Math.sin(s.turn) * u, s.at[1] + Math.cos(s.lean) * v, s.at[2] - Math.cos(s.turn) * u];
   };
-  return around(p, [corner(-h, 0), corner(h, 0), corner(-h, SLEEVE), corner(h, SLEEVE)]);
+  return around(p, [corner(-h, 0), corner(h, 0), corner(-h, high), corner(h, high)]);
 }
 
 /** the sheet taped to the wall (Room.pin) */

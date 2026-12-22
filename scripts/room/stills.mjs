@@ -18,18 +18,21 @@ const PLACES = { home: "/", work: "/work", blog: "/blog", now: "/now", atlas: "/
 const SKIES = ["day", "dusk", "night"];
 /** wide enough for any desktop; tall for a phone held upright */
 const SHAPES = { "": [2064, 960], "-tall": [798, 1680] };
+/** Now lays its records and keys over the photo, so it's taken in a phone's own window (now/useStage.ts knows its size) */
+const PHONE = { now: [399, 840] };
 const OUT = new URL("../../public/room/", import.meta.url).pathname;
 
 const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const seats = {};
 const jobs = [];
-for (const place of Object.keys(PLACES)) for (const [shape, size] of Object.entries(SHAPES)) if (!only || only === place) jobs.push({ place, shape, size });
+for (const place of Object.keys(PLACES)) for (const [shape, size] of Object.entries(SHAPES)) if (!only || only === place) jobs.push({ place, shape, size: (shape && PHONE[place]) || size, dense: shape && PHONE[place] ? 2 : 1 });
 
-async function shoot({ place, shape, size: [width, height] }) {
-  const context = await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce" });
+async function shoot({ place, shape, size: [width, height], dense }) {
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dense, reducedMotion: "reduce" });
   await context.addInitScript(() => {
     sessionStorage.setItem("em-intro", "1");
     sessionStorage.setItem("em-room", "on");
+    sessionStorage.setItem("em-still", "1");
   });
   const page = await context.newPage();
   for (const sky of SKIES) {

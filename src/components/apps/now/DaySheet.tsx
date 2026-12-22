@@ -7,7 +7,7 @@ import { useSound } from "@/lib/sound";
 import { useRoomEffect } from "@/components/room/stage";
 import { WinIcon } from "@/components/os/window/WinIcon";
 import { localStamp, type Signal } from "./signals";
-import type { Stage } from "./useStage";
+import { still, type Stage } from "./useStage";
 import type { Box } from "./places";
 
 type Day = { code: Signal[]; writing: Signal[]; status: Signal[]; records: Signal[] };
@@ -38,7 +38,7 @@ export function DaySheet({ stage, day, open, onOpen, watching, room, onRecord }:
   const words = short.map(({ k, v }) => `${k}\n${v}`).join("\n\n");
   useRoomEffect(
     (r) => {
-      if (!row) return r.pin(null);
+      if (!row || still()) return r.pin(null);
       let dead = false;
       import("@/components/room/prints")
         .then((p) => p.note(h.note, words.split("\n\n").map((l) => l.split("\n") as [string, string]), h.unfold))
@@ -96,7 +96,7 @@ export function DaySheet({ stage, day, open, onOpen, watching, room, onRecord }:
 
   const at = stage && folded(stage);
   const full = stage && unfolded(stage, watching);
-  const fits = at ? Math.max(0, Math.min(short.length, Math.floor((at.h - 46) / 26))) : 0;
+  const fits = at ? Math.max(0, Math.min(short.length, Math.floor((at.h - 40) / 26))) : 0;
   const px = (b: Box) => ({ left: b.x, top: b.y, width: b.w, height: b.h });
 
   return (
@@ -118,7 +118,7 @@ export function DaySheet({ stage, day, open, onOpen, watching, room, onRecord }:
         >
           <span className="hifi-paper-head">
             {h.note}
-            <i>{h.unfold}</i>
+            <i>{open ? h.close : h.unfold}</i>
           </span>
           {short.slice(0, row ? 3 : fits).map(({ k, v }) => (
             <span key={k} className="hifi-paper-line">
@@ -203,7 +203,8 @@ function folded(s: Stage): Box {
 /** all of it, clear of the bars and of the television */
 function unfolded(s: Stage, watching: boolean): Box {
   const { plan: p, free, shell } = s;
-  const foot = p.H - free.bottom - 6;
+  // a wide window's Dock lies over the page and takes no room of its own
+  const foot = p.H - Math.max(free.bottom, p.kind === "row" ? 92 : 0) - 6;
   if (p.kind === "row") return { x: Math.max(18, Math.min(s.note.x - 60, shell.x - 440)), y: free.top + 8, w: 400, h: foot - free.top - 8 };
   if (p.kind === "near") return { x: Math.max(10, free.side), y: free.top + 4, w: shell.x - 20 - Math.max(10, free.side), h: foot - free.top - 4 };
   const top = watching ? shell.y + shell.h + 8 : free.top + 2;

@@ -48,6 +48,15 @@ function photo(W: number, H: number, free: Free): Stage {
   return { amp: on(there.amp), tv, shell, note: on(there.note), ledge: y + there.ledge * k, plan: p, free, sleeve: (d, w) => on(sleeveBox(of, d, w)) };
 }
 
+/** the stock photographs are being taken: the page lays its own things over them (scripts/room/stills.mjs) */
+export const still = () => {
+  try {
+    return sessionStorage.getItem("em-still") !== null;
+  } catch {
+    return false;
+  }
+};
+
 /** null until the page knows its size */
 export function useStage(room: boolean): Stage | null {
   const [win, setWin] = useState<{ W: number; H: number; free: Free } | null>(null);
