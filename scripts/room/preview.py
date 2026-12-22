@@ -8,13 +8,15 @@ out, sky = sys.argv[1], (sys.argv[2:] or ["day"])[0]
 W, H, N = [int(v) for v in (sys.argv[3:6] + ["960", "600", "24"][len(sys.argv[3:6]):])]
 shot = (sys.argv[6:] or ["home"])[0]
 SHOTS = {
-    "home": ((0.1, -7.5, 1.72), (0.04, 0, 1.36), 34.5),
+    "home": ((0.1, -7.5, 1.66), (0.02, 0, 1.33), 37),
     "tall": ((-0.1, -7.6, 1.7), (-0.1, 0, 1.4), 46),
     "desk": ((1.75, -2.2, 1.35), (1.75, -0.3, 1.18), 45),
     "library": ((-2.2, -2.2, 1.5), (-2.25, 0, 1.45), 45),
     "records": ((-1.15, -1.75, 1.4), (-2.9, -1.62, 0.92), 48),
     "globe": ((1.1, -4.4, 1.45), (2.35, -2.4, 0.62), 45),
     "floor": ((0.3, -4.1, 1.1), (0.35, -2.5, 0.12), 40),
+    "dog": ((0.1, -4.0, 0.62), (0.4, -2.95, 0.3), 19),
+    "type": ((1.0, -1.6, 1.35), (1.14, -0.4, 0.95), 38),
 }
 bpy.ops.wm.read_factory_settings(use_empty=True)
 t0 = time.time()
@@ -39,7 +41,7 @@ bg = w.node_tree.nodes["Background"]
 sky_c, sky_k, sun_c, sun_k, elev, az, lamps = {
     "day": ((0.62, 0.79, 1.0), 3.2, (1.0, 0.86, 0.66), 26, 36, 24, 0.12),
     "dusk": ((0.85, 0.5, 0.6), 1.1, (1.0, 0.45, 0.2), 9, 11, 20, 0.7),
-    "night": ((0.1, 0.17, 0.42), 0.35, (0.5, 0.65, 1.0), 0.6, 38, -18, 1.0),
+    "night": ((0.12, 0.22, 0.62), 0.9, (0.45, 0.62, 1.0), 2.2, 34, 26, 1.0),
 }[sky]
 bg.inputs[0].default_value = (*sky_c, 1)
 bg.inputs[1].default_value = sky_k
@@ -63,10 +65,19 @@ def lamp(x, y, z, k, c=(1, 0.62, 0.32), r=0.05):
     s.collection.objects.link(o)
 
 
-lamp(-1.3, -2.3, 2.1, 60, r=0.2)
+lamp(0.62, -2.3, 2.5, 15, r=0.2)
+lamp(-2.69, -0.99, 0.92, 7, r=0.05)
+def spot(at, to, k, size, c=(1, 0.66, 0.36)):
+    o = bpy.data.objects.new("spot", bpy.data.lights.new("spot", "SPOT"))
+    o.data.energy, o.data.color, o.data.spot_size, o.data.spot_blend, o.data.shadow_soft_size = k * lamps, c, size, 0.7, 0.03
+    o.location = at
+    o.rotation_euler = (Vector(to) - Vector(at)).to_track_quat("-Z", "Y").to_euler()
+    s.collection.objects.link(o)
+spot((1.62, -0.42, 1.38), (1.3, -0.5, 0.78), 34, 1.9)
+spot((-2.27, -0.62, 2.84), (-2.27, -0.2, 1.5), 55, 1.5)
 # the rest of the flat, behind the visitor: a big soft window's worth of light
 fill = bpy.data.objects.new("fill", bpy.data.lights.new("fill", "AREA"))
-fill.data.energy = {"day": 190, "dusk": 45, "night": 5}[sky]
+fill.data.energy = {"day": 190, "dusk": 45, "night": 3}[sky]
 fill.data.color = {"day": (1, 0.93, 0.84), "dusk": (1, 0.72, 0.6), "night": (0.5, 0.62, 1)}[sky]
 fill.data.size = 4.5
 fill.location = (0, -7.9, 2.0)
@@ -76,7 +87,7 @@ s.collection.objects.link(fill)
 for m, k in room.material.__globals__["GLOW"].items():
     mt = bpy.data.materials.get(m)
     if mt:
-        mt.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = k[1] * {"neon": max(lamps, 0.55), "lampglow": lamps, "lantern": lamps}[m]
+        mt.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = k[1] * {"neon": max(lamps * 2.2, 0.8), "lampglow": lamps * 0.5, "lantern": lamps * 0.32}[m]
 v = bpy.data.materials["view"].node_tree.nodes["Principled BSDF"]
 nt = bpy.data.materials["view"].node_tree
 for k in list(v.inputs["Base Color"].links):

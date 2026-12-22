@@ -4,6 +4,7 @@ import bpy, bmesh
 from mathutils import Matrix, Vector
 from kit import CACHE, REPO, Thing, picture, prop, rot, material
 import art
+from dog import dog
 
 W2, D, H = 3.0, 8.4, 3.05  # half the width, the depth, the height
 WIN = (-1.12, 0.42, 2.52)  # the window door: left, right, top
@@ -71,7 +72,7 @@ def window():
             leaf.ball(s * (w - 0.03), -0.045, 1.02, 0.022, "brass", (1, 1, 1.35))
     # shutters folded back on the street, in the city's woad blue
     for s, x in ((-1, a), (1, b)):
-        sh = t.child(f"shutter{s}", (x + s * -0.005, 0.34, 0.05), (0, 0, -s * 0.5))
+        sh = t.child(f"shutter{s}", (x + s * -0.005, 0.34, 0.05), (0, 0, s * 0.22))
         for px in (0.03, w - 0.05):
             sh.box(s * px, 0, 0, 0.06, 0.035, top - 0.12, "shutter")
         for k in range(38):
@@ -219,8 +220,9 @@ def library():
     L, C, Q = x0 + 0.05, cx, x1 - 0.05
     books(t, L, C - 0.03, -d + 0.03, 0.768, 0.28, seed=3)
     books(t, C + 0.03, Q - 0.2, -d + 0.03, 0.768, 0.28, seed=4)
-    books(t, L, C - 0.24, -d + 0.03, 1.488, 0.31, seed=9)
-    books(t, C + 0.2, Q, -d + 0.03, 1.488, 0.31, seed=11)
+    books(t, L, C - 0.24, -d + 0.03, 1.108, 0.31, seed=9)
+    books(t, C + 0.2, Q, -d + 0.03, 1.108, 0.31, seed=11)
+    books(t, C - 0.25, C - 0.03, -d + 0.03, 1.488, 0.31, seed=23)
     books(t, L + 0.22, C - 0.03, -d + 0.03, 1.868, 0.29, seed=12)
     books(t, C + 0.03, C + 0.38, -d + 0.03, 1.868, 0.29, seed=16)
     books(t, L, C - 0.12, -d + 0.03, 2.228, 0.3, seed=18)
@@ -228,17 +230,17 @@ def library():
     # three books face out at eye height: the page prints the latest posts on them
     covers = [("#1f5058", ["A week in", "Ireland"], "7-0"), ("#24334b", ["Ricing a", "laptop"], "0-1"), ("#6b2f45", ["Pixel", "fonts"], "3-0")]
     for i, (cloth, title, scene) in enumerate(covers):
-        bx = (L + 0.17, C - 0.15, C + 0.2)[i]
-        b = t.child(f"post{i}", (bx, -d + 0.075, 1.11), (-0.16, 0, 0))
+        bx = (L + 0.2, cx + 0.22, Q - 0.15)[i]
+        b = t.child(f"post{i}", (bx, -d + 0.075, 1.49), (-0.14, 0, 0))
         b.box(0, 0.014, 0, 0.205, 0.028, 0.287, ("sage", "navy", "reddark")[i], bevel=0.004)
         b.box(0.003, 0.014, 0.004, 0.203, 0.022, 0.279, "page", bevel=0)
         b.sheet(0, -0.0008, 0.1435, 0.2, 0.28, picture(f"cover{i}", art.book(i, cloth, title, scene), 0.5))
     # and what gathers between them
     v = t.child("things", (0, 0, 0))
-    v.lathe(C + 0.47, y, 1.108, [(0.04, 0), (0.062, 0.03), (0.07, 0.08), (0.045, 0.15), (0.022, 0.19), (0.028, 0.215)], "terracotta")
+    v.lathe(C + 0.11, y, 1.108, [(0.04, 0), (0.062, 0.03), (0.07, 0.08), (0.045, 0.15), (0.022, 0.19), (0.028, 0.215)], "terracotta")
     stack(v, Q - 0.1, -d + 0.13, 0.768, 5, 5, w=0.17)
-    stack(v, C - 0.13, -d + 0.14, 1.488, 4, 8)
-    v.lathe(C - 0.13, -d + 0.14, 1.6, [(0.0, 0), (0.036, 0), (0.04, 0.01), (0.012, 0.03), (0.012, 0.06), (0.05, 0.1), (0.055, 0.14), (0.05, 0.14), (0.0, 0.105)], "brass")
+    stack(v, C - 0.13, -d + 0.14, 1.108, 4, 8)
+    v.lathe(C - 0.13, -d + 0.14, 1.22, [(0.0, 0), (0.036, 0), (0.04, 0.01), (0.012, 0.03), (0.012, 0.06), (0.05, 0.1), (0.055, 0.14), (0.05, 0.14), (0.0, 0.105)], "brass")
     # an old plane on the shelf above
     p = v.child("plane", (L + 0.1, -d + 0.15, 1.93), (0, 0, 0.5))
     p.lathe(0, 0, 0, [(0, -0.09), (0.02, -0.085), (0.026, -0.04), (0.02, 0.05), (0.006, 0.1), (0, 0.102)], "red", 16, turn=(math.pi / 2, 0, 0))
@@ -253,43 +255,52 @@ def library():
     fr.sheet(0, -0.0095, 0.11, 0.14, 0.19, picture("fuji", f"{REPO}/public/studio/scene-8-0.png", 0.4))
     prop("Camera_01", (C + 0.14, -d + 0.13, 2.23), 0.25, 1.0, t.root, ratio=0.35)
     prop("potted_plant_04", (C - 0.04, -d + 0.15, 2.228), 0.4, 0.55, t.root, ratio=0.6)
-    # the ladder, on its brass rail
-    l = Thing("ladder", (x1 - 0.23, -d - 0.02, 0), 0)
-    t.rod((x0 + 0.02, -d - 0.045, 2.19), (x1 - 0.02, -d - 0.045, 2.19), 0.011, "brass", 12)
-    tilt = 0.17
-    for s in (-1, 1):
-        l.box(s * 0.17, -0.2, 0.0, 0.026, 0.05, 2.3, "oak", bevel=0.006, turn=(tilt, 0, 0)).location = (s * 0.17, -0.225, 1.14)
-    for k in range(8):
-        z = 0.24 + k * 0.265
-        l.box(0, -0.225 - (z - 1.14) * -math.tan(tilt) * -1 * -1, z, 0.33, 0.06, 0.02, "oak", bevel=0.004)
 
 
 def neon():
-    """the name, in the site's own pixels, over the desk"""
-    rows = art.letters("Elliot Moreau")
-    n = len(rows[0])
-    px = 1.86 / n
-    t = Thing("neon", (1.94, -0.075, 2.17))
+    """the name in bent glass: one tube per stroke, following the site's own pixel letters"""
+    letters, n, tall = art.strokes("Elliot Moreau")
+    px = 1.84 / n
+    t = Thing("neon", (1.95, -0.07, 2.1))
     x0 = -n * px / 2
-    top = len(rows) * px
-    for j, row in enumerate(rows):
-        i = 0
-        while i < n:
-            if not row[i]:
-                i += 1
+    at = lambda c, y=0.0: (x0 + (c[0] + 0.5) * px, y, (tall - c[1] - 0.5) * px)
+    r = px * 0.25
+    for k, path in enumerate(letters):
+        ring = path[0] == path[-1] and len(path) > 3
+        if len(path) == 1:
+            t.ball(*at(path[0]), r * 1.25, "neon", seg=12)
+            continue
+        pts = [at(c) for c in (path[:-1] if ring else path)]
+        # corners bent over a flame, never square
+        soft = []
+        m = len(pts)
+        for i, p in enumerate(pts):
+            if not ring and i in (0, m - 1):
+                soft.append(p)
                 continue
-            k = i
-            while k < n and row[k]:
-                k += 1
-            # one tube along each run, its tray behind it
-            w = (k - i) * px
-            cx, z = x0 + (i + k) / 2 * px, top - (j + 1) * px
-            t.box(cx, 0, z + px * 0.12, w - px * 0.2, 0.022, px * 0.78, "neon", bevel=px * 0.3, seg=3)
-            t.box(cx, 0.024, z - px * 0.1, w + px * 0.24, 0.02, px * 1.22, "iron", bevel=0.002)
-            i = k
-    for x in (-0.8, -0.2, 0.45, 0.9):
-        t.cyl(x, 0.075, top * 0.5, 0.008, 0.05, "steel", turn=(math.pi / 2, 0, 0))
-    t.tube([(x0 + 0.1, 0.05, 0.02), (x0 + 0.02, 0.06, -0.1), (x0 - 0.03, 0.06, -0.5), (x0 - 0.05, 0.06, -1.1)], 0.004, "black", 6)
+            q, w = pts[i - 1], pts[(i + 1) % m]
+            straight = all(abs((p[j] - q[j]) - (w[j] - p[j])) < 1e-6 for j in (0, 2))
+            if straight:
+                continue
+            for f, g in ((0.45, 0), (0.18, 0.05), (0.05, 0.18), (0, 0.45)):
+                soft.append(tuple(p[j] * (1 - f - g) + q[j] * f + w[j] * g for j in range(3)))
+        t.tube(soft, r, "neon", 10, closed=ring, smooth_path=False)
+        if not ring:
+            for p in (pts[0], pts[-1]):
+                t.ball(*p, r, "neon", seg=10)
+                # blacked-out electrodes going back to the wall
+                t.cyl(p[0], 0.0, p[2], r * 0.92, 0.06, "black", 8, turn=(-math.pi / 2, 0, 0), bevel=0)
+        # little glass stand-offs hold each stroke
+        for i in range(m // 4, m, max(4, m // 2)):
+            p = pts[i]
+            t.cyl(p[0], 0.004, p[2], 0.0035, 0.064, "glasspost", 8, turn=(-math.pi / 2, 0, 0), bevel=0)
+            t.cyl(p[0], 0.058, p[2], 0.009, 0.01, "steel", 10, turn=(-math.pi / 2, 0, 0), bevel=0)
+    # its transformer on the wall and the cord down to the desk
+    end = -x0 - 0.02
+    t.box(end + 0.0, 0.035, -0.17, 0.13, 0.05, 0.055, "black", bevel=0.008)
+    t.box(end + 0.0, 0.008, -0.155, 0.05, 0.004, 0.018, "cream", bevel=0.001)
+    t.tube([(end - 0.05, 0.02, 0.05), (end - 0.055, 0.045, -0.02), (end - 0.04, 0.045, -0.12)], 0.0035, "black", 6)
+    t.tube([(end + 0.066, 0.045, -0.15), (end + 0.085, 0.05, -0.3), (end + 0.08, 0.055, -0.8), (end + 0.082, 0.055, -1.32)], 0.0035, "black", 6)
 
 
 def keyboard(t, x, y, z, turn=0.0):
@@ -311,7 +322,7 @@ def keyboard(t, x, y, z, turn=0.0):
 
 def computer(t):
     """Projects: a cream CRT on the machine it came with"""
-    c = t.child("computer", (2.02, -0.42, 0.78), (0, 0, -0.1))
+    c = t.child("computer", (2.1, -0.42, 0.78), (0, 0, -0.1))
     c.box(0, 0, 0, 0.44, 0.4, 0.095, "cream", bevel=0.012)
     c.box(0, -0.2, 0.012, 0.4, 0.012, 0.07, "creamdark", bevel=0.004)
     c.box(0.09, -0.207, 0.043, 0.15, 0.006, 0.012, "black", bevel=0.001)
@@ -335,18 +346,21 @@ def computer(t):
         m.cyl(0.11 + i * 0.03, -0.184, 0.049, 0.0085, 0.01, "creamdark", turn=(math.pi / 2, 0, 0), seg=16)
     m.cyl(0.065, -0.185, 0.049, 0.003, 0.004, "coral", turn=(math.pi / 2, 0, 0), seg=10)
     # mat, keyboard, mouse
-    t.box(2.0, -0.64, 0.78, 0.66, 0.24, 0.004, "navy", bevel=0.0015)
-    keyboard(t, 1.95, -0.645, 0.784, -0.02)
-    ms = t.child("mouse", (2.24, -0.64, 0.784), (0, 0, 0.15))
+    t.box(2.08, -0.64, 0.78, 0.66, 0.24, 0.004, "navy", bevel=0.0015)
+    keyboard(t, 2.03, -0.645, 0.784, -0.02)
+    ms = t.child("mouse", (2.32, -0.64, 0.784), (0, 0, 0.15))
     ms.ball(0, 0, 0.008, 0.03, "cream", (0.95, 1.6, 0.8))
     ms.box(0, -0.028, 0.03, 0.004, 0.014, 0.005, "coral", bevel=0.001)
-    t.tube([(2.232, -0.59, 0.79), (2.24, -0.5, 0.787), (2.3, -0.36, 0.787), (2.28, -0.2, 0.787)], 0.0022, "creamdark", 6)
+    t.tube([(2.312, -0.59, 0.79), (2.32, -0.5, 0.787), (2.38, -0.36, 0.787), (2.36, -0.2, 0.787)], 0.0022, "creamdark", 6)
 
 
 def typewriter(t):
     """Mail: a red portable, a letter already in it"""
-    w = t.child("typewriter", (1.13, -0.42, 0.78), (0, 0, 0.12))
-    w.slab([(-0.2, 0), (0.2, 0), (0.2, 0.052), (0.06, 0.112), (-0.2, 0.112)], 0.33, "red", at=(0, 0, 0), turn=(0, 0, math.pi / 2), bevel=0.012).location = (0.165, 0.0, 0)
+    st = t.child("slope", (1.14, -0.4, 0.78), (0, 0, 0.1))
+    st.slab([(-0.25, 0), (0.25, 0), (0.25, 0.115), (-0.25, 0.012)], 0.5, "oak", turn=(0, 0, math.pi / 2), bevel=0.004).location = (0.25, 0, 0)
+    w = st.child("typewriter", (0, 0.0, 0.074), (0.203, 0, 0))
+    w.root.scale = (1.34,) * 3
+    w.slab([(-0.2, 0), (0.2, 0), (0.2, 0.112), (-0.05, 0.112), (-0.072, 0.052), (-0.2, 0.034)], 0.33, "red", at=(0, 0, 0), turn=(0, 0, math.pi / 2), bevel=0.012).location = (0.165, 0.0, 0)
     w.slab([(-0.2, 0.0), (0.2, 0.0), (0.2, 0.03), (-0.2, 0.03)], 0.35, "reddark", turn=(0, 0, math.pi / 2), bevel=0.006).location = (0.175, 0.0, -0.002)
     # keys on four stepped rows
     for j in range(4):
@@ -355,7 +369,7 @@ def typewriter(t):
             ky = -0.18 + j * 0.03
             kz = 0.045 + j * 0.0145
             w.cyl(kx, ky, kz, 0.0035, 0.018, "steel", seg=8, bevel=0)
-            w.lathe(kx, ky, kz + 0.016, [(0.009, 0), (0.0112, 0.003), (0.0112, 0.006), (0.009, 0.0045), (0, 0.004)], "black" if (i + j) % 7 else "mustard", 16)
+            w.lathe(kx, ky, kz + 0.016, [(0.009, 0), (0.0112, 0.003), (0.0112, 0.006), (0.009, 0.0045), (0, 0.004)], "cream" if (i + j * 3) % 9 else "mustard", 16)
     w.box(0, -0.207, 0.036, 0.15, 0.015, 0.009, "black", bevel=0.004)
     # type basket and ribbon spools
     w.lathe(0, 0.03, 0.105, [(0, 0), (0.075, 0), (0.08, 0.012), (0.0, 0.004)], "black", 28)
@@ -394,12 +408,12 @@ def desk():
     t.box(0.8, -0.42, 0.0, 0.05, 0.62, 0.012, "iron", bevel=0.003)
     computer(t)
     typewriter(t)
-    prop("desk_lamp_arm_01", (1.5, -0.2, 0.78), -0.5, 0.82, t.root, ratio=0.5)
+    prop("desk_lamp_arm_01", (1.62, -0.2, 0.78), -0.5, 0.82, t.root, ratio=0.5)
     # the small things that make a desk somebody's
     s = t.child("clutter")
-    s.lathe(2.46, -0.62, 0.78, [(0.0, 0), (0.034, 0), (0.038, 0.006), (0.04, 0.088), (0.036, 0.088), (0.033, 0.012), (0, 0.01)], "blue", 28)
-    s.cyl(2.46, -0.62, 0.855, 0.036, 0.002, "soil", bevel=0)
-    s.tube([(2.498, -0.62, 0.86), (2.53, -0.62, 0.855), (2.532, -0.62, 0.815), (2.497, -0.62, 0.8)], 0.0055, "blue", 8)
+    s.lathe(2.52, -0.62, 0.78, [(0.0, 0), (0.034, 0), (0.038, 0.006), (0.04, 0.088), (0.036, 0.088), (0.033, 0.012), (0, 0.01)], "blue", 28)
+    s.cyl(2.52, -0.62, 0.855, 0.036, 0.002, "soil", bevel=0)
+    s.tube([(2.558, -0.62, 0.86), (2.59, -0.62, 0.855), (2.592, -0.62, 0.815), (2.557, -0.62, 0.8)], 0.0055, "blue", 8)
     s.box(2.68, -0.6, 0.78, 0.15, 0.21, 0.016, "leather", turn=(0, 0, -0.25))
     s.box(2.68, -0.6, 0.7835, 0.144, 0.204, 0.0115, "page", bevel=0, turn=(0, 0, -0.25))
     s.rod((2.62, -0.67, 0.801), (2.7, -0.55, 0.801), 0.004, "brass", 8)
@@ -412,7 +426,7 @@ def desk():
         hp.cyl(q * 0.07 - 0.01, 0, 0.04, 0.034, 0.02, "leather", turn=(0, math.pi / 2, 0), bevel=0.007)
     # letters and stamps by the typewriter, pencils
     for k in range(4):
-        e = s.child(f"env{k}", (0.79 + k * 0.006, -0.62 + k * 0.004, 0.7805 + k * 0.003), (0, 0, 0.35 - k * 0.12))
+        e = s.child(f"env{k}", (0.83 + k * 0.006, -0.69 + k * 0.004, 0.7805 + k * 0.003), (0, 0, 0.35 - k * 0.12))
         e.box(0, 0, 0, 0.2, 0.125, 0.0022, "paper", bevel=0.0008)
         for i in range(9):
             for yy in (-0.059, 0.059):
@@ -461,7 +475,7 @@ def desk():
 
 def records():
     """Now: the walnut cabinet on the left wall, the turntable on it"""
-    t = Thing("records", (-2.72, -1.62, 0), math.pi / 2)  # its front faces the room (+x)
+    t = Thing("records", (-2.72, -1.5, 0), math.pi / 2)  # its front faces the room (+x)
     w, d, h = 1.74, 0.46, 0.64
     t.box(0, 0, 0.16, w, d, 0.024, "walnut")
     t.box(0, 0, h - 0.024, w, d, 0.026, "walnut")
@@ -483,7 +497,8 @@ def records():
     for i in range(18):
         t.box(-w / 2 + 0.045 + i * 0.0295, -d / 2 + 0.014, 0.188, 0.022, 0.016, h - 0.22, "oak", bevel=0.005)
     # the turntable
-    k = t.child("turntable", (-0.02, 0.0, h + 0.002))
+    k = t.child("turntable", (-0.2, -0.02, h + 0.002))
+    k.root.scale = (1.12,) * 3
     k.box(0, 0, 0.012, 0.46, 0.37, 0.07, "walnut", bevel=0.008)
     k.box(0, 0, 0.081, 0.45, 0.36, 0.005, "black", bevel=0.002)
     for x in (-0.19, 0.19):
@@ -512,19 +527,20 @@ def records():
     o = g.box(0, -0.18, 0.058, 0.45, 0.364, 0.004, "glass", bevel=0)
     o.name = o.data.name = "glass.lid"
     # speakers
-    for s in (-1, 1):
-        q = t.child(f"speaker{s}", (s * 0.5, 0.03, h + 0.002), (0, 0, -s * 0.16))
+    for s, sx in ((-1, 0.27), (1, 0.75)):
+        q = t.child(f"speaker{s}", (sx, 0.05, h + 0.002), (0, 0, -s * 0.12 - 0.3))
         q.box(0, 0, 0, 0.2, 0.24, 0.32, "walnut", bevel=0.006)
         q.box(0, -0.119, 0.008, 0.184, 0.008, 0.304, "black", bevel=0.003)
         q.lathe(0, -0.123, 0.115, [(0.078, 0), (0.08, 0.006), (0.07, 0.008), (0.062, 0.002), (0.03, -0.018), (0.026, -0.008), (0, -0.002)], "rubber", 36, turn=(math.pi / 2, 0, 0))
         q.lathe(0, -0.123, 0.115, [(0.079, 0.004), (0.083, 0.006), (0.083, 0.001)], "brass", 36, turn=(math.pi / 2, 0, 0))
         q.lathe(0, -0.123, 0.247, [(0.036, 0), (0.038, 0.005), (0.026, 0.004), (0.012, 0.006), (0, 0.01)], "cream", 28, turn=(math.pi / 2, 0, 0))
     # what's playing, leaning on the wall; a mushroom lamp
-    c = t.child("sleeve", (0.72, 0.13, h + 0.002), (-0.2, 0, -0.12))
+    c = t.child("sleeve", (0.17, -0.09, h + 0.002), (0, 0, -math.pi / 2 + 0.25))
+    c.root.rotation_euler = (-0.14, 0, -math.pi / 2 + 0.3)
     c.box(0, 0, 0, 0.312, 0.005, 0.312, "white", bevel=0.001)
     o = c.sheet(0, -0.0032, 0.156, 0.31, 0.31, picture("cover", art.sleeve(), 0.55))
     o.name = o.data.name = "cover"
-    l = t.child("mushroom", (-0.75, 0.05, h + 0.002))
+    l = t.child("mushroom", (0.51, -0.03, h + 0.002))
     l.lathe(0, 0, 0, [(0.07, 0), (0.078, 0.01), (0.05, 0.05), (0.026, 0.12), (0.022, 0.2), (0.03, 0.215)], "coral", 36)
     l.lathe(0, 0, 0.2, [(0.03, 0.0), (0.12, -0.012), (0.128, 0.0), (0.12, 0.045), (0.09, 0.085), (0.045, 0.107), (0, 0.112)], "lampglow", 40)
     # three prints over it
@@ -537,7 +553,7 @@ def records():
 
 def globe():
     """Atlas: a floor globe in a turned cradle"""
-    t = Thing("globe", (2.2, -2.75, 0), 0.3)
+    t = Thing("globe", (2.47, -2.0, 0), 0.3)
     r = 0.29
     c = 0.79
     for k in range(4):
@@ -572,7 +588,7 @@ def globe():
     o = b.mesh(bm, picture("earthmap", f"{REPO}/public/studio/earth.webp", 0.35, interpolation="Linear"), smooth=180, uv="own")
     o.name = o.data.name = "earth"
     # two suitcases beside it
-    s = Thing("cases", (2.62, -1.75, 0), -0.22)
+    s = Thing("cases", (1.42, -0.36, 0), 1.45)
     for z, w, d, h, m, a in ((0, 0.62, 0.42, 0.19, "leather", 0), (0.195, 0.52, 0.36, 0.16, "sage", 0.1)):
         q = s.child(f"case{m}", (0, 0, z), (0, 0, a - math.pi / 2))
         q.box(0, 0, 0.004, w, d, h, m, bevel=0.022, seg=4)
@@ -581,58 +597,6 @@ def globe():
             q.box(x, 0, 0.001, 0.03, d + 0.008, h + 0.006, "walnut" if m == "sage" else "black", bevel=0.004)
             q.box(x, -d / 2 - 0.006, h * 0.5, 0.036, 0.006, 0.03, "brass", bevel=0.002)
         q.tube([(-0.06, -d / 2 - 0.004, h * 0.5), (-0.055, -d / 2 - 0.035, h * 0.5), (0.055, -d / 2 - 0.035, h * 0.5), (0.06, -d / 2 - 0.004, h * 0.5)], 0.008, "black", 8, smooth_path=False)
-
-
-def dog(t):
-    """the Jack Russell, asleep in the sun: metaballs, then a clean skin"""
-    mb = bpy.data.metaballs.new("dogmeta")
-    mb.resolution = 0.012
-    o = bpy.data.objects.new("dogmeta", mb)
-    bpy.context.scene.collection.objects.link(o)
-
-    def blob(x, y, z, r, s=(1, 1, 1), turn=0.0):
-        e = mb.elements.new(type="ELLIPSOID")
-        e.co = (x, y, z)
-        e.radius = r * 1.45
-        e.size_x, e.size_y, e.size_z = s
-        e.rotation = Matrix.Rotation(turn, 3, "Z").to_quaternion()
-
-    # curled round: spine on an arc, head on the paws
-    for k in range(9):
-        a = -0.5 + k * 0.42
-        blob(0.108 * math.cos(a), 0.088 * math.sin(a), 0.07, 0.092 - abs(k - 4) * 0.004)
-    blob(0.0, 0.0, 0.05, 0.085, (1.1, 1, 0.8))
-    blob(0.085, 0.045, 0.1, 0.07)
-    blob(0.1, -0.1, 0.06, 0.06)
-    blob(0.055, -0.15, 0.068, 0.062, (1.1, 0.9, 0.95))
-    blob(-0.01, -0.165, 0.05, 0.036, (1.5, 0.85, 0.8))
-    blob(-0.045, -0.165, 0.044, 0.024)
-    for x, y in ((-0.03, -0.125), (-0.06, -0.1)):
-        blob(x, y, 0.024, 0.026, (1.7, 0.8, 0.8), 0.3)
-    blob(-0.12, -0.05, 0.03, 0.03, (1.6, 0.8, 0.8), 1.2)
-    for k in range(5):
-        blob(-0.13 + k * 0.012, -0.03 - k * 0.022, 0.05 + 0.004 * k, 0.017)
-    bpy.context.view_layer.update()
-    dg = bpy.context.evaluated_depsgraph_get()
-    me = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
-    bpy.data.objects.remove(o)
-    bm = bmesh.new()
-    bm.from_mesh(me)
-    bmesh.ops.scale(bm, vec=(1.12,) * 3, verts=bm.verts)
-    ob = t.mesh(bm, "fur", smooth=180)
-    ob.data.materials.append(material("furbrown"))
-    for p in ob.data.polygons:
-        c = p.center / 1.12
-        saddle = (c.x - 0.06) ** 2 / 0.0062 + (c.y - 0.1) ** 2 / 0.004 < 1 and c.z > 0.06
-        rump = (c.x + 0.1) ** 2 + (c.y - 0.06) ** 2 < 0.0034 and c.z > 0.07
-        head = c.y < -0.105 and c.x > 0.022 and c.z > 0.05 and abs(c.y + 0.152) > 0.011
-        if saddle or rump or head:
-            p.material_index = 1
-    t.ball(-0.077, -0.185, 0.056, 0.011, "black", (0.9, 1.15, 0.8), 14)
-    for y, a in ((-0.118, 0.5), (-0.205, -0.5)):
-        t.ball(0.07, y, 0.112, 0.026, "furbrown", (1.15, 0.62, 0.4), 16).rotation_euler = (a, 0.35, 0)
-    for y in (-0.143, -0.2):
-        t.tube([(0.028, y, 0.106), (0.018, y - 0.004 * (1 if y < -0.17 else -1), 0.1), (0.009, y, 0.098)], 0.0024, "black", 6)
 
 
 def travels():
@@ -673,7 +637,7 @@ def middle():
             bmesh.ops.create_cube(bm, size=1, matrix=q @ Matrix.Diagonal((0.056, 0.0055, 0.004, 1)))
     t.mesh(bm, "cream", smooth=None)
     # the dog in the patch of sun, on the rug
-    dogs = Thing("dog", (0.35, -2.5, 0.012), 0.5, 1.25)
+    dogs = Thing("dog", (0.5, -2.72, 0.012), -0.55, 1.3)
     dog(dogs)
     c = Thing("lounge", (-1.42, -1.55, 0), 0)
     prop("mid_century_lounge_chair", (0, 0, 0), 0.75, 1.0, c.root)
@@ -695,8 +659,8 @@ def middle():
 
 def lights():
     """a paper lantern over the room"""
-    t = Thing("lantern", (-1.3, -2.3, 2.42))
-    r = 0.24
+    t = Thing("lantern", (0.62, -2.3, 2.5))
+    r = 0.21
     n = 22
     prof = []
     for k in range(n * 2 + 1):
@@ -704,8 +668,8 @@ def lights():
         rr = r * math.cos(a) * (1.0 if k % 2 else 0.968)
         prof.append((max(rr, 0.03), r * 0.9 * math.sin(a)))
     t.lathe(0, 0, 0, prof, "lantern", 56, smooth=20)
-    t.rod((0, 0, r * 0.88), (0, 0, H - 2.42), 0.004, "black", 8)
-    t.cyl(0, 0, H - 2.42 - 0.03, 0.04, 0.03, "brass")
+    t.rod((0, 0, r * 0.88), (0, 0, H - 2.5), 0.004, "black", 8)
+    t.cyl(0, 0, H - 2.5 - 0.03, 0.04, 0.03, "brass")
 
 
 def view(sky="day"):

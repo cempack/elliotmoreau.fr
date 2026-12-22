@@ -45,10 +45,18 @@ MATERIALS = {
     "linen": ("#f3eadb", 0.95, 0, "rough_linen", 0.5, 0.3),
     "velvet": ("#c0563c", 0.9, 0, "velour_velvet", 0.6, 0.2),
     "fur": ("#f3ead9", 0.95, 0, None, 1, 0),
+    "claw": ("#c9a592", 0.5, 0, None, 1, 0),
+    "collar": ("#7d7f82", 0.8, 0, None, 1, 0),
+    "rosegold": ("#d99a7c", 0.3, 1, None, 1, 0),
+    "eye": ("#1a0f0b", 0.06, 0, None, 1, 0),
+    "iris": ("#2e1a10", 0.08, 0, None, 1, 0),
+    "nose": ("#181314", 0.32, 0, None, 1, 0),
+    "nostril": ("#050404", 0.7, 0, None, 1, 0),
     "furbrown": ("#a9622f", 0.95, 0, None, 1, 0),
     "leaf": ("#4d7f42", 0.6, 0, None, 1, 0),
     "soil": ("#3a2a22", 1, 0, None, 1, 0),
     "petal": ("#e4475a", 0.7, 0, None, 1, 0),
+    "glasspost": ("#cfd8d8", 0.15, 0, None, 1, 0),
     # lit from inside: the page drives how bright
     "neon": ("#ff7a55", 0.4, 0, None, 1, 0),
     "lampglow": ("#ffd9a0", 0.6, 0, None, 1, 0),
@@ -75,7 +83,19 @@ def material(name):
     b.inputs["Base Color"].default_value = srgb(colour)
     b.inputs["Roughness"].default_value = rough
     b.inputs["Metallic"].default_value = metal
-    if name in ("velvet", "linen"):
+    if name == "fur":
+        # its colours are painted on the mesh, with the grain of a short coat
+        at = nt.nodes.new("ShaderNodeVertexColor")
+        at.layer_name = "paint"
+        nt.links.new(at.outputs[0], b.inputs["Base Color"])
+        grain = nt.nodes.new("ShaderNodeTexNoise")
+        grain.inputs["Scale"].default_value = 420
+        bump = nt.nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = 0.35
+        bump.inputs["Distance"].default_value = 0.002
+        nt.links.new(grain.outputs[0], bump.inputs["Height"])
+        nt.links.new(bump.outputs[0], b.inputs["Normal"])
+    if name in ("velvet", "linen", "fur"):
         b.inputs["Sheen Weight"].default_value = 0.5
     if name == "glass":
         b.inputs["Transmission Weight"].default_value = 1
