@@ -1,0 +1,66 @@
+"use client";
+
+import "./slip.css";
+import { useId } from "react";
+import { useI18n } from "@/i18n/client";
+import { useSignup } from "./signup";
+import { SIGNUP_URL } from "./util";
+
+/**
+ * A library's reservation slip: leave an address and the next post (or the
+ * very first) comes by email. Handed in, it gets the stamp.
+ */
+export function Slip({ first = false }: { first?: boolean }) {
+  const w = useI18n().t.writing;
+  const id = useId();
+  const { email, state, type, submit } = useSignup();
+  const ok = state === "done" || state === "exists";
+  const bad = state === "invalid" || state === "error";
+  return (
+    <form className="slip" onSubmit={submit} noValidate data-first={first || undefined} aria-labelledby={`${id}-t`}>
+      <h3 id={`${id}-t`}>{first ? w.slipFirst : w.slipNext}</h3>
+      {!ok && <p>{first ? w.slipFirstBody : w.memberBody}</p>}
+      {!ok && (
+        <div className="slip-row">
+          <label htmlFor={`${id}-e`} className="sr-only">
+            {w.newsLabel}
+          </label>
+          <input
+            id={`${id}-e`}
+            type="email"
+            required
+            value={email}
+            onChange={(e) => type(e.target.value)}
+            placeholder={w.newsPlaceholder}
+            autoComplete="email"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="send"
+            aria-invalid={state === "invalid" || undefined}
+            aria-describedby={`${id}-s`}
+          />
+          <button type="submit" className="k-key" data-tone="red" disabled={state === "sending"}>
+            {state === "sending" ? w.newsSending : w.slipKey}
+          </button>
+        </div>
+      )}
+      {ok && (
+        <span className="slip-stamp" aria-hidden>
+          {w.slipStamp}
+        </span>
+      )}
+      <p id={`${id}-s`} className="slip-said" data-bad={bad || undefined} aria-live="polite">
+        {state === "done" ? (first ? w.slipFirstDone : w.newsDone) : state === "exists" ? w.newsExists : state === "invalid" ? w.newsInvalid : state === "error" ? w.newsError : ""}
+        {state === "error" && (
+          <>
+            {" "}
+            <a href={SIGNUP_URL} target="_blank" rel="noopener" className="k-link">
+              {w.newsFallback}
+            </a>
+          </>
+        )}
+      </p>
+    </form>
+  );
+}

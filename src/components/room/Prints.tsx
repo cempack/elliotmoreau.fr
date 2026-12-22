@@ -7,7 +7,8 @@ import { useListening } from "../os/listen/useListening";
 import { usePlaces, useSiteData } from "../os/SiteData";
 import { appDef } from "../os/apps";
 import { clothOf, printOf } from "../apps/writing/cloth";
-import { SLOTS } from "../apps/writing/shelf";
+import { HOLDS, SAID, standing } from "../apps/writing/shelf";
+import { primaryTag } from "../apps/writing/util";
 import { chosen, draft, useRoomEffect, writing } from "./stage";
 
 const EMPTY = { subject: "", body: "" };
@@ -19,8 +20,6 @@ export function Prints() {
   const { track, playing } = useSpotifyStatus(data.spotify);
   const typed = useSyncExternalStore(draft.subscribe, draft.get, () => EMPTY);
   const { posts } = data;
-  // with nothing out yet, the three covers say so together
-  const soon = lang === "fr" ? "Premier article bientôt" : "First post soon";
   // a visitor who listens has their own record on
   const { song, state } = useListening();
   const heard = state === "playing";
@@ -28,28 +27,29 @@ export function Prints() {
   const name = song ? `${song.title} ${song.artist}` : track ? `${track.title} ${track.artist}` : "Elliot";
   const greeting = lang === "fr" ? "Cher Elliot," : "Dear Elliot,";
 
+  // the newest posts, covers out; where one is still to come, a book in brown paper (nothing, when the blog didn't answer)
+  const { newest, first, next } = SAID[lang];
+  const offline = data.sources.posts === "none";
   useRoomEffect(
     (r) => {
       let dead = false;
-      import("./prints").then(async ({ cover }) => {
-        const blank = [
-          { cloth: "#1f5058", art: "/studio/scene-7-0.png" },
-          { cloth: "#24334b", art: "/studio/scene-0-1.png" },
-          { cloth: "#6b2f45", art: "/studio/scene-3-0.png" },
-        ];
-        const words = soon.split(" ");
-        // the newest in the middle, where the eye goes first
-        SLOTS.forEach(async (slot, i) => {
-          const p = posts[i];
-          const tex = await cover(p ? { title: p.title, topic: p.tags[0]?.name ?? "", cloth: clothOf(p), art: printOf(p) } : { ...blank[slot], title: posts.length ? words[2] : words[slot], topic: "", big: true });
-          if (!dead) r.show(`cover${slot}`, tex);
-        });
-      });
+      const out = posts.slice(0, HOLDS);
+      const row = standing(offline ? 0 : Math.min(HOLDS, out.length + 1));
+      r.shelve(row.map((b, i) => ({ ...b, cloth: out[i] ? clothOf(out[i]) : "#9c7446" })));
+      Promise.all([import("./prints"), import("../apps/writing/cover")]).then(([{ printed }, draw]) =>
+        row.forEach(async (_, i) => {
+          const p = out[i];
+          const c = await (p
+            ? draw.cover({ title: p.title, topic: primaryTag(p)?.name ?? "", cloth: clothOf(p), art: printOf(p), band: i ? undefined : newest })
+            : draw.parcel(out.length ? next : first));
+          if (!dead) r.show(`cover${i}`, printed(c));
+        })
+      );
       return () => {
         dead = true;
       };
     },
-    [posts, soon]
+    [posts, offline, newest, first, next]
   );
   const on = song?.url;
   useRoomEffect((r) => {

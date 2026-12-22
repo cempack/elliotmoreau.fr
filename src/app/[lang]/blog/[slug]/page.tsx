@@ -7,6 +7,7 @@ import { getLatestPosts, getPost, type GhostFullPost } from "@/lib/ghost";
 import { cleanPostHtml, postText } from "@/lib/postHtml";
 import { FIXTURE_POSTS, FIXTURE_POST_HTML } from "@/lib/fixtures";
 import { Article } from "@/components/apps/writing/Article";
+import { BLOG_URL } from "@/components/apps/writing/util";
 import { sampleAllowed } from "@/lib/deploy";
 
 export const revalidate = 3600;
@@ -65,13 +66,13 @@ export default async function PostPage({ params }: PageProps<"/[lang]/blog/[slug
   if (!data) notFound();
   const { post, list, sample } = data;
   const i = list.findIndex((p) => p.slug === post.slug);
-  const pick = (p?: (typeof list)[number]) => (p ? { slug: p.slug, title: p.title } : null);
+  const pick = (p?: (typeof list)[number]) => (p ? { slug: p.slug, title: p.title, tags: p.tags } : null);
   const { html, ...meta } = post;
   return (
     <I18nScope dict={getNamespaces(lang, "writing")}>
       <Article
         post={meta}
-        html={cleanPostHtml(html, new URL(SITE_URL).origin)}
+        html={cleanPostHtml(html, new URL(SITE_URL).origin, { blog: BLOG_URL, has: (s) => list.some((p) => p.slug === s), path: (s) => localePath(lang, `/blog/${s}`) })}
         newer={i > 0 ? pick(list[i - 1]) : null}
         older={i >= 0 ? pick(list[i + 1]) : null}
         sample={sample}

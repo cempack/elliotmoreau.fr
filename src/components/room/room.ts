@@ -3,6 +3,7 @@ import {
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
+  Color,
   DirectionalLight,
   DoubleSide,
   Group,
@@ -50,6 +51,9 @@ type Shot = { eye: [number, number, number]; look: [number, number, number]; fov
 /** the part of the window a place leaves free for its object, as fractions: left, top, right, bottom */
 export type Clear = [number, number, number, number];
 
+/** a book on the posts' shelf: its middle along it, in metres, its size next to the model's, and its cloth */
+export type Shelved = { x: number; size: number; cloth: string };
+
 /** where you stand for each app */
 const SHOTS: Record<Place, Shot> = {
   home: { eye: [0.1, 1.66, 7.5], look: [0.02, 1.33, 0], fov: 37, lean: 1 },
@@ -93,9 +97,6 @@ export const SPOTS = {
   amp: [-2.52, 0.664, 1.444, -2.52, 0.782, 2.076],
   row: [-2.54, 0.645, 0.691, -2.54, 0.954, 1.391],
   wall: [-2.99, 1.13, 1.7, -2.99, 1.356, 1.99],
-  book0: [-2.714, 1.49, 0.2, -2.476, 1.82, 0.24],
-  book1: [-2.389, 1.49, 0.2, -2.151, 1.82, 0.24],
-  book2: [-2.064, 1.49, 0.2, -1.826, 1.82, 0.24],
 } as const;
 export type Spot = keyof typeof SPOTS;
 
@@ -366,13 +367,13 @@ export class Room {
          gl_FragColor = vec4(c/12.*.9 + texture2D(uAdd, vUv).rgb, 1.); }`
     );
     this.finish = pass(
-      { uTex: { value: null }, uBloom: { value: null }, uSeed: { value: 0 }, uAspect: { value: 1.6 }, uDim: { value: 0 } },
-      `uniform sampler2D uTex, uBloom; uniform float uSeed, uAspect, uDim; varying vec2 vUv;
+      { uTex: { value: null }, uBloom: { value: null }, uSeed: { value: 0 }, uAspect: { value: 1.6 } },
+      `uniform sampler2D uTex, uBloom; uniform float uSeed, uAspect; varying vec2 vUv;
        float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
        void main(){
          vec3 c = texture2D(uTex, vUv).rgb + texture2D(uBloom, vUv).rgb*.16;
          vec2 q = (vUv - .5)*vec2(min(uAspect, 1.4), 1.);
-         c *= 1. - dot(q, q)*.42; c *= 1. - uDim;
+         c *= 1. - dot(q, q)*.42;
          gl_FragColor = vec4(c, 1.);
          #include <tonemapping_fragment>
          // a touch of the darkroom: deeper shadows, richer middle
@@ -605,8 +606,6 @@ export class Room {
     // keep at least this much of the scene across
     const across = home ? 1.5 : 1.15;
     if (a >= across) return s;
-    // the three posts, side by side
-    if (s === SHOTS.blog) return { ...s, eye: [-2.27, 1.66, 1.75], look: [-2.27, 1.645, 0.2], fov: Math.min(76, (Math.atan(0.59 / a / 1.53) * 360) / Math.PI) };
     if (s === SHOTS.now) s = { ...s, eye: [s.eye[0], s.eye[1], 1.48], look: [s.look[0], s.look[1], 1.48] };
     if (!home) {
       const half = Math.tan((s.fov * Math.PI) / 360) * across;
@@ -865,46 +864,61 @@ export class Room {
     }
     return true;
   }
-  /** the books on the shelf: how far each is out, 0 in its place and 1 in front of you */
+  /** the posts' books: how far each leans out of the row, and the row itself */
   private readonly books = [0, 0, 0];
+  private row: readonly Shelved[] = [];
+  private laid = false;
   private pulled: number | null = null;
-  private taken: number | null = null;
+  private away: number | null = null;
+  /** which books stand on the posts' shelf, left to right; the others leave it */
+  shelve(row: readonly Shelved[]) {
+    this.row = row;
+    this.laid = false;
+    row.forEach((b, i) => this.bind(i, b.cloth));
+    this.gl.shadowMap.needsUpdate = true;
+    this.stale = true;
+  }
   /** a book leans out of the row */
   pull(slot: number | null) {
     this.pulled = slot;
     this.stale = true;
   }
-  /** a book comes down to be read; null puts it back */
-  take(slot: number | null) {
-    this.taken = slot;
+  /** a book is in the visitor's hands (the page draws it there), so it isn't on the shelf; null puts it back */
+  lend(slot: number | null) {
+    this.away = slot;
+    this.laid = false;
     this.stale = true;
   }
-  private dimmed = 0;
-  /** the lights go down for reading */
-  dim(by: number) {
-    this.dimmed = by;
-    this.stale = true;
+  /** the boards of book `i` in another cloth; its pages stay as they are */
+  private bind(i: number, cloth: string) {
+    const c = new Color(cloth);
+    for (const m of this.parts.get(`post${i}`) ?? []) {
+      const paint = m.geometry.getAttribute("aColor") as BufferAttribute | undefined;
+      if (!paint) continue;
+      // the pages are the pale part
+      const boards: number[] = (m.userData.boards ??= Array.from({ length: paint.count }, (_, v) => v).filter((v) => paint.getZ(v) < 0.6));
+      // (surface.ts squares these)
+      for (const v of boards) paint.setXYZ(v, Math.sqrt(c.r), Math.sqrt(c.g), Math.sqrt(c.b));
+      paint.needsUpdate = true;
+    }
   }
   private shelf(dt: number) {
     let moved = false;
     this.books.forEach((was, i) => {
-      const to = this.taken === i ? 1 : this.pulled === i ? 0.09 : 0;
-      const v = this.o.calm ? to : Math.abs(to - was) < 0.0005 ? to : toward(was, to, to === 1 ? 8 : 11, dt);
-      const j = this.joints.get(`post${i}`);
-      if (!j || (v === was && this.books[i] === v && !this.o.calm)) return;
+      const to = this.pulled === i ? 1 : 0;
+      const v = this.o.calm || Math.abs(to - was) < 0.005 ? to : toward(was, to, 11, dt);
+      const j = this.joint(`post${i}`);
+      if (!j || (v === was && this.laid)) return;
       moved ||= v !== was;
       this.books[i] = v;
-      const home = new Vector3().setFromMatrixPosition(j.pivot);
-      const front = this.look.clone().sub(this.eye).normalize().multiplyScalar(0.62).add(this.eye);
-      front.y -= 0.14;
-      // out of the row first, then over to the middle
-      const over = smooth(c01((v - 0.12) / 0.88));
-      j.shift.set((front.x - home.x) * over, (front.y - home.y) * over + Math.min(v, 0.12) * 0.12, Math.min(v, 0.12) * 1.1 + (front.z - home.z - 0.13) * over);
-      j.turn.setFromEuler(new Euler(0.14 * over, 0, 0));
-      // once it's open in your hands there isn't a second one
-      j.scale.setScalar(v > 0.97 ? 0.001 : 1);
+      const at = this.row[i];
+      // (a pivot carries the size its model was made at)
+      const e = j.pivot.elements;
+      j.shift.set(at ? (at.x - e[12]) / e[0] : 0, v * 0.011, v * 0.1);
+      j.scale.setScalar(at && this.away !== i ? at.size : 0.0001);
       j.apply();
     });
+    this.laid = true;
     return moved;
   }
   /**
@@ -1190,8 +1204,6 @@ export class Room {
       this.rowAt = Math.abs(gap) < 0.002 ? this.rowGoal : this.rowAt + gap * (1 - Math.exp(-7.5 * dt));
       this.arrange();
     }
-    const dark = this.finish.uniforms.uDim;
-    dark.value = settle(dark.value, this.dimmed, 6);
 
     // Projects takes over the old computer's screen once the camera is there
     this.crt.uniforms.uUsed.value = this.at === "work" && this.W >= 1024 ? smooth(Math.min(1, Math.max(0, this.travel * 4 - 2.6))) : 0;
@@ -1342,9 +1354,9 @@ export class Room {
     return [at[0] + x, at[1], at[2], at[3] + x, at[4], at[5]];
   }
 
-  /** where something stands on screen, in CSS px; null when it's out of sight */
-  rect(s: Spot, by: PerspectiveCamera = this.camera): { x: number; y: number; w: number; h: number } | null {
-    const b = s === "poupie" ? this.basket() : SPOTS[s];
+  /** where something (or a box in the room) stands on screen, in CSS px; null when it's out of sight */
+  rect(s: Spot | readonly number[], by: PerspectiveCamera = this.camera): { x: number; y: number; w: number; h: number } | null {
+    const b = typeof s !== "string" ? s : s === "poupie" ? this.basket() : SPOTS[s];
     const v = new Vector3();
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (let i = 0; i < 8; i++) {

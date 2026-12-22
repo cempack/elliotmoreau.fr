@@ -1,0 +1,58 @@
+/* ── a book in your hands (hand.ts) ── */
+.hand {
+  position: fixed;
+  z-index: 70;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.hand-dim {
+  position: absolute;
+  inset: 0;
+  background: rgb(20 11 14 / 0.5);
+  will-change: opacity;
+}
+.hand-book {
+  position: absolute;
+  transform-origin: 0 0;
+  perspective: 1400px;
+  will-change: transform;
+}
+.hand-page,
+.hand-inside {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(90 58 28 / 0.3), transparent 9%), linear-gradient(var(--k-paper-shade), var(--k-paper-shade)), #faf0d9;
+}
+.hand-cover {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  will-change: transform;
+}
+.hand-cover > * {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.hand-cover .bk {
+  opacity: 1;
+}
+.hand-inside {
+  transform: rotateY(180deg);
+}
+/* the real book is lit by its lamp; its copy is not brighter than that */
+.hand-cover .bk::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(36 16 8 / 0.12);
+}
+html[data-sky="night"] .hand-cover .bk::after {
+  background: rgb(36 16 8 / 0.26);
+}
+/* the page waits behind the book until the book is open */
+html[data-hand] .leaf {
+  visibility: hidden;
+}

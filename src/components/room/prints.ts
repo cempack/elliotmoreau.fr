@@ -182,39 +182,8 @@ export async function letter(subject: string, body: string, greeting: string) {
   return onPaper(c);
 }
 
-/** a post as a cloth-bound book */
-export async function cover(o: { title: string; topic: string; cloth: string; art: string; /** one word, set as large as the cover takes */ big?: boolean }) {
-  await ready();
-  const { c, g } = sheet(500, 700);
-  g.fillStyle = o.cloth;
-  g.fillRect(0, 0, 500, 700);
-  // the weave
-  g.fillStyle = "rgb(255 255 255 / 0.035)";
-  for (let x = 0; x < 500; x += 4) g.fillRect(x, 0, 2, 700);
-  g.fillStyle = "rgb(0 0 0 / 0.05)";
-  for (let y = 0; y < 700; y += 4) g.fillRect(0, y, 500, 2);
-  const im = await image(o.art);
-  if (im) {
-    const s = Math.max(404 / im.width, 300 / im.height);
-    const w = 404 / s;
-    const h = 300 / s;
-    g.imageSmoothingEnabled = !o.art.startsWith("/");
-    g.drawImage(im, (im.width - w) / 2, (im.height - h) / 2, w, h, 48, 352, 404, 300);
-  }
-  g.strokeStyle = "#e9c98f";
-  g.lineWidth = 5;
-  g.strokeRect(28, 28, 444, 644);
-  g.fillStyle = "#e9c98f";
-  g.font = `28px ${FONT}`;
-  g.fillText(o.topic, 52, 80);
-  g.fillStyle = "#fff5e3";
-  const size = o.big ? 96 : o.title.length > 60 ? 42 : o.title.length > 34 ? 50 : 60;
-  g.font = `${size}px ${FONT}`;
-  wrap(g, o.title, 400)
-    .slice(0, 5)
-    .forEach((l, i) => g.fillText(l, 52, 82 + (i + 1) * size * 1.02));
-  return texture(c);
-}
+/** a cover (apps/writing/cover.ts), for the book in the room */
+export const printed = (c: HTMLCanvasElement) => texture(c);
 
 /** a record's sleeve: the album's own cover when it lets itself be read, or one drawn from its name */
 export async function sleeve(src: string | null | undefined, seed: string, px = 480) {

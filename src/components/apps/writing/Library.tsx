@@ -1,8 +1,7 @@
 "use client";
 
-import "./writing.css";
 import "./library.css";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { GhostPost } from "@/lib/ghost";
@@ -13,22 +12,27 @@ import { useRoom, useRoomEffect } from "@/components/room/stage";
 import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
 import { Bookmark, Out } from "@/components/Out";
-import { SubscribeForm } from "./SubscribeForm";
-import { BLOG_URL, RSS_URL, dateLong, fmt, primaryTag } from "./util";
-import { useBookmarks } from "./Volumes";
-import { SLOTS, slotOf } from "./shelf";
+import { Book, Parcel } from "./Book";
+import { letGo, putBack, takeDown } from "./hand";
+import { HOLDS, SAID, boxOf, onPhoto, slotOf } from "./shelf";
+import { justClosed, last, useShelfSeat } from "./shelfRoom";
+import { Slip } from "./Slip";
+import { useBookmarks } from "./bookmarks";
+import { BLOG_URL, RSS_URL, dateLong, fmt } from "./util";
 
 /** from how many posts a search box is worth its place */
 const MANY = 8;
+const year = (p: GhostPost) => p.published_at.slice(0, 4);
 
 /**
- * Blog: the bookcase itself. The three newest posts stand on the shelf with
- * their covers out, and the library card beside it lists every one. Pointing
- * at a line pulls its book out a little; opening it takes the book down.
+ * Blog: the bookcase itself. The newest posts stand on its lit shelf with
+ * their covers out, the newest first, larger, in a red band; the card beside
+ * it (under it on a phone, where it is the page that scrolls) lists every one
+ * in the same order. A tap on either takes the book down and opens it.
  */
 export function Library({ catalog }: { catalog: GhostPost[] | null }) {
   const data = useSiteData();
-  const { t, path } = useI18n();
+  const { t, path, lang } = useI18n();
   const w = t.writing;
   const { blip } = useSound();
   const { saved } = useBookmarks();
@@ -36,50 +40,99 @@ export function Library({ catalog }: { catalog: GhostPost[] | null }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [over, setOver] = useState<string | null>(null);
+  /** back from a book: everything is where it was, so nothing makes an entrance */
+  const [back] = useState(() => !!justClosed());
   const posts = catalog?.length ? catalog : data.posts;
-  const out = data.posts.slice(0, SLOTS.length);
+  const out = data.posts.slice(0, HOLDS);
+  const offline = !posts.length && data.sources.posts === "none";
+  /** how many things stand on the shelf: the posts, and a parcel for the one to come */
+  const n = offline ? 0 : Math.min(HOLDS, out.length + 1);
   const href = (p: GhostPost) => path(`/blog/${encodeURIComponent(p.slug)}`);
   const q = query.trim().toLowerCase();
   const shown = q ? posts.filter((p) => [p.title, p.excerpt, p.plaintext, ...p.tags.map((x) => x.name)].join(" ").toLowerCase().includes(q)) : posts;
-  const offline = !posts.length && data.sources.posts === "none";
 
-  // the covers in the room are links: each follows its book
+  // a cover on the page for each book on the shelf: over the photo it is the book, over the room it is only its link
   const root = useRef<HTMLDivElement>(null);
   const r = useRoom();
+  useShelfSeat();
   useEffect(() => {
-    if (!r || !root.current) return;
-    const el = root.current;
-    const links = Array.from(root.current.querySelectorAll<HTMLElement>("[data-slot]"));
-    let lip = "";
+    const at = Array.from(root.current?.querySelectorAll<HTMLElement>("[data-slot]") ?? []);
+    if (!r) {
+      const lay = () =>
+        at.forEach((el, i) => {
+          const b = onPhoto(i, n, window.innerWidth, window.innerHeight);
+          el.style.cssText = `visibility:visible;transform:translate(${b.x.toFixed(1)}px,${b.y.toFixed(1)}px);width:${b.w.toFixed(1)}px;height:${b.h.toFixed(1)}px`;
+        });
+      lay();
+      // (not when only a phone's toolbar comes or goes)
+      let W = window.innerWidth;
+      const resized = () => {
+        if (window.matchMedia("(pointer: coarse)").matches && window.innerWidth === W) return;
+        W = window.innerWidth;
+        lay();
+      };
+      window.addEventListener("resize", resized);
+      return () => window.removeEventListener("resize", resized);
+    }
+    let was = "";
     return r.onFrame(() => {
-      // where the posts' shelf ends: on a phone a short card hangs from it
-      const shelf = r.at === "blog" && !r.moving ? r.rect("book1") : null;
-      const y = shelf ? `${Math.round(shelf.y + shelf.h - el.getBoundingClientRect().top)}px` : lip;
-      if (y !== lip) el.style.setProperty("--lip", (lip = y));
-      for (const el of links) {
-        const b = r.at === "blog" && !r.moving ? r.rect(`book${el.dataset.slot as "0" | "1" | "2"}`) : null;
-        el.style.visibility = b ? "visible" : "hidden";
-        if (b) el.style.cssText = `visibility:visible;transform:translate(${b.x.toFixed(1)}px,${b.y.toFixed(1)}px);width:${b.w.toFixed(1)}px;height:${b.h.toFixed(1)}px`;
+      if (r.at !== "blog" || r.moving) {
+        if (was) at.forEach((el) => (el.style.visibility = "hidden"));
+        was = "";
+        return;
       }
+      const boxes = at.map((_, i) => r.rect(boxOf(i, n)));
+      const now = boxes.map((b) => b && [b.x, b.y, b.w, b.h].map(Math.round)).join();
+      if (now === was) return;
+      was = now;
+      at.forEach((el, i) => {
+        const b = boxes[i];
+        el.style.cssText = b ? `visibility:visible;transform:translate(${b.x.toFixed(1)}px,${b.y.toFixed(1)}px);width:${b.w.toFixed(1)}px;height:${b.h.toFixed(1)}px` : "";
+      });
     });
-  }, [r, out.length]);
+  }, [r, n]);
   const slot = over ? slotOf(out, over) : null;
   useRoomEffect((room) => {
     room.pull(slot);
     return () => room.pull(null);
   }, [slot]);
 
-  const open = (p: GhostPost) => (e: React.MouseEvent) => {
+  // coming back from a book: the list where it was, and the book returns to its place
+  useLayoutEffect(() => {
+    letGo();
+    const { list } = last;
+    if (justClosed() && list) requestAnimationFrame(() => window.scrollTo(0, list));
+  }, []);
+  useEffect(() => {
+    if (!r) return;
+    const from = justClosed();
+    last.slug = "";
+    const i = from ? slotOf(data.posts, from) : null;
+    const place = i === null ? null : root.current?.querySelector(`[data-slot="${i}"]`);
+    if (!place) return r.lend(null);
+    r.lend(i);
+    putBack(place, () => r.lend(null));
+    // once, on arrival
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [r]);
+
+  const open = (p: GhostPost) => (e: React.MouseEvent<HTMLElement>) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    const i = slotOf(out, p.slug);
+    // from the shelf if it can be seen there, else from the list
+    const stands = i === null || window.scrollY > 40 ? null : root.current?.querySelector(`[data-slot="${i}"]`);
+    if (!takeDown(p.slug, stands ?? e.currentTarget)) return e.preventDefault();
+    last.list = window.scrollY;
     blip("page");
-    r?.take(slotOf(out, p.slug));
+    if (stands) r?.lend(i);
   };
   const point = (p: GhostPost) => ({
-    onPointerEnter: () => setOver(p.slug),
+    onPointerEnter: (e: React.PointerEvent) => e.pointerType === "mouse" && setOver(p.slug),
     onPointerLeave: () => setOver(null),
     onFocus: () => setOver(p.slug),
     onBlur: () => setOver(null),
   });
+  const reserve = () => root.current?.querySelector<HTMLElement>(".slip input")?.focus();
 
   useContextMenu(root, ({ link }) => {
     const slug = link?.pathname.match(/\/blog\/([^/]+)\/?$/)?.[1];
@@ -108,58 +161,75 @@ export function Library({ catalog }: { catalog: GhostPost[] | null }) {
 
   return (
     <AppWindow app="writing" bare>
-      <div ref={root} className="library">
-        {r &&
-          out.map((p) => (
-            <Link key={p.slug} data-slot={slotOf(out, p.slug)} className="library-book" href={href(p)} aria-hidden tabIndex={-1} onClick={open(p)} {...point(p)} />
-          ))}
-        <section className="library-card" aria-label={w.list} data-lenis-prevent>
-          <header>
-            <h2>{posts.length ? w.card : offline ? w.offlineTitle : w.noneTitle}</h2>
-            {posts.length > 0 && <span>{fmt(posts.length === 1 ? w.countOne : w.count, { n: posts.length })}</span>}
-          </header>
+      <div ref={root} className="lib" data-real={r ? "" : undefined} data-back={back || undefined}>
+        {out.map((p, i) => (
+          <Link key={p.slug} data-slot={i} className="lib-book" href={href(p)} aria-hidden tabIndex={-1} onClick={open(p)} {...point(p)}>
+            <Book post={p} band={i ? undefined : SAID[lang].newest} />
+          </Link>
+        ))}
+        {n > out.length && (
+          <button type="button" data-slot={out.length} className="lib-book" aria-hidden tabIndex={-1} onClick={reserve}>
+            <Parcel label={out.length ? SAID[lang].next : SAID[lang].first} />
+          </button>
+        )}
+        <section className="lib-card" aria-label={w.list} data-lenis-prevent>
+          {posts.length > 0 && (
+            <header>
+              <h2>{w.card}</h2>
+              <span>{fmt(posts.length === 1 ? w.countOne : w.count, { n: posts.length })}</span>
+            </header>
+          )}
           {posts.length >= MANY && (
             <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} aria-label={w.search} placeholder={`${w.search}…`} />
           )}
-          {posts.length > 0 ? (
+          {posts.length > 0 && (
             <ol>
-              {shown.map((p) => (
-                <li key={p.slug}>
-                  <Link href={href(p)} onClick={open(p)} {...point(p)} aria-label={fmt(w.readLabel, { title: p.title })}>
-                    <span className="library-when">
-                      <time dateTime={p.published_at}>{dateLong(w, p.published_at)}</time>
-                      {primaryTag(p) && <span>{primaryTag(p)!.name}</span>}
-                      <span>{fmt(w.minRead, { n: Math.max(1, p.reading_time || 1) })}</span>
-                      {saved.includes(p.slug) && <Bookmark saved />}
-                    </span>
-                    <strong>{p.title}</strong>
-                  </Link>
-                </li>
+              {shown.map((p, i) => (
+                <Fragment key={p.slug}>
+                  {posts.length >= MANY && !q && i > 0 && year(p) !== year(shown[i - 1]) && <li className="lib-year">{year(p)}</li>}
+                  <li>
+                    <Link href={href(p)} onClick={open(p)} {...point(p)} aria-label={fmt(w.readLabel, { title: p.title })}>
+                      <Book post={p} small band={p === posts[0] ? SAID[lang].newest : undefined} />
+                      <span>
+                        <strong>{p.title}</strong>
+                        <small>
+                          <time dateTime={p.published_at}>{dateLong(w, p.published_at)}</time>
+                          <span>{fmt(w.minutes, { n: Math.max(1, p.reading_time || 1) })}</span>
+                          {saved.includes(p.slug) && <Bookmark saved />}
+                        </small>
+                        {posts.length < 3 && p.excerpt && <em>{p.excerpt}</em>}
+                      </span>
+                    </Link>
+                  </li>
+                </Fragment>
               ))}
-              {!shown.length && <li className="library-none">{w.noMatch}</li>}
+              {!shown.length && <li className="lib-none">{w.noMatch}</li>}
             </ol>
+          )}
+          {offline ? (
+            <div className="lib-off">
+              <h2>{w.offlineTitle}</h2>
+              <p>{w.offlineBody}</p>
+              <a href={BLOG_URL} target="_blank" rel="noopener" className="k-key" data-tone="green">
+                {w.visitBlog} <Out />
+              </a>
+            </div>
           ) : (
-            <p className="library-empty">{offline ? w.offlineBody : w.noneBody}</p>
+            <Slip first={!posts.length} />
           )}
           <footer>
-            {!offline && (
-              <>
-                {posts.length > 0 && <h3>{w.memberTitle}</h3>}
-                <SubscribeForm />
-              </>
-            )}
-            <p>
-              <a href={BLOG_URL} target="_blank" rel="noopener" aria-label={w.openBlog}>
-                blog.elliotmoreau.fr <Out />
-              </a>
-              {/* a button the size they all were: 88 by 31 */}
-              <a href={RSS_URL} target="_blank" rel="noopener" className="library-88x31" aria-label={w.rss}>
+            <a href={BLOG_URL} target="_blank" rel="noopener" className="k-link" aria-label={w.openBlog}>
+              blog.elliotmoreau.fr
+            </a>
+            {/* a button the size they all were: 88 by 31 */}
+            <a href={RSS_URL} target="_blank" rel="noopener" className="lib-88x31" aria-label={w.rss}>
+              <span>
                 <svg viewBox="0 0 11 11" width="22" height="22" shapeRendering="crispEdges" aria-hidden>
                   <path d="M1 8h2v2H1zM1 4h2v1h1v1h1v1h1v3H5V8H4V7H3V6H1zM1 1h3v1h2v1h1v1h1v1h1v2h1v3H9V7H8V5H7V4H6V3H4V2H1z" />
                 </svg>
                 RSS
-              </a>
-            </p>
+              </span>
+            </a>
           </footer>
         </section>
       </div>
