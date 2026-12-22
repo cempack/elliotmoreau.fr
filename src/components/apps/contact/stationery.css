@@ -504,3 +504,16 @@ body .os-win .postal[data-phase="compose"] > .app-contact-sheet {
   --color-label-3: #b9b4c2;
   border-radius: 2px;
 }
+/* phones: Send rides just above the tab bar, wherever the letter is scrolled to
+   (not on the shortest, where it would cover the fields) */
+@media (max-width: 767px) and (min-height: 700px) {
+  .postal .app-contact-sheet .app-contact-foot {
+    position: sticky;
+    /* (the window's own padding already clears the bar, with room for its handle) */
+    bottom: -34px;
+    z-index: 2;
+  }
+  .postal .app-contact-textarea {
+    padding-bottom: 14px;
+  }
+}

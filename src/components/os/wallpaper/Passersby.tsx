@@ -47,7 +47,7 @@ export function Passersby({ city, cell, now }: { city: City; cell: number; now: 
     const cv = ref.current;
     const ctx = cv?.getContext("2d");
     if (!cv || !ctx) return;
-    const { W, H, hz, bridge } = city;
+    const { W, hz, bridge } = city;
     cv.width = W;
     cv.height = hz + 4;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

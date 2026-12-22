@@ -87,14 +87,16 @@ function Crossing({ water, load, first, onGone }: { water: River; load: Cargo; f
     if (!ctx || !el) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const over = Math.max(0, ledCells(load.text).length - chars) * LED_CELL;
+    // moored, a long title can't scroll: it ends on a whole word instead
+    const text = still && over ? load.text.slice(0, chars).replace(/\s+\S*$/, "") : load.text;
     let frame = 0;
     const paint = () => {
       const ms = sunScrub.get() ?? (mode === "auto" ? Date.now() : pinnedMs(mode, new Date()));
       const s = skyLight(ms);
       // a long title reads to its end, waits, then starts again
-      const beat = over ? frame % (over * 2 + 72) : 0;
-      const scroll = over ? Math.max(0, Math.min(over, Math.floor((beat - 36) / 2))) : 0;
-      paintBarge(ctx, { text: load.text, chars, scroll, livery: LIVERIES[load.kind], frame, light: { amb: s.amb, sun: s.sunTint, sunUp: s.sunUp, dark: s.sun.elevation < 3 } });
+      const beat = over && !still ? frame % (over * 2 + 72) : 0;
+      const scroll = over && !still ? Math.max(0, Math.min(over, Math.floor((beat - 36) / 2))) : 0;
+      paintBarge(ctx, { text, chars, scroll, livery: LIVERIES[load.kind], frame, light: { amb: s.amb, sun: s.sunTint, sunUp: s.sunUp, dark: s.sun.elevation < 3 } });
     };
     paint();
     const span = lane.r - lane.l;

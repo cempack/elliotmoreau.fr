@@ -63,7 +63,7 @@
   box-shadow: 0 -10px 18px #1a08142e;
 }
 /* a shelf with nothing on it yet: a blank book, and a way to hear when it isn't */
-.blank-book {
+.book.blank-book {
   --cloth: #f3e3c6;
   color: #4a2a44;
 }
@@ -78,12 +78,14 @@
   outline: 0.5cqw solid #c9695a;
   outline-offset: -2.6cqw;
 }
-.blank-book strong {
+.book.blank-book strong {
   margin: 14cqw 6cqw 0 5cqw;
   font: 500 14cqw/1.02 EmPixel;
   letter-spacing: -0.03em;
 }
 .blank-book em {
+  position: relative;
+  z-index: 1;
   margin: auto 6cqw 14cqw 5cqw;
   font: 500 5.4cqw/1.4 var(--font-mono);
   color: #7a4d66;
@@ -113,16 +115,19 @@
     padding-top: 3cqh;
   }
   .book-room[data-empty] :is(.room-window, .bookcase) {
-    bottom: 27%;
+    bottom: 24%;
   }
   .book-room[data-empty] .room-cat {
-    bottom: calc(27% - 2px);
+    bottom: calc(24% - 2px);
   }
   .os-win .book-room[data-empty] .shelfdesk {
-    height: 27%;
+    height: 24%;
     grid-template-columns: 1fr;
-    gap: 8px;
+    gap: 10px;
     align-content: start;
+  }
+  .os-win .shelf-note .app-writing-news-row {
+    flex-direction: row;
   }
   .os-win .shelf-note p {
     font-size: 14px;

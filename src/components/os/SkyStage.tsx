@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSky } from "./sky";
 import { skyLight, type SkyLight } from "./wallpaper/light";
 import { pinnedMs } from "./wallpaper/sunClock";
+import { atLocalHour } from "@/lib/sun";
 import "./sky-stage.css";
 
 /**
@@ -18,10 +19,10 @@ import "./sky-stage.css";
 /** the light over Toulouse now, or for the pinned sky; fresh each minute */
 export function useSkyLight(): SkyLight {
   const { mode, hour } = useSky();
-  const minute = hour == null ? 0 : Math.round(hour * 60);
+  const minute = hour == null ? 720 : Math.round(hour * 60);
   return useMemo(() => {
-    void minute;
-    return skyLight(mode === "auto" ? Date.now() : pinnedMs(mode, new Date()));
+    const today = new Date();
+    return skyLight(mode === "auto" ? atLocalHour(minute / 60, today).getTime() : pinnedMs(mode, today));
   }, [mode, minute]);
 }
 

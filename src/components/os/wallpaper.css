@@ -1,8 +1,7 @@
 /* ───────────────────────── emOS wallpaper ─────────────────────────
-   Fixed pixel city at z-index 0. Until the canvas paints, a CSS gradient
-   keyed on html[data-sky] (set before first paint) shows the right sky
-   with a suggestion of the bridge and the river, so the very first frame
-   is already close. */
+   Fixed pixel city at z-index 0. Until the canvas paints, a still of the
+   same city keyed on html[data-sky] (set before first paint) stands in, so
+   the very first frame is already close. */
 
 .os-wallpaper {
   position: fixed;
@@ -14,61 +13,74 @@
   overflow: hidden;
   pointer-events: none;
   contain: strict;
-  /* night: sky, the far bank on the horizon, the Pont Neuf, the Garonne */
-  background: linear-gradient(
-    180deg,
-    #040607 0%,
-    #060a0c 24%,
-    #0a1214 44%,
-    #101a1d 56%,
-    #14100f 60%,
-    #1a1210 66%,
-    #05090a 68%,
-    #070b0b 84%,
-    #020303 100%
+  /* the still picture for the hour (scripts/studio/skies.ts draws them), over
+     its own rows averaged into a gradient while it loads */
+  --still: url(/studio/night.png);
+  --rows: linear-gradient(
+    #070a25 0%,
+    #0e173f 20%,
+    #263050 40%,
+    #484551 55%,
+    #332a39 62%,
+    #242336 70%,
+    #252a41 85%,
+    #161e3d 99%
   );
+  background: var(--still) center / cover no-repeat, var(--rows);
+  image-rendering: pixelated;
 }
 html[data-sky="dawn"] .os-wallpaper {
-  background: linear-gradient(
-    180deg,
-    #0a1014 0%,
-    #22303a 20%,
-    #55606a 40%,
-    #c8a092 56%,
-    #6a4a44 60%,
-    #5a3e38 66%,
-    #3a3a3c 68%,
-    #2a2e30 84%,
-    #0e1212 100%
+  --still: url(/studio/dawn.png);
+  --rows: linear-gradient(
+    #1f3e74 0%,
+    #6c7eac 20%,
+    #af8d8e 40%,
+    #c49781 55%,
+    #8a5854 62%,
+    #6d505b 70%,
+    #816973 85%,
+    #60566f 99%
   );
 }
 html[data-sky="day"] .os-wallpaper {
-  background: linear-gradient(
-    180deg,
-    #142429 0%,
-    #29424a 20%,
-    #547379 40%,
-    #a9bdb9 57%,
-    #6a5a52 60%,
-    #6a4a40 66%,
-    #3c5654 68%,
-    #2c4644 84%,
-    #0e1a18 100%
+  --still: url(/studio/day.png);
+  --rows: linear-gradient(
+    #164987 0%,
+    #428cc4 20%,
+    #8eb3b9 40%,
+    #b4ad9c 55%,
+    #9c7b6d 62%,
+    #717777 70%,
+    #709094 85%,
+    #4c768b 99%
   );
 }
 html[data-sky="dusk"] .os-wallpaper {
-  background: linear-gradient(
-    180deg,
-    #0b0f16 0%,
-    #1f2a36 20%,
-    #4b4e5c 40%,
-    #d88d68 57%,
-    #5a3a34 60%,
-    #4a2e2a 66%,
-    #3a3030 68%,
-    #2a2426 84%,
-    #0a0808 100%
+  --still: url(/studio/sunset.png);
+  --rows: linear-gradient(
+    #1f2a66 0%,
+    #744f92 20%,
+    #bd7373 40%,
+    #bb8361 55%,
+    #895149 62%,
+    #6b4950 70%,
+    #7f5e61 85%,
+    #654761 99%
   );
+}
+@media (max-aspect-ratio: 3/4) {
+  .os-wallpaper {
+    --still: url(/studio/night-tall.png);
+  }
+  html[data-sky="dawn"] .os-wallpaper {
+    --still: url(/studio/dawn-tall.png);
+  }
+  html[data-sky="day"] .os-wallpaper {
+    --still: url(/studio/day-tall.png);
+  }
+  html[data-sky="dusk"] .os-wallpaper {
+    --still: url(/studio/sunset-tall.png);
+  }
 }
 
 .os-wallpaper-canvas {

@@ -414,21 +414,6 @@ body:has(.window-desk) .os-dock {
   }
 }
 
-html body .os-wallpaper,
-html[data-sky] body .os-wallpaper {
-  background-repeat: no-repeat;
-  background-image: url(/studio/night.png);
-  background-size: cover;
-  background-position: center;
-  image-rendering: pixelated;
-}
-html:is([data-sky="dusk"], [data-sky="dawn"]) body .os-wallpaper {
-  background-image: url(/studio/sunset.png);
-}
-html[data-sky="day"] body .os-wallpaper {
-  background-image: url(/studio/day.png);
-}
-
 body:has(.os-win:not([data-app="admin"])) .os-wallpaper::after {
   content: "";
   position: absolute;
