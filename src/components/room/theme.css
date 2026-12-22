@@ -82,11 +82,46 @@ body:has(.room-layer) .os-dock .os-dock-dot {
   background: var(--accent);
 }
 
+/* each app's name is written under it; Terminal and Open windows keep their tips */
+@media (min-width: 768px) and (min-height: 501px) {
+  body:has(.room-layer) .os-dock :is(.os-dock-item, .os-dock-link):is(a, :has(> a)) {
+    width: 66px;
+    height: 60px;
+  }
+  body:has(.room-layer) .os-dock a.os-dock-link {
+    align-content: start;
+    padding-top: 1px;
+    border-radius: 6px;
+  }
+  body:has(.room-layer) .os-dock :has(> a) > .os-dock-tipwrap {
+    inset: auto -8px 5px;
+  }
+  body:has(.room-layer) .os-dock :has(> a) > .os-dock-tipwrap .os-dock-tip {
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    font-size: 12px;
+    opacity: 1;
+    transform: none;
+  }
+  body:has(.room-layer) .os-dock [aria-current="page"] ~ .os-dock-tipwrap .os-dock-tip {
+    color: var(--accent);
+    font-weight: 650;
+  }
+  body:has(.room-layer) .os-dock :has(> a) > .os-dock-dot,
+  body:has(.room-layer) .os-dock :has(> a) > .os-dock-tipwrap .os-dock-kbd {
+    display: none;
+  }
+  body:has(.room-layer) .os-dock .os-dock-list {
+    align-items: center;
+  }
+}
+
 /* ── the apps ── */
 @media (min-width: 1024px) and (min-height: 560px) {
   body:has(.room-layer) .os-win:not([data-app="admin"], [data-zoomed]) {
     --os-win-gap: 14px;
-    --os-win-dock-room: 82px;
+    --os-win-dock-room: 102px;
     --os-win-gutter: 0px;
     --os-win-max: none;
     width: min(58vw, 1000px);
