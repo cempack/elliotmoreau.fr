@@ -139,7 +139,6 @@ export function barge(world: World, cargo: () => Cargo | null, next: () => void)
         shown = -1;
         for (const [k, m] of Object.entries(hulls)) m.visible = k === want.kind;
       }
-      group.visible = true;
       if (!load) return;
       if (!held) x += dt * 5.2;
       since += dt;

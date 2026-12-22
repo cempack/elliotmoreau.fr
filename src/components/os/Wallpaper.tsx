@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { sunAt } from "@/lib/sun";
 import { SKY_PHASES, useSky, type SkyMode, type SkyPhase } from "./sky";
 import type { City } from "./wallpaper/materials";
-import { lampsAt, relight, skyLight } from "./wallpaper/light";
+import { lampsAt, relight } from "./wallpaper/light";
+import { publishSky } from "./wallpaper/publish";
+import { status } from "@/components/world/stage";
 import { Passersby } from "./wallpaper/Passersby";
 import { pinnedMs, project, river, sunScrub, sunSpot } from "./wallpaper/sunClock";
 import { WeatherLayer } from "./wallpaper/Weather";
@@ -12,7 +14,9 @@ import { useWeather } from "./weather";
 import "./wallpaper.css";
 
 /**
- * CONTRACT (owner: shell/visual agent)
+ * The painted city: what stands behind everything when the 3D one
+ * (components/world) can't run. Its stills cover the first moments of both.
+ *
  * Fixed, full-viewport pixel city behind everything (z-index 0): Toulouse
  * from the Pont Saint-Pierre, lit by the real sun over it right now (see
  * ./wallpaper/city and ./wallpaper/light). The scene is built once per
@@ -35,7 +39,7 @@ const LAMP_STEP_MS = 40;
 
 type Grid = { W: number; H: number; cell: number };
 
-function gridFor(w: number, h: number): Grid {
+export function gridFor(w: number, h: number): Grid {
   const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 1), 3);
   const target = w >= 1800 ? 4 : 3;
   const cell = Math.max(1, Math.round(target * dpr)) / dpr;
@@ -115,19 +119,15 @@ function build(g: Grid): Promise<City> {
   });
 }
 
-// the city for the first viewport, requested while React hydrates
-let early: { grid: Grid; city: Promise<City> } | null = null;
-if (typeof window !== "undefined") {
-  const root = document.documentElement;
-  if (root.clientWidth > 0) {
-    const grid = gridFor(root.clientWidth, root.clientHeight);
-    early = { grid, city: build(grid) };
-  }
-}
-
 type Life = { key: string; cell: number; W: number; night: boolean; city: City };
 
+/** the painting is only made once it's known to be needed */
 export function Wallpaper() {
+  const needed = useSyncExternalStore(status.subscribe, status.get, () => "wait") === "off";
+  return needed ? <Painted /> : <div aria-hidden className="os-wallpaper" />;
+}
+
+function Painted() {
   const sky = useSky();
   const wx = useWeather();
   const domSky = useSyncExternalStore(subscribeSky, readSky, () => null);
@@ -180,9 +180,7 @@ export function Wallpaper() {
   useEffect(() => {
     if (!grid) return;
     let dead = false;
-    const p = early && sameGrid(early.grid, grid) ? early.city : build(grid);
-    early = null;
-    p.then((c) => {
+    build(grid).then((c) => {
       if (!dead) setCity({ grid, city: c });
     });
     return () => {
@@ -207,15 +205,7 @@ export function Wallpaper() {
       river.set({ cell: g.cell, W: c.W, H: c.H, yw: c.yw, water: c.bridge.water });
       // the same light for the apps' own scenes; not while the sun is dragged,
       // where a style change on the root every frame would cost more than the sky
-      if (sunScrub.get() == null) {
-        const { sky: stops, glow, water, amb } = skyLight(ms);
-        const css = (v: number[], k = 1) => `rgb(${v.map((n) => Math.round(Math.min(255, n * k))).join(" ")})`;
-        const root = document.documentElement.style;
-        stops.forEach((s, i) => root.setProperty(`--sky-${i + 1}`, css(s)));
-        root.setProperty("--sky-glow", css(glow));
-        root.setProperty("--sky-water", css(water));
-        root.setProperty("--sky-amb", css(amb, 255));
-      }
+      if (sunScrub.get() == null) publishSky(ms);
     };
 
     /** paint `ms` into a canvas: the back one with a cross-fade, or the front in place */

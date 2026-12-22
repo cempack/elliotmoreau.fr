@@ -111,7 +111,8 @@ export const postFrag = /* glsl */ `
 varying vec2 vUv;
 uniform sampler2D uColor; uniform sampler2D uDepth; uniform vec2 uPx; uniform float uNear; uniform float uFar;
 uniform vec3 uFog; uniform vec3 uInk; uniform float uFade; uniform float uFogFar;
-${bayer}
+uniform float uRain; uniform float uTime; uniform float uWind; uniform vec3 uVeil;
+${noise}${bayer}
 float lin(float d){ float z = d*2.-1.; return 2.*uNear*uFar/(uFar+uNear - z*(uFar-uNear)); }
 float at(vec2 o){ return lin(texture2D(uDepth, vUv + o*uPx).r); }
 void main(){
@@ -127,6 +128,23 @@ void main(){
     float ridge = (d-l)+(d-r) ; float ridge2 = (d-u)+(d-w);
     if (far > .1 + d*.05) c = mix(c, uInk, .62*(1.-fog));
     else if (min(ridge, ridge2) < -.0035*d && max(abs(l-r), abs(u-w)) < d*.05) c *= 1.13;
+  }
+  // rain: short slanted strokes, three depths, on the pixel grid
+  if (uRain > .01) {
+    for (int i = 0; i < 3; i++) {
+      float k = 1. + float(i)*.6;
+      vec2 p = gl_FragCoord.xy*k + vec2(gl_FragCoord.y*k*(.18+uWind*.5), uTime*(150.+float(i)*40.));
+      vec2 cell = floor(p/vec2(9., 26.));
+      if (hash(cell + float(i)*17.) < uRain*.5 && fract(p.x/9.) < .12*k && fract(p.y/26.) < .42) c = mix(c, uFog*1.5+.08, .42/k);
+    }
+  }
+  // clouds closing over the lens on the way up to Atlas
+  if (uFade > .001) {
+    vec2 q = (vUv-.5)*vec2(uPx.y/uPx.x, 1.);
+    float puff = fbm(q*3.2 + vec2(uTime*.05, -uFade*2.4));
+    float k = smoothstep(0., .14, uFade*1.25 - puff*.95 + (bayer4(gl_FragCoord.xy)-.5)*.05);
+    vec3 v = uVeil * (fbm(q*3.2 + vec2(uTime*.05, -uFade*2.4) + .06) < puff ? 1. : .84);
+    c = mix(c, v, k);
   }
   // colour in steps, with the dither the rest of emOS uses
   float b = bayer4(gl_FragCoord.xy) - .5;

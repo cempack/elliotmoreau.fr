@@ -26,7 +26,7 @@ const SPEED = 11;
 
 type Cargo = { kind: keyof typeof LIVERIES; text: string; label: string; href: string };
 
-function useCargo(): Cargo[] {
+export function useCargo(): Cargo[] {
   const { t, lang, path } = useI18n();
   const data = useSiteData();
   const { track, playing } = useSpotifyStatus(data.spotify);

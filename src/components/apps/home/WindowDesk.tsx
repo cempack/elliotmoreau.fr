@@ -3,37 +3,42 @@
 import { useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { useFinePointer } from "@/hooks/env";
-import { useSound } from "@/lib/sound";
+import { CityLink } from "@/components/world/CityLayer";
+import { useCity, useCityEffect } from "@/components/world/stage";
+import type { Cargo } from "@/components/world/city";
 import { SunHandle } from "./desktop/SunHandle";
-import { Barge } from "./Barge";
+import { Barge, useCargo } from "./Barge";
 import "./window-desk.css";
 
+/**
+ * `/`: the city is the desktop. Elliot's name stands on the Pont Neuf, a
+ * barge brings the news, a balloon goes up to Atlas and the sun can be
+ * held. Without the 3D city, the painted one carries the same name and
+ * barge.
+ */
 export function WindowDesk() {
-  const { t } = useI18n();
+  const { t, path } = useI18n();
   const fine = useFinePointer();
-  const { blip } = useSound();
-  const [lit, setLit] = useState(true);
+  const c = useCity();
+  const cargo = useCargo();
+  const [aboard, setAboard] = useState<Cargo | null>(null);
+  useCityEffect((city) => city.onCargo(setAboard), []);
+  useCityEffect((city) => city.load(cargo), [cargo]);
+
   return (
-    <section className="app-home-scene window-desk" aria-label={t.home.desktop} data-lit={lit}>
-      <button type="button" className="wd-garland" aria-label={t.home.deskLights} aria-pressed={lit}
-        onClick={() => {setLit(!lit); blip("toggle");}}>
-        {[0, 1].map((side) => (
-          <span key={side} aria-hidden>
-            <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
-              <path d="M0 0 Q50 200 100 0" fill="none" stroke="#181318" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-            </svg>
-            {Array.from({ length: 13 }, (_, i) => {
-              const x = (i + 0.5) / 13;
-              return <i key={i} style={{ left: x * 100 + "%", top: 400 * x * (1 - x) + "%" }} />;
-            })}
-          </span>
-        ))}
-      </button>
+    <section className="app-home-scene window-desk" aria-label={t.home.desktop}>
       <div className="wd-heading">
-        <h1 className={t.home.name === "Elliot Moreau" ? "wd-wordmark" : undefined}>{t.home.name}</h1>
+        <h1>{t.home.name}</h1>
         <p>{t.home.role}</p>
       </div>
-      <Barge />
+      {c ? (
+        <>
+          <CityLink what="balloon" href={path("/atlas")} label={t.shell.apps.atlas} />
+          {aboard && <CityLink what="barge" href={aboard.href} label={aboard.label} onHold={(on) => c.hold(on)} />}
+        </>
+      ) : (
+        <Barge />
+      )}
       {fine && <SunHandle />}
     </section>
   );

@@ -13,7 +13,7 @@ import { atLocalHour, crossLocal, sunDay, type SkyPhase } from "@/lib/sun";
 
 type Listener = () => void;
 
-function store<T>(initial: T) {
+export function store<T>(initial: T) {
   let value = initial;
   const subs = new Set<Listener>();
   return {
@@ -41,6 +41,8 @@ export type SunView = {
   top: number;
   fov: number;
   cell: number;
+  /** the 3D city's own sky: where it puts a body, on the same grid */
+  at?: (elevation: number, azimuth: number) => { x: number; y: number };
 };
 
 export type SunSpot = {
@@ -71,7 +73,8 @@ export const river = store<River | null>(null);
 
 /** A body's place on screen in art pixels (shared with ./light). Height is
     eased so a low sun still clears the rooftops for its last hour. */
-export function project(view: Pick<SunView, "W" | "hz" | "top" | "fov">, elevation: number, azimuth: number) {
+export function project(view: Pick<SunView, "W" | "hz" | "top" | "fov" | "at">, elevation: number, azimuth: number) {
+  if (view.at) return view.at(elevation, azimuth);
   const k = elevation >= 0 ? Math.pow(elevation / 72, 0.72) : elevation / 72;
   return {
     x: view.W * (0.5 + (azimuth - 180) / view.fov),

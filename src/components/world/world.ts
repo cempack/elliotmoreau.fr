@@ -31,6 +31,8 @@ const dirOf = (elevation: number, azimuth: number) => {
   const a = (azimuth - 180) * rad, e = elevation * rad;
   return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
 };
+/** the same, drawn: the whole day's arc folded into the strip of sky a south-facing window shows */
+const HOME_TURN = 4.7;
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 export class World {
@@ -66,6 +68,10 @@ export class World {
   private W = 1;
   private H = 1;
   still = false;
+  /** 0…1 on the way into the clouds */
+  veil = 0;
+  /** degrees of sky the arc may use: half the width of the view */
+  private reach = 30;
 
   constructor(canvas: HTMLCanvasElement, first: Shot) {
     this.shot = first;
@@ -155,6 +161,10 @@ export class World {
         uFogFar: { value: 1100 },
         uInk: { value: new THREE.Vector3() },
         uFade: { value: 0 },
+        uVeil: { value: new THREE.Vector3() },
+        uRain: { value: 0 },
+        uWind: { value: 0 },
+        uTime: this.clock,
       },
     });
     const full = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.post);
@@ -205,6 +215,9 @@ export class World {
     this.camera.aspect = W / H;
     if (!this.from) this.now = this.to = this.framed(this.shot);
     (this.post.uniforms.uPx.value as THREE.Vector2).set(1 / W, 1 / H);
+    const tall = this.framed(this.shot).fov * (W / H < 0.8 && !this.shot.tall ? 1.42 : 1);
+    this.reach = Math.atan(Math.tan((Math.min(78, tall) / 2) * rad) * (W / H)) / rad;
+    if (this.last) this.light(this.last);
   }
 
   light(l: SkyLight) {
@@ -212,13 +225,14 @@ export class World {
     const dark = Math.min(1, l.stars + l.twilight * 0.6);
     this.lampGlow.value = dark;
     const s = this.sky.material.uniforms;
+    const seen = this.drawn(l.sun.elevation, l.sun.azimuth);
     l.sky.forEach((c, i) => (s.uSky.value[i] as THREE.Vector3).copy(lin(c)));
     s.uGlow.value.copy(lin(l.glow));
     s.uGlowAmt.value = 0.45 + l.glowAmt;
     this.sunDir.copy(dirOf(l.sun.elevation, l.sun.azimuth));
-    s.uSun.value.copy(this.sunDir);
+    s.uSun.value.copy(seen);
     const moon = dirOf(l.moon.elevation, l.moon.azimuth);
-    s.uMoon.value.copy(moon);
+    s.uMoon.value.copy(this.drawn(l.moon.elevation, l.moon.azimuth));
     s.uMoonPhase.value = l.moon.phase;
     s.uStars.value = l.stars;
     (Array.isArray(l.cloud[0]) ? (l.cloud as unknown as number[][]) : [l.cloud as unknown as number[]]).slice(0, 3).forEach((c, i) => s.uCloud.value[i].copy(lin(c)));
@@ -230,13 +244,15 @@ export class World {
     key.normalize();
     // looking south, the fronts are in shade at noon: the key leans a little toward the viewer
     if (!night) key.add(new THREE.Vector3(0, 0, 0.42)).normalize();
-    this.sun.position.copy(key).multiplyScalar(420).add(new THREE.Vector3(0, 0, -30));
-    this.sun.target.position.set(0, 0, -30);
+    const [sx, sz, r] = this.spot;
+    this.sun.position.copy(key).multiplyScalar(420).add(new THREE.Vector3(sx, 0, sz));
+    this.sun.target.position.set(sx, 0, sz);
+    this.sun.target.updateMatrixWorld();
     const cam = this.sun.shadow.camera;
-    cam.left = -210;
-    cam.right = 210;
-    cam.top = 190;
-    cam.bottom = -190;
+    cam.left = -r;
+    cam.right = r;
+    cam.top = r;
+    cam.bottom = -r;
     cam.near = 60;
     cam.far = 820;
     cam.updateProjectionMatrix();
@@ -261,10 +277,12 @@ export class World {
     this.air.intensity = Math.min(9, (night ? 0.34 : 1.25 + l.sunUp * 0.7) / Math.max(0.03, lum));
 
     const w = this.water.material.uniforms;
+    w.uSun.value = night ? s.uMoon.value : seen;
     w.uDeep.value.copy(lin(l.water)).multiplyScalar(0.8);
     w.uGlow.value.copy(night ? new THREE.Vector3(0.6, 0.66, 0.8) : lin(l.glow));
     w.uGlint.value = night ? 0.35 : 0.4 + l.twilight * 0.9;
     this.post.uniforms.uFog.value.copy(lin(l.sky[3]).lerp(lin(l.sky[4]), 0.4));
+    this.post.uniforms.uVeil.value.copy(lin(l.sky[4]).lerp(new THREE.Vector3(1, 1, 1), night ? 0.05 : 0.55));
     this.post.uniforms.uInk.value.copy(lin(l.sky[0]).multiplyScalar(0.3)).lerp(new THREE.Vector3(0.02, 0.008, 0.03), 0.5);
     for (const a of this.actors) a.light?.(l, dark);
     this.gl.shadowMap.needsUpdate = true;
@@ -273,6 +291,36 @@ export class World {
   private framed(s: Shot): View {
     return this.H > this.W * 1.2 && s.tall ? s.tall : s;
   }
+
+  /** where a body is drawn, as a direction */
+  drawn(elevation: number, azimuth: number) {
+    const e = elevation >= 0 ? 20 * Math.sqrt(Math.min(1, elevation / 72)) : elevation * 0.6;
+    return dirOf(e, 180 + HOME_TURN + ((azimuth - 180) / 125) * this.reach * 0.9);
+  }
+
+  /** and where that falls on the canvas, in its own pixels */
+  onSky(elevation: number, azimuth: number) {
+    const v = this.drawn(elevation, azimuth).multiplyScalar(1000).add(this.camera.position).project(this.camera);
+    return { x: (v.x / 2 + 0.5) * this.W, y: (0.5 - v.y / 2) * this.H };
+  }
+  /** the drawn sun's radius, in canvas pixels */
+  get sunSize() {
+    return (Math.tan(1.775 * rad) / Math.tan((this.camera.fov / 2) * rad)) * (this.H / 2);
+  }
+
+  weather(cover: number, rain: number, fog: number, wind: number) {
+    this.sky.material.uniforms.uCover.value = cover;
+    this.post.uniforms.uRain.value = rain;
+    this.post.uniforms.uWind.value = wind;
+    this.post.uniforms.uFogFar.value = 1100 - fog * 860;
+  }
+
+  /** which part of town the shadows are drawn for: x, z and reach in metres */
+  shade(x: number, z: number, reach: number) {
+    this.spot = [x, z, reach];
+    if (this.last) this.light(this.last);
+  }
+  private spot: [number, number, number] = [0, -30, 200];
 
   /** move to a shot; resolves on arrival (at once with `cut`, or when nothing moves) */
   go(shot: Shot, seconds = 1.6, cut = false) {
@@ -292,7 +340,7 @@ export class World {
   }
 
   get moving() {
-    return this.from != null;
+    return this.from != null || Math.abs(this.lean.tx - this.lean.x) + Math.abs(this.lean.ty - this.lean.y) > 0.004;
   }
 
   leanTo(x: number, y: number) {
@@ -349,7 +397,7 @@ export class World {
   }
 
   frame(ms: number, dt: number) {
-    if (!this.last) return;
+    if (!this.last) return false;
     this.clock.value = this.still ? 12 : ms / 1000;
     for (const a of this.actors) if (a.group.visible) a.tick?.(this.clock.value, this.still ? 0 : dt);
     this.pose(ms, dt);
@@ -377,8 +425,10 @@ export class World {
     (this.water.material.uniforms.uEye.value as THREE.Vector3).copy(camera.position);
     gl.setRenderTarget(this.main);
     gl.render(scene, camera);
+    this.post.uniforms.uFade.value = this.veil;
     gl.setRenderTarget(null);
     gl.render(this.quad, this.flat);
+    return true;
   }
 
   dispose() {

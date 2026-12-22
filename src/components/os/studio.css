@@ -76,11 +76,11 @@ body .os-win .os-win-sub { color: var(--color-label-3); }
   body .os-dock .os-dock-tip { background: var(--night); border-radius: 7px; color: var(--cream); }
 }
 body .os-dock .os-dock-plate, body .os-tabbar .os-tabbar-list {
-  border: 1px solid #fff3;
+  border: 1px solid color-mix(in srgb, var(--cream) 20%, transparent);
   background: color-mix(in srgb, var(--night) 84%, transparent);
   backdrop-filter: blur(16px);
   border-radius: 16px;
-  box-shadow: inset 0 1px #ffffff08, 0 6px 22px #0006;
+  box-shadow: inset 0 1px color-mix(in srgb, var(--cream) 3%, transparent), 0 6px 22px #0006;
 }
 body .os-tabbar .os-tabbar-lens {
   border-radius: 12px;
