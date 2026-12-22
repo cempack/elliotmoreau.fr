@@ -61,7 +61,7 @@ const SHOTS: Record<Place, Shot> = {
  * views of its own, side by side, and a swipe steps from one to the next.
  */
 const STOPS: Shot[] = [
-  { eye: [-1.5, 1.5, 6.2], look: [-2.08, 0.98, 0], fov: 40, lean: 0.4 },
+  { eye: [-1.6, 1.5, 6.2], look: [-2.3, 0.98, 0], fov: 40, lean: 0.4 },
   { eye: [-0.3, 1.5, 6.4], look: [-0.36, 0.95, 0], fov: 40, lean: 0.4 },
   { eye: [1.6, 1.5, 6.3], look: [1.95, 0.95, 0], fov: 40, lean: 0.4 },
   { eye: [1.35, 1.5, 5.6], look: [2.72, 1.0, 1.0], fov: 40, lean: 0.4 },

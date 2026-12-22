@@ -13,8 +13,8 @@ BAKE, OUT = os.path.join(kit.CACHE, "bake"), os.path.join(kit.REPO, "public", "r
 os.makedirs(OUT, exist_ok=True)
 D = json.load(open(f"{BAKE}/room.json"))
 G = D["groups"]
-for f in os.listdir(OUT):
-    if f.endswith((".webp", ".bin")):
+for f in os.listdir(OUT):  # (the photos are stills.mjs's)
+    if not f.startswith("still-") and os.path.isfile(os.path.join(OUT, f)):
         os.remove(os.path.join(OUT, f))
 
 

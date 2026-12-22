@@ -34,6 +34,8 @@ const forced = () => {
 function able() {
   const f = forced();
   if (f === "off") return false;
+  // seven megabytes is a lot to ask of someone who is counting them
+  if (f !== "on" && (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return false;
   const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: f !== "on" });
   gl?.getExtension("WEBGL_lose_context")?.loseContext();
   return !!gl && typeof DecompressionStream === "function";
@@ -41,7 +43,6 @@ function able() {
 
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const PLACE: Record<AppId, Place> = { home: "home", work: "work", writing: "blog", atlas: "atlas", now: "now", contact: "contact", admin: "work" };
-/** sharpness, best first; a machine that can't keep up steps down */
 /** what each app leaves free for its object (theme.css puts the app in the rest) */
 function clearFor(place: Place): Clear {
   const wide = window.innerWidth >= 1024 && window.innerHeight >= 560;
@@ -52,6 +53,7 @@ function clearFor(place: Place): Clear {
   const app = (share.get() ?? Math.min(0.58, 1000 / window.innerWidth)) + 0.03;
   return place === "atlas" ? [app, 0, 1, 0.94] : [0, 0, 1 - app, 0.94];
 }
+/** sharpness, best first; a machine that can't keep up steps down */
 const RATIOS = [2, 1.5, 1.1, 0.8];
 const BASE = "/room/";
 

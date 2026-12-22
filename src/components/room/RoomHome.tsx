@@ -79,7 +79,7 @@ export function RoomHome() {
           el.style.visibility = "hidden";
           continue;
         }
-        el.style.visibility = "";
+        el.style.visibility = "visible";
         el.style.transform = `translate(${b.x.toFixed(1)}px, ${b.y.toFixed(1)}px)`;
         el.style.width = `${b.w.toFixed(1)}px`;
         el.style.height = `${b.h.toFixed(1)}px`;
