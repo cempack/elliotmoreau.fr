@@ -84,6 +84,7 @@
   margin-top: 8px;
   font: normal 34px/1.08 EmPixel, monospace;
   text-wrap: balance;
+  font-variant-ligatures: none;
   overflow-wrap: break-word;
 }
 .leaf-dek {
@@ -203,6 +204,7 @@
   padding-bottom: 8px;
   font: normal 24px/1.1 EmPixel, monospace;
   border-bottom: 2px solid var(--k-red);
+  font-variant-ligatures: none;
 }
 .leaf-chapters a {
   display: flex;
@@ -348,7 +350,7 @@ html:has(.leaf[data-under]) .os-menubar:not(:focus-within, [data-open]) {
 @media (min-width: 1024px) and (min-height: 560px) {
   .leaf {
     --pad: 48px;
-    --measure: 34em;
+    --measure: 32em;
     --side: clamp(290px, 27vw, 372px);
     display: grid;
     grid-template-columns: var(--side) minmax(0, 1fr);

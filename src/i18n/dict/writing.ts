@@ -9,7 +9,7 @@ const en = {
   all: "All posts",
   /* list */
   list: "Posts",
-  card: "All posts",
+  card: "On the shelf",
   count: "{n} posts",
   countOne: "1 post",
   search: "Search posts",
@@ -95,7 +95,7 @@ const fr: typeof en = {
   earlier: "Plus anciens",
   all: "Tous les articles",
   list: "Articles",
-  card: "Tous les articles",
+  card: "Sur l’étagère",
   count: "{n} articles",
   countOne: "1 article",
   search: "Rechercher un article",

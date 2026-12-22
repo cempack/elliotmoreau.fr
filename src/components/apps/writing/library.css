@@ -79,6 +79,7 @@ html[data-room] .lib[data-real] .lib-book .bk {
 }
 .lib-card h2 {
   font: normal 30px/1.1 EmPixel, monospace;
+  font-variant-ligatures: none;
 }
 .lib-card > header span,
 .lib-card small {

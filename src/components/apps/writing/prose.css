@@ -27,6 +27,8 @@
 }
 .prose :is(h2, h3, h4, h5, h6) {
   text-wrap: balance;
+  /* (EmPixel's fi reads as an A) */
+  font-variant-ligatures: none;
 }
 .prose > h2 {
   margin-top: 2em;

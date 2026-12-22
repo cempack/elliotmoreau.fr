@@ -33,6 +33,8 @@ export function Prints() {
   useRoomEffect(
     (r) => {
       let dead = false;
+      // the photos of the Blog are taken without books: the page lays today's over them (scripts/room/stills.mjs)
+      if (r.at === "blog" && sessionStorage.getItem("em-still")) return r.shelve([]);
       const out = posts.slice(0, HOLDS);
       const row = standing(offline ? 0 : Math.min(HOLDS, out.length + 1));
       r.shelve(row.map((b, i) => ({ ...b, cloth: out[i] ? clothOf(out[i]) : "#9c7446" })));

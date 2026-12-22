@@ -55,12 +55,13 @@ export const pictureOf = (post: Bound) => realImage(post) ?? printOf(post);
 
 /** what a letter of EmPixel takes, in ems: nearly all of them are 0.59 */
 const NARROW: Record<string, number> = { " ": 0.2, i: 0.22, l: 0.22, î: 0.22, ".": 0.22, ":": 0.22, "!": 0.22, "’": 0.27, ",": 0.27, "'": 0.27, "-": 0.33, "(": 0.37, ")": 0.37, I: 0.4, j: 0.5, a: 0.68, t: 0.68, à: 0.68, m: 0.77, w: 0.77, M: 0.77, W: 0.77, "«": 0.87, "»": 0.87, œ: 0.95 };
-const wide = (s: string) => Array.from(s).reduce((sum, c) => sum + (NARROW[c] ?? 0.59), 0);
+const wide = (s: string) => Array.from(s).reduce((sum, c) => sum + (c === "\u200c" ? 0 : NARROW[c] ?? 0.59), 0);
 
 const [LINE, ROOM] = [400, 296];
 /** a title as large as its cover takes: the size, and its lines */
 export function lettering(title: string) {
-  const words = title.trim().split(/\s+/);
+  // (EmPixel joins f and i into something that reads as an A)
+  const words = title.trim().replace(/f(?=[fil])/g, "f\u200c").split(/\s+/);
   for (const size of [84, 76, 68, 60, 54, 48, 42]) {
     const lines: string[] = [];
     for (const word of words) {
