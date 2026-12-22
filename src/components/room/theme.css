@@ -17,6 +17,7 @@ body:has(.room-layer)
     .st-tip,
     .os-dock,
     .os-tabbar,
+    .app-nf-alert,
     .os-win:not([data-app="admin"])
   ) {
   --night: #f5e9cf;
@@ -311,4 +312,37 @@ body:has(.room-layer) .em-palette[data-visible]::backdrop {
   body:has(.room-layer) .os-win[data-app="work"] .os-win-main {
     background: #2a6f8c;
   }
+}
+
+/* ── what still spoke in the old screen colours: open windows, and the 404 ── */
+body:has(.room-layer) :is(.os-ov, .app-nf) {
+  --color-label: #2e2130;
+  --color-label-2: #5d4348;
+  --color-label-3: #6d504d;
+  --color-signal: #ad3521;
+  --color-signal-deep: #8c2817;
+  --color-ion: #2b6655;
+  --color-ink-950: #fffaf0;
+  --color-ink-900: #f5e9cf;
+  --color-ink-800: #eadab8;
+  --hairline: #2e213024;
+}
+body:has(.room-layer) .os-ov-shot > .os-win {
+  width: 100%;
+  margin: 0;
+}
+body:has(.room-layer) .os-ov {
+  background: rgb(24 13 16 / 0.4);
+}
+body:has(.room-layer) .app-nf-matrix {
+  display: none;
+}
+body:has(.room-layer) .app-nf-alert .os-glass {
+  --os-glass-tint: #f5e9cf;
+}
+body:has(.room-layer) .app-nf-btn:not(.app-nf-btn--primary) {
+  background: #fffaf0;
+}
+body:has(.room-layer) .app-nf-btn:not(.app-nf-btn--primary):hover {
+  background: #eadab8;
 }

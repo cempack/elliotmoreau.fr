@@ -265,14 +265,16 @@ for g in which:
     there(False)
     for o in maps:
         o.data.uv_layers.active = o.data.uv_layers["Light"]
-    choose(maps)
-    C.samples = SAMPLES
-    S.render.bake.target = "IMAGE_TEXTURES"
-    bpy.ops.object.bake(type="DIFFUSE", pass_filter={"INDIRECT"} | (set() if g == "sun" else {"DIRECT"}), margin=6, use_clear=True)
-    px = np.empty(SIZE * SIZE * 4, np.float32)
-    img.pixels.foreach_get(px)
-    np.save(f"{OUT}/{g}.npy", px.reshape(SIZE, SIZE, 4)[::-1, :, :3].astype(np.float16))
-    say(g, "map")
+    # CORNERS=1 keeps the maps from last time: enough when only small things changed
+    if not os.environ.get("CORNERS"):
+        choose(maps)
+        C.samples = SAMPLES
+        S.render.bake.target = "IMAGE_TEXTURES"
+        bpy.ops.object.bake(type="DIFFUSE", pass_filter={"INDIRECT"} | (set() if g == "sun" else {"DIRECT"}), margin=6, use_clear=True)
+        px = np.empty(SIZE * SIZE * 4, np.float32)
+        img.pixels.foreach_get(px)
+        np.save(f"{OUT}/{g}.npy", px.reshape(SIZE, SIZE, 4)[::-1, :, :3].astype(np.float16))
+        say(g, "map")
     for o in verts:
         at = o.data.color_attributes.get(g) or o.data.color_attributes.new(g, "FLOAT_COLOR", "POINT")
         o.data.color_attributes.active_color = at

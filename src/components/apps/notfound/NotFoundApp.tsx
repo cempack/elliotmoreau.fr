@@ -12,6 +12,7 @@ import { scrollToY } from "@/lib/scroller";
 import { usePalette } from "@/components/ui/palette";
 import { APPS } from "@/components/os/apps";
 import { useSiteData } from "@/components/os/SiteData";
+import { useRoomEffect } from "@/components/room/stage";
 import { dockIconCenter } from "@/components/os/window/dock";
 import { Matrix404 } from "./Matrix404";
 import { Alert } from "./Alert";
@@ -55,6 +56,11 @@ export function NotFoundApp({ standalone = false }: {
   const palette = usePalette();
   const { blip } = useSound();
   const reduced = useReduced();
+  // in the room, a wrong address trips the lights
+  useRoomEffect((r) => {
+    r.short(true);
+    return () => r.short(false);
+  }, []);
   const { posts, repos } = useSiteData();
   const pathname = usePathname() ?? "/";
 

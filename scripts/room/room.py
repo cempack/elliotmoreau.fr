@@ -382,7 +382,7 @@ def typewriter(t):
             f = caps.faces.new(ring)
             for k, l in enumerate(f.loops):
                 l[cuv].uv = ((i + 0.5 + math.cos(k * math.pi / 10) * 0.49) / 11, (j + 0.5 + math.sin(k * math.pi / 10) * 0.49) / 4)
-    w.mesh(caps, picture("keys", art.keys(), 0.3), smooth=None, uv="own")
+    w.mesh(caps, picture("keys", art.keys(), 0.3), smooth=None, uv="own", closed=False)
     w.box(0, -0.207, 0.036, 0.15, 0.015, 0.009, "black", bevel=0.004)
     # type basket and ribbon spools
     w.lathe(0, 0.03, 0.105, [(0, 0), (0.075, 0), (0.08, 0.012), (0.0, 0.004)], "black", 28)

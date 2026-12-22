@@ -200,9 +200,10 @@ class Thing:
         t.n = 0
         return t
 
-    def mesh(self, bm, mat, at=None, smooth=35, uv="box"):
-        """takes a bmesh built around the origin; `at` places it inside the thing"""
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    def mesh(self, bm, mat, at=None, smooth=35, uv="box", closed=True):
+        """takes a bmesh built around the origin; `at` places it inside the thing. Loose flat faces keep the side they were drawn on with closed=False"""
+        if closed:
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         if uv == "box":
             box_uv(bm, MATERIALS[mat][4] if isinstance(mat, str) else 1)
         self.n += 1

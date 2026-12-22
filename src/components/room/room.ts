@@ -239,9 +239,9 @@ export class Room {
     this.glow = { neon: glowing([1, 0.15, 0.055], false), lantern: glowing([2.1, 1.3, 0.66], true), lampglow: glowing([3, 1.15, 0.42], true, [0.62, 0.13, 0.05]) };
 
     this.pane = new ShaderMaterial({
-      uniforms: { uTex: { value: picture("/studio/day.png", { srgb: true, pixel: true }) }, uGain: { value: 1 } },
+      uniforms: { uTex: { value: picture("/studio/day.png", { srgb: true, pixel: true }) }, uGain: { value: 1 }, uAt: { value: 0.8 } },
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-      fragmentShader: "uniform sampler2D uTex; uniform float uGain; varying vec2 vUv; void main(){ vec2 q = (vUv - vec2(.5, .5))*1.7 + vec2(.8, .46); gl_FragColor = vec4(texture2D(uTex, q).rgb*uGain, 1.); }",
+      fragmentShader: "uniform sampler2D uTex; uniform float uGain, uAt; varying vec2 vUv; void main(){ vec2 q = (vUv - .5)*1.7 + vec2(uAt, .46); if(q.y < 0.) q.y = .14 - abs(mod(-q.y, .28) - .14); gl_FragColor = vec4(texture2D(uTex, q).rgb*uGain, 1.); }",
     });
 
     this.crt = new ShaderMaterial({
@@ -479,7 +479,7 @@ export class Room {
     const [p, q, k] = [STOPS[i], STOPS[i + 1], n - i];
     const l = (u: number[], v: number[]) => u.map((x, j) => x + (v[j] - x) * k) as [number, number, number];
     // tall enough for the wall, and wide enough for the name on it
-    const fov = (Math.atan(Math.max(3.35, 2.16 / a) / 2 / 6.3) * 360) / Math.PI;
+    const fov = (Math.atan(Math.max(4.2, 2.16 / a) / 2 / 6.3) * 360) / Math.PI;
     return { eye: l(p.eye, q.eye), look: l(p.look, q.look), fov, lean: 0.4 };
   }
 
@@ -597,6 +597,7 @@ export class Room {
     return this.goal(l) > 0.5;
   }
   private auto(l: Lamp) {
+    if (this.fault) return l === "neon" ? this.o.calm ? 0.25 : this.lampOn.neon : 0;
     return l === "neon" ? 0.6 + 0.4 * this.hour.evening : this.hour.evening;
   }
   private goal(l: Lamp) {
@@ -713,6 +714,13 @@ export class Room {
     this.stale = true;
   }
 
+  private fault = false;
+  /** the address leads nowhere: the lamps go out and the neon can't make contact */
+  short(on: boolean) {
+    this.fault = on;
+    this.stale = true;
+  }
+
   frame(now: number, dt: number) {
     const calm = this.o.calm;
     if (!this.hour) return false;
@@ -726,6 +734,10 @@ export class Room {
         if (Math.abs(to - this.lampOn[l]) <= 0.004) this.lampOn[l] = to;
         changed = true;
       }
+    }
+    if (this.fault && Math.random() < dt * 5) {
+      this.lampOn.neon = Math.random() < 0.3 ? 0.35 + Math.random() * 0.65 : 0.04;
+      changed = true;
     }
     if (this.wake < 1) {
       this.wake = Math.min(1, this.wake + dt / 2.7);
@@ -847,6 +859,16 @@ export class Room {
     this.gl.render(this.flatScene, this.flatCam);
   }
 
+  /** the painted city is only so wide: seen from the side, it slides along so its edge never shows */
+  private framed() {
+    const { x, z } = this.camera.position;
+    if (z < 0.2) return;
+    const across = (jamb: number) => ((x + ((jamb - x) * (z + 7)) / (z + 0.1) + 0.2) / 12.8) * 1.7 + 0.8;
+    const left = across(-1.16);
+    const right = across(0.46);
+    this.pane.uniforms.uAt.value = 0.8 + (right - left > 1 ? 0.5 - (left + right) / 2 : right > 0.995 ? 0.995 - right : left < 0.005 ? 0.005 - left : 0);
+  }
+
   private draw(now: number) {
     const { gl, bloom } = this;
     gl.info.reset();
@@ -860,6 +882,7 @@ export class Room {
       this.envDue = 0;
       this.reflect();
     }
+    this.framed();
     gl.setRenderTarget(this.rt);
     gl.render(this.scene, this.camera);
     let src: WebGLRenderTarget = this.rt;

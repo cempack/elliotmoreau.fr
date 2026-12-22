@@ -17,7 +17,7 @@ const only = process.argv[3];
 const PLACES = { home: "/", work: "/work", blog: "/blog", now: "/now", atlas: "/atlas", contact: "/contact" };
 const SKIES = ["day", "dusk", "night"];
 /** wide enough for any desktop; tall for a phone held upright */
-const SHAPES = { "": [2064, 960], "-tall": [820, 1180] };
+const SHAPES = { "": [2064, 960], "-tall": [798, 1680] };
 const OUT = new URL("../../public/room/", import.meta.url).pathname;
 
 const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
