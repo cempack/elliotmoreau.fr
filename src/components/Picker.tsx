@@ -3,6 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useSound } from "@/lib/sound";
 import "./picker.css";
+import "@/components/ui/small.css";
 import { createPortal } from "react-dom";
 import { PixelGlyph, type Cells } from "@/components/glyphs";
 
@@ -25,8 +26,8 @@ const EDGE = 8;
 const GAP = 6;
 
 /**
- * Shared emOS dropdown: a button showing the choice, and a list in the
- * right-click menu's material that opens under it (above when there's no
+ * Shared emOS dropdown: a button showing the choice, and a
+ * typed list on a card that opens under it (above when there's no
  * room), never the browser's own popup (white on some systems, unreadable
  * with the panel's colours). The select-only combobox pattern: focus stays
  * on the button, the list is its active descendant. Arrows, Home/End,
@@ -69,7 +70,7 @@ export function Picker<T extends string>({
     const r = b.getBoundingClientRect();
     const vh = window.innerHeight;
     // Ten complete rows and the list's padding and border.
-    const want = Math.min(options.length, 10) * 44 + 12;
+    const want = Math.min(options.length, 10) * (window.matchMedia("(pointer: coarse)").matches ? 50 : 44) + 8;
     const below = vh - r.bottom - GAP - EDGE;
     const above = r.top - GAP - EDGE;
     const up = below < want && above > below;

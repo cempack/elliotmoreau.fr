@@ -1,3 +1,4 @@
+/* the button a list opens from; the list itself is in ui/small.css */
 .studio-picker {
   display: flex;
   align-items: center;
@@ -5,23 +6,24 @@
   text-align: left;
   cursor: pointer;
 }
-.studio-picker:hover {
-  border-color: #ffffff50;
-}
-.studio-picker[data-open] {
+.studio-picker:is(:hover, [data-open]) {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px #ffc08d24;
 }
 .os-picker-value {
   flex: 1;
   min-width: 0;
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.studio-picker small {
+  color: var(--quiet);
+  font: 400 13px var(--font-type), monospace;
+  white-space: nowrap;
 }
 .os-picker-chev {
-  color: var(--quiet);
   flex: none;
+  color: var(--quiet);
 }
 [data-open] > .os-picker-chev {
   rotate: 180deg;
@@ -30,47 +32,13 @@
 .os-picker {
   position: fixed;
   z-index: 10000;
+  margin: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  margin: 0;
-  padding: 5px;
   list-style: none;
   user-select: none;
-  color: var(--cream);
   scrollbar-width: thin;
-  scrollbar-color: #ffffff40 transparent;
-  font: 480 14px/1.35 var(--font-sans);
-}
-.os-picker-opt {
-  display: flex;
-  gap: 9px;
-  align-items: center;
-  min-height: 44px;
-  padding: 7px 10px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.os-picker-opt[data-active] {
-  background: var(--highlight);
-}
-.os-picker-opt[aria-selected="true"] {
-  color: var(--accent);
-}
-.os-picker-check {
-  display: grid;
-  place-items: center;
-  flex: 0 0 12px;
-}
-.os-picker-label {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.os-picker small,
-.studio-picker small {
-  color: var(--quiet);
-  font: 12px var(--font-mono);
-  white-space: nowrap;
+  scrollbar-color: rgb(46 33 48 / 0.35) transparent;
 }
 @media (prefers-reduced-motion: no-preference) {
   .os-picker-chev {
@@ -80,12 +48,12 @@
     animation: picker-in 0.14s ease-out;
   }
   .os-picker[data-up] {
-    --slide: 4px;
+    --slide: 6px;
   }
   @keyframes picker-in {
     from {
       opacity: 0;
-      transform: translateY(var(--slide, -4px));
+      translate: 0 var(--slide, -6px);
     }
   }
 }

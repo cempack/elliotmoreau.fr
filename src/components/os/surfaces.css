@@ -5,7 +5,6 @@ body
     .os-win,
     .os-menubar,
     .os-menubar-panel,
-    .os-toast-stack,
     .os-ctx-layer,
     .os-picker,
     .os-ov,
@@ -13,11 +12,8 @@ body
     .os-tabbar,
     .os-term,
     .os-off,
-    .os-crash,
-    .em-palette,
     .em-sheet,
     .app-admin-picker,
-    .app-nf,
     .st-tip
   ) {
   --color-label: var(--cream);
@@ -49,14 +45,9 @@ body
 body
   :is(
     .os-menubar-panel.glass-thick,
-    .os-toast.glass-thick,
     .os-ctx,
-    .os-picker,
     .app-admin-picker,
-    .em-palette-panel,
     .postal-review,
-    .os-crash,
-    .app-nf-alert-glass,
     .os-term-win,
     .em-sheet.os-more,
     .app-atlas-sheet-glass
@@ -68,7 +59,7 @@ body
   box-shadow: var(--popup-shadow);
   backdrop-filter: none;
 }
-body :is(.app-atlas-sheet-glass, .app-nf-alert-glass) > .os-glass-pane {
+body .app-atlas-sheet-glass > .os-glass-pane {
   display: none;
 }
 body .os-menubar-panel[data-sheet],
@@ -78,49 +69,39 @@ body .app-atlas-sheet-glass {
 }
 body
   :is(
-    .os-toast,
     .os-ctx,
-    .os-picker,
     .app-admin-picker,
     .os-menubar-panel,
     .em-sheet,
-    .em-palette,
     .postal-review
   ) {
   font-family: var(--font-sans);
 }
-body :is(.os-ctx-item, .os-picker-opt, .app-admin-picker-opt, .em-palette-option, .os-more-row) {
+body :is(.os-ctx-item, .app-admin-picker-opt, .os-more-row) {
   border-radius: 7px;
 }
 body
   :is(
     .os-ctx-item[data-active],
-    .os-picker-opt[data-active],
     .app-admin-picker-opt[aria-selected="true"],
-    .os-more-row[aria-current="page"],
-    .em-palette-hl
+    .os-more-row[aria-current="page"]
   ) {
   background: var(--highlight);
 }
 body
   :is(
     .os-ctx-item[data-active],
-    .os-picker-opt[aria-selected="true"],
     .app-admin-picker-opt[aria-selected="true"],
-    .os-more-row[aria-current="page"],
-    .em-palette-option[aria-selected="true"]
+    .os-more-row[aria-current="page"]
   ) {
   color: var(--accent);
 }
 body
   :is(
-    .os-toast,
     .os-ctx,
-    .os-picker,
     .app-admin-picker,
     .os-menubar-panel,
     .em-sheet,
-    .em-palette,
     .postal-review,
     .os-win
   )
@@ -128,64 +109,29 @@ body
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
-body :is(.os-menubar-panel, .os-toast, .os-win, .em-sheet, .os-crash, .app-nf, .em-palette) :is(h1, h2, h3) {
+body :is(.os-menubar-panel, .os-win, .em-sheet) :is(h1, h2, h3) {
   text-wrap: balance;
 }
-body :is(.os-menubar-panel, .os-toast, .os-win, .em-sheet, .os-crash, .app-nf, .em-palette) p {
+body :is(.os-menubar-panel, .os-win, .em-sheet) p {
   text-wrap: pretty;
 }
 body
   :is(
     .os-week,
-    .os-toast-when,
     .os-menubar-note-when,
     .os-about-specs,
-    .em-palette-count,
     .st-tip,
     .app-atlas-stats-list
   ) {
   font-variant-numeric: tabular-nums;
 }
 body
-  :is(.os-menubar-panel, .os-toast, .em-sheet, .em-palette, .os-ctx, .os-picker, .app-admin-picker, .os-win)
+  :is(.os-menubar-panel, .em-sheet, .os-ctx, .app-admin-picker, .os-win)
   ::selection {
   color: var(--night);
   background: var(--accent);
 }
 
-/* The launcher, including the empty search and the result preview. */
-body .em-palette .em-palette-field {
-  background: var(--panel);
-  border-bottom: 1px solid var(--rule);
-}
-body .em-palette .em-palette-field input {
-  font: 480 16px/1.45 var(--font-sans);
-  color: var(--cream);
-}
-body .em-palette .em-palette-group {
-  font: 600 13px/1.4 var(--font-sans);
-  text-transform: none;
-  color: var(--quiet);
-}
-body .em-palette .em-palette-option:not([data-custom]) {
-  min-height: 40px;
-  color: var(--cream);
-}
-body .em-palette .em-palette-option[aria-selected="true"] .em-palette-label {
-  color: var(--accent);
-}
-body .em-palette :is(.em-palette-hint, .em-palette-preview-meta, .em-dead-note, .em-palette-foot) {
-  font: 450 13px/1.45 var(--font-sans);
-  color: var(--quiet);
-}
-body .em-palette .em-palette-preview {
-  background: var(--stage);
-}
-body .em-palette .em-palette-foot {
-  background: var(--night);
-  border-color: var(--rule);
-}
-body .em-palette :is(.em-palette-field, .em-palette-foot) kbd,
 body .os-ctx-kbd {
   background: var(--panel);
   border: 1px solid var(--rule);
@@ -195,29 +141,7 @@ body .os-ctx-kbd {
   font: 500 12px/1.25 var(--font-mono);
   box-shadow: none;
 }
-body .em-palette .em-palette-field kbd {
-  background: var(--night);
-}
 body .os-ctx-item[data-active] .os-ctx-kbd {
-  color: var(--cream);
-}
-body .os-toast-icon {
-  border-radius: 7px;
-  box-shadow: none;
-  background: var(--panel);
-  color: var(--accent);
-}
-body .os-toast-title {
-  font: 600 14px/1.3 var(--font-sans);
-}
-body .os-toast-text {
-  line-height: 1.45;
-}
-body .os-toast-close {
-  box-shadow: none;
-}
-body .os-toast-close:hover {
-  background: var(--stage-light);
   color: var(--cream);
 }
 body .os-menubar-panel :is(.os-menubar-note, .os-about-card summary) {
@@ -262,7 +186,7 @@ body .os-more .os-more-title {
     var(--font-sans);
   color: var(--cream);
 }
-body :is(.os-dock-tip, .map-pin span, .app-atlas-globe-tip, .st-tip) {
+body :is(.os-dock-tip, .map-pin span, .app-atlas-globe-tip) {
   border: var(--popup-edge);
   background: var(--field);
   color: var(--cream);
@@ -285,7 +209,7 @@ body :is(.os-term-win, .os-term-sheet) {
   --color-ion: var(--sage);
 }
 @media (pointer: coarse) {
-  body :is(.os-picker-opt, .app-admin-picker-opt, .em-palette-option:not([data-custom])) {
+  body .app-admin-picker-opt {
     min-height: 44px;
   }
 }
@@ -347,21 +271,4 @@ body .os-win :is(.app-admin-error, .app-admin-lock-error, .app-writing-news-stat
 }
 body .app-admin-picker-opt[data-active] {
   background: var(--highlight);
-}
-body .app-nf .app-nf-title {
-  font: 600 20px/1.3 var(--font-sans);
-}
-body .app-nf .app-nf-text {
-  color: var(--quiet);
-  font: 450 15px/1.5 var(--font-sans);
-}
-body .app-nf .app-nf-btn {
-  border-radius: 7px;
-}
-body .app-nf .app-nf-btn--primary {
-  background: var(--accent);
-  color: var(--night);
-}
-body .app-nf .app-nf-btn--primary:hover {
-  background: var(--cream);
 }

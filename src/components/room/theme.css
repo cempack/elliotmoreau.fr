@@ -8,16 +8,13 @@
 body:has(.room-layer)
   :is(
     .os-menubar-panel,
-    .os-toast-stack,
     .os-ctx-layer,
     .os-picker,
-    .em-palette,
     .em-sheet,
     .app-admin-picker,
     .st-tip,
     .os-dock,
     .os-tabbar,
-    .app-nf-alert,
     .os-win:not([data-app="admin"])
   ) {
   --night: #f5e9cf;
@@ -39,7 +36,7 @@ body:has(.room-layer)
   --popup-radius: 14px;
   color-scheme: light;
 }
-body:has(.room-layer) :is(.os-menubar-panel.glass-thick, .os-ctx, .os-picker, .em-palette-panel, .os-toast.glass-thick, .app-admin-picker) {
+body:has(.room-layer) :is(.os-menubar-panel.glass-thick, .os-ctx, .app-admin-picker) {
   corner-shape: bevel;
 }
 
@@ -357,12 +354,6 @@ body:has(.room-layer) .book-room > [class^="room"]:not(.shelf-head) {
   box-shadow: 0 0 0 4px #ffbf5e4d;
 }
 
-/* the launcher dims the room rather than fogging it */
-body:has(.room-layer) .em-palette[data-visible]::backdrop {
-  background: rgb(20 11 14 / 0.6);
-  backdrop-filter: none;
-}
-
 /* phones: scenes run on under the tab bar instead of stopping short of it */
 @media (max-width: 767px) {
   body:has(.room-layer) .os-win[data-app="work"] .os-win-main {
@@ -370,8 +361,8 @@ body:has(.room-layer) .em-palette[data-visible]::backdrop {
   }
 }
 
-/* ── what still spoke in the old screen colours: open windows, and the 404 ── */
-body:has(.room-layer) :is(.os-ov, .app-nf) {
+/* ── what still spoke in the old screen colours: open windows ── */
+body:has(.room-layer) .os-ov {
   --color-label: #2e2130;
   --color-label-2: #5d4348;
   --color-label-3: #6d504d;
@@ -390,19 +381,6 @@ body:has(.room-layer) .os-ov-shot > .os-win {
 body:has(.room-layer) .os-ov {
   background: rgb(24 13 16 / 0.4);
 }
-body:has(.room-layer) .app-nf-matrix {
-  display: none;
-}
-body:has(.room-layer) .app-nf-alert .os-glass {
-  --os-glass-tint: #f5e9cf;
-}
-body:has(.room-layer) .app-nf-btn:not(.app-nf-btn--primary) {
-  background: #fffaf0;
-}
-body:has(.room-layer) .app-nf-btn:not(.app-nf-btn--primary):hover {
-  background: #eadab8;
-}
-
 /* the books fill the page the way they fill a shelf */
 @container (width >= 735px) and (height >= 520px) {
   body:has(.room-layer) .bookcase {

@@ -1,882 +1,273 @@
-/* ─────────────────────────── emOS · 404 (notfound) ───────────────────────────
-   One Liquid Glass alert over the desktop, sitting on the dead 0 of a
-   giant LED "404" so the glass bends the pixel grid behind it. Calm type,
-   one lime default button, mono for the zsh transcript. */
+/* ────────────────────────────── 404: a power cut ──────────────────────────────
+   The dark room is the room's own (NotFoundApp.tsx, sign.ts), or its photo.
+   On the wall under the sign: a note, and the one switch that works. */
 
-.app-nf {
-  /* how far the alert has been pulled off the dead 0 (0 at rest, 1 well
-     clear): wide screens only, set from the drag (NotFoundApp) */
-  --nf-reveal: 0;
-  /* one cell of the 404's LED panel (26 across). The 0 and its two gaps
-     are 12 cells: never narrower than the alert, or it eats the 4s */
-  --nf-cell: max(clamp(16px, 2.5vw, 38px), calc((min(22.5rem, 100vw - 2rem) + 1rem) / 12));
-  position: relative;
-  display: grid;
-  flex: 1;
-  min-height: 100svh;
-  /* the end clears the Dock */
-  --nf-foot: calc(var(--dock-h) + 1.5rem);
-  padding: calc(var(--menubar-bottom) + 1.5rem) 1rem var(--nf-foot);
-  overflow: clip;
+/* the photo, in the dark: before the room is there, and wherever it can't be */
+html:has(.nf:not([data-lit])) .room-layer.room-layer[data-place] .room-photo {
+  background: url("/room/still-404.webp") 50% 17% / cover;
 }
-
-.app-nf-backdrop,
-.app-nf-center {
-  display: grid;
-  grid-area: 1 / 1;
-  min-width: 0;
-  place-items: center;
-}
-.app-nf-center {
-  pointer-events: none;
-}
-.app-nf-center > * {
-  pointer-events: auto;
-}
-
-/* ── the giant 404 ── */
-.app-nf-matrix {
-  display: block;
-  flex: none;
-  width: calc(var(--nf-cell) * 26);
-  max-width: none;
-  height: auto;
-  overflow: visible;
-}
-.app-nf-matrix-ghost {
-  fill: color-mix(in srgb, var(--color-lilac) 7.5%, transparent);
-}
-.app-nf-matrix-ghost--dead {
-  fill: color-mix(in srgb, var(--color-lilac) 12%, transparent);
-}
-.app-nf-matrix-bloom {
-  opacity: 0.42;
-}
-/* the 0 is the app that isn't there: a dim ghost of its LEDs */
-.app-nf-matrix-dead {
-  opacity: 0.3;
-}
-/* …which, where the alert's glass sits over it (wide screens), only
-   shows once you pull the alert away: at rest the glass bends unlit
-   cells, not colour (NotFoundApp sets --nf-reveal from the drag) */
-.app-nf-matrix-reveal {
-  opacity: var(--nf-reveal, 1);
-}
-@media (max-width: 899px) {
-  .app-nf-matrix-reveal {
-    opacity: 1;
+@media (max-aspect-ratio: 115 / 100) {
+  html:has(.nf:not([data-lit])) .room-layer.room-layer[data-place] .room-photo {
+    background-image: url("/room/still-404-tall.webp");
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .app-nf-matrix-col {
-    animation: app-nf-ignite 560ms steps(1, end) var(--d) backwards;
-  }
-  /* …which lights with the rest, sputters, and dies */
-  .app-nf-matrix-dead {
-    animation: app-nf-die 1500ms steps(1, end) var(--d) both;
-  }
-  .app-nf-matrix-bloom {
-    animation: app-nf-bloom 900ms var(--ease-out-quint) 700ms backwards;
-  }
-  /* one of its LEDs keeps trying */
-  .app-nf-matrix-flicker {
-    animation: app-nf-die 1500ms steps(1, end) var(--d) both;
-  }
-}
-@keyframes app-nf-ignite {
-  0% {
-    opacity: 0;
-  }
-  30% {
-    opacity: 1;
-  }
-  46% {
-    opacity: 0.25;
-  }
-  62%,
-  100% {
-    opacity: 1;
-  }
-}
-@keyframes app-nf-die {
-  0% {
-    opacity: 0;
-  }
-  11% {
-    opacity: 1;
-  }
-  17% {
-    opacity: 0.25;
-  }
-  24%,
-  52% {
-    opacity: 1;
-  }
-  55% {
-    opacity: 0.3;
-  }
-  58% {
-    opacity: 0.85;
-  }
-  62% {
-    opacity: 0.2;
-  }
-  70% {
-    opacity: 0.55;
-  }
-  76%,
-  100% {
-    opacity: 0.3;
-  }
-}
-@keyframes app-nf-bloom {
-  from {
-    opacity: 0;
-  }
-}
-/* the LED that keeps trying: dead like the rest of its 0, then every few
-   seconds it sparks, stutters, and gives up again (Matrix404.tsx plays
-   the sparks) */
-.app-nf-matrix-flicker {
-  opacity: 0.3;
-}
-
-/* ── the alert ── */
-.app-nf-pop {
-  will-change: transform;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .app-nf-pop {
-    animation: app-nf-pop 620ms var(--ease-spring) 120ms backwards;
-  }
-}
-@keyframes app-nf-pop {
-  from {
-    scale: 0.94;
+@media (max-height: 500px) and (min-aspect-ratio: 12 / 10) {
+  html:has(.nf:not([data-lit])) .room-layer.room-layer[data-place] .room-photo {
+    background-size: 150% auto;
+    background-position: 100% 0;
   }
 }
 
-.app-nf-alert {
-  position: relative;
-  width: min(22.5rem, calc(100vw - 2rem));
-  border-radius: var(--radius-window);
-  /* a Hyprland window: the 2px rim, then the drop */
-  box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--color-border-active) 32%, transparent),
-    0 30px 70px -26px rgba(0, 0, 0, 0.78);
-  touch-action: none;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
-}
-/* short phones scroll: a vertical swipe on the alert is the page's
-   (useTether only claims sideways starts there) */
-@media (pointer: coarse) {
-  .app-nf[data-scrolls] .app-nf-alert {
-    touch-action: pan-y;
-  }
-}
-.app-nf-alert {
-  cursor: var(--cursor-grab, grab);
-}
-.app-nf-alert[data-dragging] {
-  cursor: var(--cursor-grabbing, grabbing);
-}
-/* on the material itself (it declares its own thickness): a light blur
-   after the refraction, so the pixel grid behind bends crisply instead
-   of smearing, and a deeper tint for the text */
-.app-nf-alert .os-glass {
-  --os-glass-tint: color-mix(in srgb, var(--color-ink-900) 86%, transparent);
-  --os-glass-rblur: 4px;
-}
-html[data-sky="day"] .app-nf-alert .os-glass {
-  --os-glass-tint: rgba(8, 13, 11, 0.82);
-}
-.app-nf-alert-glass {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-}
-.app-nf-alert-lift {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: 0 56px 120px -34px rgba(0, 0, 0, 0.85);
-  opacity: 0;
-  pointer-events: none;
-}
-/* it takes focus as it appears (a macOS alert is the key window); the
-   ring belongs to its controls, not the sheet */
-.app-nf-alert:focus {
-  outline: none;
-}
-.app-nf-alert[data-refused] {
-  box-shadow:
-    0 0 0 2px var(--color-flare),
-    0 30px 70px -26px rgba(0, 0, 0, 0.78);
-}
-
-/* "Drag me": beside the pointer after a moment's rest on the sheet
-   (DragHint.tsx positions it with a transform) */
-.app-nf-hint {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4375rem;
-  padding: 0.3125rem 0.625rem 0.3125rem 0.5625rem;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--color-ink-900) 90%, transparent);
-  box-shadow:
-    inset 0 0 0 1px var(--hairline),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 8px 20px -8px rgba(0, 0, 0, 0.7);
-  color: var(--color-label);
-  font-size: var(--text-caption);
-  font-weight: 560;
-  line-height: 1rem;
-  letter-spacing: 0.005em;
-  white-space: nowrap;
-  opacity: 0;
-  pointer-events: none;
-  transition:
-    opacity 160ms var(--ease-out-quint),
-    translate 220ms var(--ease-out-quint);
-  translate: 0 4px;
-}
-.app-nf-hint[data-show] {
-  opacity: 1;
-  translate: 0 0;
-}
-.app-nf-hint-grip {
-  flex: none;
-  color: var(--color-signal);
-}
-@media (prefers-reduced-motion: reduce) {
-  .app-nf-hint {
-    translate: none;
-  }
-}
-
-/* follows its content's height on a spring (Alert.tsx) */
-.app-nf-alert-sizer {
-  position: relative;
-  overflow: clip;
-  border-radius: inherit;
-}
-.app-nf-alert-body {
+.nf {
   position: relative;
   display: flex;
+  flex: 1;
   flex-direction: column;
   align-items: center;
-  padding: 1.625rem 1.25rem 1.25rem;
-  text-align: center;
+  gap: 22px;
+  min-height: 100svh;
+  /* under the sign (seat(), in NotFoundApp.tsx), over the Dock */
+  padding: max(196px, 31svh) 16px calc(var(--dock-h) + 24px);
+  font: 400 16px/1.4 var(--font-type), monospace;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .app-nf-alert-body {
-    animation: app-nf-fade 420ms var(--ease-out-quint) 160ms backwards;
-  }
-}
-@keyframes app-nf-fade {
-  from {
-    opacity: 0;
-  }
-}
-/* copy and buttons that an answer swaps cross-fade in */
-.app-nf-swap {
-  animation: app-nf-fade 260ms var(--ease-out-quint) backwards;
-}
-
-/* the app in pieces (shards/): the alert's whole width, edge to edge of
-   the glass; drag right across it to put it back together */
-.app-nf-shards {
+/* only the sign lights it, from above and in red */
+.nf-note {
   position: relative;
-  flex: none;
-  align-self: stretch;
-  height: 8rem;
-  margin: -0.625rem -1.25rem 0.875rem;
-  overflow: hidden;
-  cursor: var(--cursor-grab, grab);
-  touch-action: pan-y;
+  width: min(430px, 100%);
+  padding: 26px 22px 24px;
+  color: var(--k-ink);
+  background:
+    linear-gradient(rgb(255 122 84 / 0.2), rgb(88 26 22 / 0.34)),
+    linear-gradient(#fff2dff0, #efdcbdf0),
+    url("/kit/paper.webp") 0 0 / 256px;
+  box-shadow: 0 2px 2px rgb(10 4 5 / 0.5), 0 16px 26px -6px rgb(10 4 5 / 0.75);
+  rotate: -0.7deg;
 }
-.app-nf-shards:active {
-  cursor: var(--cursor-grabbing, grabbing);
-}
-.app-nf-shards-canvas {
+.nf-tape {
   position: absolute;
-  inset: 0;
-  image-rendering: pixelated;
-  pointer-events: none;
+  top: -12px;
+  left: calc(50% - 46px);
+  width: 92px;
+  height: 26px;
+  rotate: 1.4deg;
+  background: rgb(222 188 128 / 0.82);
+  box-shadow: 0 1px 2px rgb(10 4 5 / 0.35);
+  clip-path: polygon(0 0, 3% 20%, 0 40%, 3% 60%, 0 80%, 3% 100%, 97% 100%, 100% 80%, 97% 60%, 100% 40%, 97% 20%, 100% 0);
 }
-/* a small pill, so it reads over the loose pieces instead of among them */
-.app-nf-shards-hint {
-  position: absolute;
-  left: 50%;
-  bottom: 0.375rem;
-  translate: -50% 0;
-  padding: 0.25rem 0.5625rem;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--color-ink-900) 88%, transparent);
-  box-shadow: inset 0 0 0 1px var(--hairline);
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  line-height: 1;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-  color: var(--color-label-2);
-  opacity: 0;
-  transition: opacity 260ms var(--ease-out-quint);
-  pointer-events: none;
-}
-.app-nf-shards[data-state="apart"] .app-nf-shards-hint {
-  opacity: 1;
-  transition-delay: 300ms;
-}
-
-.app-nf-title {
-  max-width: 18rem;
-  color: var(--color-label);
-  font-size: var(--text-headline);
-  font-weight: 650;
-  line-height: 1.32;
-  letter-spacing: -0.014em;
+.nf-note h1 {
+  margin: 0;
+  font: 700 23px/1.25 var(--font-type), monospace;
   text-wrap: balance;
 }
-/* the address stays in one piece (it's display-truncated to fit) */
-.app-nf-path {
-  white-space: nowrap;
-}
-.app-nf-text {
-  max-width: 18.5rem;
-  margin-top: 0.5rem;
-  color: var(--color-label-2);
-  font-size: var(--text-footnote);
-  line-height: 1.45;
-  text-wrap: balance;
-}
-
-/* zsh transcript */
-.app-nf-zsh {
-  align-self: stretch;
-  margin-top: 1.125rem;
-  padding: 0.625rem 0.75rem 0.6875rem;
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--color-ink-950) 52%, transparent);
-  box-shadow:
-    inset 0 0 0 1px var(--hairline),
-    inset 0 1px 3px rgba(0, 0, 0, 0.4);
-  color: var(--color-label-2);
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  line-height: 1.6;
-  text-align: left;
-  /* long addresses may break anywhere; words stay whole when they can */
+.nf-note bdi {
   overflow-wrap: anywhere;
-  user-select: text;
+  color: var(--k-red-lo);
 }
-/* "[nyae]? ▌" never splits across lines */
-.app-nf-zsh-ask {
-  white-space: nowrap;
-  word-break: normal;
+.nf-note p {
+  margin: 8px 0 0;
 }
-.app-nf-zsh-prompt {
-  color: var(--color-signal);
-}
-.app-nf-zsh-cmd {
-  color: var(--color-label);
-}
-.app-nf-zsh-fix {
-  color: var(--color-ion);
-}
-.app-nf-zsh-key {
-  color: var(--color-signal);
-}
-.app-nf-zsh-key--btn {
-  position: relative;
-  padding: 0 0.0625rem;
-  border-radius: 3px;
-  font: inherit;
-  text-decoration: underline dotted color-mix(in srgb, var(--color-signal) 55%, transparent);
-  text-underline-offset: 3px;
-  cursor: var(--cursor-pointer, pointer);
-  transition: background-color 0.15s var(--ease-out-quint);
-}
-/* a taller hit area than the letter itself (they're inline in a line of
-   text; the alert's buttons are the full-size equivalents) */
-.app-nf-zsh-key--btn::before {
-  content: "";
-  position: absolute;
-  inset: -6px 0;
-}
-.app-nf-zsh-key--btn:hover:not([aria-disabled]) {
-  background: color-mix(in srgb, var(--color-signal) 18%, transparent);
-}
-.app-nf-zsh-key--btn[aria-disabled] {
-  color: var(--color-label-3);
-  text-decoration: none;
-  cursor: var(--cursor-default, default);
-}
-.app-nf-zsh-key--btn[data-picked] {
-  color: var(--color-signal);
-}
-.app-nf-zsh-key--btn:focus-visible {
-  outline: 2px solid var(--color-signal);
-  outline-offset: 1px;
-}
-.app-nf-zsh-answer {
-  color: var(--color-label);
-}
-.app-nf-zsh-caret {
-  display: inline-block;
-  width: 0.55em;
-  height: 1.15em;
-  margin-left: 0.1em;
-  vertical-align: -0.22em;
-  background: var(--color-label-2);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .app-nf-zsh-caret {
-    animation: app-nf-blink 1.06s steps(1, end) infinite;
-  }
-}
-@keyframes app-nf-blink {
-  50% {
-    opacity: 0;
-  }
-}
-
-/* buttons: macOS alert style, the default one lime and last */
-.app-nf-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
-  align-self: stretch;
-  margin-top: 1.125rem;
-}
-.app-nf-actions--stack {
-  grid-template-columns: 1fr;
-}
-.app-nf-actions-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
-}
-.app-nf-btn {
-  display: inline-flex;
-  min-width: 0;
-  min-height: 2.25rem;
-  align-items: center;
-  justify-content: center;
-  padding: 0 0.75rem;
-  border-radius: var(--radius-control);
-  background: rgba(255, 255, 255, 0.1);
-  box-shadow:
-    inset 0 0 0 1px var(--hairline),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  color: var(--color-label);
-  font-size: var(--text-footnote);
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: var(--cursor-pointer, pointer);
-  transition: background-color 0.18s var(--ease-out-quint);
-}
-.app-nf-btn:hover {
-  background: rgba(255, 255, 255, 0.16);
-}
-.app-nf-btn-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.app-nf-btn-out {
-  flex: none;
-  margin-left: 0.3em;
-  display: inline-flex;
-}
-.app-nf-btn--primary {
-  background: var(--color-signal);
-  color: var(--color-ink-950);
-}
-.app-nf-btn--primary:hover {
-  background: color-mix(in oklab, var(--color-signal) 88%, var(--color-label));
-}
-/* Return pressed it (NotFoundApp): the press shows, as on macOS */
-.app-nf-btn--primary[data-key-press] {
-  background: var(--color-signal-deep);
-  scale: 0.97;
-  transition:
-    background-color 0.06s linear,
-    scale 0.06s linear;
-}
-.app-nf-btn:focus-visible {
-  outline: 2px solid var(--color-signal);
-  outline-offset: 2px;
-}
-.app-nf-btn--primary:focus-visible {
-  outline-color: var(--color-label);
-}
-@media (pointer: coarse) {
-  .app-nf-btn {
-    min-height: 2.75rem;
-  }
-}
-
-@media (prefers-contrast: more) {
-  .app-nf-btn {
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6);
-  }
-  .app-nf-zsh,
-  .app-nf-hint {
-    background: var(--color-ink-950);
-  }
-  .app-nf-hint {
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6);
-  }
-}
-@media (forced-colors: active) {
-  .app-nf-btn,
-  .app-nf-zsh,
-  .app-nf-hint {
-    border: 1px solid CanvasText;
-  }
-}
-
-/* ── tablets in portrait and phones: the 404 heads the screen, the alert
-   below it (side by side there isn't room for the 4s and the alert) ── */
-@media (max-width: 899px) {
-  .app-nf {
-    --nf-cell: min(calc((100vw - 1.5rem) / 26), 28px);
-    grid-template-rows: auto auto;
-    align-content: center;
-    row-gap: 0.25rem;
-  }
-  .app-nf-backdrop {
-    grid-area: 1 / 1;
-  }
-  .app-nf-center {
-    grid-area: 2 / 1;
-  }
-}
-@media (max-width: 767px) {
-  .app-nf {
-    padding-top: calc(var(--menubar-bottom) + 1rem);
-  }
-  .app-nf-alert {
-    width: min(22rem, calc(100vw - 2rem));
-  }
-}
-/* short phones (Safari with its toolbars): everything tightens so the
-   alert, buttons included, clears the tab bar */
-@media (max-width: 767px) and (max-height: 760px) {
-  .app-nf {
-    --nf-cell: calc((100vw - 1.5rem) / 40);
-    padding-top: calc(var(--menubar-bottom) + 0.25rem);
-    --nf-foot: calc(var(--dock-h) + 1rem);
-    row-gap: 0;
-  }
-  /* the panel's unlit border rows go under the menu bar and the alert */
-  .app-nf-backdrop {
-    margin-block: calc(var(--nf-cell) * -0.75);
-  }
-  .app-nf-alert-body {
-    padding: 0.875rem 1rem 0.875rem;
-  }
-  .app-nf-shards {
-    height: 6.25rem;
-    margin: -0.375rem -1rem 0.625rem;
-  }
-  .app-nf-title {
-    line-height: 1.26;
-  }
-  .app-nf-zsh {
-    padding: 0.5rem 0.6875rem 0.5625rem;
-    line-height: 1.5;
-  }
-  .app-nf-zsh,
-  .app-nf-actions {
-    margin-top: 0.6875rem;
-  }
-  .app-nf-actions,
-  .app-nf-actions-row {
-    gap: 0.4375rem;
-  }
-  .app-nf-text {
-    margin-top: 0.3125rem;
-    line-height: 1.4;
-  }
-}
-
-/* phones on their side: the alert over the LED panel, as on wide screens,
-   everything sized to the short height so it clears the menu bar and the dock */
-@media (max-height: 500px) {
-  .app-nf {
-    --nf-cell: calc((100svh - var(--menubar-bottom)) / 15);
-    --nf-foot: calc(var(--dock-h) + 0.5rem);
-    grid-template-rows: none;
-    align-content: center;
-    row-gap: 0;
-    padding-top: calc(var(--menubar-bottom) + 0.5rem);
-  }
-  .app-nf-backdrop,
-  .app-nf-center {
-    grid-area: 1 / 1;
-  }
-  .app-nf-backdrop {
-    margin-block: 0;
-  }
-  .app-nf-alert-body {
-    padding: 0.875rem 1rem;
-  }
-  .app-nf-shards {
-    height: 4.5rem;
-    margin: -0.5rem -1rem 0.25rem;
-  }
-  .app-nf-shards-hint {
-    display: none;
-  }
-  .app-nf-zsh {
-    display: none;
-  }
-  .app-nf-actions {
-    margin-top: 0.75rem;
-  }
-}
-
-/* typo forgiveness: one letter off a real path goes there by itself */
-.app-nf-auto {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-  align-self: stretch;
-  margin-top: 1rem;
-  text-align: left;
-}
-.app-nf-auto-text {
-  color: var(--color-label);
-  font-size: var(--text-footnote);
-  font-weight: 500;
-}
-.app-nf-auto-bar {
-  grid-column: 1 / -1;
-  grid-row: 2;
-  height: 3px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.08);
-}
-.app-nf-auto-bar::after {
-  content: "";
-  display: block;
-  height: 100%;
-  background: var(--color-signal);
-  transform-origin: left;
-  animation: app-nf-auto var(--nf-auto, 2s) linear both;
-}
-@keyframes app-nf-auto {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .app-nf-auto-bar::after {
-    animation-timing-function: steps(2, end);
-  }
-}
-.app-nf-auto-stay {
-  padding: 0.375rem 0.75rem;
-  border-radius: 999px;
-  color: var(--color-label);
-  font-size: var(--text-footnote);
-  font-weight: 600;
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 0 0 1px var(--hairline);
-}
-.app-nf-auto-stay:hover {
-  background: rgba(255, 255, 255, 0.13);
-}
-.app-nf-auto-stay:focus-visible {
-  outline: 2px solid var(--color-signal);
-  outline-offset: 2px;
-}
-
-/* ── the network map, under the alert (NetworkMap.tsx) ── */
-
-/* the cue at the foot of the stage: the map is one scroll away */
-.app-nf-mapcue {
-  position: absolute;
-  bottom: calc(var(--dock-h) + 0.625rem);
-  left: 50%;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.375rem 0.75rem;
-  translate: -50% 0;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--color-ink-950) 62%, transparent);
-  color: var(--color-label-2);
-  font: 500 0.75rem/1 var(--font-mono);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  transition: color 0.2s, background-color 0.2s;
-}
-@media (hover: hover) {
-  .app-nf-mapcue:hover {
-    color: var(--color-label);
-    background: color-mix(in srgb, var(--color-ink-950) 80%, transparent);
-  }
-}
-.app-nf-mapcue:active {
-  transform: scale(0.97);
-}
-
-.app-nf-net {
-  display: grid;
-  justify-items: center;
-  padding: 0 1rem var(--nf-foot, calc(var(--dock-h) + 1.5rem));
-  scroll-margin-top: calc(var(--menubar-bottom) + 1rem);
-}
-.app-nf-net-tile {
-  width: min(100%, 56rem);
-  border-radius: 14px;
-}
-.app-nf-net-bar {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.875rem 1.125rem 0;
-}
-.app-nf-net-title {
-  color: var(--color-label);
-  font: 600 0.8125rem/1.2 var(--font-mono);
-}
-.app-nf-net-hint {
-  color: var(--color-label-3);
-  font-size: var(--text-footnote);
-}
-.app-nf-net-map {
-  position: relative;
-  margin: 0.5rem 0.75rem 0;
-  border-radius: 10px;
-  background: var(--color-ink-900);
-}
-.app-nf-net-svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.app-nf-net-lines,
-.app-nf-net-stop {
-  transition: opacity 0.12s ease-out;
-}
-/* a route lit: the rest of the network steps back */
-.app-nf-net-svg[data-dim] .app-nf-net-lines,
-.app-nf-net-svg[data-dim] .app-nf-net-stop:not([data-on]) {
-  opacity: 0.4;
-}
-.app-nf-net-route {
-  stroke: var(--color-label);
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 6 5;
-}
-.app-nf-net-stop circle {
-  fill: var(--color-label);
-  transition: fill 0.12s;
-}
-.app-nf-net-stop[data-on] circle,
-.app-nf-net-stop[data-lit] circle {
-  fill: var(--color-signal);
-}
-.app-nf-net-stop text {
-  fill: var(--color-label-2);
-  font-family: var(--font-mono);
-  font-size: 11px;
-}
-.app-nf-net-stop[data-on] text {
-  fill: var(--color-label);
-}
-.app-nf-net-river {
-  fill: var(--color-ion);
-  font-family: var(--font-mono);
-  font-size: 9px;
-  font-style: italic;
-  letter-spacing: 0.04em;
-}
-.app-nf-net-spur {
-  stroke: var(--color-flare);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-dasharray: 0.5 5;
-}
-.app-nf-net-pin {
-  fill: var(--color-ink-900);
-  stroke: var(--color-flare);
-  stroke-width: 3;
-}
-.app-nf-net-here {
-  fill: var(--color-flare);
-  font: 700 10px var(--font-mono);
-  letter-spacing: 0.06em;
-}
-.app-nf-net-herepath {
-  fill: var(--color-label-2);
-  font-weight: 500;
-  font-size: 11px;
-  letter-spacing: 0;
-}
-.app-nf-net-train rect {
-  fill: var(--color-flare);
-}
-.app-nf-net-train .app-nf-net-windows {
-  fill: var(--color-label);
-}
-/* each station's hit area: 44px, centred on it */
-.app-nf-net-hit {
-  position: absolute;
-  width: 44px;
-  height: 44px;
-  translate: -50% -50%;
-  border-radius: 999px;
-}
-.app-nf-net-map:not([data-wide]) .app-nf-net-hit {
-  width: 38px;
-  height: 38px;
-}
-.app-nf-net-hit:focus-visible {
-  outline-offset: -6px;
-}
-.app-nf-net-search {
-  position: absolute;
-  padding: 0.25rem 0.5rem;
-  border-radius: 6px;
-  color: var(--color-ion);
-  font: 500 0.75rem/1 var(--font-mono);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.app-nf-net-status {
+.nf-keys {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.25rem 1rem;
-  padding: 0.625rem 1.125rem 0.875rem;
-  color: var(--color-label-3);
-  font: 0.75rem/1.4 var(--font-mono);
+  gap: 14px 12px;
+  margin-top: 18px;
 }
-.app-nf-net-nearest {
-  color: var(--color-label-2);
+.nf-guess {
+  max-width: 100%;
+  padding-block: 8px 6px;
+}
+.nf-guess span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.nf-guess::after {
+  content: "→";
+}
+
+/* ── the switch: porcelain, brass lever, and the small lamp that says where it is ── */
+.nf-switch {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 6px;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.nf-plate {
+  position: relative;
+  flex: none;
+  width: 84px;
+  height: 112px;
+  border-radius: 8px;
+  background:
+    radial-gradient(circle at 50% 9px, #6d5433 2px, #cdb68b 2.6px 3.6px, transparent 4px),
+    radial-gradient(circle at 50% calc(100% - 9px), #6d5433 2px, #cdb68b 2.6px 3.6px, transparent 4px),
+    linear-gradient(165deg, #f3dcc0, #a98566);
+  box-shadow:
+    inset 0 1px 0 1px rgb(255 236 214 / 0.7),
+    inset 0 0 0 1px rgb(60 30 20 / 0.5),
+    0 3px 3px rgb(10 4 5 / 0.5),
+    0 14px 20px -4px rgb(10 4 5 / 0.7);
+}
+/* the slot */
+.nf-plate::before {
+  content: "";
+  position: absolute;
+  inset: 24px 29px;
+  border-radius: 13px;
+  background: #150c0d;
+  box-shadow: inset 0 3px 6px #000, 0 1px 0 rgb(255 240 215 / 0.5);
+}
+/* the lever: down, then up */
+.nf-plate::after {
+  content: "";
+  position: absolute;
+  left: 32px;
+  top: 53px;
+  width: 20px;
+  height: 38px;
+  border-radius: 10px 10px 13px 13px;
+  background: linear-gradient(90deg, #7d6233, #ffedbd 34%, #b48c48 70%, #5d3f15);
+  box-shadow: 0 8px 9px rgb(0 0 0 / 0.55), inset 0 -9px 8px -5px rgb(70 40 6 / 0.7);
+  transition: translate var(--k-press);
+}
+.nf[data-lit] .nf-plate::after {
+  translate: 0 -32px;
+}
+.nf-plate i {
+  position: absolute;
+  z-index: 1;
+  right: 9px;
+  bottom: 9px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #fff3d2, #ffb45a 55%, #d8691f);
+  box-shadow: 0 0 10px 3px rgb(255 160 70 / 0.55);
+}
+.nf-switch .k-label {
+  padding: 8px 14px 6px;
+  font-size: 17px;
+  background: linear-gradient(rgb(255 122 84 / 0.12), rgb(88 26 22 / 0.18)), #f6e6c8;
+}
+.nf-switch small {
+  display: block;
+  font: 400 15px/1.3 var(--font-type), monospace;
+}
+.nf-switch:focus-visible {
+  outline: 3px solid #7db4ff;
+  outline-offset: 4px;
+}
+@media (hover: hover) {
+  .nf-switch:hover .nf-plate::after {
+    translate: 0 -4px;
+  }
+  .nf[data-lit] .nf-switch:hover .nf-plate::after {
+    translate: 0 -32px;
+  }
+}
+/* the light is back: the note has said what it had to */
+.nf-note,
+.nf-switch {
+  transition: opacity 0.35s;
+}
+.nf[data-lit] .nf-note {
+  opacity: 0;
+}
+.nf[data-lit] .nf-switch {
+  opacity: 0;
+  transition: opacity 0.3s 0.35s;
+}
+
+/* with room, the switch hangs beside the note */
+@media (min-width: 768px) and (min-height: 501px) {
+  .nf {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: center;
+    align-content: start;
+    align-items: center;
+    gap: 44px;
+    padding-top: 39svh;
+  }
+  .nf-note {
+    width: 470px;
+    padding: 30px 30px 28px;
+  }
+  .nf-note h1 {
+    font-size: 27px;
+  }
+  .nf-switch {
+    flex-direction: column;
+  }
+  .nf-plate {
+    width: 105px;
+    height: 140px;
+  }
+  .nf-plate::before {
+    inset: 30px 36px;
+    border-radius: 17px;
+  }
+  .nf-plate::after {
+    left: 40px;
+    top: 66px;
+    width: 25px;
+    height: 48px;
+  }
+  .nf[data-lit] .nf-switch:hover .nf-plate::after,
+  .nf[data-lit] .nf-plate::after {
+    translate: 0 -40px;
+  }
+}
+@media (min-width: 768px) and (max-width: 860px) and (min-height: 501px) {
+  .nf {
+    gap: 26px;
+  }
+}
+/* a phone held sideways: the sign on the left, the rest on the right */
+@media (max-height: 500px) and (min-aspect-ratio: 12 / 10) {
+  .nf {
+    align-items: flex-start;
+    gap: 10px;
+    padding: calc(var(--menubar-bottom) + 14px) max(20px, env(safe-area-inset-right)) calc(var(--dock-h) + 8px) 46%;
+  }
+  .nf-note {
+    padding: 18px 18px 16px;
+  }
+  .nf-note h1 {
+    font-size: 19px;
+  }
+  .nf-note p {
+    margin-top: 4px;
+  }
+  .nf-keys {
+    margin-top: 10px;
+  }
+  .nf-plate {
+    width: 60px;
+    height: 80px;
+  }
+  .nf-plate::before {
+    inset: 17px 20px;
+  }
+  .nf-plate::after {
+    left: 22px;
+    top: 38px;
+    width: 16px;
+    height: 27px;
+  }
+  .nf[data-lit] .nf-plate::after {
+    translate: 0 -22px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .app-nf-net-lines,
-  .app-nf-net-stop,
-  .app-nf-net-stop circle {
+  .nf-plate::after,
+  .nf-note,
+  .nf-switch {
     transition: none;
   }
 }

@@ -1,0 +1,532 @@
+/* ─────────────────────── search: a drawer of index cards ───────────────────
+   A cabinet's rail with a brass label holder (what you type is on the
+   label), and under it the drawer, full of typed cards. Every card is as
+   tall as an open one; how much of it shows is only a matter of where the
+   next one stands (CommandPalette.tsx sets --strip, --open and --tab). */
+
+.ix {
+  position: fixed;
+  inset: var(--above, 0) 0 auto;
+  width: 100%;
+  max-width: none;
+  height: var(--seen, 100dvh);
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  color: var(--k-ink);
+  background: none;
+  font: 400 16px/1.35 var(--font-type), monospace;
+  container: ix / size;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.ix::backdrop {
+  background: rgb(20 11 14 / 0.6);
+  opacity: 0;
+  transition: opacity 0.17s;
+}
+.ix[data-visible]::backdrop {
+  opacity: 1;
+}
+.ix-case {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  opacity: 0;
+  translate: 0 -14px;
+  transition: opacity 0.14s, translate 0.17s ease-in;
+}
+.ix[data-visible] .ix-case {
+  opacity: 1;
+  translate: 0;
+  transition: opacity 0.06s, translate var(--k-move);
+}
+
+/* ── the rail ── */
+.ix-rail {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top, 0px) + 9px) max(14px, env(safe-area-inset-right)) 11px max(12px, env(safe-area-inset-left));
+}
+.ix-holder {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  padding: 5px 16px;
+  border-radius: 3px;
+  cursor: text;
+}
+/* its two screws */
+.ix-holder::before,
+.ix-holder::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 4px);
+  left: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: linear-gradient(35deg, transparent 43%, #4a2f0a 43% 57%, transparent 57%), radial-gradient(circle at 35% 30%, #fff2c0, #a87829 70%);
+  box-shadow: 0 0 0 0.5px #5b3a0c;
+}
+.ix-holder::after {
+  left: auto;
+  right: 4px;
+}
+.ix-field {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 2px 6px 0 12px;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  color: var(--k-ink);
+  caret-color: var(--k-red);
+  background: var(--k-paper-hi);
+  box-shadow: inset 0 2px 4px rgb(46 20 10 / 0.4);
+  font: 700 18px/1.2 var(--font-type), monospace;
+}
+.ix-field:not(:placeholder-shown) {
+  padding-right: 46px;
+}
+.ix-field::placeholder {
+  color: #7a6157;
+  font-weight: 400;
+  opacity: 1;
+}
+.ix-clear {
+  position: absolute;
+  right: 16px;
+  top: 5px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--k-ink-2);
+  cursor: pointer;
+}
+.ix-clear svg {
+  width: 12px;
+}
+.ix-shut {
+  flex: none;
+}
+
+/* ── the drawer ── */
+.ix-slot {
+  flex: 1;
+  min-height: 0;
+  /* it comes out from under the rail: cut off at the top only */
+  clip-path: inset(0 -80px -120px);
+}
+.ix-drawer {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding-inline: max(7px, env(safe-area-inset-left)) max(7px, env(safe-area-inset-right));
+  background:
+    linear-gradient(90deg, rgb(20 8 6 / 0.4), transparent 9px calc(100% - 9px), rgb(20 8 6 / 0.4)),
+    linear-gradient(var(--k-wood-low), var(--k-wood-low)),
+    url("/kit/oak.webp") 0 0 / 420px;
+  background-blend-mode: normal, multiply, normal;
+  translate: 0 -46%;
+  transition: translate 0.17s ease-in;
+}
+.ix[data-visible] .ix-drawer {
+  translate: 0;
+  transition: translate 0.26s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.ix-cards {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  background: #1c110f;
+}
+.ix-row {
+  position: relative;
+  min-height: 100%;
+  overflow: clip;
+}
+/* the rail's shadow falls into the drawer */
+.ix-slot::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 14px;
+  pointer-events: none;
+  background: linear-gradient(rgb(20 8 6 / 0.45), transparent);
+}
+.ix-slot {
+  position: relative;
+}
+
+/* ── the dividers: coloured card, with a tab standing out ── */
+.ix-divider,
+.ix-card {
+  position: absolute;
+  inset: 0 0 auto;
+  transition: translate var(--k-move);
+}
+.ix-divider {
+  --hue: #e2c48b;
+  height: calc(var(--tab) + var(--strip));
+}
+.ix-divider[data-hue="1"] {
+  --hue: #e0a08a;
+}
+.ix-divider[data-hue="2"] {
+  --hue: #a8c0a4;
+}
+.ix-divider[data-hue="3"] {
+  --hue: #a3b9cd;
+}
+.ix-divider::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--tab) - 7px) 3px 0;
+  border-radius: 3px 3px 0 0;
+  background: var(--hue);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 -1px 3px rgb(24 12 14 / 0.5);
+}
+.ix-divider span {
+  position: absolute;
+  left: 14px;
+  bottom: calc(var(--strip) + 6px);
+  padding: 6px 16px 3px;
+  border-radius: 7px 7px 0 0;
+  color: var(--k-ink);
+  background: linear-gradient(color-mix(in srgb, var(--hue) 80%, #fff), var(--hue) 70%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 -1px 2px rgb(24 12 14 / 0.4);
+  font: 700 14px/18px var(--font-type), monospace;
+}
+.ix-divider[data-at="1"] span {
+  left: 34%;
+}
+.ix-divider[data-at="2"] span {
+  left: 62%;
+}
+
+/* ── the cards ── */
+.ix-card {
+  height: calc(var(--most) + 30px);
+  cursor: pointer;
+}
+.ix-face {
+  --margin: 58px;
+  position: relative;
+  display: grid;
+  grid-template: var(--strip) 1fr / var(--margin) 1fr auto;
+  height: 100%;
+  border-radius: 3px 3px 0 0;
+  /* its margin in red, the line under the title, the lines to write on */
+  background:
+    linear-gradient(90deg, transparent calc(var(--margin) - 4px), rgb(194 58 36 / 0.45) 0 calc(var(--margin) - 3px), transparent 0 calc(var(--margin) - 1px), rgb(194 58 36 / 0.45) 0 var(--margin), transparent 0),
+    linear-gradient(transparent calc(var(--strip) - 1px), rgb(194 58 36 / 0.5) 0 var(--strip), transparent 0),
+    repeating-linear-gradient(transparent 0 21px, rgb(31 82 136 / 0.16) 0 22px) 0 var(--strip) no-repeat,
+    linear-gradient(var(--k-paper-shade), var(--k-paper-shade)),
+    linear-gradient(#fffaf0f2, #f8edd3eb 60px, #f1e2c1eb),
+    url("/kit/paper.webp") 0 0 / 256px;
+  box-shadow: inset 0 1px 0 #fffdf6, 0 -1px 0 rgb(90 58 30 / 0.45), 0 -5px 7px -2px rgb(24 12 14 / 0.3);
+  transition: translate var(--k-press);
+}
+.ix-mark {
+  display: grid;
+  place-items: center;
+  height: var(--strip);
+  padding: 2px 4px 0 0;
+  overflow: hidden;
+  color: var(--k-ink-2);
+  font-size: 15px;
+}
+.ix-mark b {
+  font-size: 24px;
+  line-height: 1;
+}
+.ix-object {
+  image-rendering: pixelated;
+  max-width: none;
+}
+.ix-title {
+  display: -webkit-box;
+  align-self: center;
+  min-width: 0;
+  margin: 2px 10px 0 12px;
+  overflow: hidden;
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 21px;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+/* an open card has room for the whole of it */
+.ix-card[aria-selected="true"] .ix-title {
+  grid-column: 2 / -1;
+  -webkit-line-clamp: 2;
+}
+/* under what was typed, a stroke of red pencil */
+.ix-title u {
+  text-decoration: underline 2px var(--k-red);
+  text-underline-offset: 3px;
+}
+.ix-hint {
+  align-self: start;
+  max-width: 50cqw;
+  padding: calc((var(--strip) - 22px) / 2 + 3px) 12px 0 0;
+  overflow: hidden;
+  color: var(--k-ink-2);
+  font-size: 14px;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ix-rest {
+  grid-area: 2 / 2 / auto / -1;
+  display: grid;
+  grid-template: 1fr auto / 1fr auto;
+  gap: 8px 12px;
+  height: calc(var(--open) - var(--strip));
+  padding: 8px 12px 12px;
+}
+.ix-words {
+  grid-row: 1 / -1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 22px;
+}
+.ix-note {
+  display: block;
+  color: var(--k-red-lo);
+}
+.ix-body {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+.ix-note + .ix-body {
+  -webkit-line-clamp: 3;
+}
+.ix-art {
+  grid-column: 2;
+  justify-self: end;
+  width: 84px;
+  height: 50px;
+  overflow: hidden;
+  rotate: 1.4deg;
+  border: 3px solid #fffdf6;
+  background: #2a2230;
+  box-shadow: 0 1px 3px rgb(24 12 14 / 0.5);
+}
+.ix-art > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+.ix-go.k-key {
+  grid-area: 2 / 2;
+  justify-self: end;
+  min-width: 84px;
+  min-height: 34px;
+  padding: 2px 12px 0;
+}
+/* nothing more to say: the key goes on the first line */
+.ix-card[data-shape="flat"] .ix-title {
+  grid-column: 2;
+}
+.ix-card[data-shape="flat"] .ix-rest {
+  grid-area: 1 / 3;
+  display: block;
+  align-self: center;
+  height: auto;
+  padding-block: 4px 0;
+}
+.ix-card[data-shape="mid"] .ix-body {
+  -webkit-line-clamp: 2;
+}
+/* an answer: the words themselves, large */
+.ix-card[data-big] .ix-title {
+  font-size: 20px;
+}
+@media (hover: hover) {
+  .ix-card:not(.ix-blank):hover .ix-face {
+    translate: 0 -4px;
+  }
+}
+.ix-card:active .ix-go {
+  translate: 0 3px;
+}
+/* the rest of the stack, down to the drawer's front */
+.ix-blank {
+  height: 100cqh;
+  cursor: default;
+}
+.ix-blank .ix-face {
+  box-shadow: inset 0 40px 60px -30px rgb(120 80 40 / 0.18), inset 0 1px 0 #fffdf6, 0 -5px 7px -2px rgb(24 12 14 / 0.3);
+}
+
+/* ── its front, seen from above ── */
+.ix-front {
+  position: relative;
+  flex: none;
+  height: calc(46px + env(safe-area-inset-bottom, 0px));
+  margin-inline: calc(-1 * max(7px, env(safe-area-inset-left))) calc(-1 * max(7px, env(safe-area-inset-right)));
+  cursor: pointer;
+}
+.ix-pull {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  width: 92px;
+  height: 18px;
+  margin-left: -46px;
+  border-radius: 4px 4px 12px 12px;
+}
+.ix-keys {
+  display: none;
+}
+/* with the keyboard up, only its edge is left */
+@container ix (height < 460px) {
+  .ix-front {
+    height: 12px;
+  }
+  .ix-pull {
+    display: none;
+  }
+}
+/* held sideways: less wood */
+@container ix (height < 300px) {
+  .ix-rail {
+    padding-block: 5px 6px;
+  }
+}
+
+/* ── with room around it, the whole cabinet stands there ── */
+@media (min-width: 768px) and (min-height: 500px) {
+  .ix-case {
+    width: min(720px, 100% - 64px);
+    height: min(640px, 100% - 14svh - 40px);
+    margin: 9svh auto 0;
+  }
+  .ix-rail {
+    padding: 14px 18px 16px;
+    gap: 16px;
+    border-radius: 3px;
+  }
+  /* the top board, seen a little from above */
+  .ix-rail::before {
+    content: "";
+    position: absolute;
+    inset: -11px -9px auto;
+    height: 12px;
+    border-radius: 3px 3px 2px 2px;
+    background: linear-gradient(var(--k-wood-top), var(--k-wood-low)), url("/kit/oak.webp") 0 0 / 420px;
+    background-blend-mode: multiply;
+    box-shadow: inset 0 1px 0 rgb(255 226 176 / 0.6), 0 2px 3px rgb(24 12 14 / 0.5);
+  }
+  .ix-field {
+    height: 46px;
+    font-size: 20px;
+  }
+  .ix-slot {
+    margin-inline: 14px;
+  }
+  .ix-drawer {
+    padding-inline: 12px;
+    box-shadow: var(--k-drop);
+  }
+  .ix-front {
+    height: 56px;
+    margin-inline: -20px;
+    border-radius: 2px;
+  }
+  .ix-pull {
+    top: 18px;
+    left: 22px;
+    margin: 0;
+  }
+  .ix-keys {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    height: 100%;
+    padding-right: 20px;
+    font-size: 14px;
+    text-shadow: 0 1px 1px rgb(30 10 4 / 0.7);
+  }
+  .ix-keys kbd {
+    min-width: 26px;
+    padding: 3px 7px 1px;
+    color: var(--k-ink);
+    background: var(--k-paper);
+    font: 700 13px/18px var(--font-type), monospace;
+    text-align: center;
+    text-shadow: none;
+    box-shadow: 0 1px 2px rgb(24 12 14 / 0.5);
+  }
+  .ix-keys kbd:nth-of-type(n + 3) {
+    margin-left: 12px;
+  }
+  .ix-face {
+    --margin: 72px;
+  }
+  .ix-title {
+    margin-left: 16px;
+    font-size: 18px;
+    line-height: 20px;
+  }
+  .ix-hint {
+    max-width: 260px;
+    padding-right: 18px;
+  }
+  .ix-rest {
+    padding: 10px 18px 14px 16px;
+    gap: 10px 20px;
+  }
+  .ix-art {
+    width: 112px;
+    height: 66px;
+  }
+  .ix-go.k-key {
+    min-width: 112px;
+  }
+}
+@media (min-width: 768px) and (min-height: 500px) and (hover: none) {
+  .ix-keys {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ix-case,
+  .ix-drawer,
+  .ix[data-visible] :is(.ix-case, .ix-drawer),
+  .ix-divider,
+  .ix-card,
+  .ix-face {
+    translate: none;
+    transition: opacity 0.1s;
+  }
+}
+@media (forced-colors: active) {
+  .ix-card[aria-selected="true"] .ix-face {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
