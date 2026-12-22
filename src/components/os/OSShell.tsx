@@ -3,7 +3,6 @@
 import "./studio.css";
 import "./desktop-theme.css";
 import "./surfaces.css";
-import "./signs.css";
 import type { SiteData } from "@/lib/data";
 import { PaletteProvider } from "@/components/ui/palette";
 import { SmoothScroll } from "@/components/motion/SmoothScroll";
@@ -11,7 +10,6 @@ import { SiteDataProvider } from "./SiteData";
 import { SkyProvider } from "./sky";
 import { TerminalProvider, Terminal } from "./Terminal";
 import { Wallpaper } from "./Wallpaper";
-import { CityLayer } from "@/components/world/CityLayer";
 import { MenuBar } from "./MenuBar";
 import { Dock } from "./Dock";
 import { WindowsOverview } from "./WindowsOverview";
@@ -25,7 +23,7 @@ import { ContentSync } from "@/lib/contentSync";
 
 /**
  * emOS: the persistent chrome around every app. Order matters for
- * stacking: wallpaper and the 3D city (z0) → app content → the windows overview (z45) → dock/menu bar (z50) →
+ * stacking: wallpaper (z0) → app content → the windows overview (z45) → dock/menu bar (z50) →
  * terminal → the right-click menu (z90) → intro (z100).
  */
 export function OSShell({ data, children }: { data: SiteData; children: React.ReactNode }) {
@@ -43,7 +41,6 @@ export function OSShell({ data, children }: { data: SiteData; children: React.Re
               <TrailRecorder />
             </Suspense>
             <Wallpaper />
-            <CityLayer />
             <MenuBar />
             <div className="os-stage relative z-10 flex min-h-svh flex-col overflow-x-clip">{children}</div>
             <WindowsOverview />

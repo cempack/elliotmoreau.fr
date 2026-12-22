@@ -151,7 +151,7 @@
     color 0.15s;
 }
 .os-win-light:hover {
-  background: color-mix(in srgb, var(--cream) 8%, transparent);
+  background: rgba(255, 255, 255, 0.08);
   color: var(--color-label);
 }
 .os-win-light--close:hover {
@@ -159,7 +159,7 @@
   color: var(--color-flare);
 }
 .os-win-light:active {
-  background: color-mix(in srgb, var(--cream) 14%, transparent);
+  background: rgba(255, 255, 255, 0.14);
 }
 .os-win-light svg {
   position: relative;
@@ -230,7 +230,7 @@
   width: 1.875rem;
   height: 1.875rem;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--cream) 8%, transparent);
+  background: rgba(255, 255, 255, 0.08);
   box-shadow: inset 0 0 0 1px var(--hairline);
 }
 .os-win-toolbar + .os-win-x {
@@ -342,7 +342,7 @@
   inset: 0;
   z-index: -2;
   border-radius: inherit;
-  background: color-mix(in srgb, var(--cream) 5%, transparent);
+  background: rgba(255, 255, 255, 0.05);
   opacity: 0;
   transition: opacity 0.2s;
 }
@@ -719,7 +719,7 @@
 }
 .os-path-link:hover {
   color: var(--color-label);
-  background: color-mix(in srgb, var(--cream) 8%, transparent);
+  background: rgba(255, 255, 255, 0.08);
 }
 .os-path-link:focus-visible {
   outline: 2px solid var(--os-win-accent);
