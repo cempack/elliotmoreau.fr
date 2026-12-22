@@ -16,6 +16,9 @@ export const loaded = store(0);
 /** the letter being written in Mail: the typewriter in the room types it too */
 export const draft = store({ subject: "", body: "" });
 
+/** Mail is open and prints its own sheet: the desk's copy keeps out of the way */
+export const writing = store(false);
+
 /** the place open in Atlas, for the globe and the map on the wall */
 export const chosen = store<string | null>(null);
 /** how much of a wide window the open app covers, when it isn't the usual share */

@@ -12,4 +12,14 @@ export const book = localFont({
   display: "swap",
   preload: false,
 });
+/** what letters are typed in */
+export const type = localFont({
+  src: [
+    { path: "../assets/fonts/type.woff2", weight: "400" },
+    { path: "../assets/fonts/type-bold.woff2", weight: "700" },
+  ],
+  variable: "--font-type",
+  display: "swap",
+  preload: false,
+});
 export const mono = localFont({src:"../assets/fonts/mono.woff2", variable:"--font-jetbrains", weight:"100 800", display:"swap"});

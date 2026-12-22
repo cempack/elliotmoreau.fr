@@ -48,6 +48,8 @@ const PLACE: Record<AppId, Place> = { home: "home", work: "work", writing: "blog
 function clearFor(place: Place): Clear {
   const wide = window.innerWidth >= 1024 && window.innerHeight >= 560;
   if (place === "work" && wide) return [0, 0, 1, 1];
+  // Mail's sheet is where the machine says it is
+  if (place === "contact") return [0, 0, 1, 1];
   // the hi-fi stands in front, to the right of the turntable
   if (place === "now" && wide) return [0, 0, 1, 1];
   if (place === "now") return [0, 0.05, 1, 0.42];

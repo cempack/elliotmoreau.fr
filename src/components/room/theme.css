@@ -326,11 +326,6 @@ body:has(.room-layer) .os-win:not([data-zoomed]) .app-contact-tw {
   }
 }
 
-/* ── Mail: the letter itself ── */
-body:has(.room-layer) .os-win[data-app="contact"] .os-win-main {
-  background: #eadab8;
-}
-
 /* ── Blog: books on a sheet of card, not in a second room ── */
 body:has(.room-layer) .book-room {
   background: radial-gradient(90% 60% at 50% 66%, #fdf5e2, #f0e0bd 78%);

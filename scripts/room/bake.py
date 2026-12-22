@@ -19,7 +19,7 @@ OUT = os.path.join(kit.CACHE, "bake")
 os.makedirs(OUT, exist_ok=True)
 GROUPS = ["sky", "flat", "sun", "lantern", "shelf", "desk", "neon"]
 # parts that move or change: each stays its own node
-LOOSE = ["disc", "arm", "earth", "post0", "post1", "post2", "screen", "letter", "carriage", "label", "lp0", "lp1", "lp2", "lp3", "lp4", "amp", "dog", "dogsleep", "collar", "tagblog", "tagwork", "tagcontact", "tagnow", "tagatlas", "doghead", "earL", "earR", "eyeL", "eyeR", "lidL", "lidR", "tail", "curtain", "view", "lantern", "neon", "mushroom", "turntable", "keyboard", "mouse", "typewriter", "monitor"]
+LOOSE = ["disc", "arm", "earth", "post0", "post1", "post2", "screen", "letter", "lever", "guide", "keys", "carriage", "label", "lp0", "lp1", "lp2", "lp3", "amp", "dog", "dogsleep", "collar", "tagblog", "tagwork", "tagcontact", "tagnow", "tagatlas", "doghead", "earL", "earR", "eyeL", "eyeR", "lidL", "lidR", "tail", "curtain", "view", "lantern", "neon", "mushroom", "turntable", "keyboard", "mouse", "typewriter", "monitor"]
 t0 = time.time()
 
 
@@ -198,7 +198,9 @@ bulbs = [
     aim(light("SPOT", "desk", 34, WARM, (1.62, -0.42, 1.38), shadow_soft_size=0.03, spot_size=1.9, spot_blend=0.7), (1.3, -0.5, 0.78)),
     aim(light("SPOT", "shelf", 55, WARM, (-2.27, -0.62, 2.84), shadow_soft_size=0.05, spot_size=1.6, spot_blend=0.8), (-2.27, -0.2, 1.5)),
     # the strip over the posts, tipped back onto the covers
-    aim(light("AREA", "case", 7, WARM, (-2.27, -0.285, 1.885), shape="RECTANGLE", size=1.16, size_y=0.02), (-2.27, -0.19, 1.5)),
+    aim(light("AREA", "case", 10, WARM, (-2.27, -0.285, 1.885), shape="RECTANGLE", size=1.16, size_y=0.02), (-2.27, -0.19, 1.5)),
+    # and a weaker one for the old machines below
+    aim(light("AREA", "case2", 3.2, WARM, (-2.27, -0.3, 1.445), shape="RECTANGLE", size=0.7, size_y=0.02), (-2.27, -0.17, 1.15)),
 ]
 view = [o for o in joined if o["node"] == "view"]
 for o in view:

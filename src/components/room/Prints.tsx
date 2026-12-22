@@ -8,7 +8,7 @@ import { usePlaces, useSiteData } from "../os/SiteData";
 import { appDef } from "../os/apps";
 import { clothOf, printOf } from "../apps/writing/cloth";
 import { SLOTS } from "../apps/writing/shelf";
-import { chosen, draft, useRoomEffect } from "./stage";
+import { chosen, draft, useRoomEffect, writing } from "./stage";
 
 const EMPTY = { subject: "", body: "" };
 
@@ -72,21 +72,22 @@ export function Prints() {
     },
     [art, name]
   );
+  const busy = useSyncExternalStore(writing.subscribe, writing.get, () => false);
   useRoomEffect(
     (r) => {
+      if (busy) return;
       let dead = false;
-      // a fast typist gets a new sheet a few times a second, not at every key
-      const id = window.setTimeout(async () => {
-        const { letter } = await import("./prints");
-        const tex = dead ? null : await letter(typed.subject, typed.body, greeting);
-        if (tex && !dead) r.show("letter", tex);
-      }, 60);
+      import("./prints")
+        .then(({ letter }) => letter(typed.subject, typed.body, greeting))
+        .then((tex) => {
+          if (dead) return tex.dispose();
+          r.show("letter", tex);
+        });
       return () => {
         dead = true;
-        window.clearTimeout(id);
       };
     },
-    [typed, greeting]
+    [typed, greeting, busy]
   );
   const places = usePlaces();
   const open = useSyncExternalStore(chosen.subscribe, chosen.get, () => null);

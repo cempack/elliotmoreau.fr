@@ -1,0 +1,547 @@
+import { BufferAttribute, BufferGeometry, CatmullRomCurve3, DoubleSide, Euler, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Texture, Vector3, type Scene } from "three";
+import type { RoomFile } from "./load";
+import { dart, WING } from "./dart";
+import { SHEET_L, SHEET_W } from "./sheet";
+import { dress, type Shared } from "./surface";
+
+/**
+ * The red typewriter. Its keys go down one by one, the sheet in it grows with
+ * the letter, and when the letter leaves the sheet is pulled out, folds itself
+ * into a dart and flies out of the window.
+ *
+ * Mail lays its form over the sheet (contact/Paper.tsx), so the sheet has to
+ * land on whole CSS pixels: `page()` says where, and `shot()` is the camera
+ * that puts it there.
+ */
+
+/** the model's own numbers (scripts/room/room.py, typewriter), in the carriage's units */
+const R = 0.0236;
+const TILT = 0.2;
+const LONG = 0.27;
+const ACROSS = 0.33;
+const SCALE = 1.34;
+const ARC = R * (TILT + 0.9);
+/** the keys, from the row nearest you; the letters as they're printed on them */
+const ROWS = ["⇧WXCVBN,;:!", "QSDFGHJKLM%", "AZERTYUIOP^", "1234567890"];
+const SPACE = 43;
+const KEYS: { x: number; y: number; ch: string }[] = ROWS.flatMap((row, j) => [...row].map((ch, i) => ({ x: (i - 5) * 0.0262 + (j % 2) * 0.012, y: -0.166 + j * 0.0292, ch })));
+const keyFor = (ch: string) => {
+  if (/\s/.test(ch)) return SPACE;
+  const plain = ch.normalize("NFD")[0].toUpperCase();
+  const i = KEYS.findIndex((k) => k.ch === plain);
+  if (i > 0) return i;
+  // what isn't on this keyboard still moves something
+  return 1 + (plain.charCodeAt(0) * 7) % (KEYS.length - 1);
+};
+
+const smooth = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
+const c01 = (v: number) => Math.min(1, Math.max(0, v));
+const span = (t: number, a: number, b: number) => smooth(c01((t - a) / (b - a)));
+
+type Joint = { pivot: Matrix4; turn: Quaternion; shift: Vector3; apply(): void };
+type Host = {
+  scene: Scene;
+  file: RoomFile;
+  shared: Shared;
+  calm: boolean;
+  part: (node: string) => Mesh[];
+  joint: (node: string) => Joint | undefined;
+};
+export type Page = { x: number; w: number; /** where the sheet meets the roller */ base: number; /** as high as it may reach */ top: number };
+type State = "still" | "folding" | "waiting" | "flying" | "leaving" | "opening";
+
+/** seconds */
+const FOLD = 2.5;
+const FLY = 3.3;
+/** by now it is out of the window, and the eye goes back to the desk */
+const AWAY = 2.35;
+const OPEN = 1.1;
+
+export class Machine {
+  /** where the sheet leaves the roller, and the way it goes from there */
+  private readonly root = new Vector3();
+  private readonly right = new Vector3();
+  private readonly up = new Vector3();
+  private readonly out = new Vector3();
+
+  private readonly keyMesh: { at: BufferAttribute; home: Float32Array; key: Uint8Array }[] = [];
+  private readonly down = new Vector3();
+  /** how far each key is down, and which are on their way */
+  private readonly depth = new Float32Array(SPACE + 1);
+  private readonly held = new Float32Array(SPACE + 1);
+  private readonly toMachine = new Matrix4();
+
+  private readonly paper: { at: BufferAttribute; back: Matrix4; pivot: Matrix4; x: Float32Array; s: Float32Array }[] = [];
+  private long = LONG * SCALE;
+  private guideTo = 0;
+  private guideX = 0;
+  private hop = 0;
+  private swing = 0;
+
+  readonly plane: Mesh<BufferGeometry, MeshStandardMaterial>;
+  private readonly folds = dart(SHEET_W, SHEET_L);
+  private state: State = "still";
+  private t = 0;
+  private done: (() => void) | null = null;
+  private readonly route: CatmullRomCurve3;
+  private readonly hover = new Matrix4();
+  /** the visitor's own keyboard is up and starts here: the sheet stands on it instead */
+  private floor = 0;
+  private lifted = 0;
+  private lift = 0;
+  raise(floor: number | null) {
+    this.lift = floor == null ? 0 : 1;
+    if (floor != null) this.floor = floor;
+    if (this.h.calm) this.lifted = this.lift;
+  }
+
+  constructor(private readonly h: Host) {
+    const carriage = h.joint("letter")?.pivot ?? new Matrix4();
+    const [sin, cos] = [Math.sin(TILT), Math.cos(TILT)];
+    this.root.set(0, 0.018 + R * sin, R * cos).applyMatrix4(carriage);
+    this.right.set(1, 0, 0).transformDirection(carriage);
+    this.up.set(0, cos, -sin).transformDirection(carriage);
+    this.out.set(0, sin, cos).transformDirection(carriage);
+    this.findKeys();
+    this.findPaper();
+    this.plane = this.makePlane();
+    h.scene.add(this.plane);
+    const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
+    // up from the desk, round the middle of the room over Poupie, and out over the river
+    this.route = new CatmullRomCurve3([this.hoverAt(), v(1.35, 1.72, 1.5), v(0.86, 1.86, 2.5), v(-0.35, 1.72, 2.75), v(-0.95, 1.6, 1.9), v(-0.62, 1.66, 0.75), v(-0.36, 1.78, -0.15), v(-0.34, 2.02, -1.8), v(-0.9, 2.5, -4.3), v(-1.7, 2.8, -6.6)], false, "centripetal");
+  }
+
+  /* ── the keys ── */
+  private findKeys() {
+    const j = this.h.joint("keys");
+    if (!j) return;
+    this.toMachine.copy(j.pivot).invert();
+    this.down.set(0, -0.0068, 0).applyMatrix4(new Matrix4().extractRotation(j.pivot)).multiplyScalar(SCALE);
+    const v = new Vector3();
+    for (const m of this.h.part("keys")) {
+      const at = m.geometry.getAttribute("position") as BufferAttribute;
+      const key = new Uint8Array(at.count);
+      for (let i = 0; i < at.count; i++) {
+        v.fromBufferAttribute(at, i).applyMatrix4(this.toMachine);
+        key[i] = this.nearest(v.x, -v.z);
+      }
+      this.keyMesh.push({ at, home: Float32Array.from(at.array), key });
+    }
+  }
+  private nearest(x: number, y: number) {
+    if (y < -0.1825) return SPACE;
+    let best = 0;
+    let far = 1e9;
+    KEYS.forEach((k, i) => {
+      const d = (k.x - x) ** 2 + (k.y - y) ** 2;
+      if (d < far) [best, far] = [i, d];
+    });
+    return best;
+  }
+  /** a letter is typed */
+  press(ch: string) {
+    if (this.h.calm) return;
+    this.held[keyFor(ch)] = 0.07;
+    if (ch !== ch.toLowerCase()) this.held[0] = 0.12;
+    this.hop = 1;
+  }
+  /** what the key under a point says; the point is a ray from the eye */
+  keyAt(from: Vector3, towards: Vector3): string | null {
+    const o = from.clone().applyMatrix4(this.toMachine);
+    const d = towards.clone().transformDirection(this.toMachine);
+    // the tops of the keys lie on one slope: y = 0.0795 + 0.531 (back + 0.166)
+    const slope = 0.531;
+    const t = (0.0795 + slope * 0.166 - o.y - slope * o.z) / (d.y + slope * d.z);
+    if (!(t > 0)) return null;
+    const [x, y] = [o.x + d.x * t, -(o.z + d.z * t)];
+    if (Math.abs(x) < 0.08 && y < -0.1825 && y > -0.21) return " ";
+    const i = this.nearest(x, y);
+    const k = KEYS[i];
+    return i !== SPACE && i > 0 && Math.hypot(k.x - x, k.y - y) < 0.0135 ? k.ch.toLowerCase() : null;
+  }
+  private keys(dt: number) {
+    let moved = false;
+    for (let k = 0; k <= SPACE; k++) {
+      this.held[k] = Math.max(0, this.held[k] - dt);
+      const to = this.held[k] > 0 ? 1 : 0;
+      const was = this.depth[k];
+      if (was === to) continue;
+      const v = was + (to - was) * (1 - Math.exp(-(to ? 60 : 26) * dt));
+      this.depth[k] = Math.abs(to - v) < 0.01 ? to : v;
+      moved = true;
+    }
+    if (!moved) return;
+    const { x, y, z } = this.down;
+    for (const m of this.keyMesh) {
+      const a = m.at.array as Float32Array;
+      for (let i = 0; i < m.key.length; i++) {
+        const d = this.depth[m.key[i]];
+        a[i * 3] = m.home[i * 3] + x * d;
+        a[i * 3 + 1] = m.home[i * 3 + 1] + y * d;
+        a[i * 3 + 2] = m.home[i * 3 + 2] + z * d;
+      }
+      m.at.needsUpdate = true;
+    }
+  }
+
+  /* ── the carriage ── */
+  /** the next letter falls here: metres from the middle of the sheet */
+  aim(x: number) {
+    this.guideTo = Math.max(-0.15, Math.min(0.15, x / SCALE));
+    if (this.h.calm) this.guideX = this.guideTo;
+  }
+  /** a new line: the lever is thrown */
+  feed() {
+    if (!this.h.calm) this.swing = 1;
+  }
+  private carriage(dt: number) {
+    const g = this.h.joint("guide");
+    const l = this.h.joint("lever");
+    this.guideX += (this.guideTo - this.guideX) * (1 - Math.exp(-22 * dt));
+    this.hop = Math.max(0, this.hop - dt * 9);
+    g?.shift.set(this.guideX, Math.sin(this.hop * Math.PI) * 0.0035, 0);
+    g?.apply();
+    this.swing = Math.max(0, this.swing - dt * 3.2);
+    l?.turn.setFromEuler(new Euler(0, Math.sin(this.swing * Math.PI) * 0.75, 0));
+    l?.apply();
+  }
+
+  /* ── the sheet ── */
+  private findPaper() {
+    const j = this.h.joint("letter");
+    if (!j) return;
+    const back = j.pivot.clone().invert();
+    const v = new Vector3();
+    for (const m of this.h.part("letter")) {
+      const at = m.geometry.getAttribute("position") as BufferAttribute;
+      const x = new Float32Array(at.count);
+      const s = new Float32Array(at.count);
+      const uv = new Float32Array(at.count * 2);
+      for (let i = 0; i < at.count; i++) {
+        v.fromBufferAttribute(at, i).applyMatrix4(back);
+        x[i] = v.x;
+        // along the sheet: round the roller first, then straight up
+        const along = (v.y - 0.018 - R * Math.sin(TILT)) * Math.cos(TILT) - (v.z - R * Math.cos(TILT)) * Math.sin(TILT);
+        s[i] = along > 1e-4 ? ARC + along : ARC + R * (Math.atan2(v.y - 0.018, v.z) - TILT);
+        uv[i * 2] = v.x / ACROSS + 0.5;
+        uv[i * 2 + 1] = c01((s[i] - ARC) / LONG);
+      }
+      m.geometry.setAttribute("uv", new BufferAttribute(uv, 2));
+      this.even(m.geometry, uv, s);
+      // it changes length: let nothing cull it by its old size
+      m.frustumCulled = false;
+      this.paper.push({ at, back, pivot: j.pivot, x, s });
+    }
+  }
+  /**
+   * The light on the sheet was baked at its corners, a little uneven from one
+   * to the next, and paper shows it. This keeps where it comes from and drops
+   * the blotches: for each lamp, one slope across the sheet and one up it.
+   */
+  private even(g: BufferGeometry, uv: Float32Array, s: Float32Array) {
+    const flat = [...s.keys()].filter((i) => s[i] > ARC + 0.012);
+    const n = flat.length;
+    if (!n) return;
+    const mean = (f: (i: number) => number) => flat.reduce((sum, i) => sum + f(i), 0) / n;
+    const [mu, mv] = [mean((i) => uv[i * 2]), mean((i) => uv[i * 2 + 1])];
+    const vu = mean((i) => (uv[i * 2] - mu) ** 2) || 1;
+    const vv = mean((i) => (uv[i * 2 + 1] - mv) ** 2) || 1;
+    this.glow = [];
+    for (let a = 0; ; a++) {
+      const at = g.getAttribute(`aLight${a}`);
+      if (!at) break;
+      for (let k = 0; k < 4; k++) {
+        const c = mean((i) => at.getComponent(i, k));
+        const cu = mean((i) => (uv[i * 2] - mu) * at.getComponent(i, k)) / vu;
+        const cv = mean((i) => (uv[i * 2 + 1] - mv) * at.getComponent(i, k)) / vv;
+        const light = (u: number, v: number) => c01(c + cu * (u - mu) + cv * (v - mv));
+        this.glow.push(light);
+        for (let i = 0; i < s.length; i++) if (s[i] > ARC - 0.004) at.setComponent(i, k, light(uv[i * 2], uv[i * 2 + 1]));
+      }
+      at.needsUpdate = true;
+    }
+  }
+  private glow: ((u: number, v: number) => number)[] = [];
+  /** metres of sheet standing over the roller, and how long the sheet is: the rest is still behind it */
+  roll(long: number, whole = long) {
+    const out = whole > 0 ? Math.max(0.0001, Math.min(1, long / whole)) : 1;
+    for (const m of this.h.part("letter")) {
+      const map = (m.material as MeshStandardMaterial).map;
+      map?.repeat.setY(out);
+      map?.offset.setY(1 - out);
+    }
+    if (Math.abs(long - this.long) < 1e-5) return false;
+    this.long = long;
+    const k = Math.max(0.0001, long / SCALE / LONG);
+    const v = new Vector3();
+    for (const p of this.paper) {
+      for (let i = 0; i < p.x.length; i++) {
+        const s = p.s[i];
+        if (s <= ARC) {
+          const a = s / R - 0.9;
+          v.set(p.x[i], 0.018 + R * Math.sin(a), R * Math.cos(a));
+        } else {
+          const d = (s - ARC) * k;
+          v.set(p.x[i], 0.018 + R * Math.sin(TILT) + Math.cos(TILT) * d, R * Math.cos(TILT) - Math.sin(TILT) * d);
+        }
+        // nothing in the machine: the end of the sheet goes with it
+        if (long < 0.002) v.y = 0.01;
+        v.applyMatrix4(p.pivot);
+        p.at.setXYZ(i, v.x, v.y, v.z);
+      }
+      p.at.needsUpdate = true;
+    }
+    return true;
+  }
+  /** white enough to read on, whatever the hour does to the desk */
+  bright(k: number) {
+    for (const m of [...this.h.part("letter"), this.plane]) (m.material as MeshStandardMaterial).color.setScalar(k);
+  }
+  get length() {
+    return this.long;
+  }
+  /** as it stands when nobody is writing */
+  rest() {
+    this.roll(LONG * SCALE);
+    this.aim(0);
+  }
+
+  /** where the sheet goes in a window this size, in CSS px */
+  page(W: number, H: number): Page {
+    if (W >= 1024 && H >= 560) {
+      const w = Math.round(Math.min(640, Math.max(540, H * 0.62)));
+      const top = 60;
+      const base = Math.round(Math.min(H - 60, Math.max(top + 420, H - 90 - w * 0.47)));
+      return { x: Math.round((W - w) / 2), w, base, top };
+    }
+    const w = Math.min(560, W - 20);
+    const top = 58;
+    const low = Math.max(top + 300, H - 82 - w * 0.4);
+    const base = low + (this.floor - 8 - low) * smooth(this.lifted);
+    return { x: Math.round((W - w) / 2), w: Math.round(w), base: Math.round(base), top };
+  }
+  /** square to the sheet, at the distance where it fills its place exactly */
+  shot(W: number, H: number) {
+    const p = this.page(W, H);
+    const fov = 30;
+    const ppm = p.w / SHEET_W;
+    const far = H / ppm / (2 * Math.tan((fov * Math.PI) / 360));
+    const look = this.root
+      .clone()
+      .addScaledVector(this.right, (W / 2 - p.x - p.w / 2) / ppm)
+      .addScaledVector(this.up, (p.base - H / 2) / ppm);
+    const eye = look.clone().addScaledVector(this.out, far);
+    return { eye: eye.toArray() as [number, number, number], look: look.toArray() as [number, number, number], fov };
+  }
+
+  /** a step back from the desk, to see the whole sheet fold */
+  aside(W: number, H: number) {
+    const far = Math.max(1.15, (0.62 * H) / W) / (2 * Math.tan((30 * Math.PI) / 360)) + 0.34;
+    const look = this.root.clone().addScaledVector(this.up, 0.27);
+    return { eye: look.clone().addScaledVector(this.out, far).add(new Vector3(-0.1, 0.12, 0)), look };
+  }
+  /** someone should be standing there now */
+  get wide() {
+    return this.state === "folding" || this.state === "waiting" || this.state === "flying";
+  }
+
+  /* ── the paper plane ── */
+  private makePlane() {
+    const g = new BufferGeometry();
+    const n = this.folds.count;
+    g.setAttribute("position", new BufferAttribute(new Float32Array(n * 3), 3));
+    g.setAttribute("normal", new BufferAttribute(new Float32Array(n * 3), 3));
+    g.setAttribute("uv", new BufferAttribute(this.folds.uv, 2));
+    // the light on it: what falls on the sheet in the machine
+    const { uv } = this.folds;
+    const lights = Math.ceil((this.h.file.groups.length * 3) / 4);
+    for (let a = 0; a < lights; a++) {
+      g.setAttribute(`aLight${a}`, new BufferAttribute(Float32Array.from({ length: n * 4 }, (_, i) => this.glow[a * 4 + (i & 3)]?.(uv[(i >> 2) * 2], uv[(i >> 2) * 2 + 1]) ?? 0), 4));
+    }
+    const m = new MeshStandardMaterial({ roughness: 0.9, metalness: 0, side: DoubleSide });
+    m.name = "plane";
+    dress(m, this.h.shared, this.h.file.groups.length, { mapped: false });
+    const mesh = new Mesh(g, m);
+    mesh.name = "plane";
+    mesh.visible = false;
+    mesh.castShadow = true;
+    mesh.frustumCulled = false;
+    mesh.matrixAutoUpdate = false;
+    return mesh;
+  }
+  private hoverAt() {
+    return this.root.clone().addScaledVector(this.up, 0.27).addScaledVector(this.out, 0.34);
+  }
+  /** the sheet as it lies: `mid` is the middle of the paper, its top away from the roller */
+  private lie(mid: Vector3, out: Matrix4) {
+    return out.makeBasis(this.right, this.up, this.out).setPosition(mid);
+  }
+  /**
+   * The sheet comes out of the machine and folds itself. `print` is the whole
+   * sheet, written on; resolves once the plane is ready to go.
+   */
+  fold(print: Texture) {
+    this.plane.material.map?.dispose();
+    this.plane.material.map = print;
+    this.creased = false;
+    this.plane.material.needsUpdate = true;
+    return this.begin("folding");
+  }
+  /** off it goes; resolves once it's a speck over the river */
+  fly() {
+    return this.begin("flying");
+  }
+  /** it couldn't leave: it opens again and goes back in */
+  open() {
+    return this.begin("opening");
+  }
+  private begin(s: State) {
+    this.done?.();
+    this.state = s;
+    this.t = 0;
+    return new Promise<void>((done) => {
+      this.done = done;
+    });
+  }
+  /** back to a machine with nothing going on */
+  settle() {
+    this.done?.();
+    this.done = null;
+    this.state = "still";
+    this.plane.visible = false;
+  }
+  get busy() {
+    return this.state !== "still" && this.state !== "leaving";
+  }
+  get airborne() {
+    return this.state === "flying";
+  }
+  readonly planeAt = new Vector3();
+  private before = LONG * SCALE;
+
+  /** once it has been folded it shows, on the wings most of all */
+  private creased = false;
+  private crease() {
+    this.creased = true;
+    const map = this.plane.material.map;
+    const c = map?.image as HTMLCanvasElement | undefined;
+    const g = c?.getContext?.("2d");
+    if (!map || !c || !g) return;
+    const w = c.width;
+    const line = (x: number, y: number, to: number, down: number) => {
+      for (const [by, ink] of [[0, "#5b41381f"], [1.6, "#fffaf080"]] as const) {
+        g.strokeStyle = ink;
+        g.lineWidth = (w / 560) * 1.5;
+        g.beginPath();
+        g.moveTo(x + (by * w) / 560, y);
+        g.lineTo(to + (by * w) / 560, down);
+        g.stroke();
+      }
+    };
+    for (const m of [-1, 1]) {
+      line(w / 2, 0, w / 2 + (m * w) / 2, w / 2);
+      line(w / 2, 0, w / 2 + (m * w) / 2, (w / 2) * (1 + Math.SQRT2));
+      line(w / 2 + m * WING * w, 0, w / 2 + m * WING * w, c.height);
+    }
+    line(w / 2, 0, w / 2, c.height);
+    map.needsUpdate = true;
+  }
+  private fold01(p: number) {
+    // each fold waits for the one before: the corners, the edges, in half, the wings
+    this.folds.shape(this.plane.geometry, [span(p, 0.26, 0.45), span(p, 0.45, 0.62), span(p, 0.62, 0.8), span(p, 0.76, 0.96)]);
+  }
+  private paperPlane(now: number, dt: number) {
+    if (this.state === "still") return;
+    const mesh = this.plane;
+    if (this.t === 0 && this.state === "folding") {
+      this.before = this.long;
+      this.roll(0);
+      mesh.visible = true;
+    }
+    this.t += dt;
+    const m = mesh.matrix;
+    const start = this.root.clone().addScaledVector(this.up, this.before - SHEET_L / 2);
+    const rest = this.hoverAt();
+    const bob = new Vector3(Math.sin(now * 0.0017) * 0.012, Math.sin(now * 0.0031) * 0.016, 0);
+    const at = new Matrix4();
+    /** p: 0 in the machine, 1 a plane in the air over it */
+    const pose = (p: number) => {
+      this.fold01(p);
+      const lift = span(p, 0, 0.24);
+      const mid = start.clone().addScaledVector(this.up, (SHEET_L - this.before) * lift + 0.02 * lift);
+      mid.lerp(rest, span(p, 0.12, 0.5)).addScaledVector(bob, span(p, 0.5, 1));
+      this.lie(mid, at);
+      // nose up towards the window as the wings come down
+      const turn = span(p, 0.66, 1);
+      const q = new Quaternion().setFromRotationMatrix(at).slerp(this.heading(0, 0), turn);
+      m.compose(mid, q, new Vector3().setScalar(1 - 0.3 * span(p, 0.6, 1)));
+      this.planeAt.copy(mid);
+    };
+    if (this.state === "folding" || this.state === "waiting") {
+      const p = this.state === "waiting" ? 1 : c01(this.t / FOLD);
+      if (p > 0.6 && !this.creased) this.crease();
+      pose(p);
+      if (p >= 1 && this.state === "folding") {
+        this.state = "waiting";
+        this.finish();
+      }
+    } else if (this.state === "opening") {
+      const p = 1 - c01(this.t / OPEN);
+      pose(p);
+      if (p <= 0) {
+        this.roll(this.before);
+        mesh.visible = false;
+        this.state = "still";
+        this.finish();
+      }
+    } else {
+      const t = c01(this.t / FLY);
+      // a push, a glide round the room, then away
+      const k = t < 0.12 ? (t * t) / 0.24 / 0.94 : (t - 0.06) / 0.94;
+      this.route.getPointAt(c01(k), this.planeAt);
+      this.planeAt.y += Math.sin(t * 15) * 0.012;
+      const ease = smooth(c01(t / 0.16));
+      const q = this.heading(c01(k), ease);
+      m.compose(this.planeAt, q, new Vector3().setScalar(0.7));
+      if (this.state === "flying" && this.t >= AWAY) {
+        this.state = "leaving";
+        this.finish();
+      }
+      if (t >= 1) {
+        mesh.visible = false;
+        this.state = "still";
+        this.finish();
+      }
+    }
+    mesh.matrixWorldNeedsUpdate = true;
+  }
+  private finish() {
+    const d = this.done;
+    this.done = null;
+    d?.();
+  }
+  /** which way the plane points at `k` along its route; it leans into the turns */
+  private heading(k: number, bank: number) {
+    const to = this.route.getTangentAt(k);
+    const ahead = this.route.getTangentAt(c01(k + 0.05));
+    const lean = Math.max(-0.9, Math.min(0.9, (to.x * ahead.z - to.z * ahead.x) * 3.2)) * bank;
+    const wing = new Vector3().crossVectors(to, new Vector3(0, 1, 0)).normalize();
+    const top = new Vector3().crossVectors(wing, to);
+    const m = new Matrix4().makeBasis(wing, to, top);
+    return new Quaternion().setFromRotationMatrix(m).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), lean));
+  }
+
+  frame(now: number, dt: number) {
+    if (this.h.calm) return;
+    if (this.lifted !== this.lift) this.lifted = c01(this.lifted + Math.sign(this.lift - this.lifted) * dt * 3.6);
+    this.keys(dt);
+    this.carriage(dt);
+    this.paperPlane(now, dt);
+  }
+  dispose() {
+    this.done?.();
+    this.plane.geometry.dispose();
+    this.plane.material.map?.dispose();
+    this.plane.material.dispose();
+  }
+}

@@ -83,9 +83,11 @@ to revisit the day. Widgets keeps the rearrangeable dashboard.
 The Jack Russell runs along the dock and hops down when there is room.
 He pauses on hover or keyboard focus and naps with reduced motion.
 
-Mail mirrors the subject and message on a 3D typewriter. The preview
-shows the exact text. The visitor confirms
-before the site sends a message or opens their mail app.
+Mail has no window: the letter is typed on the sheet in the typewriter,
+whose keys and ribbon follow along (`components/room/machine.ts`). Send
+folds the sheet into a paper plane that leaves by the window; if the
+letter can't leave, it unfolds and goes back in. Without the 3D room, or
+with reduced motion, the same sheet simply sends.
 
 Blog searches the latest 100 public Ghost posts including their text
 when available. Books use feature images or typeset and illustrated
@@ -99,7 +101,7 @@ For the other covers, replace `computer` with the WebP filename without
 its extension (e.g. `camera`, `block` or `air`). The small transparent objects
 use the same command with `icons.py` and the PNG basename (e.g. `plane`). To regenerate the pixel landscapes and the cat, run
 `python scripts/studio/art.py` with Playwright and Chromium installed.
-The local Inter, JetBrains Mono, Literata and Pixelify Sans licenses are in
+The local Courier Prime, Inter, JetBrains Mono, Literata and Pixelify Sans licenses are in
 `src/assets/fonts`.
 
 The Atlas uses precomputed terrain for the initial places and builds other

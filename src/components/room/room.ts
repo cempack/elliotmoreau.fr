@@ -33,6 +33,7 @@ import {
   WebGLRenderTarget,
 } from "three";
 import { hourAt, type Hour } from "./hours";
+import { Machine, type Page } from "./machine";
 import type { RoomFile } from "./load";
 import { dress, glass, LightMix, picture, surface, type Shared } from "./surface";
 
@@ -55,7 +56,7 @@ const SHOTS: Record<Place, Shot> = {
   blog: { eye: [-2.04, 1.62, 1.75], look: [-2.04, 1.56, 0.2], fov: 42, lean: 0.12, gain: 1.3 },
   now: { eye: [-0.7, 1.19, 1.38], look: [-2.5, 0.912, 1.38], fov: 33, lean: 0.12, gain: 2.1 },
   atlas: { eye: [1.35, 1.42, 4.0], look: [2.5, 0.8, 1.98], fov: 38, lean: 0.35, gain: 1.45 },
-  contact: { eye: [0.98, 1.46, 2.2], look: [1.13, 1.09, 0.4], fov: 38, lean: 0.3, gain: 1.4 },
+  contact: { eye: [1.0, 1.6, 1.9], look: [1.13, 1.1, 0.3], fov: 30, lean: 0, gain: 1.4 },
 };
 
 /**
@@ -69,6 +70,8 @@ const STOPS: Shot[] = [
   { eye: [0.05, 1.5, 6.3], look: [1.95, 0.95, 0], fov: 40, lean: 0.4 },
   { eye: [0.3, 1.5, 5.6], look: [3.95, 0.7, 0], fov: 40, lean: 0.4 },
 ];
+/** from here you see the paper plane all the way out */
+const LOOKOUT = new Vector3(0.42, 1.56, 4.7);
 /** the view a phone starts on: the name, the desk and Poupie */
 export const FIRST_STOP = 2;
 export const LAST_STOP = STOPS.length - 1;
@@ -87,7 +90,7 @@ export const SPOTS = {
   window: [-0.98, 0.95, 0, 0.28, 2.4, 0],
   // the front of the receiver, the row of records, and the bare wall over the turntable
   amp: [-2.52, 0.664, 1.444, -2.52, 0.782, 2.076],
-  row: [-2.54, 0.645, 0.699, -2.54, 0.954, 1.391],
+  row: [-2.54, 0.645, 0.691, -2.54, 0.954, 1.391],
   wall: [-2.99, 1.13, 1.7, -2.99, 1.356, 1.99],
   book0: [-2.714, 1.49, 0.2, -2.476, 1.82, 0.24],
   book1: [-2.389, 1.49, 0.2, -2.151, 1.82, 0.24],
@@ -96,8 +99,8 @@ export const SPOTS = {
 export type Spot = keyof typeof SPOTS;
 
 /** how many records stand on the cabinet, and how far apart */
-const ROW = 5;
-const APART = 0.106;
+const ROW = 4;
+const APART = 0.13;
 
 /** the longitude the globe was modelled facing the visitor with */
 const FRONT = -55;
@@ -152,6 +155,11 @@ export class Room {
   private readonly glow: Record<"neon" | "lantern" | "lampglow", ShaderMaterial>;
   private readonly pane: ShaderMaterial;
   private readonly crt: ShaderMaterial;
+  /** Mail: the typewriter, its sheet, and the plane the sheet turns into */
+  readonly machine: Machine;
+  private chase = 0;
+  private back = 0;
+  private readonly chased = new Vector3();
   /** paints what is outside; kept here so it outlives a change of hour */
   view: import("./outside").Outside | null = null;
   /** called once each frame is drawn */
@@ -175,6 +183,8 @@ export class Room {
   private from: Shot = SHOTS.home;
   private to: Shot = SHOTS.home;
   private travel = 1;
+  /** how far the way there swings out, up and back */
+  private readonly bow = new Vector3(0, 0.12, 0);
   private lasts = 1.7;
   private readonly pointer = new Vector2();
   private readonly lean = new Vector2();
@@ -278,6 +288,7 @@ export class Room {
           gl_FragColor = vec4(c, 1.); }`,
     });
     this.furnish();
+    this.machine = new Machine({ scene: this.scene, file, shared: this.shared, calm: o.calm, part: (n) => this.parts.get(n) ?? [], joint: (n) => this.joint(n) });
 
     // the dogs were lit without touching the floor: a soft shadow under each
     const soft = new ShaderMaterial({
@@ -540,6 +551,7 @@ export class Room {
       const eye = look.clone().addScaledVector(this.tube.out, far);
       return { ...s, eye: eye.toArray(), look: look.toArray(), fov, lean: 0 };
     }
+    if (s === SHOTS.contact) return { ...s, ...this.machine.shot(this.W, this.H) };
     // with only a card beside it, the globe comes closer
     if (s === SHOTS.atlas && this.W >= 1024 && this.clear[0] < 0.48) return { ...s, look: [2.45, 0.8, 1.98], fov: 27 };
     const home = s === SHOTS.home;
@@ -565,7 +577,6 @@ export class Room {
   go(p: Place, now = false) {
     if (p === this.at) return;
     this.wake = 1;
-    this.lasts = 1.7;
     const k = smooth(Math.min(1, this.travel));
     const a = this.frameShot(this.from);
     const b = this.frameShot(this.to);
@@ -573,6 +584,11 @@ export class Room {
     this.from = this.travel >= 1 ? this.to : { eye: l(a.eye, b.eye), look: l(a.look, b.look), fov: a.fov + (b.fov - a.fov) * k, gain: this.gain };
     this.at = p;
     this.to = SHOTS[p];
+    // from one object to another you step back and over the furniture; a longer way takes longer
+    const [s, e] = [this.frameShot(this.from).eye, this.frameShot(this.to).eye];
+    const inside = this.from !== SHOTS.home && this.to !== SHOTS.home;
+    this.bow.set(0, inside ? 0.4 : 0.12, inside ? Math.max(0, 3.7 - (s[2] + e[2]) / 2) * 0.85 : 0);
+    this.lasts = Math.min(2.3, 1.35 + Math.hypot(e[0] - s[0], e[1] - s[1], e[2] - s[2]) * 0.14 + (inside ? 0.25 : 0));
     this.travel = now || this.o.calm ? 1 : 0;
     this.stale = true;
   }
@@ -590,6 +606,7 @@ export class Room {
     this.from = { eye: [1.95, y, far], look: [1.95, y, 0], fov: 37, lean: 0, exact: true };
     this.to = SHOTS.home;
     this.travel = 0;
+    this.bow.set(0, 0.12, 0);
     this.lasts = 3.4;
     this.wake = 0;
     this.lampOn.neon = 1;
@@ -598,6 +615,24 @@ export class Room {
   }
   get moving() {
     return this.travel < 1;
+  }
+
+  /** where Mail's sheet lies on the screen */
+  page(): Page {
+    return this.machine.page(this.W, this.H);
+  }
+  /** the letter of the typewriter's key at a point of the window */
+  keyAt(x: number, y: number) {
+    const p = new Vector3((x / this.W) * 2 - 1, 1 - (y / this.H) * 2, 0.5).unproject(this.camera);
+    return this.machine.keyAt(this.camera.position, p.sub(this.camera.position).normalize());
+  }
+  /** the camera stands where Mail wants it */
+  /** nearly back at the machine: time to bring the next sheet in */
+  get arriving() {
+    return this.at === "contact" && this.travel >= 1 && this.chase < 0.45 && this.back < 0.45;
+  }
+  get seated() {
+    return this.at === "contact" && this.travel >= 1 && this.chase === 0 && this.back === 0;
   }
 
   /** where the object should sit while its app covers the rest of the window */
@@ -620,6 +655,12 @@ export class Room {
     this.aloud = aloud;
     this.stale = true;
   }
+  /** something the page lays over the room has moved: draw, and once more after that */
+  redraw() {
+    this.stale = true;
+    this.again = true;
+  }
+  private again = false;
   /** `run` after every frame; the function returned stops it */
   onFrame(run: () => void) {
     this.after = run;
@@ -711,6 +752,7 @@ export class Room {
     this.exposure = 1.9 + (h.exposure - 1.9) * up;
     const mean = up * (0.16 * h.weight.sky.y + 0.3 * h.weight.flat.y + 0.03 * h.weight.sun.y + 0.12 * this.lampOn.lantern + 0.04 * (this.lampOn.shelf + this.lampOn.desk)) + 0.02 * this.lampOn.neon;
     this.shared.uMeanLight.value = mean;
+    this.machine?.bright(1.72 - 0.54 * h.evening);
     this.mixDue = true;
     if (this.wake >= 1) this.envDue = 1;
     this.stale = true;
@@ -809,7 +851,7 @@ export class Room {
   private rowAt = 0;
   private count = ROW;
   private readonly sleeves = new Map<number, Texture>();
-  private readonly holds: (number | null)[] = [0, 1, 2, 3, 4];
+  private readonly holds: (number | null)[] = [0, 1, 2, 3];
   records(count: number) {
     this.count = count || ROW;
     this.arrange();
@@ -921,6 +963,11 @@ export class Room {
     at.x += by;
     const see = new Vector3(this.pointer.x, this.pointer.y, 0.6).unproject(this.camera);
     see.sub(this.camera.position).normalize().multiplyScalar(at.distanceTo(this.camera.position) * 0.55).add(this.camera.position);
+    // a paper plane is worth more than a pointer
+    if (this.machine.airborne) {
+      see.copy(this.machine.planeAt);
+      this.wag = Math.max(this.wag, 0.8);
+    }
     const d = see.sub(at).applyMatrix4(new Matrix4().extractRotation(head.pivot).invert()).normalize();
     const yaw = Math.max(-1, Math.min(1, Math.atan2(d.x, d.z)));
     const pitch = Math.max(-0.1, Math.min(0.12, -Math.asin(d.y)));
@@ -1001,7 +1048,6 @@ export class Room {
     this.shared.uTime.value = now / 1000;
 
     if (this.travel < 1) this.travel = Math.min(1, this.travel + dt / this.lasts);
-    else this.lasts = 1.7;
     this.panNow = calm ? this.pan : toward(this.panNow, this.pan, 7, dt);
     this.lean.x = calm ? 0 : toward(this.lean.x, this.pointer.x, 3, dt);
     this.lean.y = calm ? 0 : toward(this.lean.y, this.pointer.y, 3, dt);
@@ -1012,11 +1058,32 @@ export class Room {
     const lean = (a.lean ?? 0.4) + ((b.lean ?? 0.4) - (a.lean ?? 0.4)) * k;
     this.gain = (a.gain ?? 1) + ((b.gain ?? 1) - (a.gain ?? 1)) * k;
     this.eye.fromArray(a.eye).lerp(new Vector3(...b.eye), k);
-    this.look.fromArray(a.look).lerp(new Vector3(...b.look), k);
-    // the way there bows a little, like a step rather than a zoom
-    this.eye.y += Math.sin(k * Math.PI) * 0.12;
+    // the head turns first, the feet follow
+    this.look.fromArray(a.look).lerp(new Vector3(...b.look), smooth(Math.min(1, this.travel * 1.16)));
+    // a letter on its way: the eye steps back and goes with it
+    this.machine.frame(now, dt);
+    const flying = this.machine.airborne;
+    const wide = this.machine.wide ? 1 : 0;
+    this.back = Math.abs(wide - this.back) < 0.002 ? wide : toward(this.back, wide, 3.4, dt);
+    if (this.back > 0) {
+      const s = this.machine.aside(this.W, this.H);
+      this.eye.lerp(s.eye, smooth(this.back));
+      this.look.lerp(s.look, smooth(this.back));
+    }
+    if (flying && this.chase === 0) this.chased.copy(this.look);
+    this.chase = Math.abs((flying ? 1 : 0) - this.chase) < 0.002 ? (flying ? 1 : 0) : toward(this.chase, flying ? 1 : 0, flying ? 2.6 : 3.4, dt);
+    if (this.chase > 0) {
+      if (flying) this.chased.lerp(this.machine.planeAt, 1 - Math.exp(-5 * dt));
+      const c = smooth(this.chase);
+      this.eye.lerp(LOOKOUT, c);
+      this.look.lerp(this.chased, c);
+      if (this.sun.visible) this.gl.shadowMap.needsUpdate = true;
+    }
+    // the way there bows, like a step rather than a zoom
+    this.eye.addScaledVector(this.bow, Math.sin(k * Math.PI));
     cam.position.copy(this.eye).add(new Vector3(this.lean.x * 0.34 * lean, this.lean.y * 0.13 * lean, 0));
     cam.fov = a.fov + (b.fov - a.fov) * k;
+    cam.fov += (Math.min(62, upright(this.W / this.H) ? 58 : 42) - cam.fov) * smooth(this.chase);
     // slide the picture so the object lands in the part of the window left clear
     const c = this.clear;
     const ox = ((c[0] + c[2]) / 2 - 0.5) * this.W;
@@ -1030,7 +1097,8 @@ export class Room {
     cam.updateMatrixWorld();
 
     // the armchair makes way for whoever wants to see the records
-    const aside = (this.at === "now" ? k : this.from === SHOTS.now ? 1 - k : 0) * 1.9;
+    const make = this.at === "now" ? smooth(c01(this.travel * 1.9)) : this.from === SHOTS.now ? 1 - smooth(c01(this.travel * 1.6 - 0.6)) : 0;
+    const aside = make * 1.9;
     if (aside !== this.aside) {
       this.aside = aside;
       for (const m of this.parts.get("prop.mid_century_lounge_chair") ?? []) m.position.x = aside;
@@ -1089,7 +1157,8 @@ export class Room {
     }
     this.draw(now);
     // reflections still to come: with nothing moving, ask for one more frame
-    this.stale = calm && this.envDue > 0;
+    this.stale = calm && (this.envDue > 0 || this.again);
+    this.again = false;
     return true;
   }
   /** the world with its pins: once round the globe, once on the wall */
@@ -1203,6 +1272,7 @@ export class Room {
   }
 
   dispose() {
+    this.machine.dispose();
     this.scene.traverse((x) => (x as Mesh).geometry?.dispose());
     this.env?.dispose();
     this.pm.dispose();

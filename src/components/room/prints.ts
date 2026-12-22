@@ -57,26 +57,77 @@ function wrap(g: CanvasRenderingContext2D, text: string, width: number) {
   return out;
 }
 
-/** the sheet in the typewriter: the last lines typed stay in view, as the paper rolls up */
-export async function letter(subject: string, body: string, greeting: string) {
-  await ready();
-  const { c, g } = sheet(552, 696);
+/** a clean sheet of airmail paper, `w` by `h` CSS px: laid lines, and the stripes along its top edge */
+export function sheetOf(w: number, h: number, scale: number, whole = false) {
+  const c = document.createElement("canvas");
+  c.width = Math.round(w * scale);
+  c.height = Math.max(2, Math.round(h * scale));
+  const g = c.getContext("2d")!;
+  g.scale(scale, scale);
   g.fillStyle = cream;
-  g.fillRect(0, 0, c.width, c.height);
-  g.fillStyle = "#b23a2e";
-  g.font = `54px ${FONT}`;
-  const head = wrap(g, subject.trim(), 460).slice(0, 2);
-  head.forEach((l, i) => g.fillText(l, 46, 88 + i * 56));
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = "#e9dcc028";
+  for (let y = 0; y < h; y += 6) g.fillRect(0, y, w, 1);
+  // air mail all the way round: what's left of it on the wings is what makes the plane this letter
+  const edge = (long: number) => {
+    const wide = 22;
+    g.save();
+    g.beginPath();
+    g.rect(0, 0, long, 7);
+    g.clip();
+    for (let x = -wide, i = 0; x < long + wide; x += wide, i++) {
+      if (i % 2) continue;
+      g.fillStyle = i % 4 ? "#2f5d9e" : "#c23a2c";
+      g.beginPath();
+      g.moveTo(x, 7);
+      g.lineTo(x + 7, 0);
+      g.lineTo(x + 7 + wide, 0);
+      g.lineTo(x + wide, 7);
+      g.fill();
+    }
+    g.restore();
+  };
+  edge(w);
+  for (const [x, y, turn, long] of [[w, 0, 1, h], [w, h, 2, w], [0, h, 3, h]] as const) {
+    // a sheet still in the machine has its foot behind the roller
+    if (turn === 2 && !whole) continue;
+    g.save();
+    g.translate(x, y);
+    g.rotate((turn * Math.PI) / 2);
+    edge(long);
+    g.restore();
+  }
+  return { c, g };
+}
+/** what's drawn on a sheet, for the sheet in the room */
+export function onPaper(c: HTMLCanvasElement) {
+  const t = texture(c);
+  t.magFilter = LinearFilter;
+  return t;
+}
+/** the family the site's typewriter face was loaded under */
+export const typeFace = async () => {
+  const face = getComputedStyle(document.documentElement).getPropertyValue("--font-type").trim() || "Courier New";
+  await document.fonts.load(`16px ${face}`).catch(() => []);
+  return face;
+};
+
+/** the sheet in the typewriter while nobody writes on it: the letter as it was left */
+export async function letter(subject: string, body: string, greeting: string) {
+  const face = await typeFace();
+  const [w, h] = [560, 458];
+  const { c, g } = sheetOf(w, h, 1.6);
+  g.fillStyle = "#a3301f";
+  g.font = `700 21px ${face}`;
+  const head = wrap(g, subject.trim(), 480).slice(0, 2);
+  head.forEach((l, i) => g.fillText(l, 38, 62 + i * 30));
   g.fillStyle = ink;
-  g.font = `48px ${FONT}`;
-  const top = head.length && head[0] ? 104 + head.length * 56 : 92;
-  // the platen hides the lower half of the page
-  const lines = wrap(g, body || greeting, 460);
-  const room = Math.floor((410 - top) / 54);
-  if (!body) g.globalAlpha = 0.9;
-  lines.slice(-Math.max(1, room)).forEach((l, i) => g.fillText(l, 46, top + i * 54));
-  g.globalAlpha = 1;
-  return texture(c);
+  g.font = `21px ${face}`;
+  const top = head.length && head[0] ? 72 + head.length * 32 : 62;
+  const lines = wrap(g, body || greeting, 480);
+  const room = Math.floor((h - 40 - top) / 30);
+  lines.slice(-Math.max(1, room)).forEach((l, i) => g.fillText(l, 38, top + i * 30));
+  return onPaper(c);
 }
 
 /** a post as a cloth-bound book */

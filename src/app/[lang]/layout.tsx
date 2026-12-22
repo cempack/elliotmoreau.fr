@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
-import { book, inter, mono } from "@/app/fonts";
+import { book, inter, mono, type } from "@/app/fonts";
 import "../globals.css";
 import { getDict, getShellDict, hasLocale, LOCALES, localePath, SITE_URL } from "@/i18n";
 import { I18nProvider } from "@/i18n/client";
@@ -68,7 +68,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
   // markContent: this page's cache entry goes stale when the content changes (server/content)
   const [data, theme] = await Promise.all([getShellData(), getTheme(), markContent()]);
   return (
-    <html lang={lang} suppressHydrationWarning className={`${inter.variable} ${mono.variable} ${book.variable}`}>
+    <html lang={lang} suppressHydrationWarning className={`${inter.variable} ${mono.variable} ${book.variable} ${type.variable}`}>
       <head>
         <link rel="me" href="https://mastodon.social/@cempack" />
         {/* the palette, live from the Dos Moos theme repo (lib/theme-source) */}

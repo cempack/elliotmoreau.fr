@@ -2,37 +2,23 @@
 
 import "./mail.css";
 import "./stationery.css";
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useId, useRef, useSyncExternalStore } from "react";
 import { AppWindow, PathBar } from "@/components/os/AppWindow";
 import { useI18n } from "@/i18n/client";
-import { useReduced } from "@/hooks/env";
-import { useSound } from "@/lib/sound";
-import { scrollToY, scrollTop } from "@/lib/scroller";
 import { SOCIALS } from "@/lib/places";
 import { InlineScript } from "@/components/InlineScript";
-import { TOKEN_RE } from "./api";
-import { Compose, type Mode } from "./Compose";
+import { Compose } from "./Compose";
+import { Paper } from "./Paper";
+import { HASH_SCRIPT, useMailboxes } from "./useMailboxes";
+import { useClassic } from "../home/deskMode";
 import { Elsewhere } from "./Elsewhere";
 import { KeyView } from "./KeyView";
 import { SentBox } from "./SentBox";
 import { HASH, MailTabs, type Box } from "./Sidebar";
 import { draftFile } from "./mail";
 import { threadStore } from "./threads";
-import { useSent } from "./useSent";
 import { useSiteData } from "@/components/os/SiteData";
 import { useContextMenu, useCopy } from "@/components/os/context/ContextMenu";
-
-/**
- * runs while the HTML is parsed, before first paint: which mailbox a shared
- * link asks for. A thread link (?thread=…) or #sent (with letters in this
- * browser) opens Sent.
- */
-const HASH_SCRIPT = `(function(s){var h=location.hash.slice(1),q=/[?&]thread=/.test(location.search);if(q)h="${HASH.sent}";else if(h==="${HASH.sent}"){try{if(!JSON.parse(localStorage.getItem("em-threads")||"[]").length)h=""}catch(e){h=""}}if(h==="${HASH.sent}"||h==="${HASH.elsewhere}"||h==="${HASH.key}"){s.parentElement.setAttribute("data-hash",h);document.documentElement.dataset.mailHash=h}})(document.currentScript)`;
-
-function boxFromHash(hash: string): Box {
-  const h = hash.replace(/^#/, "");
-  return h === HASH.sent ? "sent" : h === HASH.elsewhere ? "elsewhere" : h === HASH.key ? "key" : "compose";
-}
 
 /** "~/contact/drafts/<file>.eml": only this re-renders when the draft is saved. */
 function DraftPath() {
@@ -49,6 +35,8 @@ function DraftPath() {
   );
 }
 
+type Props = { mailReady?: boolean; turnstileKey?: string };
+
 /**
  * Mail (the /contact app). One column under a row of tabs: Write (the
  * letter), Sent (the visitor's own letters and Elliot's replies, once
@@ -64,59 +52,20 @@ function DraftPath() {
  * or once the server says it can't, Send goes through the visitor's own
  * mail app instead. `turnstileKey`: Cloudflare Turnstile's site key, when
  * the server checks that a letter comes from a person.
+ *
+ * In the room all of it is typed on the sheet in the typewriter (Paper);
+ * the classic desktop keeps its window.
  */
-export function MailApp({ mailReady = false, turnstileKey }: { mailReady?: boolean; turnstileKey?: string }) {
+export function MailApp(props: Props) {
+  return useClassic() ? <MailWindow {...props} /> : <Paper {...props} />;
+}
+
+function MailWindow({ mailReady = false, turnstileKey }: Props) {
   const data = useSiteData();
   const { t } = useI18n();
   const c = t.contact;
-  const reduced = useReduced();
-  const { blip } = useSound();
   const formId = `${useId()}-form`;
-  const [box, setBox] = useState<Box>("compose");
-  const [ready, setReady] = useState(false);
-  const [switched, setSwitched] = useState(false);
-  const [fallback, setFallback] = useState(false);
-  const [selected, setSelected] = useState<string | null>(null);
-  const mode: Mode = mailReady && !fallback ? "send" : "mailto";
-  const sent = useSent(box === "sent");
-  const hasSent = sent.items.length > 0;
-  // Sent only exists once there's a letter in it
-  const shown: Box = box === "sent" && !hasSent && ready ? "compose" : box;
-
-  useEffect(() => {
-    const sync = () => setBox(boxFromHash(window.location.hash));
-    queueMicrotask(() => {
-      // arriving from the link in Elliot's reply: keep the key here, open the letter, and take it out of the address bar
-      const u = new URL(window.location.href);
-      const token = u.searchParams.get("thread");
-      if (token && TOKEN_RE.test(token)) {
-        threadStore.add({ token, subject: "", at: new Date().toISOString() });
-        setSelected(token);
-        setBox("sent");
-        u.searchParams.delete("thread");
-        window.history.replaceState(window.history.state, "", `${u.pathname}${u.search}#${HASH.sent}`);
-      } else sync();
-      setReady(true);
-      delete document.documentElement.dataset.mailHash;
-    });
-    window.addEventListener("hashchange", sync);
-    return () => window.removeEventListener("hashchange", sync);
-  }, []);
-
-  const select = (b: Box) => {
-    if (b === shown) return;
-    setBox(b);
-    setSwitched(true);
-    blip("select");
-    const u = new URL(window.location.href);
-    window.history.replaceState(
-      window.history.state,
-      "",
-      `${u.pathname}${u.search}${HASH[b] ? `#${HASH[b]}` : ""}`,
-    );
-    // the new mailbox starts at its top
-    if (scrollTop() > 4) scrollToY(0, !reduced);
-  };
+  const { box: shown, ready, switched, select, mode, sent, hasSent, selected, setSelected, giveUp } = useMailboxes(mailReady);
 
   const email = SOCIALS.email;
 
@@ -182,7 +131,7 @@ export function MailApp({ mailReady = false, turnstileKey }: { mailReady?: boole
               setSelected(token);
               select("sent");
             }}
-            onFallback={() => setFallback(true)}
+            onFallback={giveUp}
           />
         </div>
         <div className="app-contact-view" data-view="sent" data-off={shown !== "sent" || undefined}>

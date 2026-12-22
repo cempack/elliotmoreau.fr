@@ -16,8 +16,8 @@ import { useTrackProgress, fmtMs } from "./lib";
 import { localStamp, useChannels, type Signal, type Sources } from "./signals";
 
 /** the records standing on the cabinet: the front one whole, the others by their edge */
-const ROW = 5;
-const APART = 9.5;
+const ROW = 4;
+const APART = 13;
 const WHOLE = 31.2;
 const ALL = WHOLE + APART * (ROW - 1);
 

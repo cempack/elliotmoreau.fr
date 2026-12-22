@@ -430,7 +430,7 @@ body .os-win .postal[data-phase="compose"] > .app-contact-sheet {
 }
 
 /* ── the desk ── the planks everything in Mail lies on, in the hour's light */
-.os-win[class~="app-contact"] .os-win-main {
+.os-win[class~="app-contact"]:not([data-bare]) .os-win-main {
   /* (a third of a warm lamp in it, so the wood is still wood at midnight) */
   --desk-light: color-mix(in srgb, var(--sky-amb, #c8c8d0) 66%, #ffd9b0);
   background:

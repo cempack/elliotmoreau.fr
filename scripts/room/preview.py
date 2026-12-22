@@ -13,11 +13,12 @@ SHOTS = {
     "desk": ((1.75, -2.2, 1.35), (1.75, -0.3, 1.18), 45),
     "library": ((-2.2, -2.2, 1.5), (-2.25, 0, 1.45), 45),
     "blog": ((-1.95, -1.75, 1.62), (-1.95, -0.2, 1.56), 42),
-    "now": ((-0.7, -1.38, 1.19), (-2.5, -1.38, 0.912), 33),
+    "now": ((-1.2, -1.38, 1.12), (-2.5, -1.38, 0.912), 33),
     "records": ((-1.15, -1.75, 1.4), (-2.9, -1.62, 0.92), 48),
     "globe": ((1.5, -4.0, 1.35), (2.45, -2.0, 0.78), 34),
     "floor": ((0.3, -4.1, 1.1), (0.35, -2.5, 0.12), 40),
     "dog": ((0.2, -5.6, 1.2), (0.3, -2.6, 0.26), 25),
+    "sheet": ((1.02, -1.62, 1.78), (1.127, -0.5, 1.045), 36),
     "type": ((1.0, -1.5, 1.45), (1.14, -0.4, 0.98), 36),
 }
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -79,10 +80,16 @@ spot((1.62, -0.42, 1.38), (1.3, -0.5, 0.78), 34, 1.9)
 spot((2.72, -1.24, 2.3), (2.98, -1.3, 1.5), 24, 1.7)
 spot((-2.27, -0.62, 2.84), (-2.27, -0.2, 1.5), 55, 1.5)
 case = bpy.data.objects.new("case", bpy.data.lights.new("case", "AREA"))
-case.data.energy, case.data.color, case.data.shape, case.data.size, case.data.size_y = 7, (1, 0.62, 0.32), "RECTANGLE", 1.16, 0.02
+case.data.energy, case.data.color, case.data.shape, case.data.size, case.data.size_y = 10, (1, 0.62, 0.32), "RECTANGLE", 1.16, 0.02
 case.location = (-2.27, -0.285, 1.885)
 case.rotation_euler = (Vector((-2.27, -0.19, 1.5)) - case.location).to_track_quat("-Z", "Y").to_euler()
 s.collection.objects.link(case)
+case2 = case.copy()
+case2.data = case.data.copy()
+case2.data.energy, case2.data.size = 3.2, 0.7
+case2.location = (-2.27, -0.3, 1.445)
+case2.rotation_euler = (Vector((-2.27, -0.17, 1.15)) - case2.location).to_track_quat("-Z", "Y").to_euler()
+s.collection.objects.link(case2)
 # the rest of the flat, behind the visitor: a big soft window's worth of light
 fill = bpy.data.objects.new("fill", bpy.data.lights.new("fill", "AREA"))
 fill.data.energy = {"day": 190, "dusk": 45, "night": 9}[sky]

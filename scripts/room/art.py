@@ -153,14 +153,15 @@ def screen():
 
 
 def letter():
-    W, H = 92, 116
-    im = Image.new("RGB", (W, H), "#fbf3df")
-    d = ImageDraw.Draw(im)
-    f = ImageFont.truetype(FONT, 11)
-    for i, line in enumerate(["Dear Elliot,", "", "I like your", "room."]):
-        d.text((9, 8 + i * 12), line, "#33203a", font=f)
+    """a clean sheet of laid paper; the page types on it"""
+    import numpy as np
+    r = np.random.default_rng(4)
+    W, H = 552, 480
+    a = np.tile(np.array([251, 243, 223], np.float32), (H, W, 1))
+    a += r.normal(0, 1.6, (H, W, 1))
+    a[::12] -= 2.2
     p = f"{OUT}/letter.png"
-    im.resize((W * 6, H * 6), Image.NEAREST).save(p)
+    Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(p)
     return p
 
 
@@ -355,20 +356,21 @@ def sign(name):
 
 def keys():
     """the faces of the typewriter's keys, bottom row first in the texture's v"""
-    C = 48
-    im = Image.new("RGB", (11 * C, 4 * C), "#efe4cc")
+    C = 96
+    im = Image.new("RGB", (11 * C, 4 * C), "#f4ead3")
     d = ImageDraw.Draw(im)
-    f = ImageFont.truetype(FONT, 34)
+    # the face it types with, so Z, 2, S and 5 are told apart
+    f = ImageFont.truetype(f"{REPO}/src/assets/fonts/type-bold.woff2", 76)
     for j, row in enumerate(("⇧WXCVBN,;:!", "QSDFGHJKLM%", "AZERTYUIOP^", "1234567890")):
         for i, ch in enumerate(row):
             x, y = i * C, (3 - j) * C
             if ch == "⇧":
                 d.rectangle((x, y, x + C, y + C), fill="#e0a02f")
-                d.polygon([(x + 24, y + 13), (x + 36, y + 27), (x + 12, y + 27)], fill="#2b1f2d")
-                d.rectangle((x + 20, y + 27, x + 28, y + 35), fill="#2b1f2d")
+                d.polygon([(x + 48, y + 24), (x + 72, y + 52), (x + 24, y + 52)], fill="#2b1f2d")
+                d.rectangle((x + 40, y + 52, x + 56, y + 70), fill="#2b1f2d")
                 continue
-            l, t, r, b = d.textbbox((0, 0), ch, font=f)
-            d.text((x + C / 2 - (l + r) / 2, y + C / 2 - (t + b) / 2), ch, "#2b1f2d", font=f)
+            l, t, r, b = d.textbbox((0, 0), ch, font=f, stroke_width=1)
+            d.text((x + C / 2 - (l + r) / 2, y + C / 2 - (t + b) / 2), ch, "#2b1f2d", font=f, stroke_width=1, stroke_fill="#2b1f2d")
     p = f"{OUT}/keys.png"
     im.save(p)
     return p
@@ -406,3 +408,18 @@ def globe():
     p = f"{OUT}/globe.png"
     Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).save(p)
     return p
+
+
+def duck(folder):
+    """the rubber duck's own texture is an old, dull one: back to the yellow of the shop"""
+    from PIL import Image
+    import numpy as np
+    a = np.asarray(Image.open(f"{folder}/rubber_duck_toy_diff_1k.jpg").convert("RGB"), np.float32) / 255
+    red, green = a[..., :1], a[..., 1:2]
+    beak = np.clip((0.36 - green) / 0.12, 0, 1) * (red > 0.5)
+    ink = np.clip((0.35 - red) / 0.15, 0, 1)
+    out = np.array([1.0, 0.92, 0.10]) * (1 - beak) + np.array([1.0, 0.42, 0.05]) * beak
+    out = out * (1 - ink) + a * ink
+    Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8)).save(f"{folder}/shop_diff.png")
+    Image.new("RGB", (64, 64), (255, 46, 0)).save(f"{folder}/shop_arm.png")
+    return f"{folder}/shop_diff.png", f"{folder}/shop_arm.png"

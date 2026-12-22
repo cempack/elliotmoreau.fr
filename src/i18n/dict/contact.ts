@@ -78,6 +78,7 @@ const en = {
   composeLeadSend: "Send delivers it to my inbox. I reply to yours, and here.",
   privacyNote:
     "To keep spam out, your letter is kept with the network address and browser details it was sent from. Only I see them, and they’re deleted after 90 days.",
+  privacyShort: "Kept 90 days with your network address, against spam",
   privacyTurnstile: "Cloudflare Turnstile checks that a person is sending it.",
   sendLabelSend: "Send: delivers this message to Elliot",
   from: "From",
@@ -301,6 +302,7 @@ const fr: typeof en = {
   composeLeadSend: "Envoyer le dépose dans ma boîte. Je réponds dans la vôtre, et ici.",
   privacyNote:
     "Pour éviter le spam, votre lettre est gardée avec l’adresse réseau et les détails du navigateur d’où elle part. Moi seul les vois, et ils sont effacés au bout de 90 jours.",
+  privacyShort: "Gardée 90 jours avec votre adresse réseau, contre le spam",
   privacyTurnstile: "Cloudflare Turnstile vérifie qu’une personne l’envoie.",
   sendLabelSend: "Envoyer : remet ce message à Elliot",
   from: "De",
