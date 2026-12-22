@@ -42,7 +42,7 @@
   border-radius: 15px;
   background:
     /* the dark surround of the tube */
-    linear-gradient(#1b1415, #0f0a0b) calc(var(--px) - 7px) calc(var(--py) - 7px) / calc(var(--pw) + 14px) calc(var(--ph) + 14px) no-repeat,
+    linear-gradient(#1b1415, #0f0a0b) calc(var(--px) - 6px) calc(var(--py) - 6px) / calc(var(--pw) + 12px) calc(var(--ph) + 12px) no-repeat,
     linear-gradient(170deg, #f8ebcd, #e6d2a8 46%, #c8ad7c);
   /* an orange shell around a cream front, like the room's own */
   box-shadow:

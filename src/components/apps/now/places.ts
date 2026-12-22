@@ -89,7 +89,7 @@ const amp = (p: Pick<Plan, "W" | "H" | "shot" | "tall">) =>
   ]);
 
 export function plan(W: number, H: number, free: Free): Plan {
-  const kind: Kind = W / H < 1.15 ? "stack" : H < 560 ? "near" : "row";
+  const kind: Kind = W / H < 1.15 ? "stack" : H < 680 ? "near" : "row";
   return kind === "stack" ? stack(W, H, free) : kind === "near" ? near(W, H, free) : row(W, H);
 }
 
@@ -98,7 +98,7 @@ function row(W: number, H: number): Plan {
   const look: V3 = [-2.5, 0.912, 1.38];
   // at least the cabinet's width
   const fov = Math.max(33, (2 * Math.atan((H / 2) * (0.8 / ((W / 2) * 1.85)))) / D2R);
-  const p: Plan = { kind: "row", W, H, shot: { eye, look, fov, lean: 0 }, tall: 1.25, ledge: null, big: 1, tv: { at: [-2.76, 0.962, 1.265], pitch: 0, size: 0.268 } };
+  const p: Plan = { kind: "row", W, H, shot: { eye, look, fov, lean: 0 }, tall: 1.4, ledge: null, big: 1, tv: { at: [-2.76, 0.962, 1.265], pitch: 0, size: 0.268 } };
   return screen(p);
 }
 
@@ -111,7 +111,7 @@ function screen(p: Plan): Plan {
 }
 
 function near(W: number, H: number, free: Free): Plan {
-  const tall = 1.2;
+  const tall = 1.5;
   const eyeAt = -0.72;
   const base = { kind: "near" as const, W, H, tall, ledge: null, big: 1 };
   // the receiver and the television side by side, and all of it between the bars
@@ -133,7 +133,7 @@ function near(W: number, H: number, free: Free): Plan {
 }
 
 function stack(W: number, H: number, free: Free): Plan {
-  const tall = 1.45;
+  const tall = 1.75;
   const strip = 54;
   const far = 1.86;
   // the receiver as wide as the screen, unless the picture would then be too tall

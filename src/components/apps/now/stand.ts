@@ -120,15 +120,15 @@ export class Stand implements Fixture {
 
     // an oak ledge, two pins under it
     const oak = (host.part("room").find((m) => (m.material as Material).name === "walnut" && !m.geometry.hasAttribute("uv1"))?.material as Material) ?? this.paintwork;
-    const plank = this.keep(this.lit_(planed(new RoundedBoxGeometry(0.152, 0.022, 0.74, 2, 0.003)), 1.25));
-    const rail = this.keep(this.lit_(planed(new RoundedBoxGeometry(0.008, 0.02, 0.74, 2, 0.002)), 1.1));
+    const plank = this.keep(this.lit_(planed(new RoundedBoxGeometry(0.152, 0.022, 1.2, 2, 0.003)), 1.25));
+    const rail = this.keep(this.lit_(planed(new RoundedBoxGeometry(0.008, 0.02, 1.2, 2, 0.002)), 1.1));
     const p = new Mesh(plank, oak);
     p.position.set(-2.922, -0.011, 1.76);
     const lip = new Mesh(rail, oak);
     lip.position.set(-2.844, -0.006, 1.76);
     const cast = new Mesh(under, this.shade);
     cast.rotation.y = Math.PI / 2;
-    cast.scale.set(0.84, 0.16, 1);
+    cast.scale.set(1.3, 0.16, 1);
     cast.position.set(-2.994, -0.055, 1.752);
     this.ledge.add(p, lip, cast);
     this.root.add(this.ledge);

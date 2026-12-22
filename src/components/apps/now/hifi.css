@@ -65,8 +65,12 @@ body:has(.room-layer) .os-win.os-win[data-bare][data-app="now"]:not([data-app="a
   width: 100%;
   height: 100%;
 }
+/* by the room's own warm light */
+.hifi-sleeve canvas {
+  filter: sepia(0.2) brightness(0.8);
+}
 html[data-sky="night"] .hifi-sleeve canvas {
-  filter: brightness(0.72) sepia(0.18);
+  filter: sepia(0.28) brightness(0.84);
 }
 
 /* ── the receiver: one unit is a hundredth of its width ── */
@@ -128,8 +132,8 @@ html[data-sky="night"] .hifi-sleeve canvas {
   display: grid;
   grid-template: 1fr 1fr / 1fr 1fr;
   gap: 8px var(--gap);
-  height: 88%;
-  padding-bottom: 5px;
+  height: 92%;
+  padding-bottom: 4px;
 }
 .hifi-set .k-key {
   height: 100%;
@@ -144,7 +148,7 @@ html[data-sky="night"] .hifi-sleeve canvas {
 .hifi-set .k-key::after {
   content: "";
   position: absolute;
-  inset: -4px calc(var(--gap) / -2) -8px;
+  inset: -4px calc(var(--gap) / -2) -7px;
 }
 .hifi-set .hifi-play {
   grid-column: 1 / -1;
@@ -234,6 +238,19 @@ html[data-sky="night"] .hifi-sleeve canvas {
 }
 .hifi-paper[data-wall] {
   box-shadow: none;
+}
+.hifi-paper[data-wall] .hifi-paper-line {
+  height: 52px;
+  white-space: normal;
+}
+.hifi-paper[data-wall] .hifi-paper-line :is(i, b) {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hifi-paper[data-wall] .hifi-paper-line b {
+  font-size: 17px;
 }
 /* the note on the room's wall is printed there (prints.ts): only its place is here */
 .hifi-paper[data-printed] {
@@ -365,10 +382,16 @@ html[data-sky="night"] .hifi-sleeve canvas {
   }
 }
 
-/* ── the photo that stands in for the room: a phone on its side looks closer (CLOSER in useStage.ts) ── */
-@media (min-aspect-ratio: 115 / 100) and (max-height: 559px) {
+/* ── the photo that stands in for the room: a phone on its side has its own ── */
+@media (min-aspect-ratio: 115 / 100) and (max-height: 679px) {
   .room-layer[data-place="now"] .room-photo {
-    background-size: auto 205svh;
-    background-position: calc(10px - 90.98svh) calc(-46.92svh - 90px);
+    background-image: url("/room/still-now-day-near.webp");
+    background-position: 0 100%;
+  }
+  html:is([data-sky="dusk"], [data-sky="dawn"]) .room-layer[data-place="now"] .room-photo {
+    background-image: url("/room/still-now-dusk-near.webp");
+  }
+  html[data-sky="night"] .room-layer[data-place="now"] .room-photo {
+    background-image: url("/room/still-now-night-near.webp");
   }
 }

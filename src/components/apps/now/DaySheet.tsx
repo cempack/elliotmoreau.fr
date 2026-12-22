@@ -203,8 +203,7 @@ function folded(s: Stage): Box {
 /** all of it, clear of the bars and of the television */
 function unfolded(s: Stage, watching: boolean): Box {
   const { plan: p, free, shell } = s;
-  // a wide window's Dock lies over the page and takes no room of its own
-  const foot = p.H - Math.max(free.bottom, p.kind === "row" ? 92 : 0) - 6;
+  const foot = p.H - free.bottom - 6;
   if (p.kind === "row") return { x: Math.max(18, Math.min(s.note.x - 60, shell.x - 440)), y: free.top + 8, w: 400, h: foot - free.top - 8 };
   if (p.kind === "near") return { x: Math.max(10, free.side), y: free.top + 4, w: shell.x - 20 - Math.max(10, free.side), h: foot - free.top - 4 };
   const top = watching ? shell.y + shell.h + 8 : free.top + 2;

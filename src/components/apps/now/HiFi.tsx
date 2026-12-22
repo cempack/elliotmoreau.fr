@@ -330,7 +330,7 @@ export function HiFi(sources: Sources) {
           <div className="hifi-set" style={{ ...box(stage.amp), "--u": `${stage.amp.w / 100}px` } as React.CSSProperties} data-lit={lit || undefined}>
             <div className="hifi-glass k-screen">
               <p className="hifi-says">
-                <span>{says}</span>
+                <Words text={says} />
                 {count > 1 && <Digits text={`${front + 1}/${count}`} />}
               </p>
               <h2 key={record?.title}>{record ? <Words text={record.title} /> : h.silence}</h2>

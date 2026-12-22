@@ -164,12 +164,12 @@ export function Television() {
               </a>
             </p>
           ) : (
-            <p>{hint === "missing" ? l.missing : l.looking}</p>
+            <p>{hint === "missing" ? l.missing : by === "clip" && state !== "waiting" ? l.clip : l.looking}</p>
           )}
         </div>
         <div ref={seat} className="tv-seat" hidden={quiet} />
       </div>
-      {!inPlace?.real && (
+      {corner && (
         <p className="tv-line" aria-hidden>
           {line}
         </p>
