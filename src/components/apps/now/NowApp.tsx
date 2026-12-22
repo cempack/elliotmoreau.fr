@@ -2,6 +2,8 @@
 
 import "./now.css";
 import { Receiver } from "./Receiver";
+import { HiFi } from "./HiFi";
+import { useClassic } from "../home/deskMode";
 import { useEffect, useRef, useState } from "react";
 import { AppWindow } from "@/components/os/AppWindow";
 import { PixelGlyph } from "@/components/glyphs";
@@ -32,7 +34,17 @@ import type { PushHistory } from "@/lib/github";
 const ORDER_READING: readonly string[] = ["listening", "building", "reading", "writing", "pulse"];
 const ORDER: readonly string[] = ["listening", "building", "writing", "pulse"];
 
-export function NowApp({ pushes, day }: { pushes: PushHistory | null; day: DayData }) {
+type Props = { pushes: PushHistory | null; day: DayData };
+
+/** In the room it's the hi-fi itself; the classic desktop keeps its window. */
+export function NowApp({ pushes, day }: Props) {
+  const data = useSiteData();
+  const listen = useSpotifyStatus(data.spotify);
+  const classic = useClassic();
+  return classic ? <NowWindow pushes={pushes} day={day} /> : <HiFi listen={listen} day={day} pushes={pushes} />;
+}
+
+function NowWindow({ pushes, day }: Props) {
   const data = useSiteData();
   const { t, lang } = useI18n();
   const n = t.now;

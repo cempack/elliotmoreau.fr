@@ -134,6 +134,16 @@ const en = {
     openSpotify: "Open in Spotify",
     nothing: "Nothing playing",
   },
+  listen: {
+    listen: "Listen",
+    pause: "Pause",
+    resume: "Resume",
+    next: "Next song",
+    close: "Stop listening",
+    player: "Spotify player",
+    blocked: "Spotify’s player didn’t load.",
+    how: "Plays here with Spotify: whole songs if you’re signed in, short clips if not.",
+  },
   music: {
     on: "on",
     offline: "Silence",
@@ -417,6 +427,16 @@ const fr: typeof en = {
     paused: "En pause",
     openSpotify: "Ouvrir dans Spotify",
     nothing: "Rien en écoute",
+  },
+  listen: {
+    listen: "Écouter",
+    pause: "Pause",
+    resume: "Reprendre",
+    next: "Morceau suivant",
+    close: "Arrêter l’écoute",
+    player: "Lecteur Spotify",
+    blocked: "Le lecteur Spotify ne s’est pas chargé.",
+    how: "Lecture ici avec Spotify : morceaux entiers si vous êtes connecté, extraits sinon.",
   },
   music: {
     on: "sur",

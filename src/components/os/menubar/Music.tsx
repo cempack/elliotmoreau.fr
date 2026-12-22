@@ -6,6 +6,7 @@ import { useI18n } from "@/i18n/client";
 import { timeAgo } from "@/lib/format";
 import type { SpotifyStatus, TrackInfo } from "@/lib/spotify";
 import { Out } from "@/components/Out";
+import { ListenButton } from "../listen/ListenButton";
 import { Cassette } from "./Cassette";
 
 export type Music = { status: SpotifyStatus | null; track: TrackInfo | null; playing: boolean };
@@ -36,10 +37,13 @@ export function MusicPanel({ music }: { music: Music }) {
         }
         foot={
           track?.url && (
-            <a className="os-menubar-action os-tape-open" href={track.url} target="_blank" rel="noopener noreferrer">
-              <span>{p.openSpotify}</span>
-              <Out />
-            </a>
+            <>
+              <ListenButton className="os-menubar-action os-tape-open" songs={[track]} />
+              <a className="os-menubar-action os-tape-open" href={track.url} target="_blank" rel="noopener noreferrer">
+                <span>{p.openSpotify}</span>
+                <Out />
+              </a>
+            </>
           )
         }
         labels={{ showB: m.showB, showA: m.showA, sides: m.sides, sideA: m.sideA, sideB: m.sideB, repeat: m.repeatLately, progress: m.progress }}

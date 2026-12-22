@@ -71,10 +71,23 @@ export function Volume({ post }: { post: GhostPost }) {
     </>
   );
 }
+/** the word the post on pixel fonts takes apart: its letters, as far from each other as you like */
+export function Spacing() {
+  const fr = useI18n().lang === "fr";
+  const [gap, setGap] = useState(1);
+  return (
+    <label className="spacing-sample">
+      <Glyphs gap={gap} />
+      <span>
+        {fr ? "Espacement" : "Letter spacing"} <output>{gap} px</output>
+      </span>
+      <input type="range" min="0" max="4" value={gap} onChange={(e) => setGap(+e.target.value)} />
+    </label>
+  );
+}
 export function Plate({ post, prose }: { post: GhostPost; prose: RefObject<HTMLDivElement | null> }) {
   const { lang } = useI18n(),
     fr = lang === "fr";
-  const [gap, setGap] = useState(1);
   const [sections, setSections] = useState<HTMLElement[]>([]);
   const [active, highlight] = useState(-1);
   const [progress, setProgress] = useState(0);
@@ -146,15 +159,7 @@ export function Plate({ post, prose }: { post: GhostPost; prose: RefObject<HTMLD
           ))}
         </nav>
       )}
-      {design(post) === "type" && (
-        <label className="spacing-sample">
-          <Glyphs gap={gap} />
-          <span>
-            {fr ? "Espacement" : "Letter spacing"} <output>{gap} px</output>
-          </span>
-          <input type="range" min="0" max="4" value={gap} onChange={(e) => setGap(+e.target.value)} />
-        </label>
-      )}
+      {design(post) === "type" && <Spacing />}
     </aside>
   );
 }

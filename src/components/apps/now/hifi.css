@@ -1,0 +1,394 @@
+/* ─────────────────────────── Now: the hi-fi ───────────────────────────
+   No window: records stand on the receiver, in front of the cabinet. */
+.hifi {
+  position: relative;
+  height: 100%;
+  container-type: size;
+  /* the side of a record */
+  --lp: min(37cqh, 21cqw, 300px);
+  --set-w: min(57cqw, 860px);
+  --set-h: 118px;
+}
+
+/* ── the note on the wall ── */
+.hifi-note {
+  position: absolute;
+  left: 3cqw;
+  top: 14px;
+  width: min(23cqw, 300px);
+  padding: 26px 20px 15px;
+  background: linear-gradient(177deg, #fdf3cf, #f7e6ae);
+  color: #2e2130;
+  rotate: -1.6deg;
+  box-shadow: 0 1px 1px #1c101233, 0 16px 24px -8px #1c101270;
+}
+/* the tape holding it */
+.hifi-note::before {
+  content: "";
+  position: absolute;
+  top: -11px;
+  left: calc(50% - 44px);
+  width: 88px;
+  height: 25px;
+  rotate: 1.4deg;
+  background: #efe2c399;
+  box-shadow: 0 1px 2px #1c101230;
+  clip-path: polygon(0 0, 2% 14%, 0 28%, 2% 42%, 0 57%, 2% 71%, 0 85%, 2% 100%, 98% 100%, 100% 85%, 98% 71%, 100% 57%, 98% 42%, 100% 28%, 98% 14%, 100% 0);
+}
+.hifi-note h2 {
+  font: normal 25px/1.1 EmPixel, monospace;
+}
+.hifi-note dl > div {
+  margin-top: 10px;
+}
+.hifi-note dt {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font: 500 12.5px/1.4 var(--font-sans);
+  color: #75563f;
+}
+.hifi-note dd :is(a, span) {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.hifi-note dd a {
+  font: 620 15.5px/1.35 var(--font-sans);
+  text-decoration: underline;
+  text-decoration-color: #ad352166;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+.hifi-note dd a:hover {
+  color: #ad3521;
+  text-decoration-color: currentColor;
+}
+.hifi-note dd span {
+  font: 14px/1.4 var(--font-sans);
+  color: #58403f;
+}
+
+/* ── the records ── */
+.hifi-row {
+  position: absolute;
+  right: 3cqw;
+  bottom: calc(var(--set-h) - 9px);
+  width: var(--set-w);
+  height: calc(var(--lp) * 1.12);
+  perspective: calc(var(--lp) * 3.4);
+  perspective-origin: 50% 12%;
+  touch-action: pan-y;
+  cursor: var(--cursor-grab, grab);
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+}
+.hifi-row:active {
+  cursor: var(--cursor-grabbing, grabbing);
+}
+.hifi-lp {
+  position: absolute;
+  left: calc(50% - var(--lp) * (0.5 + 0.62 * var(--from, 0)));
+  bottom: 0;
+  width: var(--lp);
+  aspect-ratio: 1;
+  transform-style: preserve-3d;
+}
+.hifi-sleeve {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #1c1518;
+  /* card has an edge, and stands on something */
+  box-shadow: 0 0 0 0.5px #00000059, 0 7px 5px -5px #0d0507d9, 0 16px 22px -8px #0d0507a6;
+}
+.hifi-sleeve > :is(svg, img) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* light from the window on the front one, less on the ones turned aside */
+.hifi-sleeve::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #0000004d, #ffffff24 1.6%, transparent 4%),
+    linear-gradient(105deg, #ffffff1f, transparent 42%),
+    rgb(24 10 14 / calc(var(--shade, 0) * 0.26));
+  box-shadow: inset 0 0 0 1px #ffffff14;
+}
+.hifi-disc {
+  position: absolute;
+  inset: 2.5%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #14090c 0 1.6%, #e8a24f 1.8% 5%, #c4472f 5.4% 16%, #0b090c 16.6% 18%, transparent 18.4%),
+    conic-gradient(from 20deg, #ffffff00 0 6%, #ffffff2e 10%, #ffffff00 16% 50%, #ffffff24 58%, #ffffff00 66%),
+    repeating-radial-gradient(circle, #19161b 0 1.2px, #0c0a0e 1.2px 2.6px);
+  box-shadow: 0 4px 12px #0d050799;
+  transition: transform 0.6s cubic-bezier(0.2, 0.9, 0.25, 1), opacity 0.3s;
+}
+.hifi-lp[data-front] .hifi-disc {
+  transform: translateX(31%) rotate(24deg);
+}
+@media (hover: hover) {
+  .hifi-lp[data-front]:hover .hifi-disc:not([data-out]) {
+    transform: translateX(41%) rotate(60deg);
+  }
+}
+/* off to the turntable */
+.hifi-lp .hifi-disc[data-out] {
+  transform: translate(-60%, -90%) scale(0.55);
+  opacity: 0;
+}
+.hifi-row:focus-visible [data-front] .hifi-sleeve {
+  outline: 3px solid #ffcf8a;
+  outline-offset: 4px;
+}
+
+/* ── the receiver ── */
+.hifi-set {
+  position: absolute;
+  right: 3cqw;
+  bottom: 0;
+  width: var(--set-w);
+  height: var(--set-h);
+  z-index: 2;
+  padding: 0 15px;
+  border-radius: 5px;
+  /* walnut, top and cheeks */
+  background: linear-gradient(#ffffff2e, transparent 9%, transparent 84%, #00000080), url("/room/t-walnut.webp") 0 0 / 520px;
+  box-shadow: 0 1px 0 #ffffff2e inset, 0 14px 22px -6px #0d0507b3, 0 2px 3px #0d050799;
+}
+.hifi-face {
+  height: calc(100% - 13px);
+  margin-top: 9px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+  padding: 0 18px 0 10px;
+  color: #2b2222;
+  background:
+    linear-gradient(#ffffff73, #ffffff00 12%, #00000000 88%, #00000024),
+    repeating-linear-gradient(90deg, #ffffff17 0 1px, #00000008 1px 3px),
+    linear-gradient(100deg, #cfc3ac, #e9dfca 38%, #c9bca3 72%, #ded2ba);
+  box-shadow: 0 0 0 1px #21141580, inset 0 0 0 1px #ffffff4d;
+}
+/* the display: blue-green light behind dark glass */
+.hifi-glass {
+  position: relative;
+  align-self: stretch;
+  margin: 9px 0;
+  min-width: 0;
+  overflow: hidden;
+  padding: 8px 14px 9px;
+  border-radius: 3px;
+  color: #8ff5df;
+  background: linear-gradient(160deg, #ffffff12, transparent 32%), #07110f;
+  box-shadow: inset 0 2px 7px #000, 0 1px 0 #ffffff80, 0 0 0 1px #17100f;
+  font: normal 15px/1.2 EmPixel, monospace;
+  text-shadow: 0 0 9px #46e8c480;
+}
+.hifi-glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(#00000038 0 1px, transparent 1px 3px);
+}
+.hifi-lamps,
+.hifi-by {
+  display: flex;
+  gap: 16px;
+}
+.hifi-lamps span:not(.hifi-count) {
+  /* unlit, they can still be made out, as on any receiver */
+  opacity: 0.4;
+  text-shadow: none;
+}
+.hifi-lamps span[data-on] {
+  opacity: 1 !important;
+  color: #ffb36b;
+  text-shadow: 0 0 9px #ff8d3a99 !important;
+}
+.hifi-count,
+.hifi-by span:last-child {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.hifi-glass h2 {
+  margin: 5px 0 4px;
+  overflow: hidden;
+  font: normal 27px/1.12 EmPixel, monospace;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hifi-by span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hifi-bars {
+  position: absolute;
+  right: 14px;
+  top: 32px;
+  height: 27px;
+  display: none;
+  align-items: end;
+  gap: 2px;
+  padding-left: 12px;
+  background: #07110f;
+}
+.hifi-set[data-sounding] .hifi-bars {
+  display: flex;
+}
+.hifi-bars i {
+  width: 4px;
+  height: 100%;
+  background: repeating-linear-gradient(0deg, #8ff5df 0 2px, transparent 2px 4px);
+  transform-origin: bottom;
+  clip-path: inset(60% 0 0);
+}
+.hifi-keys {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.hifi-keys > * {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-width: 40px;
+  height: 42px;
+  border-radius: 4px;
+  font: 620 15px var(--font-sans);
+  color: #2b2222;
+  background: linear-gradient(#f7f0e0, #d8ccb3);
+  box-shadow: 0 1px 0 #ffffffb3 inset, 0 0 0 1px #2114158c, 0 3px 3px #21141559;
+}
+.hifi-keys > :active:not(:disabled) {
+  background: linear-gradient(#d0c4aa, #e4d9c2);
+  box-shadow: 0 1px 3px #21141580 inset, 0 0 0 1px #2114158c;
+}
+.hifi-keys > :disabled {
+  color: #2b222270;
+}
+.hifi-keys > .hifi-play {
+  min-width: 122px;
+  padding: 0 16px;
+  color: #fff3df;
+  background: linear-gradient(#cf4a33, #a32f1e);
+  box-shadow: 0 1px 0 #ffffff59 inset, 0 0 0 1px #2114158c, 0 3px 3px #21141559;
+}
+.hifi-keys > .hifi-play:active {
+  background: linear-gradient(#97291a, #b93c28);
+}
+.hifi-keys > .hifi-play:disabled {
+  color: #fff3df99;
+  background: #8d6358;
+}
+.hifi-keys a {
+  background: none;
+  box-shadow: none;
+  padding: 0 2px 0 8px;
+  gap: 6px;
+  font-weight: 560;
+}
+.hifi-keys a:hover {
+  color: #a32f1e;
+}
+.hifi-keys :focus-visible {
+  outline: 2px solid #a32f1e;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hifi-bars i {
+    animation: hifi-bar 0.9s steps(6) infinite alternate;
+  }
+  .hifi-bars i:nth-child(3n) {
+    animation-duration: 0.62s;
+    animation-delay: -0.3s;
+  }
+  .hifi-bars i:nth-child(3n + 1) {
+    animation-duration: 0.78s;
+    animation-delay: -0.55s;
+  }
+  .hifi-bars i:nth-child(4n) {
+    animation-duration: 1.1s;
+    animation-delay: -0.8s;
+  }
+  .hifi-glass h2 span {
+    display: inline-block;
+    animation: hifi-write 0.34s steps(12) both;
+  }
+}
+@keyframes hifi-bar {
+  from {
+    clip-path: inset(86% 0 0);
+  }
+  to {
+    clip-path: inset(8% 0 0);
+  }
+}
+@keyframes hifi-write {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+/* ── narrower: the turntable above, the hi-fi across the page, the note under it ── */
+@container (max-width: 1000px) or (max-height: 520px) {
+  .hifi-note {
+    display: none;
+  }
+}
+@media (max-width: 1023px) {
+  .hifi {
+    --lp: min(29cqh, 52cqw, 300px);
+    --set-w: calc(100cqw - 20px);
+  }
+  .hifi-row,
+  .hifi-set {
+    right: 10px;
+  }
+}
+@media (max-width: 767px) {
+  .hifi-lp {
+    left: calc(50% - var(--lp) * (0.5 + 0.24 * var(--from, 0)));
+  }
+  .hifi {
+    --set-h: 172px;
+  }
+  .hifi-set {
+    padding: 0 9px;
+  }
+  .hifi-face {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 0;
+    padding: 0 9px 10px;
+  }
+  .hifi-glass {
+    margin: 9px 0;
+  }
+  .hifi-keys .hifi-play {
+    flex: 1;
+  }
+  .hifi-keys > button:not(.hifi-play) {
+    min-width: 48px;
+  }
+}

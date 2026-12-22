@@ -142,6 +142,64 @@ body:has(.room-layer) .os-dock .os-dock-dot {
   }
 }
 
+/* no frame: the app is made of things in the room, and the room shows between them */
+body:has(.room-layer) .os-win.os-win[data-bare]:not([data-app="admin"]) {
+  --os-win-gap: 8px;
+  --os-win-gutter: 0px;
+  --os-win-max: none;
+  width: 100%;
+  margin-inline: 0;
+  border-radius: 0;
+  overflow: visible;
+  background: none;
+  box-shadow: none;
+  pointer-events: none;
+}
+/* (an opening book brings its own movement) */
+body:has(.room-layer) .os-win[data-bare]:has(.tome):not([data-app="admin"]) {
+  animation: none;
+}
+.os-win[data-bare] :is(.os-win-main, .os-win-body) {
+  overflow: visible;
+}
+.os-win[data-bare] .os-win-main > * > * {
+  pointer-events: auto;
+}
+.os-bare-tools {
+  position: absolute;
+  z-index: 5;
+  top: 6px;
+  right: calc(3vw - 6px);
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+}
+.os-bare-tools > * {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  corner-shape: bevel;
+  background: #f5e9cf;
+  color: #2e2130;
+  font: 560 14px var(--font-sans);
+  box-shadow: 0 1px 1px #1c101240, 0 8px 16px #1c101259;
+}
+.os-bare-tools > :hover {
+  background: #fffaf0;
+  color: #ad3521;
+}
+.os-bare-tools > :focus-visible {
+  outline: 2px solid #ffcf8a;
+  outline-offset: 2px;
+}
+
+.os-bare-tools > .os-bare-word {
+  padding: 0 15px 0 10px;
+}
 /* arriving: the camera leaves first, the app follows */
 body:has(.room-layer) .os-win:not([data-app="admin"]) {
   animation: room-app 0.62s cubic-bezier(0.2, 0.9, 0.25, 1) 0.5s both;

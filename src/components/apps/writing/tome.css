@@ -1,0 +1,448 @@
+/* ─────────────────────────── a post as a book ─────────────────────────── */
+.reading {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 2px 12px 0;
+  perspective: 2400px;
+}
+.tome {
+  --cream: #2b2027;
+  --quiet: #6b4f49;
+  --accent: #a8321f;
+  --rule: #2b202726;
+  --paper: #fbf2dc;
+  position: relative;
+  width: min(100%, 1120px, 152svh);
+  height: 100%;
+  color: var(--cream);
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  transform-style: preserve-3d;
+}
+/* the boards it's bound in, showing round the pages */
+.tome-boards {
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
+  background:
+    linear-gradient(90deg, transparent calc(50% - 17px), #0000004d calc(50% - 15px), #ffffff17 calc(50% - 6px) calc(50% + 6px), #0000004d calc(50% + 15px), transparent calc(50% + 17px)),
+    repeating-linear-gradient(0deg, #ffffff0a 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, #0000000f 0 1px, transparent 1px 3px),
+    var(--cloth);
+  box-shadow: inset 0 0 0 1px #ffffff1a, inset 0 -2px 3px #00000059, 0 3px 5px #0d0507a6, 0 34px 50px -12px #0d0507d9;
+}
+/* the block of pages: what's read lies on the left, what's left on the right */
+.tome-edge {
+  position: absolute;
+  top: 13px;
+  bottom: 13px;
+  background: repeating-linear-gradient(90deg, #e9dcbd 0 1px, #c6b48d 1px 2px);
+  box-shadow: 0 2px 4px #0000004d;
+}
+.tome-edge--l {
+  left: calc(20px - 4px - 11px * var(--read));
+  width: 16px;
+  border-radius: 3px 0 0 3px;
+}
+.tome-edge--r {
+  right: calc(20px - 4px - 11px * (1 - var(--read)));
+  width: 16px;
+  border-radius: 0 3px 3px 0;
+}
+.tome-pages {
+  position: absolute;
+  inset: 10px 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  transform-style: preserve-3d;
+}
+.tome-left,
+.tome-right {
+  min-width: 0;
+  min-height: 0;
+  background: var(--paper);
+}
+.tome-left {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(26px, 4.6svh, 46px) clamp(30px, 3.6vw, 54px) 28px clamp(26px, 3vw, 46px);
+  overflow: hidden auto;
+  scrollbar-width: none;
+  border-radius: 3px 0 0 3px;
+  background: linear-gradient(270deg, #5a3a1c59, #5a3a1c1f 2.6%, #5a3a1c00 11%, #ffffff40 40%, transparent), var(--paper);
+}
+.tome-right {
+  padding: clamp(26px, 4.6svh, 46px) clamp(26px, 3vw, 48px) 60px clamp(32px, 3.8vw, 58px);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #2b202740 transparent;
+  scroll-padding-top: 26px;
+  border-radius: 0 3px 3px 0;
+  background: linear-gradient(90deg, #5a3a1c66, #5a3a1c26 2.4%, #5a3a1c00 10%), var(--paper);
+  outline: none;
+}
+.tome-right:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* ── the title page ── */
+.tome-art {
+  flex: 0 1 auto;
+  min-height: 120px;
+  max-height: 36svh;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 1px;
+  box-shadow: 0 0 0 1px #2b202733, 0 0 0 7px #fffaf0, 0 0 0 8px #2b202729;
+  margin: 8px 8px 0;
+}
+.tome-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tome-art[data-print] img {
+  image-rendering: pixelated;
+}
+.tome-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  margin-top: 30px;
+  font: 13.5px/1.4 var(--font-mono);
+  color: var(--quiet);
+}
+.tome-meta span:first-child {
+  color: var(--accent);
+}
+.tome h2#post-title {
+  margin-top: 9px;
+  font: normal clamp(28px, 2.7vw, 41px) / 1.09 EmPixel, monospace;
+  text-wrap: balance;
+}
+.tome-dek {
+  margin-top: 13px;
+  font-size: 18.5px;
+  line-height: 1.5;
+  color: #4b3638;
+  text-wrap: pretty;
+}
+.tome-left nav {
+  margin-top: 20px;
+  border-top: 1px solid var(--rule);
+}
+.tome-left nav button {
+  display: block;
+  width: 100%;
+  padding: 8px 0;
+  text-align: left;
+  font: 16px/1.4 inherit;
+  font-family: inherit;
+  color: var(--quiet);
+  border-bottom: 1px solid var(--rule);
+}
+.tome-left nav button:hover,
+.tome-left nav button[aria-current] {
+  color: var(--accent);
+}
+.tome-left .spacing-sample {
+  margin-top: 20px;
+  padding-top: 16px;
+}
+.tome-by {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: auto;
+  padding-top: 22px;
+  font: 14px/1.4 var(--font-sans);
+  color: var(--quiet);
+}
+.tome-by a:hover {
+  color: var(--accent);
+}
+.tome-by a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ── the text ── */
+.tome .tome-prose {
+  max-width: 34em;
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.66;
+  color: var(--cream);
+}
+.tome .tome-prose :is(p, li) {
+  font: inherit;
+  color: inherit;
+  hyphens: auto;
+  text-wrap: pretty;
+}
+.tome .tome-prose > p:first-child::first-letter {
+  float: left;
+  margin: 7px 10px 0 0;
+  font: normal 62px/0.78 EmPixel, monospace;
+  color: var(--accent);
+}
+.tome .tome-prose :is(h1, h2, h3) {
+  margin-top: 1.7em;
+  font: normal 27px/1.2 EmPixel, monospace;
+  color: var(--cream);
+  letter-spacing: 0;
+}
+.tome .tome-prose h3 {
+  font-size: 22px;
+}
+.tome .tome-prose a {
+  color: var(--accent);
+}
+.tome .tome-prose :is(pre, code, kbd) {
+  font-family: var(--font-mono);
+}
+.tome .tome-prose :is(blockquote, figcaption) {
+  color: var(--quiet);
+}
+.tome .tome-prose :is(img, video) {
+  border-radius: 2px;
+}
+.tome-end {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 44px;
+  padding-top: 24px;
+  border-top: 1px solid var(--rule);
+  font: 15px/1.45 var(--font-sans);
+  color: var(--quiet);
+}
+.tome-reply {
+  flex: none;
+  padding: 11px 18px;
+  border-radius: 5px;
+  font-weight: 620;
+  color: #fff6e6;
+  background: var(--accent);
+}
+.tome-reply:hover {
+  background: #8a2413;
+}
+.tome-turns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+  margin-top: 28px;
+  font: 620 16px/1.35 var(--font-sans);
+}
+.tome-turns a:last-child {
+  text-align: right;
+}
+.tome-turns a:hover {
+  color: var(--accent);
+}
+.tome-turns span {
+  display: block;
+  margin-bottom: 3px;
+  font: 13px/1.4 var(--font-mono);
+  color: var(--quiet);
+}
+.tome .app-writing-letters {
+  margin-top: 34px;
+  border-color: var(--rule);
+}
+.tome .app-writing-letters :is(h3, p, a) {
+  font-family: var(--font-sans);
+  color: var(--quiet);
+}
+.tome .app-writing-letters h3 {
+  color: var(--cream);
+}
+
+/* ── the ribbon: tucked in, or marking the page ── */
+.tome-ribbon {
+  position: absolute;
+  z-index: 3;
+  top: -9px;
+  right: 58px;
+  width: 44px;
+  height: 78px;
+  cursor: pointer;
+}
+.tome-ribbon::before {
+  content: "";
+  position: absolute;
+  left: 11px;
+  top: 0;
+  width: 22px;
+  height: 38px;
+  background: linear-gradient(90deg, #8f2817, #c8432c 30%, #b63822 74%, #8f2817);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 9px), 0 100%);
+  opacity: 0.72;
+  transition: height 0.42s cubic-bezier(0.2, 1.3, 0.35, 1), opacity 0.2s;
+}
+.tome-ribbon:hover::before {
+  height: 48px;
+  opacity: 1;
+}
+.tome-ribbon[aria-pressed="true"]::before {
+  height: 76px;
+  opacity: 1;
+}
+.tome :focus-visible:not(.tome-right) {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* ── the cover, on its way open ── */
+.tome-cover {
+  display: none;
+}
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .tome {
+    animation: tome-in 1.15s cubic-bezier(0.3, 0.75, 0.2, 1) 0.3s both;
+  }
+  .tome-cover {
+    display: flex;
+    flex-direction: column;
+    position: absolute;
+    z-index: 5;
+    inset: 0 0 0 50%;
+    padding: 6% 5%;
+    gap: 3%;
+    color: #fff5e3;
+    border-radius: 3px 7px 7px 3px;
+    background:
+      linear-gradient(90deg, #00000073, #ffffff1f 2%, transparent 6%),
+      repeating-linear-gradient(90deg, #ffffff0a 0 1px, transparent 1px 3px),
+      var(--cloth);
+    box-shadow: inset 0 0 0 14px var(--cloth), inset 0 0 0 17px #e9c98f;
+    transform-origin: 0 50%;
+    backface-visibility: hidden;
+    animation: tome-cover 0.8s cubic-bezier(0.5, 0, 0.7, 0.9) 0.55s both;
+    pointer-events: none;
+    font: normal 20px/1.2 EmPixel, monospace;
+  }
+  .tome-cover > span {
+    margin: 5% 5% 0;
+    color: #e9c98f;
+  }
+  .tome-cover strong {
+    margin: 0 5%;
+    font-weight: normal;
+    font-size: clamp(30px, 3.3vw, 48px);
+  }
+  .tome-cover i {
+    flex: 1;
+    margin: auto 5% 5%;
+    max-height: 46%;
+    background: 50% / cover;
+    image-rendering: pixelated;
+  }
+  /* the page under it lies down as the cover comes over */
+  .tome-left,
+  .tome-edge--l {
+    transform-origin: 100% 50%;
+    animation: tome-leaf 0.42s cubic-bezier(0.2, 0.7, 0.3, 1) 1.34s both;
+  }
+  .tome-boards {
+    animation: tome-boards 1.76s linear both;
+  }
+}
+@keyframes tome-in {
+  from {
+    opacity: 0;
+    transform: translateX(-25%) translateY(5%) scale(0.72);
+  }
+  22% {
+    opacity: 1;
+  }
+}
+@keyframes tome-cover {
+  to {
+    transform: rotateY(-90deg);
+  }
+}
+@keyframes tome-leaf {
+  from {
+    transform: rotateY(90deg);
+  }
+}
+@keyframes tome-boards {
+  from,
+  76% {
+    clip-path: inset(-80px -80px -80px 50%);
+  }
+  to {
+    clip-path: inset(-80px -80px -80px -80px);
+  }
+}
+
+/* ── narrow: one page after the other ── */
+@media (max-width: 1023px) {
+  .reading {
+    padding: 54px 8px 0;
+  }
+  .tome {
+    width: min(100%, 680px);
+  }
+  .tome-boards {
+    background: linear-gradient(90deg, #0000004d, #ffffff1a 6px, transparent 12px), var(--cloth);
+  }
+  .tome-edge--l {
+    display: none;
+  }
+  .tome-edge--r {
+    right: 7px;
+  }
+  .tome-pages {
+    display: block;
+    inset: 7px 11px 7px 8px;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    background: linear-gradient(90deg, #5a3a1c59, #5a3a1c1c 3%, transparent 8%), var(--paper);
+    border-radius: 0 3px 3px 0;
+  }
+  .tome-left,
+  .tome-right {
+    background: none;
+    overflow: visible;
+    padding: 22px 20px 0 24px;
+  }
+  .tome-right {
+    padding: 26px 20px 40px 24px;
+  }
+  .tome-art {
+    aspect-ratio: 2 / 1;
+  }
+  .tome-meta {
+    margin-top: 24px;
+  }
+  .tome h2#post-title {
+    font-size: 31px;
+  }
+  .tome-by {
+    margin-top: 0;
+  }
+  .tome-ribbon {
+    right: 20px;
+  }
+  .tome-end {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+}
+@media (max-width: 1023px) and (prefers-reduced-motion: no-preference) {
+  .tome {
+    animation: tome-up 0.6s cubic-bezier(0.2, 0.9, 0.25, 1) 0.25s both;
+  }
+}
+@keyframes tome-up {
+  from {
+    opacity: 0;
+    transform: translateY(12%) rotate(1.5deg);
+  }
+}

@@ -69,6 +69,7 @@ export function AppWindow({
   sidebar,
   children,
   className = "",
+  bare = false,
 }: {
   app: AppId;
   title?: string;
@@ -79,6 +80,8 @@ export function AppWindow({
   sidebar?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
+  /** no frame: the app is an object in the room, with a way out in its corner */
+  bare?: boolean;
 }) {
   const { t, path, lang } = useI18n();
   const w = t.windowing.window;
@@ -233,7 +236,7 @@ export function AppWindow({
   useContextMenu(winRef, ({ keyboard }) => ({
     items: [
       { label: ctx.copyPage, onSelect: () => copy(window.location.href, ctx.linkCopied) },
-      ...(window.matchMedia("(min-width: 768px)").matches ? [{ label: zoomed ? w.unzoom : w.zoom, onSelect: toggleZoom }] : []),
+      ...(!bare && window.matchMedia("(min-width: 768px)").matches ? [{ label: zoomed ? w.unzoom : w.zoom, onSelect: toggleZoom }] : []),
       {
         label: ctx.close,
         onSelect: () => {
@@ -271,13 +274,27 @@ export function AppWindow({
         ref={winRef}
         aria-labelledby={titleId}
         data-app={app}
-        data-zoomed={zoomed || undefined}
+        data-zoomed={(!bare && zoomed) || undefined}
+        data-bare={bare || undefined}
         className={`os-win ${className}`}
         style={{ ...drag.style, "--os-win-accent": def.accent } as MotionStyle}
       >
-        <Glass thickness="thick" className="os-win-glass" aria-hidden />
+        {!bare && <Glass thickness="thick" className="os-win-glass" aria-hidden />}
+        {bare && (
+          <>
+            <h1 id={titleId} className="sr-only">
+              {label}
+            </h1>
+            <div className="os-bare-tools">
+              {toolbar}
+              <Link href={home} scroll={false} transitionTypes={["app-close"]} onClick={onCloseWindow} aria-label={w.close} className="os-bare-close">
+                <WinIcon kind="close" />
+              </Link>
+            </div>
+          </>
+        )}
 
-        <div
+        {!bare && <div
           ref={barRef}
           className="os-win-bar"
           {...drag.handlers}
@@ -336,7 +353,7 @@ export function AppWindow({
               <WinIcon kind="close" />
             </span>
           </Link>
-        </div>
+        </div>}
 
         <div className="os-win-body" data-has-side={sidebar ? "" : undefined}>
           {sidebar && (
@@ -349,7 +366,7 @@ export function AppWindow({
           </div>
         </div>
 
-        <span className="os-win-rim" aria-hidden />
+        {!bare && <span className="os-win-rim" aria-hidden />}
       </m.section>
     </ViewTransition>
   );

@@ -16,10 +16,18 @@ import { useContextMenu } from "@/components/os/context/ContextMenu";
 import { Plate, useBookmarks } from "./Volumes";
 
 import { Letters } from "./Letters";
+import { Tome } from "./Tome";
+import { useClassic } from "../home/deskMode";
 import { G_COPY } from "./glyphs";
 import { dateLong, fmt, primaryTag } from "./util";
 
 type Neighbour = { slug: string; title: string } | null;
+type Props = { post: GhostPost; html: string; newer: Neighbour; older: Neighbour; sample: boolean };
+
+/** In the room a post is a book you hold; the classic desktop keeps its window. */
+export function Article(props: Props) {
+  return useClassic() ? <ArticleWindow {...props} /> : <Tome {...props} />;
+}
 
 /**
  * A post read in full, in the Writing window: its facing page, the post as
@@ -27,19 +35,7 @@ type Neighbour = { slug: string; title: string } | null;
  * answer (Write back opens Mail with the subject filled), the next and
  * previous posts, and the newsletter. The blog stays one link away.
  */
-export function Article({
-  post,
-  html,
-  newer,
-  older,
-  sample,
-}: {
-  post: GhostPost;
-  html: string;
-  newer: Neighbour;
-  older: Neighbour;
-  sample: boolean;
-}) {
+function ArticleWindow({ post, html, newer, older, sample }: Props) {
   const { saved, toggle } = useBookmarks();
   const { t, path, lang } = useI18n();
   const w = t.writing;

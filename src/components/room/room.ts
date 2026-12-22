@@ -50,8 +50,8 @@ export type Clear = [number, number, number, number];
 const SHOTS: Record<Place, Shot> = {
   home: { eye: [0.1, 1.66, 7.5], look: [0.02, 1.33, 0], fov: 37, lean: 1 },
   work: { eye: [1.99, 1.17, 1.5], look: [2.08, 1.08, 0.3], fov: 36, lean: 0.25, gain: 1.1 },
-  blog: { eye: [-2.0, 1.62, 3.7], look: [-2.3, 1.56, 0.2], fov: 40, lean: 0.4, gain: 1.55 },
-  now: { eye: [-1.2, 1.62, 2.75], look: [-2.8, 0.8, 1.5], fov: 42, lean: 0.35, gain: 1.7 },
+  blog: { eye: [-1.95, 1.62, 1.75], look: [-1.95, 1.56, 0.2], fov: 42, lean: 0.12, gain: 1.55 },
+  now: { eye: [-0.75, 1.3, 1.35], look: [-2.9, 1.02, 1.35], fov: 42, lean: 0.2, gain: 1.7 },
   atlas: { eye: [1.35, 1.42, 4.0], look: [2.5, 0.8, 1.98], fov: 38, lean: 0.35, gain: 1.45 },
   contact: { eye: [0.98, 1.46, 2.2], look: [1.13, 1.09, 0.4], fov: 38, lean: 0.3, gain: 1.4 },
 };
@@ -83,6 +83,9 @@ export const SPOTS = {
   lantern: [0.41, 2.28, 2.09, 0.83, 2.72, 2.51],
   neon: [1.0, 2.08, 0.02, 2.9, 2.36, 0.12],
   window: [-0.98, 0.95, 0, 0.28, 2.4, 0],
+  book0: [-2.79, 1.49, 0.21, -2.585, 1.775, 0.25],
+  book1: [-2.15, 1.49, 0.21, -1.945, 1.775, 0.25],
+  book2: [-1.9, 1.49, 0.21, -1.695, 1.775, 0.25],
 } as const;
 export type Spot = keyof typeof SPOTS;
 
@@ -112,6 +115,9 @@ class Joint {
 const smooth = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 const c01 = (v: number) => Math.min(1, Math.max(0, v));
 const toward = (v: number, to: number, rate: number, dt: number) => v + (to - v) * (1 - Math.exp(-rate * dt));
+
+/** how far the arm swings in from its rest, in radians */
+const ARM_IN = 0.42;
 
 /** Poupie naps a little further up the rug than where the model has them, clear of the Dock */
 const NAP = -0.3;
@@ -177,6 +183,7 @@ export class Room {
   private readonly gaze = new Vector2();
   private blink = 2;
   private wag = 0;
+  private aloud = false;
   private twitch = 0;
 
   spinning = false;
@@ -362,10 +369,28 @@ export class Room {
         this.earth = (m as MeshStandardMaterial).map;
         if (this.earth) this.earth.wrapS = RepeatWrapping;
       }
+      if (p.mat === "cover0") this.evenLight(p.geometry);
       parent(p.node).add(mesh);
       const list = this.parts.get(p.node) ?? [];
       list.push(mesh);
       this.parts.set(p.node, list);
+    }
+  }
+
+  /** the bake left the edge of this cover in the dark: it borrows the light from the lit side */
+  private evenLight(g: BufferGeometry) {
+    const p = g.getAttribute("position");
+    const l = g.getAttribute("uv1");
+    if (!l) return;
+    g.computeBoundingBox();
+    const { min, max } = g.boundingBox!;
+    const right = Array.from({ length: p.count }, (_, i) => i).filter((i) => p.getX(i) > max.x - 0.002);
+    for (let i = 0; i < p.count; i++) {
+      const by = (p.getX(i) - min.x) / (max.x - min.x);
+      if (by > 0.98) continue;
+      const beside = right.reduce((a, b) => (Math.abs(p.getY(b) - p.getY(i)) < Math.abs(p.getY(a) - p.getY(i)) ? b : a));
+      const keep = 0.45;
+      l.setXY(i, l.getX(beside) + (l.getX(i) - l.getX(beside)) * keep, l.getY(beside) + (l.getY(i) - l.getY(beside)) * keep);
     }
   }
 
@@ -538,8 +563,10 @@ export class Room {
     this.pan = to;
     this.stale = true;
   }
-  play(on: boolean) {
+  /** the record turns; `aloud`: the visitor hears it, and so does Poupie */
+  play(on: boolean, aloud = false) {
     this.spinning = on;
+    this.aloud = aloud;
     this.stale = true;
   }
   /** `run` after every frame; the function returned stops it */
@@ -640,6 +667,76 @@ export class Room {
     old?.dispose();
   }
 
+  /**
+   * The turntable: the arm swings over and the record starts to turn. A new
+   * record first lifts the old one away, then comes down in its place.
+   */
+  private arm = 0;
+  private drop = 1;
+  private deck(dt: number) {
+    const ready = this.drop >= 1;
+    this.drop = Math.min(1, this.drop + dt / 1.1);
+    const was = this.arm;
+    this.arm = toward(was, this.spinning && ready ? 1 : 0, 3.2, dt);
+    if (this.spinning && this.arm > 0.9) this.spin += 3.49 * dt;
+    if (Math.abs(this.arm - was) < 1e-5 && !this.spinning && ready) return;
+    const arm = this.joints.get("arm");
+    arm?.turn.setFromEuler(new Euler(0, this.arm * ARM_IN, 0));
+    arm?.apply();
+    const up = Math.sin(Math.PI * this.drop) ** 2 * 0.24;
+    for (const n of ["disc", "label"]) {
+      const j = this.joints.get(n);
+      j?.turn.setFromEuler(new Euler(0, -this.spin, 0));
+      j?.shift.set(0, up, 0);
+      j?.apply();
+    }
+  }
+  /** the books on the shelf: how far each is out, 0 in its place and 1 in front of you */
+  private readonly books = [0, 0, 0];
+  private pulled: number | null = null;
+  private taken: number | null = null;
+  /** a book leans out of the row */
+  pull(slot: number | null) {
+    this.pulled = slot;
+    this.stale = true;
+  }
+  /** a book comes down to be read; null puts it back */
+  take(slot: number | null) {
+    this.taken = slot;
+    this.stale = true;
+  }
+  private dimmed = 0;
+  /** the lights go down for reading */
+  dim(by: number) {
+    this.dimmed = by;
+    this.stale = true;
+  }
+  private shelf(dt: number) {
+    this.books.forEach((was, i) => {
+      const to = this.taken === i ? 1 : this.pulled === i ? 0.09 : 0;
+      const v = this.o.calm ? to : Math.abs(to - was) < 0.0005 ? to : toward(was, to, to === 1 ? 5.5 : 8, dt);
+      const j = this.joints.get(`post${i}`);
+      if (!j || (v === was && this.books[i] === v && !this.o.calm)) return;
+      this.books[i] = v;
+      const home = new Vector3().setFromMatrixPosition(j.pivot);
+      const front = this.look.clone().sub(this.eye).normalize().multiplyScalar(0.62).add(this.eye);
+      front.y -= 0.14;
+      // out of the row first, then over to the middle
+      const over = smooth(c01((v - 0.12) / 0.88));
+      j.shift.set((front.x - home.x) * over, (front.y - home.y) * over + Math.min(v, 0.12) * 0.12, Math.min(v, 0.12) * 1.1 + (front.z - home.z - 0.13) * over);
+      j.turn.setFromEuler(new Euler(0.14 * over, 0, 0));
+      // once it's open in your hands there isn't a second one
+      j.scale.setScalar(v > 0.97 ? 0.001 : 1);
+      j.apply();
+    });
+  }
+  /** another record goes on */
+  swap() {
+    if (this.o.calm) return;
+    this.drop = 0;
+    this.stale = true;
+  }
+
   /** asleep at night, unless someone says hello */
   private get tired() {
     return this.hour.elevation < -8 && this.upUntil <= 0;
@@ -703,7 +800,7 @@ export class Room {
       ear?.turn.setFromEuler(new Euler(0, 0, s * (ask * 0.6 + this.wag * 0.1 * (1 + Math.sin(now * 0.02)) + (side === "R" ? this.twitch * Math.sin(now * 0.03) * 0.2 : 0))));
       ear?.apply();
     }
-    this.wag = Math.max(0, this.wag - dt * 0.35);
+    this.wag = Math.max(this.aloud ? 0.45 : 0, this.wag - dt * 0.35);
     // up in the air, it swings from side to side
     const tail = j("tail");
     tail?.turn.setFromEuler(new Euler(0, 0, Math.sin(now * (this.wag > 0.02 ? 0.024 : 0.005)) * (0.14 + this.wag * 0.5)));
@@ -778,6 +875,17 @@ export class Room {
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
 
+    // the armchair makes way for whoever wants to see the records
+    const aside = (this.at === "now" ? k : this.from === SHOTS.now ? 1 - k : 0) * 1.9;
+    if (aside !== this.aside) {
+      this.aside = aside;
+      for (const m of this.parts.get("prop.mid_century_lounge_chair") ?? []) m.position.x = aside;
+    }
+
+    this.shelf(dt);
+    const dark = this.finish.uniforms.uDim;
+    dark.value = calm ? this.dimmed : toward(dark.value, this.dimmed, 4, dt);
+
     // Projects takes over the old computer's screen once the camera is there
     this.crt.uniforms.uUsed.value = this.at === "work" && this.W >= 1024 ? smooth(Math.min(1, Math.max(0, this.travel * 4 - 2.6))) : 0;
     const heat = this.shared.uHot;
@@ -798,13 +906,7 @@ export class Room {
         j?.apply();
         n++;
       }
-      const speed = this.spinning ? 3.49 : 0;
-      this.spin += speed * dt;
-      const disc = this.joints.get("disc");
-      if (disc && speed) {
-        disc.turn.setFromEuler(new Euler(0, -this.spin, 0));
-        disc.apply();
-      }
+      this.deck(dt);
     } else if (this.stale) {
       this.poupie(0, 10);
       for (const s of this.tags.keys()) {
@@ -913,6 +1015,7 @@ export class Room {
     this.pass(this.finish, null);
   }
   private readonly wide: WebGLRenderTarget[] = [];
+  private aside = 0;
 
   /** Poupie isn't always in the same spot */
   private basket(): readonly number[] {

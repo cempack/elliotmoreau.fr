@@ -47,6 +47,11 @@ const PLACE: Record<AppId, Place> = { home: "home", work: "work", writing: "blog
 function clearFor(place: Place): Clear {
   const wide = window.innerWidth >= 1024 && window.innerHeight >= 560;
   if (place === "work" && wide) return [0, 0, 1, 1];
+  // the hi-fi stands in front, to the right of the turntable
+  if (place === "now" && wide) return [0, 0, 0.8, 1];
+  if (place === "now") return [0, 0.05, 1, 0.42];
+  if (place === "blog" && wide) return [0, 0, 0.96, 1];
+  if (place === "blog") return [0, 0.06, 1, 0.46];
   // the Dock covers the foot of the picture
   if (place === "home") return [0, 0, 1, wide ? 0.9 : 0.94];
   if (!wide) return window.innerHeight >= 560 ? [0, 0.05, 1, 0.27] : [0, 0, 1, 1];

@@ -3,9 +3,11 @@
 import { useSyncExternalStore } from "react";
 import { useI18n } from "@/i18n/client";
 import { useSpotifyStatus } from "@/hooks/useSpotifyStatus";
+import { useListening } from "../os/listen/useListening";
 import { usePlaces, useSiteData } from "../os/SiteData";
 import { appDef } from "../os/apps";
 import { clothOf, printOf } from "../apps/writing/cloth";
+import { SLOTS } from "../apps/writing/shelf";
 import { chosen, draft, useRoomEffect } from "./stage";
 
 const EMPTY = { subject: "", body: "" };
@@ -18,7 +20,10 @@ export function Prints() {
   const typed = useSyncExternalStore(draft.subscribe, draft.get, () => EMPTY);
   const { posts } = data;
   const soon = lang === "fr" ? "Bientôt" : "Coming soon";
-  const art = track?.cover;
+  // a visitor who listens has their own record on
+  const { song, state } = useListening();
+  const heard = state === "playing";
+  const art = song ? song.cover : track?.cover;
   const greeting = lang === "fr" ? "Cher Elliot," : "Dear Elliot,";
 
   useRoomEffect(
@@ -31,7 +36,7 @@ export function Prints() {
           { title: "", topic: "", cloth: "#6b2f45", art: "/studio/scene-3-0.png" },
         ];
         // the newest in the middle, where the eye goes first
-        [1, 0, 2].forEach(async (slot, i) => {
+        SLOTS.forEach(async (slot, i) => {
           const p = posts[i];
           const tex = await cover(p ? { title: p.title, topic: p.tags[0]?.name ?? "", cloth: clothOf(p), art: printOf(p) } : blank[i]);
           if (!dead) r.show(`cover${slot}`, tex);
@@ -43,9 +48,13 @@ export function Prints() {
     },
     [posts, soon]
   );
+  const on = song?.url;
   useRoomEffect((r) => {
-    r.play(playing);
-  }, [playing]);
+    if (on) r.swap();
+  }, [on]);
+  useRoomEffect((r) => {
+    r.play(playing || heard, heard);
+  }, [playing, heard]);
   useRoomEffect(
     (r) => {
       if (!art) return;

@@ -1,0 +1,200 @@
+/* ─────────────────────── Blog: the library card ───────────────────────
+   Beside the bookcase; the covers on the shelf are links over the room. */
+.library {
+  position: relative;
+  height: 100%;
+}
+.library-book {
+  position: fixed;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+}
+.library-card {
+  --line: 25px;
+  --cream: #2e2130;
+  --quiet: #6b4f49;
+  --accent: #ad3521;
+  --rule: #2e213026;
+  position: absolute;
+  right: 3vw;
+  top: 58px;
+  width: min(31vw, 460px);
+  max-height: calc(100% - 66px);
+  display: flex;
+  flex-direction: column;
+  padding: 0 24px 0 30px;
+  rotate: 0.7deg;
+  color: var(--cream);
+  background:
+    /* the red line down the left, and the hole for the drawer's rod */
+    linear-gradient(90deg, transparent 17px, #c4513d80 17px 18px, transparent 18px),
+    radial-gradient(circle at 50% calc(100% - 19px), #2a171a 0 7px, #00000040 7.6px, transparent 8.4px),
+    linear-gradient(175deg, #fdf4dd, #f1e3c0);
+  border-radius: 3px;
+  box-shadow: 0 0 0 0.5px #2e213040, 0 2px 2px #1c101240, 0 24px 38px -10px #12070ab3;
+}
+.library-card header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 20px 0 11px;
+  border-bottom: 2px solid #c4513d;
+}
+.library-card h2 {
+  font: normal 29px/1.1 EmPixel, monospace;
+}
+.library-card header span,
+.library-when {
+  font: 13px/1.4 var(--font-mono);
+  color: var(--quiet);
+}
+.library-card > input {
+  flex: none;
+  margin: 12px 0 2px;
+  height: 40px;
+  padding: 0 12px;
+  font: 16px var(--font-sans);
+  color: inherit;
+  background: #fffaf0;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #2e213040;
+}
+.library-card > input::placeholder {
+  color: var(--quiet);
+}
+.library-card ol {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0 -10px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.library-card li + li {
+  border-top: 1px solid #6f8fae66;
+}
+.library-card li a {
+  display: grid;
+  gap: 4px;
+  padding: 13px 10px 14px;
+}
+.library-card li strong {
+  font: 640 18px/1.3 var(--font-sans);
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+.library-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+}
+.library-when svg {
+  color: var(--accent);
+}
+.library-card li a:hover {
+  background: #ad352112;
+}
+.library-card li a:hover strong {
+  color: var(--accent);
+}
+.library-card :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.library-none,
+.library-empty {
+  padding: 16px 10px;
+  font: 16px/1.5 var(--font-sans);
+}
+.library-empty {
+  padding: 16px 0 4px;
+}
+.library-card footer {
+  flex: none;
+  padding: 14px 0 38px;
+  border-top: 1px solid #6f8fae66;
+}
+.library-card footer h3 {
+  font: 620 15px/1.4 var(--font-sans);
+}
+.library-card footer > p {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 12px;
+  font: 14px/1.4 var(--font-sans);
+  color: var(--quiet);
+}
+.library-card footer > p a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.library-card footer > p a:hover {
+  color: var(--accent);
+}
+.library-card .app-writing-news-form,
+.tome .app-writing-news-form {
+  margin-top: 8px;
+}
+:is(.library-card, .tome) .app-writing-news-row {
+  flex-direction: row;
+}
+:is(.library-card, .tome) .app-writing-news-input {
+  flex: 1;
+  height: 40px;
+  border-radius: 4px;
+  font-size: 16px;
+  color: #2e2130;
+  background: #fffaf0;
+  box-shadow: inset 0 0 0 1px #2e213040;
+}
+:is(.library-card, .tome) .app-writing-news-input::placeholder {
+  color: #6b4f49;
+}
+:is(.library-card, .tome) .app-writing-news-btn {
+  height: 40px;
+  border-radius: 4px;
+  color: #fff6e6;
+  background: #ad3521;
+}
+:is(.library-card, .tome) .app-writing-news-btn:hover {
+  background: #8f2716;
+}
+:is(.library-card, .tome) .app-writing-news-status {
+  color: #6b4f49;
+}
+:is(.library-card, .tome) .app-writing-news-status[data-tone="ok"] {
+  color: #2b6655;
+}
+:is(.library-card, .tome) .app-writing-news-status[data-tone="bad"],
+:is(.library-card, .tome) .app-writing-news-fallback {
+  color: #a3241a;
+}
+
+@media (max-width: 1023px) {
+  .library-card {
+    right: max(12px, calc(50% - 280px));
+    width: min(100% - 24px, 560px);
+    top: auto;
+    bottom: 6px;
+    max-height: 56%;
+    rotate: none;
+    padding: 0 18px 0 28px;
+  }
+  .library-card header {
+    padding: 15px 0 9px;
+  }
+  .library-card footer {
+    padding-bottom: 34px;
+  }
+}
+/* with little height, the letters can wait for the end of a post */
+@media (max-width: 1023px) and (max-height: 760px) {
+  .library-card footer :is(h3, form) {
+    display: none;
+  }
+}

@@ -1,6 +1,6 @@
 "use client";
 import { Out, Chevron } from "@/components/Out";
-import { Fragment, useRef, useState, useEffect } from "react";
+import { Fragment, useMemo, useRef, useState, useEffect } from "react";
 import Link from "next/link";
 import { useI18n } from "@/i18n/client";
 import { fmtMs, useTrackProgress } from "./lib";
@@ -8,6 +8,9 @@ import { useSound } from "@/lib/sound";
 import { icons, localStamp, useChannels, type Sources } from "./signals";
 import { RecordDeck } from "./RecordDeck";
 import { PixelCover } from "./Cover";
+import { ListenButton } from "@/components/os/listen/ListenButton";
+import { useListening } from "@/components/os/listen/useListening";
+import { playable } from "@/components/os/listen/player";
 import { SkyStage } from "@/components/os/SkyStage";
 import "./receiver.css";
 
@@ -15,7 +18,7 @@ import "./receiver.css";
 const sleeve = (s?: { title?: string; body?: string }) => `${s?.title ?? ""} ${s?.body ?? ""}`;
 
 export function Receiver(sources: Sources) {
-  const { lang } = useI18n(),
+  const { lang, t } = useI18n(),
     fr = lang === "fr";
   const { blip } = useSound();
   const { names, channels } = useChannels(sources);
@@ -28,6 +31,9 @@ export function Receiver(sources: Sources) {
   const current = signals[at];
   const first = channel === 0 && at === 0;
   const live = first && playing;
+  const heard = useListening();
+  const mine = (s?: { url: string }) => channel === 0 && !!s && heard.state === "playing" && heard.song?.url === s.url;
+  const songs = useMemo(() => channels[0].map((s) => ({ title: s.title, artist: s.body, url: s.url, cover: s.cover || s.image })), [channels]);
   const progress = useTrackProgress(track, playing, live);
   const duration = current?.durationMs;
   const progressBar = first && status?.now && !!duration;
@@ -115,7 +121,7 @@ export function Receiver(sources: Sources) {
                     />
                   )}
                 </div>
-                <RecordDeck live={live} />
+                <RecordDeck live={live || mine(current)} />
               </div>
             ) : (
               <div
@@ -136,6 +142,12 @@ export function Receiver(sources: Sources) {
                     {fmtMs(duration)}
                   </span>
                 )}
+              </div>
+            )}
+            {channel === 0 && playable(current?.url) && (
+              <div className="rx-listen">
+                <ListenButton songs={songs} at={at} />
+                <small>{t.shell.listen.how}</small>
               </div>
             )}
             {progressBar && <progress aria-label="Spotify" max={duration} value={progress ?? 0} />}
@@ -190,7 +202,7 @@ export function Receiver(sources: Sources) {
                   <span>{item.body}</span>
                 </span>
                 <time dateTime={item.at}>
-                  {i === 0 && channel === 0 && playing ? "♫" : localStamp(item.at, fr, "time")}
+                  {mine(item) || (i === 0 && channel === 0 && playing) ? "♫" : localStamp(item.at, fr, "time")}
                 </time>
               </button>
               </Fragment>
