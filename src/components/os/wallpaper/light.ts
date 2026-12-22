@@ -48,73 +48,73 @@ type Key = {
 const EVENING: Key[] = [
   {
     e: -18,
-    sky: ["#040607", "#060a0c", "#0a1214", "#101a1d", "#16201f"],
-    glow: "#6a4a33",
-    glowAmt: 0.32,
-    amb: [0.13, 0.15, 0.22],
+    sky: ["#070a24", "#0b1236", "#122050", "#1c3466", "#2f4f78"],
+    glow: "#c9824e",
+    glowAmt: 0.42,
+    amb: [0.2, 0.24, 0.44],
     sun: [0, 0, 0],
-    water: "#05090a",
-    cloud: ["#1b2224", "#121819", "#0c1112"],
+    water: "#081230",
+    cloud: ["#41568c", "#25366a", "#182450"],
   },
   {
     e: -8,
-    sky: ["#070a10", "#121a26", "#253041", "#4a4658", "#6e5160"],
-    glow: "#9a6070",
-    glowAmt: 0.4,
-    amb: [0.24, 0.22, 0.36],
+    sky: ["#0c1240", "#1b2160", "#3b3a86", "#75559a", "#b9709a"],
+    glow: "#f08a86",
+    glowAmt: 0.5,
+    amb: [0.34, 0.3, 0.54],
     sun: [0, 0, 0],
-    water: "#0a0f16",
-    cloud: ["#5a4656", "#2e2c3c", "#1d1e2a"],
+    water: "#101a48",
+    cloud: ["#c07aa6", "#544a8c", "#2f2f6c"],
   },
   {
     e: -3,
-    sky: ["#0b0f16", "#1f2a36", "#4b4e5c", "#a06c66", "#d88d68"],
-    glow: "#f0a676",
-    glowAmt: 0.55,
-    amb: [0.36, 0.3, 0.42],
+    sky: ["#1a1f5c", "#41337f", "#8a4a92", "#dd6a80", "#ff9d70"],
+    glow: "#ffc27c",
+    glowAmt: 0.6,
+    amb: [0.52, 0.4, 0.6],
     sun: [0, 0, 0],
-    water: "#11161c",
-    cloud: ["#e09a7e", "#5d4a54", "#2f2c36"],
+    water: "#1f2558",
+    cloud: ["#ffa489", "#a85c93", "#56427f"],
   },
   {
     e: 1,
-    sky: ["#121a22", "#2c3a44", "#6a6a6a", "#c88d6c", "#f2ab72"],
-    glow: "#ffbe7a",
-    glowAmt: 0.6,
-    amb: [0.4, 0.35, 0.4],
-    sun: [1.35, 0.62, 0.32],
-    water: "#161c20",
-    cloud: ["#f0b08a", "#80645e", "#463c40"],
+    sky: ["#27357c", "#5d4c94", "#b4669a", "#f58d79", "#ffc27a"],
+    glow: "#ffdf96",
+    glowAmt: 0.65,
+    amb: [0.58, 0.48, 0.6],
+    sun: [1.5, 0.72, 0.38],
+    water: "#2a3468",
+    cloud: ["#ffc79c", "#d38296", "#7c5a90"],
   },
   {
     e: 6,
-    sky: ["#16222a", "#34484f", "#78837e", "#c9a886", "#efc794"],
-    glow: "#ffd9a0",
-    glowAmt: 0.42,
-    amb: [0.46, 0.45, 0.5],
-    sun: [1.3, 0.88, 0.56],
-    water: "#1a2426",
-    cloud: ["#f6d6b0", "#a39486", "#6c665e"],
+    sky: ["#275a9c", "#5583b8", "#9fa9c0", "#f0bf96", "#ffdd9c"],
+    glow: "#fff0b8",
+    glowAmt: 0.5,
+    amb: [0.66, 0.6, 0.66],
+    sun: [1.4, 0.94, 0.58],
+    water: "#2b5276",
+    cloud: ["#fff0d2", "#eec3a8", "#a890a8"],
   },
   {
     e: 20,
-    sky: ["#16252a", "#2c434a", "#58767b", "#8ca6a5", "#b4c6bf"],
-    glow: "#eef0de",
-    glowAmt: 0.2,
-    amb: [0.52, 0.57, 0.64],
-    sun: [1.08, 1.0, 0.86],
-    water: "#1d3434",
-    cloud: ["#e6ede8", "#b7c6c2", "#86a09c"],
+    sky: ["#1c5aa0", "#3580bd", "#66a9d2", "#a5d3dc", "#f0eccd"],
+    glow: "#fff8dc",
+    glowAmt: 0.4,
+    amb: [0.76, 0.75, 0.82],
+    sun: [1.1, 0.98, 0.76],
+    water: "#1f6a88",
+    cloud: ["#ffffff", "#e2edf0", "#a4c2d4"],
   },
   {
     e: 50,
-    sky: ["#142429", "#29424a", "#547379", "#86a1a2", "#a9bdb9"],
-    glow: "#f2f4e6",
-    glowAmt: 0.14,
-    amb: [0.56, 0.62, 0.68],
-    sun: [1.02, 1.0, 0.92],
-    water: "#1f3a38",
-    cloud: ["#eef3ef", "#bccbc6", "#8aa39f"],
+    sky: ["#1656a4", "#2b7dc4", "#58abdc", "#9ad6e6", "#e2f3dd"],
+    glow: "#fdfbe6",
+    glowAmt: 0.3,
+    amb: [0.8, 0.8, 0.86],
+    sun: [1.06, 1.0, 0.86],
+    water: "#1b7490",
+    cloud: ["#ffffff", "#e6f1f3", "#a8cbdc"],
   },
 ];
 
@@ -122,26 +122,26 @@ const EVENING: Key[] = [
 const MORNING: Key[] = EVENING.map((k) => {
   switch (k.e) {
     case -8:
-      return { ...k, sky: ["#070b10", "#152030", "#2d3a4c", "#56586a", "#7a6670"], glow: "#a07888", amb: [0.24, 0.24, 0.36] };
+      return { ...k, sky: ["#0c1640", "#1c2c64", "#40508e", "#7f74a4", "#c494a8"], glow: "#eab0b0", amb: [0.32, 0.33, 0.54] };
     case -3:
       return {
         ...k,
-        sky: ["#0a1014", "#22303a", "#55606a", "#a88a88", "#d8ab98"],
-        glow: "#f2c0a8",
-        glowAmt: 0.5,
-        amb: [0.36, 0.33, 0.42],
-        cloud: ["#e8b6a6", "#6a5c66", "#38343e"],
+        sky: ["#1c3068", "#3f5490", "#8a80ac", "#e29ca6", "#ffc4a4"],
+        glow: "#ffd8b4",
+        glowAmt: 0.55,
+        amb: [0.5, 0.45, 0.6],
+        cloud: ["#ffc6ba", "#b4869f", "#5e5c8a"],
       };
     case 1:
       return {
         ...k,
-        sky: ["#101a20", "#2c3c46", "#6c7074", "#c8a092", "#f0c2a2"],
-        glow: "#ffd2b4",
-        sun: [1.0, 0.8, 0.84],
-        cloud: ["#f4c8b4", "#8a7a78", "#4a4448"],
+        sky: ["#27508e", "#5679ac", "#a69cba", "#f2b0a6", "#ffd8ac"],
+        glow: "#fff0c8",
+        sun: [1.24, 0.86, 0.72],
+        cloud: ["#ffe0cc", "#dba6a8", "#8878a0"],
       };
     case 6:
-      return { ...k, sky: ["#14222a", "#32474f", "#768684", "#c4b0a0", "#ead0b4"], glow: "#ffe2c8", sun: [1.02, 0.9, 0.88] };
+      return { ...k, sky: ["#265f9f", "#5490bf", "#9cbacb", "#ecccb0", "#ffe4b8"], glow: "#fff4d4", sun: [1.2, 0.98, 0.78] };
     default:
       return k;
   }
@@ -209,13 +209,13 @@ export type SkyLight = ReturnType<typeof skyLight>;
 
 /* ───────────────────────────── materials ───────────────────────────── */
 
-const BRICK = hex("#c4826a");
-const BRICK_DEEP = hex("#a0604e");
-const ROOF = hex("#b06048");
-const STONE = hex("#d8ccb4");
-const COPPER = hex("#6fae94");
-const DRUM = hex("#c88466");
-const LEAF = hex("#58743e");
+const BRICK = hex("#d88a70");
+const BRICK_DEEP = hex("#b46a58");
+const ROOF = hex("#cc6a4c");
+const STONE = hex("#eadcc4");
+const COPPER = hex("#62bda0");
+const DRUM = hex("#de9272");
+const LEAF = hex("#6a9444");
 const TRUNK = hex("#4a4038");
 const DARK = hex("#1a1716");
 const GLASS = hex("#2a3036");
@@ -225,8 +225,8 @@ const LAMP_ON = hex("#ffe0a0");
 const LAMP_OFF = hex("#3a3632");
 const STAR_INK = hex("#ebe9e1");
 const UPLIGHT: RGB = [0.95, 0.62, 0.32];
-const VIG = hex("#020404");
-const EXPOSURE = 0.8;
+const VIG = hex("#0a0e2a");
+const EXPOSURE = 0.86;
 
 type V3 = [number, number, number];
 /* normals: x+ west (screen right), y up, z+ south (into the screen) */
@@ -342,7 +342,7 @@ function colourOf(code: number, L: Light): RGB {
       c = shadeLit(DARK, N_NORTH, L, s ? 1.3 : 1);
       break;
     case MAT.BRIDGE: {
-      c = shadeLit(BRICK, N_NORTH, L, [1, 0.94, 0.86, 0.76][s & 3]);
+      c = shadeLit(BRICK, N_NORTH, L, [1.14, 1.06, 0.96, 0.84][s & 3]);
       // at night the Pont Neuf is lit from below, warmer toward the water
       const u = L.uplight * (0.35 + (s / 3) * 0.65);
       c = [c[0] + BRICK[0] * UPLIGHT[0] * u, c[1] + BRICK[1] * UPLIGHT[1] * u, c[2] + BRICK[2] * UPLIGHT[2] * u];
@@ -365,7 +365,7 @@ function skyAt(L: Light, t: number): RGB {
 
 /** what the river does to whatever it reflects */
 function inWater(c: RGB, fl: number, L: Light): RGB {
-  let o = mix(c, L.i.water, fl & 4 ? 0.52 : 0.34);
+  let o = mix(c, L.i.water, fl & 4 ? 0.42 : 0.26);
   if (fl & 2) o = mix(o, L.horizon, 0.16);
   return o;
 }
@@ -431,7 +431,7 @@ export function relight(city: City, sky: Sky, out: Uint32Array) {
     stars: 1 - smoothstep(-13, -4, e),
     windows: (1 - smoothstep(-8, 3, e)) * 0.5 + 0.04 * (1 - smoothstep(6, 12, e)),
     quayLamps: 1 - smoothstep(-5, -1, e),
-    uplight: city.lamps.length ? (Math.min(sky.lamps, city.lamps.length) / city.lamps.length) * 0.55 : 0,
+    uplight: city.lamps.length ? (Math.min(sky.lamps, city.lamps.length) / city.lamps.length) * 0.92 : 0,
   };
 
   // the palette, only for codes in use
@@ -515,7 +515,14 @@ export function relight(city: City, sky: Sky, out: Uint32Array) {
   for (let k = 0; k < n; k++) {
     const l = city.lamps[k];
     setPx(city, out, l.x, l.y, LAMP_ON, 1);
-    setPx(city, out, l.x, l.y - 1, WARM, 0.35);
+    // a small dithered halo, so the row of lamps reads as light and not as dots
+    for (let dy = -3; dy <= 3; dy++) {
+      for (let dx = -3; dx <= 3; dx++) {
+        const d2 = dx * dx + dy * dy;
+        if (d2 === 0 || d2 > 10) continue;
+        setPx(city, out, l.x + dx, l.y + dy, WARM2, d2 < 2.5 ? 0.45 : d2 < 5.5 ? 0.2 : 0.09);
+      }
+    }
     if (l.ry >= 0) {
       setPx(city, out, l.x, l.ry, WARM, 0.75);
       setPx(city, out, l.x, l.ry + 1, WARM2, 0.5);
@@ -544,8 +551,8 @@ function drawSun(city: City, out: Uint32Array, bx: number, by: number, e: number
   const r = Math.max(2, Math.round(S * 0.027));
   const R = r * 5;
   const low = 1 - smoothstep(2, 20, e);
-  const core = mix(hex("#fffbe6"), hex("#ffe0b0"), low);
-  const rim = mix(hex("#ffe49a"), hex("#f2a060"), low);
+  const core = mix(hex("#fffbe6"), hex("#fffaea"), low);
+  const rim = mix(hex("#ffe49a"), hex("#fff0b4"), low);
   const halo = i.glow;
   const cx = Math.round(bx);
   const cy = Math.round(by);

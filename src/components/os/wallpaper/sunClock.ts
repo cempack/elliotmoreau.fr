@@ -55,6 +55,20 @@ export type SunSpot = {
 
 export const sunSpot = store<SunSpot | null>(null);
 
+/** Where the Garonne lies on screen, for what floats on it (the desk's barge): the wallpaper's own grid. */
+export type River = {
+  /** CSS px per art pixel, and the grid's size */
+  cell: number;
+  W: number;
+  H: number;
+  /** per column, the row the water starts at */
+  yw: Int16Array;
+  /** the Pont Neuf's waterline */
+  water: number;
+};
+
+export const river = store<River | null>(null);
+
 /** A body's place on screen in art pixels (shared with ./light). Height is
     eased so a low sun still clears the rooftops for its last hour. */
 export function project(view: Pick<SunView, "W" | "hz" | "top" | "fov">, elevation: number, azimuth: number) {

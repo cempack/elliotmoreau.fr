@@ -216,6 +216,16 @@ html[data-sky="dusk"] .os-wallpaper {
   }
 }
 
+/* the bridge's traffic and the gulls (./wallpaper/Passersby) */
+.os-wallpaper-people {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  display: block;
+  image-rendering: pixelated;
+}
+
 /* Toulouse's weather over the scene (./wallpaper/Weather): clouds, rain,
    fog, the autan; one art-resolution canvas, upscaled like the city */
 .os-wallpaper-weather {

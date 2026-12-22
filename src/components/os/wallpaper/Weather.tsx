@@ -26,10 +26,10 @@ const FPS = 12;
 
 type Pal = { hi: string; body: string; shade: string; fog: string; rain: string; glint: string };
 const PAL: Record<SkyPhase, Pal> = {
-  day: { hi: "#f1f3ec", body: "#d3dbd6", shade: "#a2b1af", fog: "#c4ccc8", rain: "#d6e2e4", glint: "#fbf1d6" },
-  dawn: { hi: "#f4d9c8", body: "#cdb0a9", shade: "#8a7479", fog: "#cdbab2", rain: "#e2d2cc", glint: "#ffe2c4" },
-  dusk: { hi: "#f2b994", body: "#b38a8e", shade: "#62505f", fog: "#a48e90", rain: "#d6beb8", glint: "#ffcf9e" },
-  night: { hi: "#3e494d", body: "#283236", shade: "#1a2226", fog: "#2e373a", rain: "#96aab2", glint: "#b9cbc6" },
+  day: { hi: "#ffffff", body: "#e4eef2", shade: "#a9c6da", fog: "#d3e2e6", rain: "#e2f1f6", glint: "#fff6d8" },
+  dawn: { hi: "#ffe6d4", body: "#e8b8b4", shade: "#a588ac", fog: "#e6c6c0", rain: "#f4dcd8", glint: "#ffe8c8" },
+  dusk: { hi: "#ffc59a", body: "#d07e96", shade: "#74538e", fog: "#b98aa0", rain: "#ecc4c4", glint: "#ffd8a0" },
+  night: { hi: "#4a609a", body: "#2c3e74", shade: "#1a2654", fog: "#2f416e", rain: "#9db4dc", glint: "#c4d4f0" },
 };
 const LEAVES = ["#c98a3c", "#b5a04a", "#8f5a2e", "#a66b34"];
 

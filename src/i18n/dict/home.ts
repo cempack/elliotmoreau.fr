@@ -9,6 +9,8 @@ const en = {
   role: "Student at Epitech, Toulouse",
   desktop: "Desktop",
   deskLights: "Desk lights",
+  /** what the barges on the river carry (spoken, and on hover) */
+  barge: { playing: "Now playing", played: "Last played", push: "Last push to {repo}", post: "Latest post", building: "Working on {name}" },
   widgets: {
     label: "Widgets",
     clock: {
@@ -76,6 +78,7 @@ const fr: typeof en = {
   role: "Étudiant à Epitech, Toulouse",
   desktop: "Bureau",
   deskLights: "Éclairage du bureau",
+  barge: { playing: "En écoute", played: "Dernière écoute", push: "Dernier push sur {repo}", post: "Dernier article", building: "En ce moment sur {name}" },
   widgets: {
     label: "Widgets",
     clock: {

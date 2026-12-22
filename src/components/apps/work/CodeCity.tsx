@@ -7,6 +7,7 @@ import { useI18n } from "@/i18n/client";
 import type { RepoInfo } from "@/lib/github";
 import { titleOf, plainOf } from "./kind";
 import { layout, paint } from "./skyline";
+import { SkyStage, useSkyLight } from "@/components/os/SkyStage";
 import "./city.css";
 
 export function CodeCity({
@@ -30,13 +31,14 @@ export function CodeCity({
     fr = lang === "fr";
   const canvas = useRef<HTMLCanvasElement>(null);
   const lots = useMemo(() => layout(repos), [repos]);
+  const light = useSkyLight();
   const [focus, setFocus] = useState("");
   const current = repos.find((r) => r.name === focus) ?? repos[0];
   const languages = Array.from(new Set(all.map((r) => r.language).filter(Boolean)));
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");
-    if (ctx) paint(ctx, lots);
-  }, [lots]);
+    if (ctx) paint(ctx, lots, light);
+  }, [lots, light]);
   const step = (dir: number, plane?: HTMLDivElement) => {
     const next = repos[(repos.indexOf(current) + dir + repos.length) % repos.length];
     setFocus(next.name);
@@ -44,8 +46,9 @@ export function CodeCity({
   };
   return (
     <div className="code-city">
+      <SkyStage scene="bay" />
       <div className="city-heading">
-        <h2>Code City</h2>
+        <h2 className="scene-title">Code City</h2>
         <div>
           <input
             className="studio-field"
