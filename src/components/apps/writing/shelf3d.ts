@@ -13,46 +13,43 @@ export type Shelf3d = Fixture & { stand(row: readonly Shelved[]): void };
 
 /** from the left side to the place, near the right one, where nothing ever stood */
 const [LEFT, BARE] = [-2.895, -1.735];
-const [TOP, CEILING, WALL, FRONT] = [1.489, 1.888, 0.0, 0.313];
+const [TOP, CEILING, WALL, FRONT] = [1.488, 1.888, 0.022, 0.313];
 
 export function makeShelf(host: Host): Shelf3d {
   const { scene } = host;
-  const solid = host.part("library").filter((m) => m.geometry.hasAttribute("uv1"));
+  const solid = host.part("room").filter((m) => m.geometry.hasAttribute("uv1") && m.geometry.hasAttribute("uv"));
   const made: Mesh[] = [];
   const ray = new Raycaster();
 
-  /** a strip along the shelf; every point of it looks like the point of the bare end at its height or depth */
+  /** a strip along the shelf */
   const strip = (place: Matrix4, long: number, steps: number, from: (p: Vector3) => Vector3, way: Vector3) => {
     const g = new PlaneGeometry(BARE - LEFT, long, 1, steps).applyMatrix4(place);
     const p = g.getAttribute("position");
     let model: Mesh | null = null;
-    const take: Record<string, BufferAttribute> = {};
+    const [grain, light] = [new Float32Array(p.count * 2), new Float32Array(p.count * 2)];
+    const hit = (at: Vector3) => {
+      ray.set(from(at), way);
+      return ray.intersectObjects(solid, false)[0];
+    };
     for (let i = 0; i < p.count; i++) {
       const at = new Vector3().fromBufferAttribute(p, i);
-      ray.set(from(at.clone().setX(BARE)), way);
-      const hit = ray.intersectObjects(solid, false).find((h) => h.uv1 && h.face);
-      if (!hit) return void g.dispose();
-      // (the same side of the same board: one material for all of it)
-      model ??= hit.object as Mesh;
-      const src = model.geometry;
-      for (const name of ["aColor", "aSurface"]) {
-        const a = src.getAttribute(name) as BufferAttribute | undefined;
-        if (!a) continue;
-        const to = (take[name] ??= new BufferAttribute(new Uint8Array(p.count * 4), 4, true));
-        to.setXYZW(i, a.getX(hit.face!.a), a.getY(hit.face!.a), a.getZ(hit.face!.a), a.getW(hit.face!.a));
-      }
-      const uv = (take.uv1 ??= new BufferAttribute(new Float32Array(p.count * 2), 2));
-      uv.setXY(i, hit.uv1!.x, hit.uv1!.y);
+      const [here, bare] = [hit(at.clone()), hit(at.clone().setX(BARE))];
+      if (!here?.uv || !bare?.uv1 || here.object !== bare.object) return void g.dispose();
+      model ??= here.object as Mesh;
+      here.uv.toArray(grain, i * 2);
+      bare.uv1.toArray(light, i * 2);
     }
-    for (const [name, a] of Object.entries(take)) g.setAttribute(name, a);
+    // the wood of the place itself, in the light of the bare end
+    g.setAttribute("uv", new BufferAttribute(grain, 2));
+    g.setAttribute("uv1", new BufferAttribute(light, 2));
     const m = new Mesh(g, model!.material);
     m.receiveShadow = true;
     scene.add(m);
     made.push(m);
   };
   const middle = (LEFT + BARE) / 2;
-  strip(new Matrix4().makeTranslation(middle, (TOP + CEILING) / 2, WALL + 0.004), CEILING - TOP, 8, (p) => p.setZ(0.1), new Vector3(0, 0, -1));
-  strip(new Matrix4().makeRotationX(-Math.PI / 2).setPosition(middle, TOP + 0.0015, (WALL + FRONT) / 2), FRONT - WALL, 6, (p) => p.setY(1.6), new Vector3(0, -1, 0));
+  strip(new Matrix4().makeTranslation(middle, (TOP + CEILING) / 2, WALL + 0.004), CEILING - TOP - 0.006, 8, (p) => p.setZ(0.1), new Vector3(0, 0, -1));
+  strip(new Matrix4().makeRotationX(-Math.PI / 2).setPosition(middle, TOP + 0.0015, (WALL + FRONT) / 2), FRONT - WALL - 0.006, 6, (p) => p.setY(1.6), new Vector3(0, -1, 0));
 
   const soft = (deep: number) =>
     new ShaderMaterial({

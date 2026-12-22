@@ -36,6 +36,11 @@ html[data-room] .lib[data-real] .lib-book .bk {
   transition: opacity 0.5s ease 0.2s;
 }
 
+/* the photo under them lies where shelf.ts says */
+body:has(.lib) .room-photo {
+  background-position: 35% 50%;
+}
+
 /* ── the card ── */
 .lib-card {
   position: absolute;
@@ -308,19 +313,25 @@ body:has(.room-layer) .os-win.os-win:has(.lib) {
   .lib-card {
     top: 0;
     max-height: calc(100% - 4px);
-    padding: 34px 20px 4px;
-    background-position: 50% -8px, 0 0, 0 0, 0 0;
+    padding: 14px 20px 4px;
+    background-image: linear-gradient(var(--k-paper-shade), var(--k-paper-shade)), linear-gradient(rgb(255 249 234 / 0.93), rgb(246 233 204 / 0.92)), url("/kit/paper.webp");
+    background-position: 0 0;
+    background-size: auto, auto, 256px;
   }
+  /* no room to hang it: it stands beside the shelf */
   .lib::after {
-    height: 58px;
-    top: -30px;
-    background-position: 0 100%;
+    display: none;
   }
-  .lib-card > header {
+  /* (the way out is on this corner) */
+  .lib-card > header,
+  .slip[data-first] h3 {
     padding-right: 56px;
   }
   .lib-card > footer {
     margin-top: 2px;
+  }
+  .lib-card .slip[data-first] {
+    padding-top: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -141,7 +141,7 @@ const fr: typeof en = {
   slipKey: "Réserver",
   slipStamp: "Réservé",
   slipFirst: "Réservez le premier exemplaire",
-  slipFirstBody: "Le premier article n’est pas encore sorti. Laissez votre e-mail ici, il viendra à vous dès sa parution.",
+  slipFirstBody: "Le premier article n’est pas encore sorti. Laissez votre e‑mail, il viendra à vous.",
   slipFirstDone: "Le premier tome arrivera dans votre boîte dès sa parution.",
   newsLabel: "Adresse e‑mail",
   newsPlaceholder: "vous@exemple.fr",
