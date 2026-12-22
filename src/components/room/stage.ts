@@ -2,7 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { store } from "../os/wallpaper/sunClock";
-import type { Room } from "./room";
+import type { Clear, Room } from "./room";
 
 /**
  * How the rest of the site reaches the room, without loading any of it:
@@ -12,6 +12,7 @@ import type { Room } from "./room";
  */
 export const status = store<"wait" | "on" | "off">("wait");
 export const room = store<Room | null>(null);
+if (typeof window !== "undefined") (window as unknown as { __room: unknown }).__room = room; // DEBUG
 export const loaded = store(0);
 /** the letter being written in Mail: the typewriter in the room types it too */
 export const draft = store({ subject: "", body: "" });
@@ -19,10 +20,8 @@ export const draft = store({ subject: "", body: "" });
 /** Mail is open and prints its own sheet: the desk's copy keeps out of the way */
 export const writing = store(false);
 
-/** the place open in Atlas, for the globe and the map on the wall */
-export const chosen = store<string | null>(null);
-/** how much of a wide window the open app covers, when it isn't the usual share */
-export const share = store<number | null>(null);
+/** the part of the window Atlas leaves free for the globe, the map or the chest */
+export const share = store<Clear | null>(null);
 
 export const useRoom = () => useSyncExternalStore(room.subscribe, room.get, () => null);
 export const useRoomStatus = () => useSyncExternalStore(status.subscribe, status.get, () => "wait" as const);

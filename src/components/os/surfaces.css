@@ -58,8 +58,7 @@ body
     .os-crash,
     .app-nf-alert-glass,
     .os-term-win,
-    .em-sheet.os-more,
-    .app-atlas-sheet-glass
+    .em-sheet.os-more
   ) {
   background: var(--night);
   color: var(--cream);
@@ -68,12 +67,11 @@ body
   box-shadow: var(--popup-shadow);
   backdrop-filter: none;
 }
-body :is(.app-atlas-sheet-glass, .app-nf-alert-glass) > .os-glass-pane {
+body .app-nf-alert-glass > .os-glass-pane {
   display: none;
 }
 body .os-menubar-panel[data-sheet],
-body .em-sheet.os-more,
-body .app-atlas-sheet-glass {
+body .em-sheet.os-more {
   border-radius: 16px 16px 0 0;
 }
 body
@@ -141,8 +139,7 @@ body
     .os-menubar-note-when,
     .os-about-specs,
     .em-palette-count,
-    .st-tip,
-    .app-atlas-stats-list
+    .st-tip
   ) {
   font-variant-numeric: tabular-nums;
 }
@@ -262,7 +259,7 @@ body .os-more .os-more-title {
     var(--font-sans);
   color: var(--cream);
 }
-body :is(.os-dock-tip, .map-pin span, .app-atlas-globe-tip, .st-tip) {
+body :is(.os-dock-tip, .st-tip) {
   border: var(--popup-edge);
   background: var(--field);
   color: var(--cream);
@@ -294,13 +291,6 @@ body :is(.os-term-win, .os-term-sheet) {
 body
   .os-win
   :is(
-    .app-atlas-places-h,
-    .app-atlas-fact dt,
-    .app-atlas-stat-k,
-    .app-atlas-side-h,
-    .app-atlas-sheet-h,
-    .map-title small,
-    .map-route small,
     .app-contact-eyebrow,
     .app-contact-label,
     .app-contact-live-k,
@@ -322,7 +312,6 @@ body
     .app-contact-live-desc,
     .app-contact-sent-note,
     .app-contact-lead,
-    .app-atlas-note,
     .app-writing-empty-body,
     .app-now-hint,
     .repo-help

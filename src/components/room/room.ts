@@ -22,7 +22,6 @@ import {
   PMREMGenerator,
   Quaternion,
   Raycaster,
-  RepeatWrapping,
   Euler,
   Scene,
   ShaderMaterial,
@@ -103,8 +102,6 @@ export type Spot = keyof typeof SPOTS;
 const ROW = 4;
 const APART = 0.13;
 
-/** the longitude the globe was modelled facing the visitor with */
-const FRONT = -55;
 const DUSK = new Vector3(0.36, 0.31, 0.25);
 const LAMPS: Lamp[] = ["lantern", "shelf", "desk", "neon"];
 const LAMP_LEVEL: Record<Lamp, number> = { lantern: 0.62, shelf: 1.1, desk: 0.95, neon: 1.1 };
@@ -410,10 +407,6 @@ export class Room {
       mesh.receiveShadow = lit;
       if (p.mat === "glass") mesh.renderOrder = 5;
       if (p.mat === "screen") this.measureTube(p.geometry);
-      if (p.node === "earth") {
-        this.earth = (m as MeshStandardMaterial).map;
-        if (this.earth) this.earth.wrapS = RepeatWrapping;
-      }
       if (p.mat.startsWith("cover")) this.evenLight(p.geometry);
       parent(p.node).add(mesh);
       const list = this.parts.get(p.node) ?? [];
@@ -599,8 +592,6 @@ export class Room {
       return { ...s, eye: eye.toArray(), look: look.toArray(), fov, lean: 0 };
     }
     if (s === SHOTS.contact) return { ...s, ...this.machine.shot(this.W, this.H) };
-    // with only a card beside it, the globe comes closer
-    if (s === SHOTS.atlas && this.W >= 1024 && this.clear[0] < 0.48) return { ...s, look: [2.45, 0.8, 1.98], fov: 27 };
     const home = s === SHOTS.home;
     // keep at least this much of the scene across
     const across = home ? 1.5 : 1.15;
@@ -1199,7 +1190,7 @@ export class Room {
     heat.value = settle(heat.value, this.hot ? 1 : 0, 10);
 
     // Poupie, the tags and the globe never quite keep still: half as many pictures do for them
-    let ambient = this.at === "home" || this.at === "atlas";
+    const ambient = this.at === "home";
     if (!calm && (this.at === "home" || this.travel < 1)) {
       this.poupie(now, dt);
       // the tags hang from their strings and catch the draught from the window
@@ -1224,22 +1215,6 @@ export class Room {
       }
     }
     if (!calm && this.deck(dt) && this.at === "now") moved = true;
-    // the globe turns under light that stays put, so its map slides rather
-    // than the ball: idle it drifts, in Atlas it goes to the place that's open
-    const earth = this.earth;
-    if (earth && (!calm || this.stale)) {
-      if (this.facing == null) {
-        if (Math.abs(this.push) > 0.002) moved = true;
-        this.push = calm ? 0 : toward(this.push, 0, 2.4, dt);
-        earth.offset.x += dt * (0.006 + this.push);
-      }
-      else {
-        const d = this.facing - earth.offset.x;
-        if (Math.abs(d - Math.round(d)) > 0.0004 || calm) moved = true;
-        else if (this.at === "atlas") ambient = false;
-        earth.offset.x += (d - Math.round(d)) * (calm ? 1 : 1 - Math.exp(-2.2 * dt));
-      }
-    }
     if (this.envDue && !this.fading && this.travel >= 1) moved = true;
     if (!moved && !(ambient && now - this.drawn > 30)) return false;
     this.drawn = now;
@@ -1249,31 +1224,6 @@ export class Room {
     this.again = false;
     return true;
   }
-  /** the world with its pins: once round the globe, once on the wall */
-  world(ball: Texture, sheet: Texture) {
-    ball.wrapS = RepeatWrapping;
-    if (this.earth) ball.offset.copy(this.earth.offset);
-    this.show("earthmap", ball);
-    this.earth = ball;
-    this.show("relief", sheet);
-  }
-  /** turn the globe by hand: a drag of `px` across it, then it coasts */
-  spinGlobe(px: number) {
-    if (!this.earth) return;
-    this.facing = null;
-    this.push = Math.max(-1.2, Math.min(1.2, (-px / 1500) * 60));
-    this.earth.offset.x -= px / 1500;
-    this.stale = true;
-  }
-  private push = 0;
-  private earth: Texture | null = null;
-  private facing: number | null = null;
-  /** turn the globe to a longitude; null lets it drift again */
-  face(lon: number | null) {
-    this.facing = lon == null ? null : (lon - FRONT) / 360;
-    this.stale = true;
-  }
-
   private pass(m: ShaderMaterial, to: WebGLRenderTarget | null) {
     this.quad.material = m;
     this.gl.setRenderTarget(to);

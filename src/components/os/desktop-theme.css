@@ -148,7 +148,7 @@ body .os-win .os-win-bar .os-win-toolbar {
 button > .os-chevron:only-child {
   margin: auto;
 }
-:is(.city-pick, .atlas-turn, .repo-film, .rx-tuning, .shelfdesk) button:has(.os-chevron) {
+:is(.city-pick, .repo-film, .rx-tuning, .shelfdesk) button:has(.os-chevron) {
   display: inline-grid;
   place-items: center;
   padding: 0;
@@ -157,12 +157,12 @@ button > .os-chevron:only-child {
   border-radius: 6px;
   border: 0;
 }
-:is(.city-pick, .atlas-turn, .repo-film, .shelfdesk) button:has(.os-chevron):hover {
+:is(.city-pick, .repo-film, .shelfdesk) button:has(.os-chevron):hover {
   color: var(--accent);
   background: #ffffff0b;
 }
 @media (pointer: coarse) {
-  :is(.city-pick, .atlas-turn, .repo-film, .shelfdesk) button:has(.os-chevron) {
+  :is(.city-pick, .repo-film, .shelfdesk) button:has(.os-chevron) {
     min-height: 40px;
     min-width: 40px;
   }

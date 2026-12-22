@@ -1,5 +1,5 @@
 import type { PlaceRow } from "@/lib/content";
-import type { ReliefData } from "./relief/scene";
+import type { ReliefData } from "./relief/load";
 
 // City centres anchor the illustration. The curves between them are schematic.
 export type Stop = [string, number, number];
@@ -128,6 +128,8 @@ export function terrain(
   camera: Camera,
   ratio = 1,
   wash = DAYLIGHT,
+  /** nothing else on the picture: the land may have the middle of it */
+  alone = false,
 ) {
   const { W, H, b } = data;
   const heights = decode(data);
@@ -169,8 +171,8 @@ export function terrain(
   const blend = (a: number, b: number) => a + (b - a) * focus;
   const scale =
     Math.min(
-      (width * (mobile ? 0.94 : 0.64)) / Math.max(1, right - left),
-      (height * (mobile ? 0.49 : 0.76)) / Math.max(1, (bottom - top) * tilt),
+      (width * (alone ? 0.92 : mobile ? 0.94 : 0.64)) / Math.max(1, right - left),
+      (height * (alone ? 0.74 : mobile ? 0.49 : 0.76)) / Math.max(1, (bottom - top) * tilt),
     ) * magnification;
   const index = Math.floor(stop);
   const midX = (left + right) / 2,
@@ -184,8 +186,8 @@ export function terrain(
     [x1, y1] = centre(index + 1);
   const mx = blend(midX, x0 + (x1 - x0) * (stop - index));
   const my = blend(midY, y0 + (y1 - y0) * (stop - index));
-  const dx = width * blend(mobile ? 0.5 : 0.645, 0.5);
-  const dy = height * blend(mobile ? 0.6 : 0.53, mobile ? 0.48 : 0.45);
+  const dx = width * blend(mobile || alone ? 0.5 : 0.645, 0.5);
+  const dy = height * blend(mobile && !alone ? 0.6 : 0.53, mobile ? 0.48 : 0.45);
   const rise = Math.min(width * 0.12, height * 0.17, 85 * ratio) * Math.sqrt(magnification);
   const lift = (v: number) => (v <= 2 ? 0 : Math.round(4 * ratio + rise * (v / 255) ** 2));
   const points = stops.map((s) => {
