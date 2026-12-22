@@ -61,105 +61,103 @@ class Cubes:
             t.mesh(bm, m, smooth=30)
 
 
-def ears(h, s, y=0, z=0):
-    """folded over at the crown: they stick out sideways and the tips fall forward"""
-    for side, n in ((-1, "earL"), (1, "earR")):
-        e = h.child(n, (side * 3.2 * s, y * s, (6.4 + z) * s))
-        k = Cubes()
-        put = lambda x, j, z, m: k.at.__setitem__((x if side > 0 else -1 - x, j, z), m)
-        for j in (-1, 0):
-            for x in range(-1, 3):
-                put(x, j, 1, INK)
-            for x in range(0, 4):
-                put(x, j, 0, INK)
-        for x in range(1, 4):
-            put(x, -2, 0, INK)
-            put(x, -2, -1, INK if x < 3 else RUST)
-        for x in range(1, 3):
-            put(x, -2, -2, RUST)
-        k.build(e, s)
+S = 0.0335
 
 
-def face(h, s, shut=False):
+def ear(h, side, n):
+    """joined at the crown, folded over and hanging out to the side, tan at the tip"""
+    e = h.child(n, (side * 3 * S, -0.5 * S, 6 * S))
+    k = Cubes()
+    put = lambda x, j, z, m: k.at.__setitem__((x if side > 0 else -1 - x, j, z), m)
+    for j in (-1, 0):
+        put(0, j, 0, INK)
+        for z in (0, -1, -2):
+            put(1, j, z, INK)
+        put(2, j, -1, INK)
+        put(2, j, -2, INK)
+    put(1, -1, -3, RUST)
+    put(2, -1, -3, RUST)
+    k.build(e, S, (0, -0.5, 0))
+
+
+def face(h, shut=False):
+    """eight cubes wide, and nothing on it that isn't needed: blaze, cap, two tan cheeks, eyes, nose"""
     q = Cubes()
-    q.fill((0, 4), (-4, 3), (0, 7), WHITE)
-    # rounder at every corner, narrower at the jaw
-    q.cut((3, 4), (-4, -3), (0, 7)).cut((3, 4), (2, 3), (0, 7)).cut((3, 4), (-4, 3), (0, 1)).cut((3, 4), (-4, 3), (6, 7)).cut((0, 4), (2, 3), (6, 7))
-    q.fill((0, 2), (-7, -4), (0, 3), WHITE).cut((1, 2), (-7, -6), (2, 3))
-    for (i, j, z), m in list(q.at.items()):
+    q.fill((0, 4), (-3, 3), (0, 6), WHITE)
+    q.cut((3, 4), (-3, -2), (0, 1)).cut((3, 4), (2, 3), (0, 6)).cut((3, 4), (-3, 3), (5, 6)).cut((0, 4), (2, 3), (5, 6))
+    for (i, j, z) in list(q.at):
         a = i if i >= 0 else -1 - i
-        if j < 1 and ((a >= 1 and z >= 5) or (a >= 3 and z >= 3)):
+        if a >= 1 and z >= 4:
             q.at[(i, j, z)] = INK
-        elif -4 <= j < -1 and a >= 1 and z == 4 or (a == 2 and j < -1 and 2 <= z < 4):
+        elif a >= 2 and z >= 2 and j < 1:
             q.at[(i, j, z)] = TAN
-    q.fill((0, 1), (-8, -7), (2, 3), NOSE)
-    q.at[(0, -7, -1)] = q.at[(-1, -7, -1)] = q.at[(0, -6, -1)] = q.at[(-1, -6, -1)] = "dogtongue"
-    if shut:
-        for i in ((0, -7, -1), (-1, -7, -1), (0, -6, -1), (-1, -6, -1)):
-            q.at.pop(i)
-    q.build(h, s)
+    q.fill((0, 2), (-5, -3), (0, 2), WHITE)
+    q.fill((0, 1), (-6, -5), (1, 2), NOSE)
+    q.build(h, S)
     for side, n in ((-1, "eyeL"), (1, "eyeR")):
         if shut:
-            # two short strokes, closed and content
-            for dx, dz in ((-0.55, 0.12), (0, -0.12), (0.55, 0.12)):
-                h.box(side * 2.1 * s + dx * s, -4.06 * s, (3.1 + dz) * s, s * 0.62, s * 0.2, s * 0.34, NOSE, bevel=0)
+            # one calm line, turned up at the ends
+            for dx, dz in ((-0.42, 0.16), (0, 0), (0.42, 0.16)):
+                h.box(side * 2 * S + dx * S, -3.04 * S, (2.75 + dz) * S, S * 0.46, S * 0.14, S * 0.24, NOSE, bevel=0)
             continue
-        e = h.child(n, (side * 2.1 * s, -4.06 * s, 3.5 * s))
-        e.box(0, 0, -s * 0.82, s * 1.42, s * 0.36, s * 1.64, NOSE, bevel=0.002)
-        e.box(-s * 0.26, -s * 0.2, s * 0.12, s * 0.5, s * 0.1, s * 0.5, WHITE, bevel=0)
-        e.box(s * 0.34, -s * 0.2, -s * 0.5, s * 0.24, s * 0.1, s * 0.24, WHITE, bevel=0)
+        e = h.child(n, (side * 2 * S, -3.02 * S, 3.05 * S))
+        e.box(0, 0, -S * 0.82, S * 1.2, S * 0.3, S * 1.66, NOSE, bevel=0.003)
+        e.box(-S * 0.24, -S * 0.17, S * 0.2, S * 0.44, S * 0.08, S * 0.44, WHITE, bevel=0)
+    for side, n in ((-1, "earL"), (1, "earR")):
+        ear(h, side, "sleepear" if shut else n)
 
 
 def pixel(t):
     """up on four feet, tail in the air, the way Poupie says hello"""
-    s = 0.0205
     b = Cubes()
-    b.fill((0, 3), (-4, 9), (7, 13), WHITE).fill((3, 4), (-3, 8), (8, 12), WHITE).cut((2, 3), (-4, 9), (7, 8)).cut((2, 3), (8, 9), (7, 13)).cut((2, 3), (-4, 9), (12, 13))
-    # chest, shoulders, haunches, four legs and their paws
-    b.fill((0, 2), (-5, -4), (8, 13), WHITE)
-    b.fill((1, 3), (-4, -2), (0, 8), WHITE).fill((1, 3), (-5, -4), (0, 1), WHITE)
-    b.fill((1, 4), (5, 8), (6, 9), WHITE).fill((1, 3), (6, 8), (0, 7), WHITE).fill((1, 3), (5, 6), (0, 1), WHITE)
-    # the neck, leaning forward into the head
-    b.fill((0, 2), (-5, -1), (12, 14), WHITE).fill((0, 2), (-6, -2), (14, 17), WHITE)
-    b.build(t, s)
+    b.fill((0, 3), (-2, 5), (3, 7), WHITE).cut((2, 3), (4, 5), (3, 7)).cut((2, 3), (-2, 5), (6, 7))
+    for y in ((-2, 0), (3, 5)):
+        b.fill((1, 3), y, (0, 4), WHITE)
+    b.fill((1, 3), (-3, -2), (0, 1), WHITE).fill((1, 3), (2, 3), (0, 1), WHITE)
+    # a real neck, as wide as the chest
+    b.fill((0, 2), (-3, 1), (6, 8), WHITE).fill((0, 3), (-2, 0), (6, 7), WHITE)
+    b.build(t, S)
     c = t.child("collar")
     k = Cubes()
-    k.fill((0, 3), (-7, -1), (14, 15), "collar").cut((2, 3), (-7, -6), (14, 15)).cut((2, 3), (-2, -1), (14, 15)).cut((0, 2), (-6, -2), (14, 15))
-    k.fill((0, 1), (-8, -7), (12, 14), "rosegold")
-    k.build(c, s)
-    w = t.child("tail", (0, 8.5 * s, 12 * s))
-    Cubes().fill((0, 1), (0, 1), (-1, 3), WHITE).fill((0, 1), (1, 2), (2, 8), WHITE).build(w, s, (0, 0.5, 0))
-    h = t.child("doghead", (0, -4 * s, 16.6 * s))
-    face(h, s)
-    ears(h, s, 0)
+    k.fill((0, 3), (-4, 2), (8, 9), "collar").cut((2, 3), (-4, -3), (8, 9)).cut((2, 3), (1, 2), (8, 9))
+    k.build(c, S)
+    c.box(0, -4.12 * S, 7.0 * S, S * 1.2, S * 0.3, S * 1.2, "rosegold", bevel=0.003)
+    w = t.child("tail", (0, 4.6 * S, 6.2 * S))
+    k = Cubes()
+    for j, z in ((0, 0), (1, 0), (1, 1), (1, 2), (1, 3)):
+        k.at[(0, j, z)] = WHITE
+    k.build(w, S, (0.5, 0.5, 0.5))
+    face(t.child("doghead", (0, -1.2 * S, 9 * S)))
 
 
 def curled(t):
-    """at night: rolled up on the rug, nose by the tail"""
-    s = 0.0205
+    """at night: flat out on the rug, chin on two paws, the tail brought round"""
     b = Cubes()
-    for i in range(-9, 9):
-        for j in range(-6, 7):
-            for k in range(0, 7):
-                x, y, z = (i + 0.5) / 8.8, (j + 0.5) / 6.4, (k - 0.6) / 6.6
-                if x * x + y * y + max(z, 0) ** 2 < 1 and not (z > 0.55 and x * x + y * y < 0.09):
-                    b.at[(i, j, k)] = WHITE
-    # the tail comes round in front, two paws tucked under the chin
-    b.fill((3, 9), (-7, -6), (0, 2), WHITE, both=False).fill((8, 10), (-6, -2), (0, 2), WHITE, both=False)
-    b.fill((-7, -5), (-9, -5), (0, 2), WHITE, both=False).fill((-3, -1), (-9, -5), (0, 2), WHITE, both=False)
-    b.build(t, s)
-    h = t.child("sleephead", (-4 * s, -5.6 * s, 2.05 * s), (0, 0, 0.16))
-    face(h, s, shut=True)
-    for side in (-1, 1):
-        k = Cubes()
-        for j in (-1, 0):
-            for x in range(-1, 3):
-                k.at[(x if side > 0 else -1 - x, j, 1)] = INK
-        for x in range(1, 4):
-            for z, m in ((0, INK), (-1, INK), (-2, RUST)):
-                if not (z == -2 and x == 3):
-                    k.at[(x if side > 0 else -1 - x, -1, z)] = m
-        k.build(h.child("sleepear", (side * 3.2 * s, 0, 6.4 * s)), s)
+    f = lambda x, y, z, m=WHITE: b.fill(x, y, z, m, both=False)
+    # the back, higher at the haunches, with the thigh drawn on it
+    f((-3, 7), (-2, 4), (0, 3)).fill((-2, 6), (-1, 3), (3, 4), WHITE, both=False)
+    b.at = {c: m for c, m in b.at.items() if not (c[0] == 6 and c[1] in (-2, 3)) and not (c[0] == -3 and c[1] == 3)}
+    f((3, 7), (-3, -2), (0, 3)).fill((4, 6), (-3, -2), (3, 4), WHITE, both=False)
+    f((3, 4), (-3, -2), (1, 3), SHADE)
+    f((2, 4), (-4, -3), (0, 1))
+    # the tail, round to the front
+    f((7, 8), (-2, 2), (0, 1)).fill((5, 8), (-4, -3), (0, 1), WHITE, both=False).fill((7, 8), (-3, -2), (0, 1), WHITE, both=False)
+    # front paws, under the chin
+    f((-6, -4), (-7, -2), (0, 1)).fill((-3, -1), (-7, -2), (0, 1), WHITE, both=False)
+    b.build(t, S)
+    face(t.child("sleephead", (-3.5 * S, -2.6 * S, 1.02 * S), (0, 0, 0.1)), shut=True)
+
+
+def ball(t):
+    """what Poupie would rather be doing"""
+    k = Cubes()
+    s = 0.017
+    for i in range(-2, 2):
+        for j in range(-2, 2):
+            for z in range(0, 4):
+                if sum(v in (-2, 1) for v in (i, j)) + (z in (0, 3)) < 2:
+                    k.at[(i, j, z)] = "dogwhite" if (i + z) == 1 else "tennis"
+    k.build(t, s)
 
 
 # ── vinyl ──

@@ -116,6 +116,26 @@
     0 6px 6px #0005,
     0 1px 0 #fff2;
 }
+.rx-art,
+.rx-thumb {
+  position: relative;
+}
+.rx-art > *,
+.rx-thumb > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.rx-day {
+  margin: 0;
+  padding: 12px clamp(10px, 1.7cqw, 26px) 6px;
+  color: var(--quiet);
+  font: 600 13px/1.2 var(--font-sans);
+}
+.rx-day:first-child {
+  padding-top: 6px;
+}
 .rx-art img,
 .rx-thumb img {
   width: 100%;

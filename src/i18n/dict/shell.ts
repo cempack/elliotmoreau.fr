@@ -34,6 +34,8 @@ const en = {
   },
   overview: {
     label: "Open windows",
+    /** under its icon in the Dock */
+    short: "Windows",
     hint: "click to dive in · throw a window away to close it · drag between workspaces",
     hintTouch: "tap to dive in · swipe a window up to close it",
     closed: "{app} closed",
@@ -317,6 +319,7 @@ const fr: typeof en = {
   },
   overview: {
     label: "Fenêtres ouvertes",
+    short: "Fenêtres",
     hint: "cliquez pour entrer · lancez une fenêtre pour la fermer · glissez-la d’un bureau à l’autre",
     hintTouch: "touchez pour entrer · balayez une fenêtre vers le haut pour la fermer",
     closed: "{app} fermée",

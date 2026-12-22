@@ -1,17 +1,17 @@
 import type { RepoInfo } from "@/lib/github";
 import type { SkyLight } from "@/components/os/wallpaper/light";
 const cols: Record<string, string> = {
-  Go: "#9dc8bd",
-  JavaScript: "#f2b883",
-  TypeScript: "#91b5cc",
-  Python: "#c4afc8",
-  CSS: "#e5987c",
-  QML: "#abd0be",
-  Lua: "#a6b3cb",
-  Shell: "#a5c59d",
-  Rust: "#e59b7a",
-  "C++": "#e4afab",
-  C: "#91baca",
+  Go: "#6fcfc4",
+  JavaScript: "#f0c251",
+  TypeScript: "#5f9be0",
+  Python: "#f2dc8c",
+  CSS: "#e8805f",
+  QML: "#3f9d84",
+  Lua: "#9a7fd6",
+  Shell: "#9ccb6a",
+  Rust: "#a9583c",
+  "C++": "#e79bb8",
+  C: "#8896a8",
 };
 const others = "#b9bbc6";
 
@@ -65,9 +65,10 @@ export function layout(repos: RepoInfo[]) {
  * between every plot, gardens where no project has been built yet. It is
  * lit by the wallpaper's own light; windows come on as the day goes.
  * With `only`, that one project's building stands alone at the foot of the
- * canvas, as the Grid and the Index show it.
+ * canvas, as the Grid and the Index show it; or, `inPlace`, where it is
+ * in the city, to be laid over its neighbours.
  */
-export function paint(ctx: CanvasRenderingContext2D, lots: ReturnType<typeof layout>, light: SkyLight, only?: string) {
+export function paint(ctx: CanvasRenderingContext2D, lots: ReturnType<typeof layout>, light: SkyLight, only?: string, inPlace = false) {
   const day = light.sunUp,
     night = Math.min(1, light.stars + light.twilight * 0.6);
   // the sky's colour on everything, never so dark that the brick goes out
@@ -80,8 +81,8 @@ export function paint(ctx: CanvasRenderingContext2D, lots: ReturnType<typeof lay
   const sole = only && lots.find((l) => l.repo.name === only);
   if (only && !sole) return;
   ctx.save();
-  const scale = sole ? 1 : (lots[0]?.scale ?? 1);
-  if (sole) {
+  const scale = sole && !inPlace ? 1 : (lots[0]?.scale ?? 1);
+  if (sole && !inPlace) {
     const [x, y] = pt(sole.x + 0.5, sole.y + 0.5, 0);
     ctx.translate(W / 2 - x, H - 54 - y);
   }

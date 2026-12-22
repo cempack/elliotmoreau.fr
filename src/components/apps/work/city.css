@@ -43,6 +43,18 @@
   height: 100%;
   image-rendering: pixelated;
 }
+.city-plane canvas {
+  transition: filter 0.25s;
+}
+.city-plane canvas[data-dim] {
+  filter: brightness(0.74) saturate(0.7);
+}
+.city-plane .city-chosen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  filter: drop-shadow(2px 0 0 #fff3dc) drop-shadow(-2px 0 0 #fff3dc) drop-shadow(0 -2px 0 #fff3dc);
+}
 .city-plane button {
   position: absolute;
   transform: translate(-50%, -8%);
@@ -116,7 +128,7 @@
 }
 .city-pick small {
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 5;
   -webkit-box-orient: vertical;
   overflow: hidden;
   color: var(--quiet);

@@ -211,7 +211,7 @@ export function DesktopDock() {
             >
               <DockIcon app="overview" />
             </button>
-            <Tip label={t.shell.overview.label} kbd="⌃↑" />
+            <Tip label={classic ? t.shell.overview.label : t.shell.overview.short} kbd="⌃↑" />
           </div>
         </div>
       </div>

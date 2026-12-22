@@ -7,6 +7,7 @@ import { useI18n } from "@/i18n/client";
 import { useSpotifyStatus } from "@/hooks/useSpotifyStatus";
 import { useSound } from "@/lib/sound";
 import { useSiteData } from "../os/SiteData";
+import { SKY_PHASES, useSky } from "../os/sky";
 import { appDef, type AppId } from "../os/apps";
 import type { Lamp, Spot } from "./room";
 import { useRoom } from "./stage";
@@ -53,6 +54,7 @@ export function RoomHome() {
   const { track, playing } = useSpotifyStatus(data.spotify);
   const { blip } = useSound();
   const router = useRouter();
+  const { mode, phase, live, setMode } = useSky();
   const root = useRef<HTMLElement>(null);
   const [over, setOver] = useState<Spot | null>(null);
 
@@ -232,6 +234,20 @@ export function RoomHome() {
           }}
         />
       ))}
+      <button
+        type="button"
+        className="room-spot room-switch"
+        data-spot="window"
+        style={seat("window")}
+        aria-label={w.window}
+        onClick={() => {
+          // on through the day from the light there is now, then back to the real hour
+          const from = SKY_PHASES.indexOf(phase);
+          const next = SKY_PHASES[(from + 1) % 4];
+          setMode(mode !== "auto" && next === live ? "auto" : next);
+          blip("toggle");
+        }}
+      />
       <button type="button" className="room-spot room-switch" data-spot="poupie" style={seat("poupie")} aria-label={w.dog} onClick={() => r?.pet()} onPointerEnter={() => r?.pet()} />
     </section>
   );

@@ -4,7 +4,7 @@ import bpy, bmesh
 from mathutils import Matrix, Vector
 from kit import CACHE, REPO, Thing, picture, prop, rot, material
 import art
-from dog import curled, dog
+from dog import ball, curled, dog
 
 W2, D, H = 3.0, 8.4, 3.05  # half the width, the depth, the height
 WIN = (-1.12, 0.42, 2.52)  # the window door: left, right, top
@@ -669,6 +669,7 @@ def middle():
     # the dog in the patch of sun, on the rug
     dog(Thing("dog", (0.1, -2.5, 0.012), -0.62, 1.0))
     curled(Thing("dogsleep", (0.78, -2.62, 0.012), -0.12, 1.12))
+    ball(Thing("ball", (-0.4, -2.3, 0.012), 0.5))
     c = Thing("lounge", (-1.42, -1.55, 0), 0)
     prop("mid_century_lounge_chair", (0, 0, 0), 0.75, 1.0, c.root)
     prop("throw_pillows_01", (0.05, -0.02, 0.44), 0.55, 0.72, c.root, keep=lambda o: o.name.endswith("a") or "01_a" in o.name or o.name.endswith("_01"))
@@ -704,7 +705,7 @@ def lights():
 
 def tags():
     """a luggage tag on a red string on the five things that open: a drawing, and the app's name"""
-    for n, at, k in (("blog", (-2.27, -0.352, 1.462), 1.6), ("work", (2.33, -0.63, 1.2), 1.3), ("contact", (1.45, -0.53, 1.09), 1.25), ("now", (-2.6, -2.385, 0.65), 1.35), ("atlas", (2.3, -2.425, 0.79), 1.35)):
+    for n, at, k in (("blog", (-2.27, -0.352, 1.462), 1.6), ("work", (2.36, -0.66, 1.24), 1.75), ("contact", (1.47, -0.56, 1.13), 1.7), ("now", (-2.6, -2.385, 0.65), 1.45), ("atlas", (2.3, -2.425, 0.79), 1.4)):
         t = Thing(f"tag{n}", at, 0.0, k)
         t.tube([(-0.004, 0, 0), (-0.007, -0.004, -0.03), (0, -0.005, -0.056), (0.007, -0.004, -0.03), (0.004, 0, 0)], 0.0016, "red", 6)
         t.slab([(-0.034, -0.04), (0.034, -0.04), (0.054, -0.062), (0.054, -0.196), (-0.054, -0.196), (-0.054, -0.062)], 0.0022, "tagpaper", at=(0, -0.006, 0), bevel=0.0006)

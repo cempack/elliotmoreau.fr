@@ -30,6 +30,7 @@ export function CodeCity({
   const { lang } = useI18n(),
     fr = lang === "fr";
   const canvas = useRef<HTMLCanvasElement>(null);
+  const over = useRef<HTMLCanvasElement>(null);
   const lots = useMemo(() => layout(repos), [repos]);
   const light = useSkyLight();
   const [focus, setFocus] = useState("");
@@ -39,6 +40,12 @@ export function CodeCity({
     const ctx = canvas.current?.getContext("2d");
     if (ctx) paint(ctx, lots, light);
   }, [lots, light]);
+  // the chosen building steps out in front of its neighbours
+  const chosen = current?.name;
+  useEffect(() => {
+    const ctx = over.current?.getContext("2d");
+    if (ctx && chosen) paint(ctx, lots, light, chosen, true);
+  }, [lots, light, chosen]);
   const step = (dir: number, plane?: HTMLDivElement) => {
     const next = repos[(repos.indexOf(current) + dir + repos.length) % repos.length];
     setFocus(next.name);
@@ -98,7 +105,8 @@ export function CodeCity({
               }
             }}
           >
-            <canvas ref={canvas} width="1280" height="760" aria-hidden />
+            <canvas ref={canvas} width="1280" height="760" data-dim={focus ? "" : undefined} aria-hidden />
+            <canvas ref={over} className="city-chosen" width="1280" height="760" aria-hidden />
             {lots.map(({ repo, left, top, scale }) => (
               <button
                 type="button"
@@ -134,7 +142,7 @@ export function CodeCity({
               <dt>{fr ? "Toit" : "Roof"}</dt>
               <dd>
                 {Array.from(new Set(repos.map((p) => p.language).filter(Boolean)))
-                  .slice(0, 5)
+                  .slice(0, 6)
                   .map((l) => (
                     <span key={l}>
                       <i style={{ background: colour(l) }} />

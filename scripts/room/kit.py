@@ -56,6 +56,7 @@ MATERIALS = {
     "dogink": ("#2b1f27", 0.62, 0, None, 1, 0),
     "dogcream": ("#fff3dc", 0.62, 0, None, 1, 0),
     "dogwhite": ("#fbf4e6", 0.62, 0, None, 1, 0),
+    "tennis": ("#c9d845", 0.8, 0, None, 1, 0),
     "dogshade": ("#dcbfae", 0.62, 0, None, 1, 0),
     "dogtan": ("#dc8f49", 0.62, 0, None, 1, 0),
     "dogrust": ("#a85f2c", 0.62, 0, None, 1, 0),

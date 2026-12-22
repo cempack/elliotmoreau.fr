@@ -63,8 +63,9 @@ const SHOTS: Record<Place, Shot> = {
 const STOPS: Shot[] = [
   { eye: [-1.6, 1.5, 6.2], look: [-2.3, 0.98, 0], fov: 40, lean: 0.4 },
   { eye: [-0.3, 1.5, 6.4], look: [-0.36, 0.95, 0], fov: 40, lean: 0.4 },
-  { eye: [1.6, 1.5, 6.3], look: [1.95, 0.95, 0], fov: 40, lean: 0.4 },
-  { eye: [1.35, 1.5, 5.6], look: [2.72, 1.0, 1.0], fov: 40, lean: 0.4 },
+  // from the middle of the room, so the globe stays out of one and the name out of the other
+  { eye: [0.05, 1.5, 6.3], look: [1.95, 0.95, 0], fov: 40, lean: 0.4 },
+  { eye: [0.3, 1.5, 5.6], look: [3.95, 0.7, 0], fov: 40, lean: 0.4 },
 ];
 /** the view a phone starts on: the name, the desk and Poupie */
 export const FIRST_STOP = 2;
@@ -81,6 +82,7 @@ export const SPOTS = {
   poupie: [-0.16, 0.02, 2.24, 0.3, 0.5, 2.78],
   lantern: [0.41, 2.28, 2.09, 0.83, 2.72, 2.51],
   neon: [1.0, 2.08, 0.02, 2.9, 2.36, 0.12],
+  window: [-0.98, 0.95, 0, 0.28, 2.4, 0],
 } as const;
 export type Spot = keyof typeof SPOTS;
 
@@ -231,12 +233,13 @@ export class Room {
         fragmentShader: paper
           ? `varying vec3 vN, vV; varying float vY; uniform vec3 uTint, uDay, uBody; uniform float uOn;
              void main(){ vec3 n = normalize(vN); float f = max(dot(n, normalize(vV)), 0.); float rib = .9 + .1*sin(vY*430.);
-               vec3 c = uDay * uBody * (.55 + .45*n.y*.5 + .2*f) + uTint * uOn * (.35 + .95*pow(f, 1.4)) * rib; gl_FragColor = vec4(c, 1.); }`
+               // unlit it still lets the window through, and takes some of the floor's colour from below
+               vec3 c = uDay * uBody * rib * (.46 + .5*max(dot(n, vec3(-.52,.12,-.6)) + .22, 0.) + .2*pow(1. - f, 2.) + vec3(.3,.15,.05)*max(-n.y + .15, 0.)) + uTint * uOn * (.35 + .95*pow(f, 1.4)) * rib; gl_FragColor = vec4(c, 1.); }`
           : `varying vec3 vN, vV; uniform vec3 uTint, uDay; uniform float uOn;
              void main(){ float f = max(dot(normalize(vN), normalize(vV)), 0.); vec3 off = vec3(.75,.6,.56)*uDay + pow(1.-f, 3.)*uDay;
                vec3 c = mix(off, uTint*5. + vec3(3.2,1.9,1.5)*pow(f, 2.2), uOn); gl_FragColor = vec4(c, 1.); }`,
       });
-    this.glow = { neon: glowing([1, 0.15, 0.055], false), lantern: glowing([2.1, 1.3, 0.66], true), lampglow: glowing([3, 1.15, 0.42], true, [0.62, 0.13, 0.05]) };
+    this.glow = { neon: glowing([1, 0.15, 0.055], false), lantern: glowing([2.1, 1.3, 0.66], true, [1.12, 1.0, 0.83]), lampglow: glowing([3, 1.15, 0.42], true, [0.62, 0.13, 0.05]) };
 
     this.pane = new ShaderMaterial({
       uniforms: { uTex: { value: picture("/studio/day.png", { srgb: true, pixel: true }) }, uGain: { value: 1 }, uAt: { value: 0.8 } },
