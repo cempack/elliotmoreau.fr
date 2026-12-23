@@ -199,7 +199,7 @@ function Where({ data, now, onSaved }: { data: Overview; now: number; onSaved: (
         />
       )}
       <p className="adm-where-said" aria-live="polite">
-        {shortStatus({ ...data.status, away: away ?? (trip ? data.away : null) }, o, lang, new Date(now))}
+        {at === "countryside" ? o.countrysideSaid : shortStatus({ ...data.status, away: away ?? (trip ? data.away : null) }, o, lang, new Date(now))}
       </p>
       {away && (
         <div className="adm-where-form">
@@ -227,7 +227,6 @@ function Where({ data, now, onSaved }: { data: Overview; now: number; onSaved: (
             </>
           )}
           <Text label={o.until} type="date" value={away.to ?? ""} onChange={(v) => setAway({ to: v || undefined })} error={save.fieldError("away.to")} />
-          {at === "countryside" && <p className="adm-hint">{o.countrysideSaid}</p>}
         </div>
       )}
       <ul className="adm-do">
