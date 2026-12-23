@@ -75,10 +75,6 @@ body:has(.room-layer) .os-win.os-win[data-bare]:not([data-app="admin"]) {
   box-shadow: none;
   pointer-events: none;
 }
-/* (an opening book brings its own movement) */
-body:has(.room-layer) .os-win[data-bare]:has(.tome):not([data-app="admin"]) {
-  animation: none;
-}
 .os-win[data-bare] :is(.os-win-main, .os-win-body) {
   overflow: visible;
 }
@@ -233,14 +229,6 @@ body:has(.room-layer) .os-win:not([data-zoomed]) .app-contact-tw {
   }
 }
 
-/* ── Blog: books on a sheet of card, not in a second room ── */
-body:has(.room-layer) .book-room {
-  background: radial-gradient(90% 60% at 50% 66%, #fdf5e2, #f0e0bd 78%);
-}
-body:has(.room-layer) .book-room > canvas,
-body:has(.room-layer) .book-room > [class^="room"]:not(.shelf-head) {
-  display: none;
-}
 
 /* the launcher dims the room rather than fogging it */
 body:has(.room-layer) .em-palette[data-visible]::backdrop {
@@ -279,17 +267,4 @@ body:has(.room-layer) .app-nf-btn:not(.app-nf-btn--primary) {
 }
 body:has(.room-layer) .app-nf-btn:not(.app-nf-btn--primary):hover {
   background: #eadab8;
-}
-
-/* the books fill the page the way they fill a shelf */
-@container (width >= 735px) and (height >= 520px) {
-  body:has(.room-layer) .bookcase {
-    gap: 3.4cqw;
-  }
-  body:has(.room-layer) .book {
-    width: min(27.5cqw, 44cqh);
-  }
-  body:has(.room-layer) .book[data-active="true"] {
-    width: min(31.5cqw, 51cqh);
-  }
 }

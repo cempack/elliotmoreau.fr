@@ -1,263 +1,342 @@
-/* ─────────────────────── Blog: the library card ───────────────────────
-   Beside the bookcase; the covers on the shelf are links over the room. */
-.library {
+/* ─────────────────────── Blog: the shelf and its card ───────────────────────
+   The books are in the room; over the photo of it they are drawn here. The
+   card hangs beside the shelf, and on a phone it is the page: it starts under
+   the shelf and slides up over it. */
+.lib {
   position: relative;
   height: 100%;
+  font-family: var(--font-type), monospace;
+  color: var(--k-ink);
 }
-.library-book {
+.lib-book {
   position: fixed;
+  z-index: 0;
   top: 0;
   left: 0;
   visibility: hidden;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
-.library-card::before {
+.lib-book .bk {
+  box-shadow: 3px 1px 0 -1px #e9dcbd, 4px 1px 0 -1px #a8905f, 0 5px 7px rgb(16 6 6 / 0.55), 8px 10px 18px rgb(16 6 6 / 0.4);
+}
+/* the light of the hour, on covers drawn over the photo */
+.lib-book .bk::after {
   content: "";
   position: absolute;
-  z-index: -1;
   inset: 0;
-  --hole: 50% 20px;
-  background:
-    /* the red line down the left, and the hole it hangs by */
-    linear-gradient(90deg, transparent 17px, #c4513d80 17px 18px, transparent 18px),
-    /* the brass eyelet round the hole */
-    radial-gradient(circle at var(--hole), transparent 8px, #8a5f24 8.4px, #f0cd84 10px, #c8953f 12px, #8a5f24 13px, transparent 13.8px),
-    linear-gradient(175deg, #fdf4dd, #f1e3c0);
-  border-radius: 3px;
-  mask: radial-gradient(circle at var(--hole), transparent 8px, #000 8.8px);
+  background: linear-gradient(rgb(255 210 150 / 0.08), rgb(36 16 8 / 0.2));
 }
-/* it hangs like the room's tags do, on a red string, from something further up */
-.library-card::after {
+html[data-sky="night"] .lib-book .bk::after {
+  background: linear-gradient(rgb(36 16 8 / 0.12), rgb(36 16 8 / 0.42));
+}
+/* once the room runs, the real book is under it */
+html[data-room] .lib[data-real] .lib-book .bk {
+  opacity: 0;
+  transition: opacity 0.5s ease 0.2s;
+}
+
+/* the photo under them lies where shelf.ts says */
+body:has(.lib) .room-photo {
+  background-position: 35% 50%;
+}
+
+/* ── the card ── */
+.lib-card {
+  position: absolute;
+  z-index: 1;
+  /* shelf.ts has the same width */
+  width: clamp(320px, 32vw, 470px);
+  right: 3vw;
+  top: 66px;
+  max-height: calc(100% - 74px);
+  padding: 46px 28px 18px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #2e213055 transparent;
+  background:
+    /* the brass eyelet it hangs by */
+    radial-gradient(circle at 50% 22px, #2a1712 0 6px, #8a5f24 6.6px, #f0cd84 8px, #c8953f 10px, #8a5f24 11px, transparent 11.8px),
+    linear-gradient(var(--k-paper-shade), var(--k-paper-shade)),
+    linear-gradient(176deg, rgb(255 249 234 / 0.93), rgb(246 233 204 / 0.92)),
+    url("/kit/paper.webp") 0 0 / 256px;
+  box-shadow: var(--k-drop);
+}
+.lib::after {
   content: "";
   position: absolute;
-  bottom: calc(100% - 21px);
-  left: calc(50% - 9px);
+  z-index: 2;
+  top: -44px;
+  right: calc(3vw + clamp(320px, 32vw, 470px) / 2 - 9px);
   width: 18px;
-  height: 110px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 110' fill='none' stroke-width='2.4'%3E%3Cpath d='M9 0C5 40 4 84 5 104q4 7 8 0' stroke='%238f2a1c'/%3E%3Cpath d='M9 0c4 40 5 84 4 104' stroke='%23d1402f'/%3E%3C/svg%3E") 0 100% / 18px 110px no-repeat;
+  height: 132px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 132' fill='none' stroke-width='2.4'%3E%3Cpath d='M9 0C5 50 4 106 5 126q4 7 8 0' stroke='%238f2a1c'/%3E%3Cpath d='M9 0c4 50 5 107 4 126' stroke='%23d1402f'/%3E%3C/svg%3E") 0 0 / 18px 132px no-repeat;
   pointer-events: none;
 }
-.library-card {
-  --line: 25px;
-  --cream: #2e2130;
-  --quiet: #6b4f49;
-  --accent: #ad3521;
-  --rule: #2e213026;
-  position: absolute;
-  right: 3vw;
-  top: 58px;
-  width: min(31vw, 460px);
-  max-height: calc(100% - 66px);
-  display: flex;
-  flex-direction: column;
-  padding: 0 24px 0 30px;
-  rotate: 0.7deg;
-  color: var(--cream);
-  isolation: isolate;
-  filter: drop-shadow(0 1px 1px #1c101259) drop-shadow(0 18px 16px #12070a80);
-}
-.library-card header {
+.lib-card > header {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 14px;
-  padding: 40px 0 11px;
-  border-bottom: 2px solid #c4513d;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--k-red);
 }
-.library-card h2 {
-  font: normal 29px/1.1 EmPixel, monospace;
+.lib-card h2 {
+  font: normal 30px/1.1 EmPixel, monospace;
+  font-variant-ligatures: none;
 }
-.library-card header span,
-.library-when {
-  font: 13px/1.4 var(--font-mono);
-  color: var(--quiet);
+.lib-card > header span,
+.lib-card small {
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--k-ink-2);
 }
-.library-card > input {
-  flex: none;
-  margin: 12px 0 2px;
-  height: 40px;
+.lib-card > input {
+  width: 100%;
+  height: 44px;
+  margin-top: 12px;
   padding: 0 12px;
-  font: 16px var(--font-sans);
+  font: 16px var(--font-type), monospace;
   color: inherit;
   background: #fffaf0;
-  border-radius: 4px;
-  box-shadow: inset 0 0 0 1px #2e213040;
+  border: 0;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1.5px #2e213059, inset 0 2px 3px #2e213022;
 }
-.library-card > input::placeholder {
-  color: var(--quiet);
+.lib-card > input::placeholder {
+  color: #6b524c;
+  opacity: 1;
 }
-.library-card ol {
-  flex: 0 1 auto;
-  min-height: 0;
-  margin: 0 -10px;
-  overflow: hidden auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
+.lib-card li + li {
+  border-top: 1px solid #4c6f9459;
 }
-.library-card li + li {
-  border-top: 1px solid #6f8fae66;
-}
-.library-card li a {
+.lib-card li a {
   display: grid;
-  gap: 4px;
-  padding: 13px 10px 14px;
+  grid-template-columns: 42px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  margin-inline: -10px;
+  padding: 11px 10px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
-.library-card li strong {
-  font: 640 18px/1.3 var(--font-sans);
-  letter-spacing: -0.012em;
-  text-wrap: balance;
+.lib-card li .bk {
+  box-shadow: 2px 1px 0 -0.5px #cdb98b, 0 2px 4px rgb(24 12 14 / 0.45);
+  transition: translate var(--k-move);
 }
-.library-when {
+.lib-card li strong {
+  display: block;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-wrap: pretty;
+}
+.lib-card small {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px 14px;
+  gap: 0 14px;
+  margin-top: 4px;
 }
-.library-when svg {
-  color: var(--accent);
+.lib-card small svg {
+  color: var(--k-red);
 }
-.library-card li a:hover {
-  background: #ad352112;
+.lib-card li em {
+  display: block;
+  margin-top: 6px;
+  font: italic 16px/1.45 var(--font-book), serif;
+  color: var(--k-ink-2);
+  text-wrap: pretty;
 }
-.library-card li a:hover strong {
-  color: var(--accent);
+.lib-card li a:active .bk {
+  translate: 0 2px;
 }
-.library-card :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+@media (hover: hover) {
+  .lib-card li a:hover strong {
+    color: #a02d19;
+  }
+  .lib-card li a:hover .bk {
+    translate: 0 -3px;
+  }
 }
-.library-none,
-.library-empty {
-  padding: 16px 10px;
-  font: 16px/1.5 var(--font-sans);
+.lib-card li.lib-year {
+  padding: 16px 0 5px;
+  font: normal 20px/1 EmPixel, monospace;
+  color: #a02d19;
 }
-.library-empty {
-  padding: 16px 0 4px;
+.lib-year + li {
+  border-top: 0 !important;
 }
-.library-card footer {
-  flex: none;
-  padding: 14px 0 20px;
-  border-top: 2px solid #c4513d;
+.lib-none {
+  padding: 18px 0;
 }
-.library-card footer h3 {
-  font: 620 15px/1.4 var(--font-sans);
+.lib-card :is(a, input):focus-visible {
+  outline: 3px solid #1c6fd1;
+  outline-offset: -1px;
 }
-.library-card footer > p {
+.lib-card .slip {
+  padding-top: 18px;
+}
+.lib-card ol + .slip {
+  border-top: 2px solid var(--k-red);
+}
+.lib-off {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+}
+.lib-off p {
+  font-size: 17px;
+  line-height: 1.5;
+}
+.lib-card > footer {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 14px;
-  margin-top: 12px;
-  font: 14px/1.4 var(--font-sans);
-  color: var(--quiet);
+  margin-top: 14px;
+  font-size: 15px;
 }
-.library-card footer > p a {
+.lib-card > footer a {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  min-height: 44px;
 }
-.library-card footer > p a:hover {
-  color: var(--accent);
-}
-.library-card footer > p {
+.lib-88x31 span {
+  display: flex;
   align-items: center;
-}
-.library-card footer > p a.library-88x31 {
   justify-content: center;
   gap: 7px;
   width: 88px;
   height: 31px;
   color: #fff8ea;
-  background: #e0702a;
+  background: #c4551a;
   border: 2px solid;
-  border-color: #ffc08a #8f3a10 #8f3a10 #ffc08a;
+  border-color: #ffc08a #7d300b #7d300b #ffc08a;
   font: normal 20px/1 EmPixel, monospace;
 }
-.library-88x31 path {
+.lib-88x31 path {
   fill: currentColor;
 }
-.library-card footer > p a.library-88x31:hover {
-  color: #fff;
-  background: #ef8136;
-}
-.library-card footer > p a.library-88x31:active {
-  border-color: #8f3a10 #ffc08a #ffc08a #8f3a10;
-}
-.library-card .app-writing-news-form,
-.tome .app-writing-news-form {
-  margin-top: 8px;
-}
-:is(.library-card, .tome) .app-writing-news-row {
-  flex-direction: row;
-}
-:is(.library-card, .tome) .app-writing-news-input {
-  flex: 1;
-  height: 40px;
-  border-radius: 4px;
-  font-size: 16px;
-  color: #2e2130;
-  background: #fffaf0;
-  box-shadow: inset 0 0 0 1px #2e213040;
-}
-:is(.library-card, .tome) .app-writing-news-input::placeholder {
-  color: #6b4f49;
-}
-:is(.library-card, .tome) .app-writing-news-btn {
-  height: 40px;
-  border-radius: 4px;
-  color: #fff6e6;
-  background: #ad3521;
-}
-:is(.library-card, .tome) .app-writing-news-btn:hover {
-  background: #8f2716;
-}
-:is(.library-card, .tome) .app-writing-news-status {
-  color: #6b4f49;
-}
-:is(.library-card, .tome) .app-writing-news-status[data-tone="ok"] {
-  color: #2b6655;
-}
-:is(.library-card, .tome) .app-writing-news-status[data-tone="bad"],
-:is(.library-card, .tome) .app-writing-news-fallback {
-  color: #a3241a;
+.lib-88x31:active span {
+  border-color: #7d300b #ffc08a #ffc08a #7d300b;
 }
 
-@media (max-width: 1023px) {
-  .library-card {
-    right: max(12px, calc(50% - 280px));
-    width: min(100% - 24px, 560px);
-    top: auto;
-    bottom: 6px;
-    max-height: 67%;
-    rotate: none;
-    padding: 0 18px 0 28px;
-  }
-  .library[style*="--lip"] .library-card:has(.library-empty) {
-    top: calc(var(--lip) + 32px);
-    bottom: auto;
-  }
-  /* here it's a nail in the shelf */
-  .library-card::after {
-    height: 44px;
-    background:
-      radial-gradient(circle at 8px 5px, #f7dc9d 1px, #c8953f 4px, #7d5520 5.4px, transparent 6px) 0 0 / 18px 12px no-repeat,
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 44' fill='none' stroke-width='2.4'%3E%3Cpath d='M9 4C5 14 4 28 5 38q4 7 8 0' stroke='%238f2a1c'/%3E%3Cpath d='M9 4c4 10 5 24 4 34' stroke='%23d1402f'/%3E%3C/svg%3E") 0 100% / 18px 44px no-repeat;
-  }
-  .library-card header {
-    padding: 36px 0 9px;
-  }
-  .library-card li a {
-    padding-block: 10px 11px;
-  }
-  .library-card footer {
-    padding-bottom: 16px;
-  }
-  .library-card footer h3 {
-    position: absolute;
-    clip-path: inset(50%);
+/* the card makes the entrance, not the window: a moving window would carry the covers' places along */
+body:has(.room-layer) .os-win.os-win:has(.lib) {
+  animation: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lib:not([data-back]) .lib-card {
+    animation: lib-card 0.42s cubic-bezier(0.2, 0.9, 0.25, 1) 0.2s backwards;
   }
 }
-/* with little height, the letters can wait for the end of a post */
-@media (max-width: 1023px) and (max-height: 760px) {
-  .library-card:not(:has(.library-empty)) footer :is(h3, form) {
+@keyframes lib-card {
+  from {
+    opacity: 0;
+    translate: var(--lib-from, 46px 0);
+  }
+}
+
+/* ── a phone held upright, or a tablet: the shelf, then the page ── */
+@media (max-aspect-ratio: 115 / 100) {
+  body:has(.room-layer) .os-win.os-win[data-bare]:has(.lib) {
+    height: auto;
+    min-height: calc(100svh - var(--menubar-bottom) - 8px);
+    margin-bottom: 0;
+  }
+  .os-win:has(.lib) :is(.os-win-body, .os-win-main) {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 0;
+  }
+  /* (its size must not follow Safari's toolbar: the page scrolls here, and every change would redraw the room) */
+  body:has(.lib) .room-layer {
+    bottom: auto;
+    height: 100svh;
+  }
+  body:has(.lib) .room-photo {
+    background-position: 50% 0;
+  }
+  .lib {
+    --lib-from: 0 70px;
+    flex: 1 0 auto;
+    display: flex;
+    height: auto;
+    /* under the shelf's front edge (shelf.ts: 0.64 of the width, plus the plank) */
+    padding-top: calc(71vw - var(--menubar-bottom) - 8px);
+  }
+  .lib::after {
     display: none;
+  }
+  .lib-card {
+    position: relative;
+    top: auto;
+    right: auto;
+    flex: 1;
+    width: 100%;
+    max-width: 680px;
+    max-height: none;
+    margin-inline: auto;
+    padding: 16px max(20px, env(safe-area-inset-right)) calc(var(--dock-h) + 24px) max(20px, env(safe-area-inset-left));
+    overflow: visible;
+    background:
+      linear-gradient(var(--k-paper-shade), var(--k-paper-shade)),
+      linear-gradient(rgb(255 249 234 / 0.93), rgb(248 237 211 / 0.92) 90svh),
+      url("/kit/paper.webp") 0 0 / 256px;
+    box-shadow: 0 -1px 0 rgb(255 255 255 / 0.7), 0 -8px 18px rgb(16 6 6 / 0.5);
+  }
+  .lib-card h2 {
+    font-size: 26px;
+  }
+  .lib-card > header {
+    padding-bottom: 7px;
+  }
+  .lib-card li a {
+    gap: 14px;
+    padding-block: 9px;
+  }
+  .lib-card > footer {
+    margin-top: 18px;
+  }
+}
+@media (max-aspect-ratio: 115 / 100) and (min-width: 600px) {
+  .lib-card {
+    padding-top: 26px;
+    padding-inline: 40px;
+  }
+}
+/* a phone on its side */
+@media (max-height: 559px) and (min-aspect-ratio: 115 / 100) {
+  .lib-card {
+    top: 0;
+    max-height: calc(100% - 4px);
+    padding: 14px 20px 4px;
+    background-image: linear-gradient(var(--k-paper-shade), var(--k-paper-shade)), linear-gradient(rgb(255 249 234 / 0.93), rgb(246 233 204 / 0.92)), url("/kit/paper.webp");
+    background-position: 0 0;
+    background-size: auto, auto, 256px;
+  }
+  /* no room to hang it: it stands beside the shelf */
+  .lib::after {
+    display: none;
+  }
+  /* (the way out is on this corner) */
+  .lib-card > header,
+  .slip[data-first] h3 {
+    padding-right: 56px;
+  }
+  .lib-card > footer {
+    margin-top: 2px;
+  }
+  .lib-card .slip[data-first] {
+    padding-top: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lib-card li .bk,
+  html[data-room] .lib[data-real] .lib-book .bk {
+    transition: none;
   }
 }

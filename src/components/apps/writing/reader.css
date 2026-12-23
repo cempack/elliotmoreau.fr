@@ -1,0 +1,471 @@
+/* ─────────────────────────── a post, open ───────────────────────────
+   The paper is the page. On a phone it fills the screen; from 1024 px it is
+   the right-hand page of a book held close, with the chapters on the left. */
+.leaf {
+  --pad: max(22px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --bar: 58px;
+  --measure: 34em;
+  --paper:
+    linear-gradient(var(--k-paper-shade), var(--k-paper-shade)),
+    linear-gradient(rgb(253 246 228 / 0.92), rgb(253 246 228 / 0.92)),
+    url("/kit/paper.webp") 0 0 / 256px;
+  position: relative;
+  flex: 1 0 auto;
+  width: 100%;
+  min-height: 100svh;
+  color: var(--k-ink);
+  font-family: var(--font-book), Georgia, serif;
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+}
+/* the room, turned down */
+.leaf-dim {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background: rgb(20 11 14 / 0.5);
+}
+.leaf-page {
+  position: relative;
+  min-height: 100svh;
+  padding-bottom: calc(var(--bar) + env(safe-area-inset-bottom) + 36px);
+  background: var(--paper);
+}
+/* the fold it is sewn at */
+.leaf-page::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 20px;
+  background: linear-gradient(90deg, rgb(74 42 20 / 0.42), rgb(74 42 20 / 0.12) 34%, transparent);
+  pointer-events: none;
+}
+.leaf-page > :is(header, .prose, .spacing-sample, footer) {
+  max-width: calc(var(--measure) + 2 * var(--pad));
+  margin-inline: auto;
+  padding-inline: var(--pad);
+}
+.leaf-facing,
+.leaf-ribbon {
+  display: none;
+}
+
+/* ── its title ── */
+.leaf-art {
+  margin-inline: calc(-1 * var(--pad));
+  aspect-ratio: 24 / 13;
+  max-height: 44svh;
+  width: calc(100% + 2 * var(--pad));
+  overflow: hidden;
+  background: var(--cloth);
+}
+.leaf-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.leaf-art[data-print] img {
+  image-rendering: pixelated;
+}
+.leaf-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  margin-top: 24px;
+  font: 14px/1.5 var(--font-type), monospace;
+  color: var(--k-ink-2);
+}
+.leaf-meta span:first-child {
+  font-weight: 700;
+  color: #a02d19;
+}
+.leaf h1 {
+  margin-top: 8px;
+  font: normal 34px/1.08 EmPixel, monospace;
+  text-wrap: balance;
+  font-variant-ligatures: none;
+  overflow-wrap: break-word;
+}
+.leaf-dek {
+  margin-top: 14px;
+  font-size: 20px;
+  font-style: italic;
+  line-height: 1.45;
+  color: var(--k-ink-2);
+  text-wrap: pretty;
+}
+
+/* ── the foot of a phone: the board the pages lie on, with what a reader needs ── */
+.leaf-board {
+  position: fixed;
+  z-index: 5;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  height: calc(var(--bar) + env(safe-area-inset-bottom));
+  padding: 3px max(12px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(12px, env(safe-area-inset-left));
+  color: #fff6e6;
+  background:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(rgb(0 0 0 / 0.07) 0 1px, transparent 1px 3px),
+    linear-gradient(rgb(20 8 8 / 0.3), rgb(20 8 8 / 0.42)),
+    var(--cloth);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 -6px 14px rgb(40 20 10 / 0.28);
+}
+.leaf-board .k-key {
+  min-height: 42px;
+  padding-inline: 10px 14px;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+.leaf-board .k-key[data-round] {
+  width: 44px;
+  padding: 0;
+}
+.leaf-where {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 4px;
+  text-align: left;
+  font: 15px/1.25 var(--font-type), monospace;
+  color: inherit;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.leaf-where > span {
+  min-width: 0;
+}
+.leaf-where strong,
+.leaf-where small {
+  display: block;
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.leaf-where small {
+  font-size: 14px;
+  color: #ffe2b0;
+}
+.leaf-where svg {
+  flex: none;
+}
+.leaf [aria-pressed="true"] > svg {
+  color: var(--k-red);
+}
+/* the ribbon, laid along the edge */
+.leaf-line {
+  position: absolute;
+  inset: -3px 0 auto;
+  height: 5px;
+  overflow: hidden;
+}
+.leaf-line i {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#e2553d, #b52c17);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 50%, 100% 100%, 0 100%);
+  transform: translateX(calc((var(--read, 0) - 1) * 100%));
+}
+
+/* ── the contents, out of the book and over the page ── */
+.leaf-contents {
+  position: fixed;
+  inset: auto 0 calc(var(--bar) + env(safe-area-inset-bottom) + 8px);
+  width: min(100% - 24px, 460px);
+  max-height: min(64svh, 560px);
+  margin: 0 auto;
+  padding: 18px 20px 12px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  color: var(--k-ink);
+  background: var(--paper);
+  border: 0;
+  box-shadow: var(--k-drop), 0 0 0 1px rgb(46 33 48 / 0.22);
+}
+.leaf-contents:popover-open {
+  animation: leaf-contents var(--k-move);
+}
+@keyframes leaf-contents {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+  }
+}
+.leaf-contents h2,
+.leaf-facing h2 {
+  padding-bottom: 8px;
+  font: normal 24px/1.1 EmPixel, monospace;
+  border-bottom: 2px solid var(--k-red);
+  font-variant-ligatures: none;
+}
+.leaf-chapters a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 7px 4px;
+  font: 16px/1.35 var(--font-type), monospace;
+  border-bottom: 1px solid #4c6f9447;
+}
+.leaf-chapters [data-sub] a {
+  padding-left: 22px;
+  color: var(--k-ink-2);
+}
+.leaf-chapters li:last-child a {
+  border: 0;
+}
+.leaf-chapters a[aria-current] {
+  font-weight: 700;
+  color: #a02d19;
+}
+
+/* ── how it ends ── */
+.leaf-end {
+  margin-top: 52px;
+  font: 16px/1.5 var(--font-type), monospace;
+}
+.leaf-end > svg {
+  display: block;
+  margin: 0 auto 44px;
+  color: var(--k-red);
+}
+.leaf-answer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.leaf-answer p {
+  flex: 1 1 100%;
+  color: var(--k-ink-2);
+  text-wrap: pretty;
+}
+.leaf-next {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 6px 28px;
+  margin-top: 40px;
+  padding-block: 14px;
+  border-block: 1px solid #4c6f9459;
+}
+.leaf-next a {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+  padding-block: 8px;
+}
+.leaf-next .bk {
+  box-shadow: 3px 1px 0 -1px #cdb98b, 0 3px 6px rgb(24 12 14 / 0.45);
+  transition: translate var(--k-move);
+}
+.leaf-next small {
+  display: block;
+  font-size: 14px;
+  color: var(--k-ink-2);
+}
+.leaf-next strong {
+  font-size: 17px;
+  line-height: 1.3;
+}
+@media (hover: hover) {
+  .leaf-next a:hover strong,
+  .leaf-chapters a:hover {
+    color: #a02d19;
+  }
+  .leaf-next a:hover .bk {
+    translate: 0 -3px;
+  }
+}
+.leaf-end .slip {
+  margin-top: 34px;
+}
+.leaf-source {
+  margin-top: 26px;
+  font-size: 14px;
+  color: var(--k-ink-2);
+}
+.leaf-source a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.leaf :focus-visible {
+  outline: 3px solid #1c6fd1;
+  outline-offset: 3px;
+}
+
+/* ── what stands around steps aside ── */
+/* a phone's board is where the Dock was */
+@media (max-width: 1023px), (max-height: 559px) {
+  body:has(.leaf) [data-os-dock] {
+    display: none;
+  }
+  /* (its size must not follow Safari's toolbar, or every scroll would redraw the room under the paper) */
+  body:has(.leaf) .room-layer {
+    bottom: auto;
+    height: 100svh;
+  }
+}
+[data-os-dock],
+.os-menubar {
+  transition: translate 0.3s cubic-bezier(0.3, 0, 0.2, 1);
+}
+html[data-reading] [data-os-dock]:not(:focus-within) {
+  translate: 0 calc(100% + 20px);
+}
+html:has(.leaf[data-under]) .os-menubar:not(:focus-within, [data-open]) {
+  translate: 0 -120%;
+}
+/* the way out, where it is everywhere */
+.leaf .leaf-out {
+  top: calc(var(--menubar-bottom) + 8px);
+  right: 12px;
+}
+
+/* ── room enough beside the text: the page starts under the menu bar ── */
+@media (min-width: 600px) and (max-width: 1023px), (min-width: 600px) and (max-height: 559px) {
+  .leaf-page {
+    width: min(100%, 860px);
+    margin: 0 auto;
+    padding-top: calc(var(--menubar-bottom) + 34px);
+  }
+  .leaf-art {
+    width: 100%;
+    margin-inline: 0;
+  }
+  .leaf h1 {
+    font-size: 42px;
+  }
+}
+
+/* ── a wide screen: the book, open and close ── */
+@media (min-width: 1024px) and (min-height: 560px) {
+  .leaf {
+    --pad: 48px;
+    --measure: 32em;
+    --side: clamp(290px, 27vw, 372px);
+    display: grid;
+    grid-template-columns: var(--side) minmax(0, 1fr);
+    width: min(100% - 128px, 1200px);
+    margin: calc(var(--menubar-bottom) + 14px) auto 0;
+  }
+  /* the board it is bound in, and the block of pages on either side */
+  .leaf::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -9px -20px 0;
+    border-radius: 6px 6px 0 0;
+    background:
+      repeating-linear-gradient(90deg, #e9dcbd 0 1px, #c2ae85 1px 2px) 9px 9px / 12px 100% no-repeat,
+      repeating-linear-gradient(90deg, #e9dcbd 0 1px, #c2ae85 1px 2px) calc(100% - 9px) 9px / 12px 100% no-repeat,
+      repeating-linear-gradient(90deg, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 3px),
+      linear-gradient(rgb(20 8 8 / 0.25), rgb(20 8 8 / 0.25)),
+      var(--cloth);
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.3), 0 20px 60px rgb(10 4 4 / 0.7);
+  }
+  .leaf-facing {
+    display: block;
+    background: linear-gradient(270deg, rgb(74 42 20 / 0.4), rgb(74 42 20 / 0.12) 4%, transparent 17%), var(--paper);
+  }
+  .leaf-facing > div {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    max-height: 100svh;
+    padding: 34px 40px 40px 34px;
+    overflow: hidden auto;
+    scrollbar-width: none;
+  }
+  .leaf-facing nav {
+    align-self: stretch;
+    margin-top: 34px;
+  }
+  .leaf-facing .leaf-chapters a {
+    min-height: 0;
+    padding-block: 9px;
+    font-size: 15px;
+  }
+  .leaf-time {
+    margin: 26px 0 14px;
+    font: 15px/1.4 var(--font-type), monospace;
+    color: var(--k-ink-2);
+  }
+  .leaf-page {
+    padding: 44px 0 120px;
+  }
+  .leaf-page::after {
+    width: 60px;
+  }
+  .leaf-page > :is(header, .prose, .spacing-sample, footer) {
+    max-width: calc(var(--measure) + 2 * var(--pad));
+  }
+  .leaf-page {
+    font-size: 19px;
+  }
+  .leaf-art {
+    width: 100%;
+    margin-inline: 0;
+    aspect-ratio: 24 / 9;
+    max-height: 30svh;
+  }
+  .leaf h1 {
+    font-size: 48px;
+    line-height: 1.04;
+  }
+  .leaf-dek {
+    font-size: 22px;
+  }
+  .leaf-board,
+  .leaf-contents {
+    display: none;
+  }
+  /* hangs down the spine, in front of both pages */
+  .leaf-ribbon {
+    display: block;
+    position: fixed;
+    z-index: 3;
+    top: 0;
+    left: calc(50vw - min(100vw - 128px, 1200px) / 2 + var(--side) - 9px);
+    width: 18px;
+    height: calc(100svh - 16px);
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .leaf-ribbon i {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, #962613, #d5482f 32%, #b9331c 74%, #8c2310);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 9px), 0 100%);
+    transform: translateY(calc((var(--read, 0) - 1) * 86%));
+  }
+  .leaf .leaf-out {
+    position: fixed;
+    right: max(14px, calc((100vw - 1200px) / 2 - 86px));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-os-dock],
+  .os-menubar,
+  .leaf-next .bk {
+    transition: none;
+  }
+  .leaf-contents:popover-open {
+    animation: none;
+  }
+}
+@media print {
+  .leaf :is(.leaf-board, .leaf-out, .leaf-facing, .leaf-ribbon, .leaf-dim, .leaf-end) {
+    display: none;
+  }
+}

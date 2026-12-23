@@ -1,0 +1,394 @@
+/* ─────────────────────── the text of a post ───────────────────────
+   Whatever Ghost can put in one (kg-* are its cards), in ink on paper. */
+.prose {
+  margin-top: 30px;
+  font-size: 18px;
+  line-height: 1.68;
+  font-variant-numeric: oldstyle-nums;
+  overflow-wrap: break-word;
+  hanging-punctuation: first;
+}
+.prose > * + *,
+.prose :is(.kg-toggle-content, .kg-callout-text, blockquote, li) > * + * {
+  margin-top: 1.1em;
+}
+.prose :is(p, li) {
+  text-wrap: pretty;
+}
+.prose > p:first-child::first-letter {
+  float: left;
+  margin: 0.06em 0.12em 0 0;
+  font: normal 3.35em/0.84 EmPixel, monospace;
+  color: #a02d19;
+}
+/* links to a chapter or a footnote stop with some air above them */
+.prose [id] {
+  scroll-margin-top: 28px;
+}
+.prose :is(h2, h3, h4, h5, h6) {
+  text-wrap: balance;
+  /* (EmPixel's fi reads as an A) */
+  font-variant-ligatures: none;
+}
+.prose > h2 {
+  margin-top: 2em;
+  font: normal 28px/1.15 EmPixel, monospace;
+}
+.prose > h3 {
+  margin-top: 1.8em;
+  font: normal 23px/1.2 EmPixel, monospace;
+}
+.prose :is(h4, h5, h6) {
+  margin-top: 1.6em;
+  font: 700 17px/1.35 var(--font-type), monospace;
+}
+.prose > :is(h2, h3, h4, h5, h6) + * {
+  margin-top: 0.6em;
+}
+.prose :is(strong, b) {
+  font-weight: 680;
+}
+.prose a {
+  color: var(--k-blue);
+  text-decoration: underline 1.5px;
+  text-underline-offset: 0.18em;
+}
+.prose a:hover {
+  color: #a02d19;
+}
+.prose ul,
+.prose ol {
+  padding-left: 1.35em;
+}
+.prose ul {
+  list-style: square;
+}
+.prose ol {
+  list-style: decimal;
+}
+.prose li + li,
+.prose li > :is(ul, ol) {
+  margin-top: 0.4em;
+}
+.prose li::marker {
+  color: var(--k-red);
+}
+.prose dt {
+  font-weight: 680;
+}
+.prose dd {
+  margin-left: 1.35em;
+}
+.prose blockquote {
+  margin-inline: 0;
+  padding-left: 20px;
+  border-left: 4px solid var(--k-red);
+  font-size: 1.12em;
+  font-style: italic;
+  line-height: 1.5;
+}
+.prose .kg-blockquote-alt {
+  padding: 0 8px;
+  border: 0;
+  text-align: center;
+  font-size: 1.3em;
+}
+.prose hr {
+  width: 69px;
+  height: 15px;
+  margin: 2.4em auto;
+  border: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 23 5' shape-rendering='crispEdges' fill='%23c23a24'%3E%3Cpath d='M2 0h1v1h1v1h1v1H4v1H3v1H2V4H1V3H0V2h1V1h1zM11 0h1v1h1v1h1v1h-1v1h-1v1h-1V4h-1V3H9V2h1V1h1zM20 0h1v1h1v1h1v1h-1v1h-1v1h-1V4h-1V3h-1V2h1V1h1z'/%3E%3C/svg%3E") 0 0 / 69px 15px no-repeat;
+}
+.prose mark {
+  color: inherit;
+  background: #ffd76e;
+  box-shadow: 0 0 0 2px #ffd76e;
+}
+.prose :is(sup, sub) {
+  font-size: 0.72em;
+  line-height: 0;
+}
+
+/* ── code: printed on the old computer's paper ── */
+.prose :is(code, kbd, samp) {
+  font: 0.84em var(--font-jetbrains), monospace;
+  font-variant-ligatures: none;
+}
+.prose :not(pre) > code {
+  padding: 0.12em 0.34em;
+  background: #2e213014;
+  border-radius: 2px;
+}
+.prose kbd {
+  padding: 0.12em 0.45em;
+  background: #fffaf0;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #2e213059, 0 2px 0 #b79c72;
+}
+.prose .kg-code {
+  position: relative;
+}
+.prose pre {
+  padding: 18px 20px 20px;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  font-size: 15px;
+  line-height: 1.6;
+  tab-size: 2;
+  color: #f3e6cb;
+  background: #2b1e22;
+  box-shadow: inset 0 0 0 1px #000, inset 0 2px 6px rgb(0 0 0 / 0.5);
+}
+.prose pre code {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  font-size: 15px;
+}
+.leaf-copy {
+  position: absolute;
+  top: -14px;
+  right: 14px;
+  min-width: 76px;
+  padding: 6px 12px 5px;
+  font: 700 14px/1.2 var(--font-type), monospace;
+  color: var(--k-ink);
+  background: #e2c48b;
+  border-radius: 2px;
+  box-shadow: 0 1px 2px rgb(24 12 14 / 0.6);
+  cursor: pointer;
+}
+/* a finger's worth around it */
+.leaf-copy::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+
+/* ── pictures, videos, embeds ── */
+.prose figure {
+  margin-block: 2em;
+}
+.prose > figure + * {
+  margin-top: 0;
+}
+.prose :is(img, video, iframe) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.prose :is(.kg-image, figure > img) {
+  margin-inline: auto;
+  background: #2e213014;
+  box-shadow: 0 0 0 1px #2e213024;
+}
+.prose figcaption {
+  margin-top: 10px;
+  font: 15px/1.45 var(--font-type), monospace;
+  color: var(--k-ink-2);
+  text-align: center;
+  text-wrap: balance;
+}
+.prose iframe {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  background: #2b1e22;
+}
+.prose video {
+  width: 100%;
+}
+.prose audio {
+  width: 100%;
+  margin-top: 0.6em;
+}
+.prose .kg-gallery-row {
+  display: flex;
+  gap: 8px;
+}
+.prose .kg-gallery-row + .kg-gallery-row {
+  margin-top: 8px;
+}
+.prose .kg-gallery-image {
+  flex: 1 1 0;
+}
+.prose .kg-gallery-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ── tables: as wide as they need, in a box that scrolls ── */
+.prose .kg-wide {
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.prose table {
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92em;
+  line-height: 1.45;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.prose :is(th, td) {
+  min-width: 7em;
+  padding: 10px 18px 10px 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid #4c6f9459;
+}
+.prose th {
+  font: 700 15px/1.4 var(--font-type), monospace;
+  border-bottom: 2px solid var(--k-red);
+}
+
+/* ── Ghost's cards ── */
+.prose .kg-bookmark-card a {
+  display: flex;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+  background: #fffaf0;
+  box-shadow: 0 1px 1px rgb(24 12 14 / 0.3), 0 3px 8px rgb(24 12 14 / 0.2);
+}
+.prose .kg-bookmark-content {
+  flex: 1;
+  min-width: 0;
+  padding: 16px 18px;
+  font: 15px/1.45 var(--font-type), monospace;
+}
+.prose .kg-bookmark-title {
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--k-blue);
+}
+.prose .kg-bookmark-description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-top: 4px;
+  color: var(--k-ink-2);
+}
+.prose .kg-bookmark-metadata {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--k-ink-2);
+}
+.prose .kg-bookmark-icon {
+  width: 18px;
+  height: 18px;
+}
+.prose .kg-bookmark-thumbnail {
+  flex: 0 0 32%;
+}
+.prose .kg-bookmark-thumbnail img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.prose :is(.kg-callout-card, .kg-toggle-card, .kg-product-card, .kg-file-card, .kg-audio-card) {
+  padding: 18px 20px;
+  background: #f0dcae80;
+  box-shadow: inset 4px 0 0 #d9a94e;
+}
+.prose .kg-callout-card {
+  display: flex;
+  gap: 14px;
+}
+.prose .kg-toggle-heading > * {
+  margin: 0;
+}
+.prose .kg-toggle-content {
+  margin-top: 0.5em;
+}
+.prose .kg-button-card {
+  text-align: center;
+}
+.prose .kg-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  font: 700 16px/1.2 var(--font-type), monospace;
+  color: #fff6e6;
+  text-decoration: none;
+  background: #b93620;
+  border-radius: 8px;
+  box-shadow: 0 4px 0 var(--k-red-lo);
+}
+.prose summary {
+  min-height: 44px;
+  padding-block: 8px;
+  font: 700 16px/1.5 var(--font-type), monospace;
+  cursor: pointer;
+}
+
+/* ── footnotes ── */
+.prose .footnote-ref a {
+  padding: 0.7em 0.35em;
+  text-decoration: none;
+  font: 700 1.1em var(--font-type), monospace;
+}
+.prose .footnotes {
+  margin-top: 3em;
+  padding-top: 20px;
+  font-size: 0.92em;
+  line-height: 1.6;
+  border-top: 2px solid var(--k-red);
+}
+.prose .footnotes-sep {
+  display: none;
+}
+.prose .footnotes li + li {
+  margin-top: 0.8em;
+}
+.prose .footnotes li:target,
+.prose sup:target,
+.prose sup:has(:target) {
+  background: #ffd76e;
+  box-shadow: 0 0 0 4px #ffd76e;
+}
+.prose .footnote-backref {
+  padding: 0.6em;
+  text-decoration: none;
+  font-family: var(--font-jetbrains), monospace;
+}
+
+@media (min-width: 1024px) and (min-height: 560px) {
+  .prose {
+    font-size: 19px;
+    line-height: 1.66;
+  }
+  .prose > h2 {
+    font-size: 32px;
+  }
+  .prose > h3 {
+    font-size: 25px;
+  }
+  /* what's wide reaches into the outer margin a little */
+  .prose :is(.kg-width-wide, .kg-width-full) {
+    margin-inline: -28px;
+  }
+}
+/* a phone's pictures run from edge to edge */
+@media (max-width: 599px) {
+  .prose > :is(.kg-image-card, .kg-embed-card, .kg-gallery-card, .kg-video-card) {
+    margin-inline: calc(-1 * var(--pad));
+  }
+  .prose > :is(.kg-image-card, .kg-embed-card, .kg-gallery-card, .kg-video-card) figcaption {
+    padding-inline: var(--pad);
+  }
+  .prose .kg-code {
+    margin-inline: calc(-1 * var(--pad));
+  }
+  .prose pre {
+    padding-inline: var(--pad);
+  }
+}

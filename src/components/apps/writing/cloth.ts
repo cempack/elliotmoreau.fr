@@ -3,7 +3,9 @@ import { realImage } from "./util";
 
 /** a post as a book: its subject picks the cloth it's bound in and the print on its cover */
 
-export function design(post: GhostPost) {
+type Bound = Pick<GhostPost, "slug" | "tags" | "feature_image">;
+
+export function design(post: Pick<GhostPost, "slug" | "tags">) {
   const subject = [post.slug, ...post.tags.map((t) => t.slug)].join(" ");
   if (/font|type|design|lettering|typographie/i.test(subject)) return "type";
   if (/travel|photo|ireland|trip|voyage/i.test(subject)) return "coast";
@@ -21,26 +23,56 @@ export const prints: Record<ReturnType<typeof design>, string> = {
   music: "3-1",
   castle: "5-0",
   tent: "1-0",
-  valley: "0-1",
+  valley: "0-2",
   mountain: "8-0",
   city: "3-2",
   clouds: "2-1",
 };
 
+/* lit well enough to stand out from the dark books around them */
 const cloths: Record<ReturnType<typeof design>, string> = {
-  system: "#24334b",
-  type: "#6b2f45",
-  coast: "#1f5058",
-  music: "#4d2f63",
-  castle: "#5a4326",
-  tent: "#2f5641",
-  valley: "#2f5641",
-  mountain: "#2c4668",
-  city: "#7a3b30",
-  clouds: "#365a86",
+  system: "#2b4a7a",
+  type: "#a03a4e",
+  coast: "#1f7078",
+  music: "#6a4090",
+  castle: "#8a5a26",
+  tent: "#2f7550",
+  valley: "#2f7550",
+  mountain: "#2f6396",
+  city: "#b04a35",
+  clouds: "#3b72ad",
 };
 
-export const clothOf = (post: GhostPost) => cloths[design(post)];
+export const clothOf = (post: Pick<GhostPost, "slug" | "tags">) => cloths[design(post)];
+export const printOf = (post: Pick<GhostPost, "slug" | "tags">) => `/studio/scene-${prints[design(post)]}.png`;
+/** what the title page shows: the post's own picture, or its cover's print */
+export const pictureOf = (post: Bound) => realImage(post) ?? printOf(post);
 
-/** a photo from Ghost can't be read into a texture without its CORS headers: the print stands in */
-export const printOf = (post: GhostPost) => (realImage(post)?.startsWith("/") ? realImage(post)! : `/studio/scene-${prints[design(post)]}.png`);
+/* ── the lettering ──
+   A cover is 500 by 700 units, drawn twice: with CSS on the page (Book.tsx)
+   and on a canvas for the room (cover.ts). The lines are broken here, so that
+   both say the same thing in the same places. */
+
+/** what a letter of EmPixel takes, in ems: nearly all of them are 0.59 */
+const NARROW: Record<string, number> = { " ": 0.2, i: 0.22, l: 0.22, î: 0.22, ".": 0.22, ":": 0.22, "!": 0.22, "’": 0.27, ",": 0.27, "'": 0.27, "-": 0.33, "(": 0.37, ")": 0.37, I: 0.4, j: 0.5, a: 0.68, t: 0.68, à: 0.68, m: 0.77, w: 0.77, M: 0.77, W: 0.77, "«": 0.87, "»": 0.87, œ: 0.95 };
+const wide = (s: string) => Array.from(s).reduce((sum, c) => sum + (c === "\u200c" ? 0 : NARROW[c] ?? 0.59), 0);
+
+const [LINE, ROOM] = [400, 296];
+/** a title as large as its cover takes: the size, and its lines */
+export function lettering(title: string) {
+  // (EmPixel joins f and i into something that reads as an A)
+  const words = title.trim().replace(/f(?=[fil])/g, "f\u200c").split(/\s+/);
+  for (const size of [84, 76, 68, 60, 54, 48, 42]) {
+    const lines: string[] = [];
+    for (const word of words) {
+      const next = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
+      if (lines.length && wide(next) * size <= LINE) lines[lines.length - 1] = next;
+      else lines.push(word);
+    }
+    const fits = lines.every((l) => wide(l) * size <= LINE);
+    const most = Math.floor(ROOM / (size * 1.03));
+    if (fits && lines.length <= most) return { size, lines };
+    if (size === 42) return { size, lines: lines.length > most ? [...lines.slice(0, most - 1), `${lines[most - 1]}…`] : lines };
+  }
+  return { size: 42, lines: [title] };
+}

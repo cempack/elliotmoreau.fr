@@ -302,26 +302,77 @@ export const FIXTURE_POST_HTML: Record<string,string> = {
 <p>There’s no picture of the soup. The camera was still drying out on the windowsill.</p>
 `,
   "ricing-a-laptop": `
-<p>The first thing to go was the battery percentage. The second thing to go was the clock. The clock lasted about ten minutes in exile.</p>
-<h2>Start from the defaults</h2>
-<p>Every setup begins the same way. You install the thing, it works, and then you notice the twelve small frictions that make it feel like someone else’s machine. The work is in removing them one at a time, and in knowing when to stop.</p>
-<blockquote>The best configuration is the one you stop thinking about.</blockquote>
-<p>Here is the part of the config that does most of the work:</p>
+<p>The first thing to go was the battery percentage. The second thing to go was the clock. The clock lasted about ten minutes in exile, because it turns out I look at it a lot, and because without one I missed a class.</p>
+<p>That is more or less how the whole month went. I took something off the screen, lived without it, and either forgot it had ever been there or came crawling back. What follows is what survived, why, and the four files that do nearly all of the work.</p>
+<h2 id="start-from-the-defaults">Start from the defaults</h2>
+<p>Every setup begins the same way. You install the thing, it works, and then you notice the twelve small frictions that make it feel like someone else’s machine. The work is in removing them one at a time, and in knowing when to stop.<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup></p>
+<p>So I kept a list. Not of features I wanted, but of moments when the computer made me wait, look twice or reach for the mouse. After a week it looked like this:</p>
+<ol>
+<li>The launcher opened on the wrong screen, every time.</li>
+<li>Two different fonts in the bar, one of them blurry.</li>
+<li>Notifications covered the exact corner where I was typing.
+<ul>
+<li>Worse in a full-screen terminal.</li>
+<li>Worse still in the middle of a class.</li>
+</ul>
+</li>
+<li>No way to tell, from across the room, whether a build had finished.</li>
+</ol>
+<blockquote><p>The best configuration is the one you stop thinking about.</p></blockquote>
+<h2 id="four-files">Four files</h2>
+<p>Here is the part of the config that does most of the work. It rebuilds the bar after a theme change, and it is the script I run most in a day, by pressing <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd>:</p>
 <pre><code class="language-bash">#!/usr/bin/env bash
-# rebuild the bar after a theme change
-pkill waybar
-waybar &amp; disown
+# rebuild the bar after a theme change, and put it back on the screen that has focus
+set -euo pipefail
+
+theme="\${1:-dos-moos}"
+screen="$(hyprctl monitors -j | jq -r '.[] | select(.focused) | .name')"
+
+pkill waybar || true
+envsubst &lt; "$HOME/.config/waybar/style.\${theme}.css" &gt; "$HOME/.config/waybar/style.css"
+WAYBAR_OUTPUT="$screen" waybar &amp;&gt; /dev/null &amp; disown
 </code></pre>
-<h3>What to keep</h3>
+<p>The only clever line is the one with <code>jq</code>, and it is there because of the first item on the list. The rest is a <code>pkill</code> and some hope.</p>
+<h3 id="what-each-one-is-for">What each one is for</h3>
+<table>
+<thead><tr><th>File</th><th>What it decides</th><th>Lines</th><th>Last time I touched it</th></tr></thead>
+<tbody>
+<tr><td><code>hyprland.conf</code></td><td>Where windows go, and which keys send them there</td><td>84</td><td>Last week, for one gap</td></tr>
+<tr><td><code>style.css</code></td><td>The bar: one font, two sizes, seven colours</td><td>61</td><td>The day I changed theme</td></tr>
+<tr><td><code>ghostty/config</code></td><td>The terminal, which is most of the screen</td><td>12</td><td>I honestly don’t remember</td></tr>
+<tr><td><code>mako.ini</code></td><td>Notifications: bottom left, gone in four seconds</td><td>9</td><td>After that class</td></tr>
+</tbody>
+</table>
+<figure class="kg-card kg-image-card kg-card-hascaption"><img src="/studio/computer.webp" class="kg-image" alt="A beige computer from another decade, its screen on" width="960" height="608"><figcaption>The look I was after: a machine that is plainly somebody’s.</figcaption></figure>
+<h2 id="seven-colours">Seven colours, used with intent</h2>
+<p>A palette of sixteen colours is a way of not choosing. I went down to seven, and gave each one a single job. Green means it worked. Red means it didn’t. Amber is for whatever I am looking at right now, and nothing else on the screen is allowed to be amber.</p>
+<div class="kg-card kg-callout-card kg-callout-card-yellow"><div class="kg-callout-emoji">!</div><div class="kg-callout-text">Check your palette in the sun. Mine looked wonderful at midnight and disappeared at noon.</div></div>
+<p>The names matter more than the values. Once a colour is called <code>--done</code> rather than <code>--green-400</code>, you can’t put it on a decoration without feeling a little silly.</p>
+<pre><code class="language-css">:root {
+  --paper: #f3ead6; --ink: #1f1a24; --done: #2b6655; --broken: #a3241a; --here: #d9a94e; --quiet: #6d504d; --line: #1f1a2430;
+}</code></pre>
+<h2 id="what-went-back-in">What went back in</h2>
+<p>Some of it I had thrown out too fast. The clock, obviously. The battery came back too, but only under twenty per cent, which is the only time it has anything to say.</p>
 <ul>
 <li>One font, at two sizes.</li>
-<li>A palette of seven colours, used with intent.</li>
-<li>Shortcuts you can say out loud.</li>
+<li>Shortcuts you can say out loud: <em>B for bar, T for terminal, N for “not now”</em>.</li>
+<li>A sound when a long build ends. Quiet, and only if the window isn’t in front.<sup class="footnote-ref"><a href="#fn2" id="fnref2">[2]</a></sup></li>
 </ul>
-<p>And what to drop: anything that animates for its own sake, every status icon you never read, and the third terminal multiplexer. See <a href="https://github.com/basecamp/omarchy">Omarchy</a> for a good starting point.</p>
-<figure class="kg-card kg-image-card"><img src="https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=1200" alt="A laptop on a desk" width="1200" height="800"><figcaption>The laptop, after.</figcaption></figure>
-<h2>Know when to stop</h2>
-<p>A setup is done when the next change would be for the screenshot rather than for the work. That moment comes sooner than you think.</p>
+<figure class="kg-card kg-embed-card"><iframe width="200" height="113" src="https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ" title="A short film to test the player with" allowfullscreen></iframe><figcaption>Any video will do to test how a player sits in the page.</figcaption></figure>
+<p>And what stayed out: anything that animates for its own sake, every status icon I never read, and the third terminal multiplexer. <a href="https://github.com/basecamp/omarchy">Omarchy</a> is a good place to start if you’d rather begin from something that already works, and the same thinking about space is in <a href="https://blog.elliotmoreau.fr/pixel-font-spacing/">what a pixel font taught me about spacing</a>.</p>
+<figure class="kg-card kg-bookmark-card"><a class="kg-bookmark-container" href="https://github.com/basecamp/omarchy"><div class="kg-bookmark-content"><div class="kg-bookmark-title">basecamp/omarchy</div><div class="kg-bookmark-description">An opinionated setup for Arch and Hyprland, ready to be made yours.</div><div class="kg-bookmark-metadata"><span class="kg-bookmark-author">GitHub</span></div></div></a></figure>
+<h3 id="the-one-that-got-away">The one that got away</h3>
+<p>I never fixed the cursor. Somewhere in <code>/usr/share/icons/default/index.theme/cursors/left_ptr_watch_and_wait_a_little_longer</code> there is a file that decides how big it is on the second screen, and it does not agree with me. I have made my peace with a slightly enormous arrow.</p>
+<figure class="kg-card kg-gallery-card"><div class="kg-gallery-container"><div class="kg-gallery-row"><div class="kg-gallery-image"><img src="/studio/camera.webp" alt="An old camera" width="960" height="608"></div><div class="kg-gallery-image"><img src="/studio/computer.webp" alt="The same computer, again" width="960" height="608"></div></div></div><figcaption>Things on my desk that never needed configuring.</figcaption></figure>
+<hr>
+<h2 id="know-when-to-stop">Know when to stop</h2>
+<p>A setup is done when the next change would be for the screenshot rather than for the work. That moment comes sooner than you think, and it is very easy to walk past it with a colour picker open.</p>
+<p>I closed the list on a Sunday evening with one item left on it. It has been there since. On Monday I opened the laptop, did an afternoon of actual work, and only noticed around six that I hadn’t looked at the bar once.</p>
+<p>It’s a good bar.</p>
+<section class="footnotes"><ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><p>Twelve is a guess. I stopped counting when the list began to include the shape of the trackpad. <a href="#fnref1" class="footnote-backref">↩</a></p></li>
+<li id="fn2" class="footnote-item"><p>It is the last half second of a cassette being pressed into a deck. Nobody has asked about it yet. <a href="#fnref2" class="footnote-backref">↩</a></p></li>
+</ol></section>
 `,
 };
 
