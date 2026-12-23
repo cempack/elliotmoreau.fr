@@ -8,10 +8,10 @@ import { useReduced } from "@/hooks/env";
 import { AppWindow } from "@/components/os/AppWindow";
 import { Chevron } from "@/components/Out";
 import { useRoom, useRoomEffect } from "@/components/room/stage";
-import { SCREEN, listen as hear, playable, position, toggle, type Song } from "@/components/os/listen/player";
+import { SCREEN, listen as hear, playable, position, stop, toggle, type Song } from "@/components/os/listen/player";
 import { live } from "@/components/os/listen/live";
 import { tvSeat } from "@/components/os/listen/tvSeat";
-import { useListening, useLive } from "@/components/os/listen/useListening";
+import { useListening, useLive, useOffline } from "@/components/os/listen/useListening";
 import type { Stand } from "./stand";
 import { drawSleeve, looks, type Record } from "./sleeves";
 import { localStamp, useChannels, type Signal, type Sources } from "./signals";
@@ -44,6 +44,7 @@ export function HiFi(sources: Sources) {
   const count = records.length;
   const heard = useListening();
   const beat = useLive();
+  const offline = useOffline();
   const playing = beat ? beat.playing : sources.listen.playing;
   const r = useRoom();
   const stage = useStage(!!r);
@@ -134,7 +135,8 @@ export function HiFi(sources: Sources) {
       const move = () => {
         const p = position();
         const b = live.get();
-        if (heard.song) room.needle(p?.of ? Math.min(1, p.at / p.of) : 0);
+        // (up on its rest until there is something to hear)
+        if (heard.song) room.needle(p?.of ? Math.min(1, p.at / p.of) : null);
         else if (playing) room.needle(b?.durationMs ? live.at() / (b.durationMs / 1000) : 0.2);
       };
       move();
@@ -160,6 +162,7 @@ export function HiFi(sources: Sources) {
 
   /* ── the camera is there, and so is the television ── */
   const [there, setThere] = useState(false);
+  const [clear, setClear] = useState(false);
   const watchingNow = useRef(watching);
   useEffect(() => {
     watchingNow.current = watching;
@@ -168,7 +171,8 @@ export function HiFi(sources: Sources) {
     if (!r) return;
     return r.onFrame(() => {
       const here = r.at === "now" && !r.moving;
-      setThere(here && (!stand || !watchingNow.current || stand.still));
+      setThere(here);
+      setClear(here && (!stand || !watchingNow.current || stand.clear));
     });
   }, [r]);
   const ready = !!stage && (!r || there);
@@ -179,8 +183,8 @@ export function HiFi(sources: Sources) {
   }, [stage, r]);
   useEffect(() => {
     if (SCREEN !== "tv") return;
-    tvSeat.set(ready && tvAt ? tvAt : "wait");
-  }, [ready, tvAt]);
+    tvSeat.set(stage && tvAt && (!r || clear) ? tvAt : "wait");
+  }, [r, clear, stage, tvAt]);
   useEffect(() => () => tvSeat.set(null), []);
 
   /* ── what the visitor does ── */
@@ -196,8 +200,10 @@ export function HiFi(sources: Sources) {
   const play = () => {
     if (!record || !playable(record.url)) return;
     blip(on ? "toggle" : "seat");
-    if (on && heard.state !== "waiting" && heard.state !== "blocked") toggle();
-    else hear(songs, front);
+    if (!on) hear(songs, front);
+    // still looking, or waiting for a tap on the screen: the key calls it off
+    else if (heard.state === "waiting" && heard.hint !== "stall") stop();
+    else toggle();
   };
   // when a song ends the next one goes on: its record comes to the front
   const followed = useRef<string | null>(null);
@@ -211,7 +217,7 @@ export function HiFi(sources: Sources) {
   }, [heard.song, records]);
 
   const row = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ id: number; x: number; t: number; to: number; moved: boolean } | null>(null);
+  const drag = useRef<{ id: number; x: number; t: number; at: number; /** records a second */ speed: number; moved: boolean } | null>(null);
   const swiped = useRef(false);
   const wheel = useRef(0);
   useEffect(() => {
@@ -235,17 +241,18 @@ export function HiFi(sources: Sources) {
   const when = record?.at ? `${localStamp(record.at, fr, "short")}, ${localStamp(record.at, fr, "time")}` : "";
   const hint = on ? heard.hint : null;
   const says =
-    hint === "tap" ? h.tap
-    : hint === "missing" ? h.missing
-    : hint === "elliot" ? h.elliot
-    : hint === "soon" ? h.soon
+    on && offline && heard.state !== "playing" ? h.offline
+    : on && heard.state === "blocked" ? h.blocked
+    : hint ? h.why[hint]
     : on && heard.state === "waiting" ? h.looking
     : sounding ? (heard.along ? h.along : heard.by === "clip" && SCREEN === "tv" ? h.clip : h.sounding)
     : paused ? h.paused
     : onAir ? h.onAir
+    : front === 0 && beat && !beat.playing && beat.track.url === record?.url ? h.why.elliot
     : when;
   const joins = onAir && SCREEN === "tv";
-  const key = sounding ? l.pause : paused ? l.resume : joins ? h.join : l.listen;
+  const busy = on && heard.state === "waiting" && hint !== "stall";
+  const key = sounding || hint === "stall" ? l.pause : busy ? l.stop : on && heard.state === "blocked" ? l.retry : paused ? l.resume : joins ? h.join : l.listen;
   const lit = sounding || onAir || !!hint;
 
   const [open, setOpen] = useState(false);
@@ -277,7 +284,7 @@ export function HiFi(sources: Sources) {
             onPointerDown={(e) => {
               if (e.button) return;
               swiped.current = false;
-              drag.current = { id: e.pointerId, x: e.clientX, t: e.timeStamp, to: front, moved: false };
+              drag.current = { id: e.pointerId, x: e.clientX, t: e.timeStamp, at: front, speed: 0, moved: false };
             }}
             onPointerMove={(e) => {
               const d = drag.current;
@@ -289,18 +296,24 @@ export function HiFi(sources: Sources) {
                 e.currentTarget.setPointerCapture(e.pointerId);
               }
               // the sleeve stays under the finger; past the ends it gives a little
-              const raw = front - dx / (stage.sleeve(0, 0).w * (p?.kind === "stack" ? 0.9 : 0.6));
+              const raw = front - dx / (stage.sleeve(0, 0).w * 0.55);
               const at = raw < 0 ? raw * 0.2 : raw > count - 1 ? count - 1 + (raw - count + 1) * 0.2 : raw;
-              const flick = e.timeStamp - d.t < 260 && Math.abs(dx) > 24;
-              d.to = flick ? front - Math.sign(dx) : Math.round(at + (dx < 0 ? 0.2 : -0.2));
+              const s = Math.max(0.004, (e.timeStamp - d.t) / 1000);
+              d.speed += ((at - d.at) / s - d.speed) * Math.min(1, s * 22);
+              d.t = e.timeStamp;
+              d.at = at;
               stand?.front(at, true);
             }}
-            onPointerUp={() => {
+            onPointerUp={(e) => {
               const d = drag.current;
               drag.current = null;
               if (!d?.moved) return;
               swiped.current = true;
-              turn(d.to);
+              // let go while moving, they fall on in the direction of the hand: a flick turns a few
+              const speed = e.timeStamp - d.t > 90 ? 0 : Math.max(-22, Math.min(22, d.speed));
+              const to = Math.max(0, Math.min(count - 1, Math.round(d.at + speed * 0.17)));
+              stand?.front(to, false, speed);
+              turn(to);
             }}
             onPointerCancel={() => {
               drag.current = null;
@@ -318,8 +331,10 @@ export function HiFi(sources: Sources) {
                 style={{ left: x, top: y, width: w, height: tall }}
                 onClick={() => {
                   if (swiped.current) return;
-                  if (n === front) play();
-                  else turn(n);
+                  // put away beside the television, they are leafed through; otherwise the one in front goes on
+                  if (n !== front) turn(n);
+                  else if (watching && stage.plan.rests && stage.plan.ledge != null) turn(front + 1 < count ? front + 1 : 0);
+                  else play();
                 }}
               />
             ))}
@@ -345,7 +360,7 @@ export function HiFi(sources: Sources) {
             <div className="hifi-keys">
               <button type="button" className="k-key hifi-play" data-tone="red" onClick={play} disabled={!playable(record?.url)} title={l.how} aria-describedby="hifi-how" aria-pressed={sounding}>
                 <svg viewBox="0 0 12 12" width="12" height="12" shapeRendering="crispEdges" fill="currentColor" aria-hidden>
-                  {sounding ? <path d="M2 1h3v10H2zM7 1h3v10H7z" /> : <path d="M2 0h2v1h2v1h2v1h2v2h1v2h-1v2H8v1H6v1H4v1H2z" />}
+                  {busy ? <path d="M2 2h8v8H2z" /> : sounding || hint === "stall" ? <path d="M2 1h3v10H2zM7 1h3v10H7z" /> : <path d="M2 0h2v1h2v1h2v1h2v2h1v2h-1v2H8v1H6v1H4v1H2z" />}
                 </svg>
                 <span>{key}</span>
               </button>
@@ -400,10 +415,12 @@ function places(s: Stage, front: number, count: number, watching: boolean) {
   const f = s.sleeve(0, w);
   const out = [{ n: front, x: f.x - row.x, y: f.y - row.y, w: f.w, h: f.h }];
   if (s.plan.kind === "stack") {
-    if (w) return out;
-    const wide = Math.min(f.x - row.x - 4, f.w * 0.62);
-    if (front > 0) out.push({ n: front - 1, x: f.x - wide - row.x, y: f.y - row.y, w: wide, h: f.h });
-    if (front < count - 1) out.push({ n: front + 1, x: f.x + f.w - row.x, y: f.y - row.y, w: wide, h: f.h });
+    if (w && s.plan.rests) {
+      const x = s.shell.x + s.shell.w + 4;
+      return [{ ...out[0], x: x - row.x, w: s.plan.W - x }];
+    }
+    if (front > 0) out.push({ n: front - 1, x: 0, y: f.y - row.y, w: f.x - row.x, h: f.h });
+    if (front < count - 1) out.push({ n: front + 1, x: f.x + f.w - row.x, y: f.y - row.y, w: row.w - f.x - f.w, h: f.h });
     return out;
   }
   let edge = f.x + f.w;
@@ -452,30 +469,30 @@ function Clock({ mine, his, of, brief }: { mine: boolean; his: boolean; of?: num
   return now ? <Digits text={now} /> : null;
 }
 
-/** without the 3D room, or until it's there: the sleeves, standing where they stand on the photo */
+/** without the 3D room: the sleeves, standing where they stand on the photo */
 function PhotoSleeves({ stage, sleeves, front, watching }: { stage: Stage; sleeves: Record[]; front: number; watching: boolean }) {
   if (still()) return null;
-  const w = watching && stage.plan.kind !== "row" ? 1 : 0;
-  const around = stage.plan.kind === "stack" ? [3, 2, -2, 1, -1, 0] : [3, 2, 1, 0];
+  const w = watching && stage.plan.ledge != null ? 1 : 0;
+  const around = stage.plan.kind === "stack" ? [3, 2, 1, -1, 0] : [3, 2, 1, 0];
   return (
     <div className="hifi-sleeves" aria-hidden>
       {around
         .filter((d) => sleeves[front + d])
         .map((d) => {
           const b = stage.sleeve(d, w);
-          return <PhotoSleeve key={sleeves[front + d].key + (front + d)} sleeve={sleeves[front + d]} style={{ left: 0, top: 0, width: b.w, height: b.h, translate: `${b.x}px ${b.y}px`, zIndex: 9 - Math.abs(d) }} />;
+          return <PhotoSleeve key={sleeves[front + d].key + (front + d)} sleeve={sleeves[front + d]} reads={d === 0 && !w} style={{ left: 0, top: 0, width: b.w, height: b.h, translate: `${b.x}px ${b.y}px`, zIndex: 9 - Math.abs(d) }} />;
         })}
     </div>
   );
 }
-function PhotoSleeve({ sleeve, style }: { sleeve: Record; style: React.CSSProperties }) {
+function PhotoSleeve({ sleeve, reads, style }: { sleeve: Record; /** the one in front says what it is */ reads: boolean; style: React.CSSProperties }) {
   const el = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let dead = false;
-    void drawSleeve(sleeve, 480).then((c) => !dead && el.current?.replaceChildren(c));
+    void drawSleeve(sleeve, 480).then((c) => !dead && el.current?.replaceChildren(...[c.art, c.words].filter((x) => x !== null)));
     return () => {
       dead = true;
     };
   }, [sleeve]);
-  return <div ref={el} className="hifi-sleeve" style={style} />;
+  return <div ref={el} className="hifi-sleeve" data-reads={reads || undefined} style={style} />;
 }

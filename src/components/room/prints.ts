@@ -221,45 +221,46 @@ export async function sleeve(src: string | null | undefined, seed: string, px = 
 /** the note taped up by the turntable: a heading, how to open it, then what it says as pairs of a small line and a big one */
 export async function note(title: string, lines: [string, string][], open: string) {
   const [face] = await Promise.all([typeFace(), ready()]);
-  const { c, g } = sheet(640, 480);
+  const { c, g } = sheet(896, 524);
+  // read from two metres away: big letters, and ink as black as the light on this wall leaves it
+  const black = "#0d090b";
   g.imageSmoothingEnabled = true;
   g.fillStyle = "#fffdf4";
-  g.fillRect(4, 18, 632, 458);
+  g.fillRect(4, 20, 888, 500);
   // printer paper: a green band every other line, and the holes that fed it through
-  g.fillStyle = "#d5e8d3";
-  for (let y = 118; y < 460; y += 118) g.fillRect(4, y, 632, 59);
-  g.fillStyle = "#b9b19f";
-  for (const x of [42, 596]) for (let y = 18; y < 476; y += 12) g.fillRect(x, y, 2, 6);
+  g.fillStyle = "#c3dfc4";
+  for (let y = 128; y < 480; y += 256) g.fillRect(4, y, 888, 128);
+  g.fillStyle = "#a59b88";
+  for (const x of [50, 844]) for (let y = 20; y < 520; y += 14) g.fillRect(x, y, 2, 7);
   g.globalCompositeOperation = "destination-out";
-  for (const x of [23, 617])
-    for (let y = 42; y < 474; y += 48) {
+  for (const x of [27, 869])
+    for (let y = 46; y < 512; y += 48) {
       g.beginPath();
-      g.arc(x, y, 8, 0, Math.PI * 2);
+      g.arc(x, y, 9, 0, Math.PI * 2);
       g.fill();
     }
   g.globalCompositeOperation = "source-over";
-  g.fillStyle = ink;
-  g.font = `52px ${FONT}`;
-  g.fillText(title, 62, 92);
-  g.fillStyle = "#ad3521";
-  g.font = `700 32px ${face}`;
+  g.fillStyle = black;
+  g.font = `72px ${FONT}`;
+  g.fillText(title, 74, 104);
+  g.fillStyle = "#a3200e";
+  g.font = `700 42px ${face}`;
   g.textAlign = "right";
-  g.fillText(open, 580, 90);
-  g.fillRect(580 - g.measureText(open).width, 98, g.measureText(open).width, 3);
+  g.fillText(open, 820, 100);
+  g.fillRect(820 - g.measureText(open).width, 110, g.measureText(open).width, 4);
   g.textAlign = "left";
+  g.fillStyle = black;
   lines.slice(0, 3).forEach(([k, v], i) => {
-    const y = 154 + i * 118;
-    g.fillStyle = "#4c4a48";
-    g.font = `700 29px ${face}`;
-    g.fillText(k, 62, y);
-    g.fillStyle = ink;
-    g.font = `700 42px ${face}`;
+    const y = 128 + i * 128;
+    g.font = `700 36px ${face}`;
+    g.fillText(k, 74, y + 45);
+    g.font = `700 54px ${face}`;
     let s = v;
-    while (g.measureText(s).width > 516 && s.length > 4) s = `${s.slice(0, -2).trimEnd()}…`;
-    g.fillText(s, 62, y + 44);
+    while (g.measureText(s).width > 746 && s.length > 4) s = `${s.replace(/…$/, "").slice(0, -1).trimEnd()}…`;
+    g.fillText(s, 74, y + 101);
   });
   g.fillStyle = "#e3cf9c";
-  g.fillRect(234, 0, 172, 40);
+  g.fillRect(350, 0, 196, 44);
   const t = texture(c);
   t.magFilter = LinearFilter;
   return t;

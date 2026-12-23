@@ -63,7 +63,15 @@ body:has(.room-layer) .os-win.os-win[data-bare][data-app="now"]:not([data-app="a
 .hifi-sleeve canvas {
   display: block;
   width: 100%;
-  height: 100%;
+}
+.hifi-sleeve canvas + canvas {
+  position: absolute;
+  inset: 0 0 auto;
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.hifi-sleeve[data-reads] canvas + canvas {
+  opacity: 1;
 }
 /* by the room's own warm light */
 .hifi-sleeve canvas {
@@ -197,14 +205,16 @@ html[data-sky="night"] .hifi-sleeve canvas {
   flex-direction: column;
   align-items: stretch;
   overflow: hidden;
-  padding: 10px 34px 0;
+  --band: 22px;
+  padding: 0 34px;
+  line-height: var(--band);
   text-align: left;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   mask:
-    radial-gradient(circle at 11px 13px, transparent 3.6px, #000 4.2px) 0 0 / 100% 26px,
-    radial-gradient(circle at calc(100% - 11px) 13px, transparent 3.6px, #000 4.2px) 0 0 / 100% 26px;
+    radial-gradient(circle at 11px 11px, transparent 3.6px, #000 4.2px) 0 0 / 100% var(--band),
+    radial-gradient(circle at calc(100% - 11px) 11px, transparent 3.6px, #000 4.2px) 0 0 / 100% var(--band);
   mask-composite: intersect;
   /* it comes out from under the receiver */
   box-shadow: inset 0 9px 9px -5px rgb(40 20 14 / 0.55);
@@ -212,8 +222,10 @@ html[data-sky="night"] .hifi-sleeve canvas {
 .hifi-paper-head {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: 12px;
+  flex: none;
+  height: 44px;
   font: normal 20px/26px EmPixel, monospace;
 }
 .hifi-paper-head i {
@@ -237,6 +249,7 @@ html[data-sky="night"] .hifi-sleeve canvas {
   outline-offset: -4px;
 }
 .hifi-paper[data-wall] {
+  --band: 26px;
   box-shadow: none;
 }
 .hifi-paper[data-wall] .hifi-paper-line {

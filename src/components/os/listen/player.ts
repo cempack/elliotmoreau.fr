@@ -355,7 +355,10 @@ export const next = () => {
 };
 /** pause, or go on: back to where Elliot is by now, not to where the visitor left */
 export function toggle() {
-  if (now.state === "playing" || (now.state === "waiting" && now.hint === "stall")) {
+  if (now.state === "blocked") {
+    set({ state: "waiting", hint: null });
+    void start(now.along ? there : undefined);
+  } else if (now.state === "playing" || (now.state === "waiting" && now.hint === "stall")) {
     byHand = true;
     engine?.pause();
     set({ state: "paused", hint: null });

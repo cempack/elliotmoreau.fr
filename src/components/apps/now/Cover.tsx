@@ -20,10 +20,6 @@ type Theme = (typeof THEMES)[number];
 
 const MOTIFS = ["sun", "rings", "peaks", "bars"] as const;
 
-export function themeFor(seed: string): Theme {
-  return THEMES[hashString(seed) % THEMES.length];
-}
-
 function rng(seed: number) {
   let a = seed || 1;
   return () => {

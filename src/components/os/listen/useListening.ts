@@ -15,3 +15,19 @@ export function useLive() {
   useEffect(() => watchLive(SLOW), []);
   return useSyncExternalStore(live.subscribe, live.get, live.server);
 }
+
+const net = (l: () => void) => {
+  window.addEventListener("online", l);
+  window.addEventListener("offline", l);
+  return () => {
+    window.removeEventListener("online", l);
+    window.removeEventListener("offline", l);
+  };
+};
+/** the visitor's connection is gone, which explains any silence better than anything else */
+export const useOffline = () =>
+  useSyncExternalStore(
+    net,
+    () => !navigator.onLine,
+    () => false
+  );

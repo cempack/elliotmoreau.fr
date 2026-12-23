@@ -165,8 +165,12 @@ function shape(g: CanvasRenderingContext2D, kind: number, [card, , a, b, c]: rea
   }
 }
 
+export type Print = { art: HTMLCanvasElement; /** the title and who plays it, printed apart: half a title sticking out from behind another sleeve says nothing. None on a real cover. */ words: HTMLCanvasElement | null };
+/** how much of a sleeve the words take, from the top */
+export const WORDS = 0.32;
+
 /** the whole sleeve, `px` across */
-export async function drawSleeve(s: Pick<Record, "title" | "artist" | "cover" | "look">, px: number) {
+export async function drawSleeve(s: Pick<Record, "title" | "artist" | "cover" | "look">, px: number): Promise<Print> {
   const c = document.createElement("canvas");
   c.width = c.height = px;
   const g = c.getContext("2d")!;
@@ -176,7 +180,8 @@ export async function drawSleeve(s: Pick<Record, "title" | "artist" | "cover" | 
     g.drawImage(im, 0, 0, px, px);
     try {
       g.getImageData(0, 0, 1, 1);
-      return c;
+      worn(g, px);
+      return { art: c, words: null };
     } catch {
       // a picture that won't be read can't go on a sleeve
       return drawSleeve({ ...s, cover: undefined }, px);
@@ -190,24 +195,59 @@ export async function drawSleeve(s: Pick<Record, "title" | "artist" | "cover" | 
   g.scale(px, px);
   shape(g, s.look % SHAPES, inks, seeded(hashString(s.title)));
   g.restore();
-  g.fillStyle = inks[1];
-  g.textBaseline = "alphabetic";
-  g.font = `700 ${px * 0.098}px ${f}`;
-  const title = lines(g, s.title, px * 0.88, 2);
-  title.forEach((l, i) => g.fillText(l, px * 0.06, px * (0.125 + i * 0.1)));
-  g.font = `700 ${px * 0.056}px ${f}`;
-  g.fillText(lines(g, s.artist, px * 0.88, 1)[0], px * 0.06, px * (0.125 + title.length * 0.1 - 0.018));
-  // card, not a screen: a little grain, and worn along its edges
+  // card, not a screen: a little grain
   const rnd = seeded(7);
   g.globalAlpha = 0.05;
   for (let i = 0; i < 900; i++) {
     g.fillStyle = i % 2 ? "#fff" : "#000";
     g.fillRect(rnd() * px, rnd() * px, px / 240, px / 240);
   }
-  g.globalAlpha = 0.16;
-  g.strokeStyle = "#fff8e6";
-  g.lineWidth = px / 120;
-  g.strokeRect(0, 0, px, px);
   g.globalAlpha = 1;
-  return c;
+  worn(g, px);
+
+  const words = document.createElement("canvas");
+  words.width = px;
+  words.height = Math.round(px * WORDS);
+  const w = words.getContext("2d")!;
+  w.fillStyle = inks[1];
+  w.textBaseline = "alphabetic";
+  w.font = `700 ${px * 0.105}px ${f}`;
+  const title = lines(w, s.title, px * 0.88, 2);
+  title.forEach((l, i) => w.fillText(l, px * 0.06, px * (0.13 + i * 0.1)));
+  w.font = `700 ${px * 0.062}px ${f}`;
+  w.fillText(lines(w, s.artist, px * 0.88, 1)[0], px * 0.06, px * (0.13 + title.length * 0.1 - 0.014));
+  return { art: c, words };
+}
+
+/** handled for years: light along the edges it's pulled out by, dark along the others, and the ring the record has pressed into it */
+function worn(g: CanvasRenderingContext2D, px: number) {
+  g.save();
+  const w = px / 90;
+  g.lineWidth = w;
+  g.globalAlpha = 0.34;
+  g.strokeStyle = "#fff8e6";
+  g.beginPath();
+  g.moveTo(w / 2, px);
+  g.lineTo(w / 2, w / 2);
+  g.lineTo(px, w / 2);
+  g.stroke();
+  g.globalAlpha = 0.3;
+  g.strokeStyle = "#1a0d0c";
+  g.beginPath();
+  g.moveTo(px - w / 2, w);
+  g.lineTo(px - w / 2, px - w / 2);
+  g.lineTo(w, px - w / 2);
+  g.stroke();
+  g.globalAlpha = 0.07;
+  g.lineWidth = px / 60;
+  g.strokeStyle = "#fff8e6";
+  g.beginPath();
+  g.arc(px / 2, px / 2, px * 0.462, Math.PI * 0.95, Math.PI * 1.7);
+  g.stroke();
+  g.globalAlpha = 0.09;
+  g.strokeStyle = "#1a0d0c";
+  g.beginPath();
+  g.arc(px / 2, px / 2, px * 0.462, -Math.PI * 0.05, Math.PI * 0.7);
+  g.stroke();
+  g.restore();
 }

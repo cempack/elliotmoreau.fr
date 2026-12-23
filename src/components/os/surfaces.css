@@ -83,7 +83,6 @@ body
     .app-contact-live-k,
     .app-contact-dl dt,
     .app-contact-letter-state,
-    .app-now-w-title,
     .app-writing-article-sample,
     .app-admin-legend,
     .app-admin-who-h
@@ -100,8 +99,7 @@ body
     .app-contact-sent-note,
     .app-contact-lead,
     .app-atlas-note,
-    .app-writing-empty-body,
-    .app-now-hint
+    .app-writing-empty-body
   ) {
   color: var(--quiet);
   font: 450 14px/1.5 var(--font-sans);

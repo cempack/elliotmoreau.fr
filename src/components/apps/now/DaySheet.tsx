@@ -96,7 +96,7 @@ export function DaySheet({ stage, day, open, onOpen, watching, room, onRecord }:
 
   const at = stage && folded(stage);
   const full = stage && unfolded(stage, watching);
-  const fits = at ? Math.max(0, Math.min(short.length, Math.floor((at.h - 40) / 26))) : 0;
+  const fits = at ? Math.max(0, Math.min(short.length, Math.floor((at.h - HEAD) / LINE))) : 0;
   const px = (b: Box) => ({ left: b.x, top: b.y, width: b.w, height: b.h });
 
   return (
@@ -192,13 +192,18 @@ export function DaySheet({ stage, day, open, onOpen, watching, room, onRecord }:
   );
 }
 
+/** the paper is torn off between two lines, never through one: its heading with what's around it, and a line */
+const [HEAD, LINE] = [44, 22];
+
 /** the end of the paper that shows */
 function folded(s: Stage): Box {
   const { amp, plan: p, free } = s;
   if (p.kind === "row") return s.note;
   const top = amp.y + amp.h + amp.w * 0.028;
-  if (p.kind === "near") return { x: amp.x + 6, y: top, w: Math.min(250, p.W / 2 - 162 - amp.x), h: p.H - top - 6 };
-  return { x: amp.x + 14, y: top, w: amp.w - 28, h: Math.max(46, Math.min(132, p.H - free.bottom - 4 - top)) };
+  const near = p.kind === "near";
+  const room = near ? p.H - top - 8 : p.H - free.bottom - 4 - top;
+  const h = HEAD + LINE * Math.max(0, Math.min(3, Math.floor((room - HEAD) / LINE)));
+  return near ? { x: amp.x + 6, y: Math.min(top, p.H - h - 4), w: Math.min(268, p.W / 2 - 40 - amp.x), h } : { x: amp.x + 14, y: top, w: amp.w - 28, h };
 }
 /** all of it, clear of the bars and of the television */
 function unfolded(s: Stage, watching: boolean): Box {

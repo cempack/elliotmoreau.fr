@@ -1,75 +1,7 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import type { TrackInfo } from "@/lib/spotify";
-
-/** "{a} and {b}" → string, for plain-text templates (aria labels). */
-export function fill(template: string, vars: Record<string, string | number>) {
-  return template.replace(/\{(\w+)\}/g, (_, k: string) => (k in vars ? String(vars[k]) : `{${k}}`));
-}
-
-const subscribeVisibility = (cb: () => void) => {
-  document.addEventListener("visibilitychange", cb);
-  return () => document.removeEventListener("visibilitychange", cb);
-};
-/** True while the tab is hidden (false on the server). */
-export function useTabHidden() {
-  return useSyncExternalStore(
-    subscribeVisibility,
-    () => document.hidden,
-    () => false
-  );
-}
-
-/**
- * The current time, ticking every `ms`. Null on the server and on the
- * first client render (hydration-safe); skips ticks while the tab is
- * hidden and catches up when it comes back.
- */
-export function useNow(ms = 1000) {
-  const [now, setNow] = useState<Date | null>(null);
-  useEffect(() => {
-    const tick = () => {
-      if (!document.hidden) setNow(new Date());
-    };
-    const first = window.setTimeout(tick, 0);
-    const id = window.setInterval(tick, ms);
-    document.addEventListener("visibilitychange", tick);
-    return () => {
-      window.clearTimeout(first);
-      window.clearInterval(id);
-      document.removeEventListener("visibilitychange", tick);
-    };
-  }, [ms]);
-  return now;
-}
-
-/**
- * A formatted clock string, checked every `ms` but re-rendering only when
- * the string changes (a minute clock polled each second renders once a
- * minute). `format` must be stable (module scope). Null until mounted.
- */
-export function useClock(format: (d: Date) => string, ms = 1000) {
-  const [value, setValue] = useState<string | null>(null);
-  useEffect(() => {
-    const tick = () => {
-      if (!document.hidden) setValue(format(new Date()));
-    };
-    const first = window.setTimeout(tick, 0);
-    const id = window.setInterval(tick, ms);
-    document.addEventListener("visibilitychange", tick);
-    return () => {
-      window.clearTimeout(first);
-      window.clearInterval(id);
-      document.removeEventListener("visibilitychange", tick);
-    };
-  }, [format, ms]);
-  return value;
-}
-
-const PARIS_HM = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-/** "14:22" in Toulouse */
-export const parisHM = (d: Date) => PARIS_HM.format(d);
 
 /** Whether an element is on screen (for pausing loops). */
 export function useOnScreen(ref: React.RefObject<Element | null>, margin = "0px") {
