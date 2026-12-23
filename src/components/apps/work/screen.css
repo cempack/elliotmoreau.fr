@@ -130,13 +130,13 @@
     padding: 6px 18px 8px;
   }
   .disks > footer .pc-field {
-    flex: 1 0 150px;
+    flex: 1 0 172px;
   }
   .disks-sort {
     display: none;
   }
   .disks > footer .pc-langs button {
-    padding-inline: 10px;
+    padding-inline: 8px;
   }
   .disks > footer .pc-langs {
     display: flex;
@@ -423,7 +423,7 @@
 }
 /* the name keeps clear of the building; what it is runs under both */
 .disk-what > :is(.disk-kind, h2) {
-  padding-right: 104px;
+  padding-right: 88px;
 }
 .disk-what h2 {
   min-height: 78px;
