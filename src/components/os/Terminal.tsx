@@ -4,7 +4,7 @@ import { Suspense, createContext, useCallback, useContext, useEffect, useMemo, u
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useClassic } from "../apps/home/deskMode";
-import { Whereabouts, useWhere, visit } from "../apps/work/place";
+import { Whereabouts, useWhere, visit, type Where } from "../apps/work/place";
 import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
 import { appForPath } from "./apps";
@@ -90,6 +90,8 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
   const openRef = useRef(false);
   /** the visitor came to the computer for this alone: closing it takes them back */
   const fromHome = useRef(false);
+  /** what else the computer showed last: closing the Terminal there goes back to it */
+  const before = useRef<Partial<Where>>({});
   const opener = useRef<HTMLElement | null>(null);
   const started = useRef(false);
   const nextId = useRef(0);
@@ -110,8 +112,16 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     openRef.current = open;
     if (open) queueMicrotask(begin);
-    else if (app === "work") fromHome.current = false;
-  }, [open, app, begin]);
+  }, [open, begin]);
+  useEffect(() => {
+    if (app !== "work") before.current = {};
+    else if (!running && location.pathname.endsWith("/work")) {
+      // (on the way in from the room the page is there a moment before its address is)
+      if (new URLSearchParams(location.search).get("run") === "terminal") return;
+      fromHome.current = false;
+      before.current = where;
+    }
+  }, [app, running, where]);
 
   const setOpen = useCallback(
     (v: boolean) => {
@@ -121,7 +131,7 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
         const back = fromHome.current;
         fromHome.current = false;
         if (back) router.push(path("/"), { scroll: false });
-        else visit({});
+        else visit(before.current);
         return;
       }
       if (v && app === "work") return visit({ run: "terminal" });

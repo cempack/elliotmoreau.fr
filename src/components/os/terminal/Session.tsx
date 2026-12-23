@@ -176,14 +176,47 @@ export function Session({ onShake }: { onShake: () => void }) {
     const el = scrollRef.current;
     const last = el?.querySelector(".os-term-entry:last-child");
     if (!el || !last) return;
-    el.scrollTop = el.scrollHeight;
-    const over = last.getBoundingClientRect().top - el.getBoundingClientRect().top - 14;
-    if (over < 0) el.scrollTop += over;
+    const settle = () => {
+      el.scrollTop = el.scrollHeight;
+      const over = last.getBoundingClientRect().top - el.getBoundingClientRect().top - 14;
+      if (over < 0) el.scrollTop += over;
+    };
+    settle();
+    // and again while it's still filling in (git's answers come later) or the keyboard comes up, until the visitor scrolls
+    const watch = new ResizeObserver(settle);
+    watch.observe(last);
+    watch.observe(el);
+    const enough = () => watch.disconnect();
+    const once = { once: true, passive: true } as const;
+    el.addEventListener("wheel", enough, once);
+    el.addEventListener("touchmove", enough, once);
+    return () => {
+      enough();
+      el.removeEventListener("wheel", enough);
+      el.removeEventListener("touchmove", enough);
+    };
   }, [session.entries]);
 
   const comp = !ranged && caret === value.length ? complete(value, ctx) : null;
   const ghost = focused ? (comp?.ghost ?? "") : "";
   const chips = value.trim() ? (comp?.offers ?? []) : CHIPS;
+
+  // the row of suggestions shows that it goes on
+  const chipsRef = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  const seeMore = () => {
+    const el = chipsRef.current;
+    if (el) setMore(el.scrollWidth - el.clientWidth - el.scrollLeft > 8);
+  };
+  const row = chips.join("|");
+  useLayoutEffect(() => {
+    const el = chipsRef.current;
+    if (!el) return;
+    el.scrollLeft = 0;
+    const watch = new ResizeObserver(seeMore);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [row]);
 
   const syncCaret = (el: HTMLInputElement) => {
     const start = el.selectionStart ?? el.value.length;
@@ -348,7 +381,7 @@ export function Session({ onShake }: { onShake: () => void }) {
         <div className="os-term-dockline">
           {/* the keys a phone's keyboard lacks, then what could come next; a tap leaves that keyboard as it is */}
           <div className="os-term-help-row" onPointerDown={(e) => e.preventDefault()}>
-            {!fine && (
+            {!fine && (focused || value) && (
               <div className="os-term-keys" role="group" aria-label={t.system.term.keys}>
                 <button type="button" onClick={tab} disabled={!comp?.value && !comp?.list.length}>
                   Tab
@@ -361,7 +394,7 @@ export function Session({ onShake }: { onShake: () => void }) {
                 </button>
               </div>
             )}
-            <div className="os-term-chips" role="group" aria-label={t.system.term.suggestions} data-lenis-prevent>
+            <div ref={chipsRef} className="os-term-chips" role="group" aria-label={t.system.term.suggestions} data-more={more || undefined} onScroll={seeMore} data-lenis-prevent>
               {chips.map((c) => (
                 <button key={c} type="button" onClick={() => (value.trim() ? take(c) : submit(c))}>
                   {c}

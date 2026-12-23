@@ -89,12 +89,12 @@ function print({ k, ox, oy, ratio }: Grain, draw: (p: Print) => void) {
       g.fillStyle = fill;
       g.fillRect(Math.round(ox + x * k), Math.round(oy + y * k), Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
     },
-    // 11 to the em: as big as stays whole and fits, down to 16.5 px of the page
+    // 11 to the em: as big as stays whole and fits; only the longest names go smaller than that
     pixel(text, x, y, wide, fill) {
       let n = Math.max(1, Math.round((k * 8.6) / 11));
-      const least = 1.5 * ratio;
+      const least = 1.25 * ratio;
       const font = () => (g.font = `500 ${11 * n}px EmPixel, monospace`);
-      for (font(); n > least && g.measureText(text).width > wide * k; font()) n = Math.max(least, n - 1);
+      for (font(); n > least && g.measureText(text).width > wide * k; font()) n = Math.max(least, n - (n > 2 ? 1 : 0.25));
       g.fillStyle = fill;
       g.fillText(fit(text, wide * k), Math.round(ox + x * k), Math.round(oy + y * k + n * 4));
     },
@@ -124,7 +124,7 @@ const front = (d: Disk) => (p: Print) => {
   p.box(5.4, 1.6, 79.2, 53, "#0002");
   p.box(6, 2, 78, 52, "#f8edd3");
   p.box(6, 14.6, 78, 1.1, d.colour);
-  for (let y = 24.6; y < 52; y += 8) p.box(9, y, 72, 0.35, "#2e213040");
+  for (let y = 24.6; y < 44; y += 8) p.box(9, y, 72, 0.35, "#2e213040");
   // the shutter, with the window the head reads through
   p.box(20, 62, 48, 32, "#0003");
   p.box(21, 62.6, 46, 31.4, "#c9c6bd");
@@ -524,16 +524,17 @@ export function readout(title: string, line: string) {
   const texture = new CanvasTexture(c);
   texture.colorSpace = SRGBColorSpace;
   const read = (share: number) => {
-    g.fillStyle = "#12261f";
+    // (the tube makes everything brighter: these come out as the page's own colours)
+    g.fillStyle = "#060f0c";
     g.fillRect(0, 0, 640, 480);
-    g.fillStyle = "#ffc46b";
-    g.fillRect(0, 0, 640, 42);
-    g.fillStyle = "#12261f";
+    g.fillStyle = "#f0a540";
+    g.fillRect(0, 0, 640, 40);
+    g.fillStyle = "#060f0c";
     g.textBaseline = "middle";
     g.font = "500 33px EmPixel, monospace";
     g.fillText("emOS", 20, 22);
     if (share < 0) {
-      g.fillStyle = "#ffc46b";
+      g.fillStyle = "#f0a540";
       g.fillRect(40, 176, 16, 28);
     } else {
       g.fillStyle = "#9beac0";
@@ -542,7 +543,7 @@ export function readout(title: string, line: string) {
       g.font = "500 44px EmPixel, monospace";
       g.fillText(title, 40, 246, 560);
       for (let i = 0; i < BLOCKS; i++) {
-        g.fillStyle = i < share * BLOCKS ? "#ffc46b" : "#2c4f42";
+        g.fillStyle = i < share * BLOCKS ? "#f0a540" : "#1b332a";
         g.fillRect(40 + i * 40, 300, 32, 18);
       }
     }

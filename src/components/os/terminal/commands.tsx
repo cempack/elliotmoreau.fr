@@ -1,7 +1,8 @@
 "use client";
 
+import { useEffect, useState, version } from "react";
 import type { Dict, Locale } from "@/i18n";
-import { titleOf } from "@/components/apps/work/kind";
+import { plainOf, titleOf } from "@/components/apps/work/kind";
 import { colour } from "@/components/apps/work/skyline";
 import type { Where } from "@/components/apps/work/place";
 import type { SiteData } from "@/lib/data";
@@ -308,30 +309,28 @@ function readme(ctx: RunCtx) {
 function contact(ctx: RunCtx) {
   const t = ctx.d.system.term.contact;
   const email = SOCIALS.email;
-  const canCopy = typeof navigator !== "undefined" && !!navigator.clipboard;
-  if (canCopy) {
-    navigator.clipboard.writeText(email).then(
-      () => {
-        ctx.notify(ctx.d.shell.toast.copied);
-        ctx.sound.blip("copy");
-      },
-      () => {
-        ctx.notify(t.failed);
-        ctx.sound.blip("error");
-      }
-    );
-  }
+  // (the browser may refuse, and only says so a moment later)
+  const copied = (navigator.clipboard?.writeText(email) ?? Promise.reject(new Error("no clipboard"))).then(
+    () => (ctx.sound.blip("copy"), true),
+    () => (ctx.sound.blip("error"), false)
+  );
   return (
     <div className="os-term-block">
       <p>
         <Ext href={`mailto:${SITE_MAILTO}`} className="os-term-email">
           {email}
         </Ext>{" "}
-        {canCopy ? <span className="os-term-ok">✓ {t.copied}</span> : <Dim>{t.failed}</Dim>}
+        <Copied yes={t.copied} no={t.failed} when={copied} />
       </p>
       <Line tone="dim">{nodes(t.or, { cmd: <Cmd value="open contact" /> })}</Line>
     </div>
   );
+}
+
+function Copied({ when, yes, no }: { when: Promise<boolean>; yes: string; no: string }) {
+  const [done, setDone] = useState<boolean>();
+  useEffect(() => void when.then(setDone), [when]);
+  return done === undefined ? null : done ? <span className="os-term-ok">✓ {yes}</span> : <Dim>{no}</Dim>;
 }
 
 function now(ctx: RunCtx) {
@@ -403,7 +402,7 @@ function neofetch(ctx: RunCtx) {
   const rows: [string, React.ReactNode][] = [
     [t.os, "emOS 26.10 Moss"],
     [t.host, "elliotmoreau.fr (Coolify)"],
-    [t.kernel, "Next.js 16.3 · React 19.2"],
+    [t.kernel, `Next.js ${(window as { next?: { version?: string } }).next?.version ?? ""} · React ${version.split("-")[0]}`],
     [t.shell, "zsh 5.9"],
     [t.wm, t.wmValue],
     [t.theme, ctx.data.theme.meta.sha ? `${ctx.data.theme.meta.name} (${ctx.data.theme.meta.sha.slice(0, 7)})` : ctx.data.theme.meta.name],
@@ -468,7 +467,7 @@ function catFile(file: string, ctx: RunCtx): Output {
   if (f === ".zshrc")
     return (
       <pre className="os-term-pre">
-        {`export EDITOR=nvim\nexport THEME=nocturne\nalias please="sudo"\nalias ship="git push && open https://elliotmoreau.fr"\neval "$(starship init zsh)"`}
+        {`export EDITOR=nvim\nexport THEME=dos-moos\nalias please="sudo"\nalias ship="git push && open https://elliotmoreau.fr"\neval "$(starship init zsh)"`}
       </pre>
     );
   if (f === "now.md") return now(ctx);
@@ -478,8 +477,8 @@ function catFile(file: string, ctx: RunCtx): Output {
     if (repo)
       return (
         <div className="os-term-block">
-          <p className="os-term-strong">{repo.name}</p>
-          {repo.description && <p>{repo.description}</p>}
+          <p className="os-term-strong">{titleOf(repo)}</p>
+          {plainOf(repo, ctx.lang) && <p>{plainOf(repo, ctx.lang)}</p>}
           <p className="os-term-dim">
             {repo.language && `${repo.language} · `}
             <Ext href={repo.url}>{repo.url.replace(/^https?:\/\//, "")}</Ext>
@@ -849,6 +848,7 @@ const COMMANDS: Command[] = [
       );
     },
   },
+  { name: "make", hidden: true, run: (_a, ctx) => <Line>{ctx.d.system.term.sudo.noSandwich}</Line> },
   { name: "admin", aliases: ["login", "su"], hidden: true, run: (_a, ctx) => openAdmin(ctx) },
   {
     name: "git",
@@ -889,8 +889,7 @@ const COMMANDS: Command[] = [
           </p>
           {pass(1, t.build)}
           {pass(2, t.style)}
-          {pass(3, fill(t.tests, { n: APPS.length }))}
-          <p style={{ "--i": 4 } as React.CSSProperties} className="os-term-ok">
+          <p style={{ "--i": 3 } as React.CSSProperties} className="os-term-ok">
             {t.grade}
           </p>
         </div>

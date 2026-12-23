@@ -104,7 +104,7 @@ const fr: typeof en = {
   rack: "Présentoir à disquettes",
   taken: "Dans le lecteur",
   moreOnScreen: "+{n} à l’écran",
-  search: "Trouver une disquette",
+  search: "Chercher",
   languages: "Langage",
   all: "Toutes",
   none: "Pas de disquette comme ça dans la boîte.",

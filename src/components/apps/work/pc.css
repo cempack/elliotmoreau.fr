@@ -512,7 +512,7 @@ html[data-sky="night"] .os-win[data-app="work"] {
 .floppy-label > span {
   display: none;
 }
-@container disk (width >= 190px) {
+@container disk (width >= 225px) {
   .floppy-label > span {
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -710,6 +710,10 @@ html[data-sky="night"] .os-win[data-app="work"] {
 .pc-rack button {
   position: fixed;
   cursor: pointer;
+}
+/* (the disk it's on stands up by this much) */
+.pc-rack button:focus-visible {
+  translate: 0 calc(var(--g-h) * -0.044);
 }
 .pc[data-ride] .pc-rack {
   visibility: hidden;

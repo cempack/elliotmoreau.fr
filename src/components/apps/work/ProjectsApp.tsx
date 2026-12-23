@@ -192,7 +192,7 @@ export function ProjectsApp() {
         later(50, land);
       };
       room.bared = true;
-      room.seat("work", () => watching(room.tube), 0.5);
+      room.seat("work", () => watching(room.tube), 0.46);
       undo = () => {
         it.finish();
         if (!homeward) room.seat("work", (W, H) => facing(room.tube, W, H));
@@ -215,7 +215,7 @@ export function ProjectsApp() {
             room.screen(glass.texture);
           });
         if (hurried) home(0.24);
-        else later(110, () => home(0.5));
+        else later(60, () => home(0.46));
       });
     });
   };

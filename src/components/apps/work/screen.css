@@ -127,10 +127,13 @@
     padding: 6px 18px 8px;
   }
   .disks > footer .pc-field {
-    flex: 1 1 200px;
+    flex: 1 0 150px;
   }
   .disks-sort {
     display: none;
+  }
+  .disks > footer .pc-langs button {
+    padding-inline: 10px;
   }
   .disks > footer .pc-langs {
     display: flex;
@@ -138,6 +141,12 @@
     flex: 0 1 auto;
     padding: 2px 0;
     border: 0;
+  }
+}
+
+@container prog (width >= 1000px) {
+  .disks-box {
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   }
 }
 

@@ -17,6 +17,8 @@ export class View {
   /** all of it in the frame, and how close it starts */
   private fit = 1;
   private rest = 1;
+  /** the words over its top left corner, on a phone as wide as the picture */
+  private words = 0;
   private goal: [number, number] | null = null;
   private readonly hands = new Map<number, { x: number; y: number }>();
   private dragging = false;
@@ -78,7 +80,7 @@ export class View {
     this.goal = [x, y];
     if (!this.w) return;
     this.x = this.w / 2 - x * this.s;
-    this.y = this.h * 0.44 - (y + 70) * this.s;
+    this.y = this.h * 0.46 - (y + 70) * this.s;
     this.keep();
     this.put(ms);
   }
@@ -88,6 +90,7 @@ export class View {
     if (!w || !h || (w === this.w && h === this.h)) return;
     this.w = w;
     this.h = h;
+    this.words = w < 560 ? 30 : 0;
     this.fit = Math.min(w / (VIEW.w - 2 * VIEW.edge), h / (VIEW.foot - this.roof));
     // on a phone it starts closer than all of it at once: a building is something to point at
     this.s = this.rest = w < 560 ? Math.max(this.fit, Math.min(w * 2.1, h * 2.05) / VIEW.w) : this.fit;
@@ -97,11 +100,11 @@ export class View {
   }
   /** the ends of the way, for a picture this big */
   private ends(): { x: Ends; y: Ends } {
-    const line = (room: number, a: number, b: number): Ends => {
-      const mid = (room - (a + b) * this.s) / 2;
-      return (b - a) * this.s <= room ? [mid, mid] : [room - b * this.s, -a * this.s];
+    const line = (room: number, a: number, b: number, from = 0): Ends => {
+      const mid = (room + from - (a + b) * this.s) / 2;
+      return (b - a) * this.s <= room - from ? [mid, mid] : [room - b * this.s, from - a * this.s];
     };
-    return { x: line(this.w, VIEW.edge - 24, VIEW.w - VIEW.edge + 24), y: line(this.h, this.roof - 14, VIEW.foot) };
+    return { x: line(this.w, VIEW.edge - 24, VIEW.w - VIEW.edge + 24), y: line(this.h, this.roof - 14, VIEW.foot, this.words) };
   }
   private keep() {
     const { x, y } = this.ends();

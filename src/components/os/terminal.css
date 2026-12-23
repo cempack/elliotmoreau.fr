@@ -218,6 +218,7 @@
 }
 /* what a phone's keyboard lacks, then what could come next */
 .os-term-help-row {
+  position: relative;
   display: flex;
   border-bottom: 2px solid var(--tube-3);
 }
@@ -270,6 +271,19 @@
 }
 .os-term-chips::-webkit-scrollbar {
   display: none;
+}
+/* the last of them goes under the edge of the row, not off it */
+.os-term-help-row::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 52px;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(90deg, #0b191400, #0b1914 70%);
+}
+.os-term-help-row:has([data-more])::after {
+  opacity: 1;
 }
 .os-term-field {
   position: relative;
@@ -527,6 +541,10 @@
   display: grid;
   gap: 0 2ch;
 }
+.os-term-posts > li > *,
+.os-term-history > li > * {
+  align-self: baseline;
+}
 .os-term-posts {
   grid-template-columns: max-content minmax(0, 1fr) max-content;
 }
@@ -619,6 +637,9 @@
   .os-term-help dd {
     margin: 0 0 6px 2ch;
   }
+  .os-term .os-term-git-row {
+    white-space: normal;
+  }
   .os-term-fetch {
     flex-direction: column;
     gap: 12px;
@@ -662,6 +683,12 @@
 
 /* under a finger, every line that can be chosen is a full target */
 @media (pointer: coarse) {
+  /* (one in the middle of a sentence too, without moving the lines apart) */
+  .os-term-cmdlink,
+  .os-term-link {
+    padding: 11px 6px;
+    margin-inline: -6px;
+  }
   .os-term-cmds .os-term-cmdlink,
   .os-term-help .os-term-cmdlink,
   .os-term-disks .os-term-cmdlink,
@@ -673,6 +700,13 @@
   .os-term-cmds dd,
   .os-term-help dd {
     margin-top: -9px;
+  }
+  .os-term-git-row {
+    padding-block: 9px;
+  }
+  .os-term-input {
+    padding-block: 12px;
+    margin-block: -12px;
   }
   .os-term-ls {
     gap: 0 2.4ch;
@@ -754,14 +788,14 @@
   display: block;
 }
 .os-metro-sub {
-  font-size: 12px;
+  font-size: 13px;
 }
 .os-metro-legend {
   display: flex;
   flex-wrap: wrap;
   gap: 2px 12px;
   list-style: none;
-  font-size: 11px;
+  font-size: 13px;
 }
 .os-metro-map {
   position: relative;
@@ -811,7 +845,7 @@
 .os-metro-labels > span {
   position: absolute;
   color: var(--color-label-3);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 14px;
   white-space: nowrap;
 }
@@ -831,13 +865,14 @@
 .os-metro-dir {
   font-weight: 600;
 }
-.os-metro-gaplabel {
-  font-size: 10px;
-}
 .os-metro-map:not([data-narrow]) .os-metro-gaplabel {
   translate: -50% 0;
 }
-.os-metro-row {
+.os-metro-labels > .os-metro-row {
+  /* a stop to tap, as tall as the way to the next one */
+  padding-block: 8px;
+  margin-top: -8px;
+  font-size: 13px;
   overflow: hidden;
   text-overflow: ellipsis;
   cursor: var(--cursor-pointer, pointer);
