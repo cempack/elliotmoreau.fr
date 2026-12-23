@@ -53,7 +53,9 @@ export function hourAt(ms: number): Hour {
   const inside = c01((-toward.z - 0.02) / 0.2);
   // the sun low and square to the glass reaches deep and lights more of the room
   const reach = inside * (0.55 + 0.75 * Math.cos(el));
-  const direct = new Color(sun[0] * inside, sun[1] * inside, sun[2] * inside);
+  // straight in at noon it would bleach the floor it falls on; from the side it only draws the window there
+  const straight = 1 - 0.55 * c01((-toward.z / Math.cos(el) - 0.55) / 0.45);
+  const direct = new Color(sun[0] * inside * straight, sun[1] * inside * straight, sun[2] * inside * straight);
   if (e < -4) {
     toward.set(-0.16, 0.6, -0.78).normalize();
     const m = c01((-4 - e) / 6);

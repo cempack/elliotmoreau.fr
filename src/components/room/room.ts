@@ -162,6 +162,8 @@ export class Room {
   readonly paint = new Color();
   private readonly asked = new Color();
   private worn = 0;
+  /** the sheers, drawn (1) while there is something to look at on the rug: at noon the sun falls right across it */
+  private veil = 0;
   private wearing = false;
   private readonly glow: Record<"neon" | "lantern" | "lampglow", ShaderMaterial>;
   private readonly pane: ShaderMaterial;
@@ -825,7 +827,7 @@ export class Room {
       } else w.setScalar(this.lampOn[g as Lamp] * LAMP_LEVEL[g as Lamp] * (g === "neon" ? 1 : up));
     });
     const day = h.weight.flat.clone().multiplyScalar(0.5).addScaledVector(h.weight.sky, 0.32).multiplyScalar(up);
-    this.sun.color.copy(h.direct).multiplyScalar(up);
+    this.sun.color.copy(h.direct).multiplyScalar(up * (1 - 0.62 * smooth(this.veil)));
     for (const m of Object.values(this.glow)) m.uniforms.uDay.value.copy(day);
     this.glow.neon.uniforms.uOn.value = this.lampOn.neon;
     this.glow.lantern.uniforms.uOn.value = this.lampOn.lantern * up;
@@ -1107,6 +1109,11 @@ export class Room {
     if (this.tuned !== tuned) {
       const v = toward(this.tuned, tuned, 4, dt);
       this.tuned = calm || Math.abs(tuned - v) < 0.004 ? tuned : v;
+      changed = true;
+    }
+    if (this.veil !== +this.bared) {
+      const to = +this.bared;
+      this.veil = calm ? to : this.veil + Math.sign(to - this.veil) * Math.min(Math.abs(to - this.veil), dt / 0.7);
       changed = true;
     }
     if (this.worn !== +this.wearing) {
