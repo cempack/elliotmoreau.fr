@@ -59,7 +59,8 @@ export type AuthState = { signedIn: boolean; setup: boolean; setupReady: boolean
 
 export type Passkey = { id: string; name: string; createdAt: string; lastUsedAt?: string; synced: boolean; current: boolean };
 export type SessionRow = { id: string; createdAt: string; lastSeenAt: string; device: string; current: boolean; passkeyId?: string };
-export type AuditRow = { id: number; at: string; action: string; ok: boolean; detail: string };
+/** who can get in (rpc "access.list"), and the sign-ins turned down lately */
+export type Access = { passkeys: Passkey[]; sessions: SessionRow[]; refused: { count: number; last?: string } };
 export type MailHealth = { smtp: boolean; imap: boolean; lastSync?: string; lastError?: string };
 
 export type ThreadStatus = "open" | "answered" | "archived" | "spam";
@@ -163,6 +164,7 @@ export type Overview = {
   system: {
     passkeys: Passkey[];
     sessions: SessionRow[];
+    refused: Access["refused"];
     recoveryLeft: number;
     session: { createdAt: string; expiresAt: number; hardExpiresAt: number };
     integrations: {

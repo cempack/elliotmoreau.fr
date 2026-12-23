@@ -254,6 +254,16 @@ describe("currentAway", () => {
     assert.equal(c.currentAway(at("2026-12-02T12:00:00Z")), null);
   });
 
+  test("the countryside never says where, whatever came with it", () => {
+    const kept = { countryside: true, from: "2026-11-05", to: "2026-11-08" };
+    const sent = { countryside: true as const, placeId: "japan", city: "Somewhere", tz: "Europe/Lisbon", from: "2026-11-05", to: "2026-11-08", address: "1 Lane", lat: 43.1, lon: 1.2 };
+    c.setStatus({ away: sent });
+    assert.deepEqual(c.getStatus().away, kept);
+    assert.deepEqual(c.currentAway(at("2026-11-06T12:00:00Z")), kept);
+    assert.equal(c.currentAway(at("2026-11-09T12:00:00Z"))?.placeId, "japan");
+    c.setStatus({ away: null });
+  });
+
   test("a hand-set away wins while its dates hold, then trips count again", () => {
     c.setStatus({ away: { city: "Lisbon", tz: "Europe/Lisbon", from: "2026-11-05", to: "2026-11-08" } });
     assert.equal(c.currentAway(at("2026-11-06T12:00:00Z"))?.city, "Lisbon");

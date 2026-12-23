@@ -68,11 +68,23 @@ test("a trip dated on an Atlas place counts while status.away is null", () => {
   assert.equal(v.est.state, "away");
   assert.deepEqual(tab(v), ["MER 21.10", "09:00"]);
   assert.equal(v.slip?.until, "JUSQU'AU 20.10");
-  const w = { desk: "", later: "", next: "", away: "Away until {date}: likely read {day} from {time}.", awayOpen: "", local: "{time} your time", tomorrow: "tomorrow", onDay: "on {day}" };
+  const w = { desk: "", later: "", next: "", away: "Away until {date}: likely read {day} from {time}.", awayOpen: "", countryside: "In the countryside until {date}: likely read {day} from {time}.", countrysideOpen: "", local: "{time} your time", tomorrow: "tomorrow", onDay: "on {day}" };
   assert.equal(
     readSentence(v.est, { lang: "en", tz: "Europe/Paris", mine: "America/New_York", w }),
     "Away until 20 October: likely read on Wednesday from 09:00 (03:00 your time)."
   );
+});
+
+test("in the countryside: said as such, with no place to name", () => {
+  const away: CurrentAway = { countryside: true, to: "2026-10-18" };
+  const v = leveeView(at("2026-10-16T10:00:00Z"), { ...S, away }, away);
+  assert.equal(v.est.state, "away");
+  assert.equal(v.est.countryside, true);
+  assert.deepEqual(v.slip, { place: "LA CAMPAGNE", until: "JUSQU'AU 18.10" });
+  const w = { desk: "", later: "", next: "", away: "TRIP", awayOpen: "TRIP", countryside: "In the countryside until {date}: likely read {day} from {time}.", countrysideOpen: "In the countryside.", local: "", tomorrow: "tomorrow", onDay: "on {day}" };
+  assert.equal(readSentence(v.est, { lang: "en", tz: "Europe/Paris", mine: "Europe/Paris", w }), "In the countryside until 18 October: likely read on Monday from 09:00.");
+  const open = leveeView(at("2026-10-16T10:00:00Z"), { ...S, away: { countryside: true } }, { countryside: true });
+  assert.equal(readSentence(open.est, { lang: "en", tz: "Europe/Paris", mine: "Europe/Paris", w }), "In the countryside.");
 });
 
 test("daysPlate: runs joined, singles apart", () => {
@@ -92,7 +104,7 @@ test("caps: accents folded, cut where it reads", () => {
 });
 
 test("the label says it in words", () => {
-  const b = { label: "Elliot’s letterbox in Toulouse, collected {days} from {start} to {end}.", labelAway: "Forwarded to {place} until {date}.", labelAwayOpen: "Forwarded to {place} for now.", range: "{a} to {b}", inBox: "" };
+  const b = { label: "Elliot’s letterbox in Toulouse, collected {days} from {start} to {end}.", labelAway: "Forwarded to {place} until {date}.", labelAwayOpen: "Forwarded to {place} for now.", countryside: "the countryside", range: "{a} to {b}", inBox: "" };
   const v = leveeView(at("2026-10-12T10:00:00Z"), S, null);
   assert.equal(boxLabel(v, { lang: "en", b, away: null, hours: S.workHours }), "Elliot’s letterbox in Toulouse, collected Monday to Friday from 09:00 to 18:30.");
   assert.equal(daysLong([1, 2, 3, 4, 5], "fr", { range: "du {a} au {b}" }), "du lundi au vendredi");

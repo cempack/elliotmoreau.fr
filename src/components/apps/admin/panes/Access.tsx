@@ -5,11 +5,9 @@ import { startRegistration } from "@simplewebauthn/browser";
 import { useToast } from "@/components/Toasts";
 import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
-import { auth, rpc, type Passkey, type Res, type SessionRow } from "../api";
+import { auth, rpc, type Access, type Res, type SessionRow } from "../api";
 import { Ask, Btn, Group, Notice, fill, useAgo } from "../ui";
 import { useReason } from "../useSave";
-
-type Access = { passkeys: Passkey[]; sessions: SessionRow[] };
 
 const picture = (device: string) => (/^(iPhone|Android)/.test(device) ? "phone" : /^iPad/.test(device) ? "tablet" : "laptop");
 
@@ -32,7 +30,7 @@ export function AccessGroups({ first, until }: { first: Access; until: string })
   const reason = useReason();
   const { notify } = useToast();
   const { blip } = useSound();
-  const [{ passkeys, sessions }, setAccess] = useState<Access>(first);
+  const [{ passkeys, sessions, refused }, setAccess] = useState<Access>(first);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [ask, setAsk] = useState<{ title: string; text: string; yes: string; run: () => void } | null>(null);
   const [msg, setMsg] = useState("");
@@ -95,7 +93,7 @@ export function AccessGroups({ first, until }: { first: Access; until: string })
                   <span className="adm-row-title">
                     {device === "Device" ? s.device : device} {x.current && <span className="adm-tag">{s.thisOne}</span>}
                   </span>
-                  <span className="adm-row-sub">{[browser, x.current ? "" : fill(s.lastSeen, { time: ago(x.lastSeenAt) })].filter(Boolean).join(", ")}</span>
+                  <span className="adm-row-sub">{[browser, fill(s.signedIn, { time: ago(x.createdAt) }), x.current ? "" : fill(s.lastSeen, { time: ago(x.lastSeenAt) })].filter(Boolean).join(", ")}</span>
                 </span>
                 {!x.current && (
                   <span className="adm-access-keys">
@@ -108,6 +106,9 @@ export function AccessGroups({ first, until }: { first: Access; until: string })
             );
           })}
         </ul>
+        {refused.count > 0 && refused.last && (
+          <p className="adm-quiet">{fill(refused.count === 1 ? s.refusedOne : s.refused, { n: refused.count, time: ago(refused.last) })}</p>
+        )}
         {sessions.length > 2 && (
           <Btn
             kind="danger"

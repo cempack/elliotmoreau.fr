@@ -131,6 +131,23 @@ const models: Record<string, [yaw: number, build: (block: Block, disc: Disc) => 
       block(0, 0, -2, 16, 1.6, 6, "shell");
     },
   ],
+  // home in the countryside: a cottage under its tree, on a hill
+  countryside: [
+    -0.4,
+    (block, disc) => {
+      disc(0, 0, 0, 13.4, 2, "green");
+      disc(0, 2, -0.6, 11, 1.4, "green");
+      block(3, 3, 0, 12, 7, 9, "paper");
+      for (let i = 0; i < 6; i++) block(3, 10 + i, 0, 14, 1, 11 - i * 1.9, "red");
+      block(6.4, 11.4, -1.6, 2.2, 6.4, 2.2, "shell");
+      block(1, 3, 4.6, 2.8, 4.8, 0.5, "blue");
+      block(6, 5, 4.6, 2.8, 2.8, 0.5, "gold");
+      block(-8, 3, -1, 2, 6.4, 2, "shell");
+      for (const [y, w] of [[8, 7.4], [10.2, 9.6], [13.4, 8.4], [16.2, 5.4]]) block(-8, y, -1, w, 3, w, "green");
+      for (const x of [-9.6, -6.4, -3.2]) block(x, 2.8, 7, 0.9, 3, 0.9, "paper");
+      block(-6.4, 4.2, 7, 8, 0.9, 0.6, "paper");
+    },
+  ],
   // a door key: what a passkey is
   key: [
     0.3,
