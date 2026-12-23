@@ -53,7 +53,9 @@ export function Groove(sources: Sources) {
     setNewest(first);
     if (at > 0 && keyOf(records[1]) === newest) setAt(at + 1);
   }
-  const songs: Song[] = useMemo(() => records.map((s) => ({ title: s.title, artist: s.body, url: s.url, cover: s.cover || s.image })), [records]);
+  // the same songs are the same list, however often the page is asked for them: each new one gets a sleeve drawn
+  const listed = JSON.stringify(records.map((s) => ({ title: s.title, artist: s.body, url: s.url, cover: s.cover || s.image })));
+  const songs = useMemo(() => JSON.parse(listed) as Song[], [listed]);
   const look = useMemo(() => looks(songs.slice().reverse()).reverse(), [songs]);
 
   const on = !!record && !!record.url && heard.song?.url === record.url;

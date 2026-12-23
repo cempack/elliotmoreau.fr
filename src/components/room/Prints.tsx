@@ -5,7 +5,6 @@ import { useI18n } from "@/i18n/client";
 import { useSpotifyStatus } from "@/hooks/useSpotifyStatus";
 import { useListening } from "../os/listen/useListening";
 import { usePlaces, useSiteData } from "../os/SiteData";
-import { appDef } from "../os/apps";
 import { clothOf, printOf } from "../apps/writing/cloth";
 import { HOLDS, SAID, standing } from "../apps/writing/shelf";
 import { draft, useRoomEffect, writing } from "./stage";
@@ -14,7 +13,7 @@ const EMPTY = { subject: "", body: "" };
 
 /** Keeps the room's own printed matter true: the latest posts, the record that's on, the letter being typed. */
 export function Prints() {
-  const { lang, t } = useI18n();
+  const { lang } = useI18n();
   const data = useSiteData();
   const { track, playing } = useSpotifyStatus(data.spotify);
   const typed = useSyncExternalStore(draft.subscribe, draft.get, () => EMPTY);
@@ -109,22 +108,6 @@ export function Prints() {
         .catch((e) => console.warn("The globe could not be dressed:", e));
     },
     [places, lang]
-  );
-  const names = t.shell.apps;
-  useRoomEffect(
-    (r) => {
-      let dead = false;
-      import("./prints").then(({ tag }) => {
-        for (const app of ["work", "writing", "contact", "now", "atlas"] as const) {
-          const spot = app === "writing" ? "blog" : app;
-          tag(spot, names[appDef(app).label]).then((tex) => tex && !dead && r.show(`sign${spot}`, tex));
-        }
-      });
-      return () => {
-        dead = true;
-      };
-    },
-    [names]
   );
   return null;
 }

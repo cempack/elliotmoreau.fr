@@ -8,8 +8,6 @@ import { sleeveGrid } from "../apps/now/Cover";
  * the record that's on.
  */
 
-/** the folder of this build's files (next.config.ts) */
-const FILES = process.env.ROOM_FILES ?? "/room/";
 const FONT = "EmPixel";
 const ink = "#33203a";
 
@@ -264,26 +262,4 @@ export async function note(title: string, lines: [string, string][], open: strin
   const t = texture(c);
   t.magFilter = LinearFilter;
   return t;
-}
-
-/** a luggage tag, its name in the visitor's language */
-export async function tag(spot: string, name: string) {
-  const [im] = await Promise.all([image(`${FILES}t-sign${spot}.webp`), ready()]);
-  if (!im) return null;
-  const { c, g } = sheet(160, 200);
-  g.drawImage(im, 0, 0);
-  g.fillStyle = "#f6e7c6";
-  g.fillRect(0, 128, 160, 72);
-  g.fillStyle = ink;
-  g.font = `56px ${FONT}`;
-  const size = Math.min(56, (56 * 146) / g.measureText(name).width);
-  g.font = `${size}px ${FONT}`;
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  // a heavier line: it is read from across the room
-  g.strokeStyle = ink;
-  g.lineWidth = size * 0.09;
-  g.strokeText(name, 80, 166);
-  g.fillText(name, 80, 166);
-  return texture(c);
 }
