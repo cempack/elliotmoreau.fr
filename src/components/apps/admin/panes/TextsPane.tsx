@@ -3,9 +3,9 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { rpc } from "../api";
-import { useSave } from "../useSave";
-import { Btn, Field, SaveBar, Section, Text, Toggle, fill } from "../ui";
-import { Picker } from "@/components/Picker";
+import { useUnsaved } from "../route";
+import { useReason, useSave } from "../useSave";
+import { Area, Btn, Page, SaveBar, Select, Text, Toggle, Waiting, fill } from "../ui";
 
 type Flat = Record<string, string>;
 type Copy = { en: Flat; fr: Flat };
@@ -27,7 +27,7 @@ const AREAS = [
   { id: "meta", match: (k: string) => k.startsWith("meta.") },
   { id: "all", match: () => true },
 ] as const;
-type Area = (typeof AREAS)[number]["id"];
+type Part = (typeof AREAS)[number]["id"];
 
 const PAGE = 40;
 const placeholdersOf = (s: string) => [...new Set(Array.from(s.matchAll(/\{(\w+)\}/g), (m) => `{${m[1]}}`))];
@@ -64,20 +64,25 @@ export function TextsPane() {
   const [base, setBase] = useState<{ en: Flat; fr: Flat } | null>(null);
   const [initial, setInitial] = useState<Copy>({ en: {}, fr: {} });
   const [draft, setDraft] = useState<Copy>({ en: {}, fr: {} });
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState("");
+  const reason = useReason();
   const [query, setQuery] = useState("");
-  const [area, setArea] = useState<Area>("readme");
+  const [area, setArea] = useState<Part>("readme");
   const [editedOnly, setEditedOnly] = useState(false);
   const [shown, setShown] = useState(PAGE);
   const q = useDeferredValue(query.trim().toLowerCase());
 
-  useEffect(() => {
+  const load = () =>
     rpc<{ base: { en: Flat; fr: Flat }; copy: Copy }>("copy.options").then((r) => {
-      if (!r.ok) return setFailed(true);
+      if (!r.ok) return setFailed(reason(r));
+      setFailed("");
       setBase(r.base);
       setInitial(r.copy);
       setDraft(r.copy);
     });
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, and again on Try again
   }, []);
 
   const save = useSave(() => setInitial(base ? normalize(draft, base) : draft));
@@ -99,6 +104,7 @@ export function TextsPane() {
 
   const clean = useMemo(() => (base ? normalize(draft, base) : draft), [draft, base]);
   const dirty = !!base && !same(clean, normalize(initial, base));
+  useUnsaved(dirty);
   const editedCount = new Set([...Object.keys(clean.en), ...Object.keys(clean.fr)]).size;
 
   const set = (l: "en" | "fr", k: string, v: string) =>
@@ -118,8 +124,8 @@ export function TextsPane() {
     });
 
   return (
-    <Section title={x.title} lede={x.lede}>
-      <div className="app-admin-texts-tools">
+    <Page title={x.title}>
+      <div className="adm-tools">
         <Text
           label={x.search}
           hideLabel
@@ -131,89 +137,78 @@ export function TextsPane() {
             setShown(PAGE);
           }}
         />
-        <Field label={x.area} hideLabel>
-          {(id) => (
-            <Picker
-              id={id}
-              value={q ? "all" : area}
-              options={AREAS.map((a) => ({ value: a.id, label: x.areas[a.id] }))}
-              onChange={(v) => {
-                setArea(v);
-                setQuery("");
-                setShown(PAGE);
-              }}
-            />
-          )}
-        </Field>
+        <Select
+          label={x.area}
+          hideLabel
+          value={q ? "all" : area}
+          options={AREAS.map((a) => ({ value: a.id, label: x.areas[a.id] }))}
+          onChange={(v) => {
+            setArea(v);
+            setQuery("");
+            setShown(PAGE);
+          }}
+        />
         <Toggle label={x.edited} checked={editedOnly} onChange={(v) => (setEditedOnly(v), setShown(PAGE))} />
       </div>
 
       {!base ? (
-        <p className="app-admin-empty">{failed ? t.admin.common.offline : x.loading}</p>
+        <Waiting error={failed} onRetry={load}>
+          {x.loading}
+        </Waiting>
       ) : (
         <>
-          <p className="app-admin-hint app-admin-texts-count" aria-live="polite">
+          <p className="adm-hint" aria-live="polite">
             {keys.length === 1 ? x.countOne : fill(x.count, { n: keys.length })}
-            {editedCount > 0 && ` · ${fill(x.editedCount, { n: editedCount })}`}
+            {editedCount > 0 && `, ${fill(x.editedCount, { n: editedCount })}`}
           </p>
           {!keys.length ? (
-            <p className="app-admin-empty">{x.none}</p>
+            <p className="adm-quiet">{x.none}</p>
           ) : (
-            <ol className="app-admin-texts">
+            <ol className="adm-texts">
               {keys.slice(0, shown).map((k) => {
                 const edited = k in draft.en || k in draft.fr;
                 const holes = placeholdersOf(base.en[k]);
                 return (
-                  <li key={k} className="app-admin-text" data-edited={edited || undefined}>
-                    <div className="app-admin-text-head">
-                      <code className="app-admin-text-key">{k}</code>
-                      {spoken(k) && <span className="app-admin-tag">{x.sr}</span>}
+                  <li key={k} data-edited={edited || undefined}>
+                    <div className="adm-text-head">
+                      <code>{k}</code>
+                      {spoken(k) && <span className="adm-tag">{x.sr}</span>}
                       {edited && (
-                        <Btn kind="ghost" onClick={() => reset(k)}>
+                        <button type="button" className="adm-link" onClick={() => reset(k)}>
                           {x.reset}
-                        </Btn>
+                        </button>
                       )}
                     </div>
-                    <div className="app-admin-text-pair">
+                    <div className="adm-pair">
                       {LANGS.map((l) => {
-                        const value = draft[l][k] ?? base[l][k];
-                        const long = base[l][k].length > 72 || base[l][k].includes("\n") || value.length > 72;
                         const err = save.fieldError(`${l}.${k}`);
-                        const common = {
-                          className: "app-admin-input app-admin-text-input",
-                          value,
-                          lang: l,
-                          "aria-label": `${k} (${l.toUpperCase()})`,
-                          "aria-invalid": err ? true : undefined,
-                          "data-changed": k in draft[l] || undefined,
-                          placeholder: base[l][k],
-                        };
                         return (
-                          <label key={l} className="app-admin-pair-cell">
-                            <span className="app-admin-lang" aria-hidden>
+                          <label key={l} className="adm-pair-cell">
+                            <span className="adm-lang" aria-hidden>
                               {l.toUpperCase()}
                             </span>
-                            {long ? (
-                              <textarea {...common} rows={Math.min(6, Math.ceil(value.length / 64) + 1)} onChange={(e) => set(l, k, e.target.value)} />
-                            ) : (
-                              <input {...common} onChange={(e) => set(l, k, e.target.value)} />
-                            )}
-                            {err && <span className="app-admin-error">{err}</span>}
+                            <Area
+                              single={!base[l][k].includes("\n")}
+                              value={draft[l][k] ?? base[l][k]}
+                              lang={l}
+                              aria-label={`${k} (${l.toUpperCase()})`}
+                              aria-invalid={err ? true : undefined}
+                              data-changed={k in draft[l] || undefined}
+                              placeholder={base[l][k]}
+                              onChange={(v) => set(l, k, v)}
+                            />
+                            {err && <span className="adm-error">{err}</span>}
                           </label>
                         );
                       })}
                     </div>
-                    {holes.length > 0 && <p className="app-admin-hint">{fill(x.placeholders, { list: holes.join(" ") })}</p>}
+                    {holes.length > 0 && <p className="adm-hint">{fill(x.placeholders, { list: holes.join(" ") })}</p>}
                   </li>
                 );
               })}
             </ol>
           )}
-          {keys.length > shown && (
-            <div className="app-admin-texts-more">
-              <Btn onClick={() => setShown((n) => n + PAGE)}>{fill(x.more, { n: Math.min(PAGE, keys.length - shown) })}</Btn>
-            </div>
-          )}
+          {keys.length > shown && <Btn onClick={() => setShown((n) => n + PAGE)}>{fill(x.more, { n: Math.min(PAGE, keys.length - shown) })}</Btn>}
         </>
       )}
 
@@ -224,6 +219,6 @@ export function TextsPane() {
         onRevert={() => (setDraft(initial), save.clear())}
         onSave={() => save.run("copy.save", { copy: clean })}
       />
-    </Section>
+    </Page>
   );
 }

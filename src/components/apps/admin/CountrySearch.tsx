@@ -56,7 +56,7 @@ export function CountrySearch({
     if (!el) return null;
     const r = el.getBoundingClientRect();
     const vh = window.innerHeight;
-    const want = Math.min(Math.max(rows, 1) * 36 + 12, 320);
+    const want = Math.min(Math.max(rows, 1) * 44 + 12, 368);
     const below = vh - r.bottom - GAP - EDGE;
     const above = r.top - GAP - EDGE;
     const up = below < Math.min(want, 180) && above > below;
@@ -148,7 +148,7 @@ export function CountrySearch({
         id={id}
         type="text"
         role="combobox"
-        className="app-admin-input"
+        className="adm-input"
         autoComplete="off"
         autoCorrect="off"
         autoCapitalize="off"
@@ -179,14 +179,14 @@ export function CountrySearch({
         createPortal(
           <div
             ref={list}
-            className="app-admin-picker"
+            className="os-picker"
             data-up={pos.bottom != null || undefined}
             style={{ left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom, maxHeight: pos.maxH }}
             // a press inside never takes focus off the field
             onPointerDown={(e) => e.preventDefault()}
           >
             {hits.length ? (
-              <ul id={listId} role="listbox" aria-labelledby={id} className="app-admin-picker-list">
+              <ul id={listId} role="listbox" aria-labelledby={id} className="adm-pick-list">
                 {hits.map((c, i) => {
                   const note = tag?.(c);
                   return (
@@ -197,23 +197,21 @@ export function CountrySearch({
                       aria-selected={i === active}
                       data-i={i}
                       data-active={i === active || undefined}
-                      className="app-admin-picker-opt"
+                      className="os-picker-opt"
                       onPointerMove={() => i !== active && setActive(i)}
                       onClick={() => pick(c)}
                     >
-                      <span className="app-admin-picker-label">
+                      <span className="os-picker-label">
                         {lang === "fr" ? c[2] : c[1]}
-                        {note && <span className="app-admin-picker-note"> · {note}</span>}
+                        {note && <span className="adm-pick-note">, {note}</span>}
                       </span>
-                      <span className="app-admin-picker-code" aria-hidden>
-                        {c[0]}
-                      </span>
+                      <small aria-hidden>{c[0]}</small>
                     </li>
                   );
                 })}
               </ul>
             ) : (
-              <p className="app-admin-picker-none" aria-hidden>
+              <p className="adm-pick-none" aria-hidden>
                 {none}
               </p>
             )}

@@ -88,34 +88,33 @@ export function SenderDetails({ s }: { s: Sender }) {
 
   const row = (label: string, value: React.ReactNode) =>
     value == null || value === "" || value === false ? null : (
-      <div className="app-admin-who-row">
+      <div>
         <dt>{label}</dt>
         <dd>{value}</dd>
       </div>
     );
 
   return (
-    <div className="app-admin-who">
-      <p className="app-admin-who-line">
-        {place && <span>{place}</span>}
-        {ua && <span>{ua.text}</span>}
-        <span className="tabular">{s.ip}</span>
-        {flags.map((f) => (
-          <span key={f} className="app-admin-tag app-admin-who-flag">
-            {f}
-          </span>
-        ))}
-      </p>
-      <details className="app-admin-who-more">
-        <summary>{w.details}</summary>
+    <div className="adm-who">
+      {flags.length > 0 && (
+        <ul className="adm-flags" aria-label={w.checks}>
+          {flags.map((f) => (
+            <li key={f} className="adm-tag" data-tone="bad">
+              {f}
+            </li>
+          ))}
+        </ul>
+      )}
+      <details className="adm-more">
+        <summary>{[place, ua?.text.split(" · ")[0]].filter(Boolean).join(", ") || w.details}</summary>
 
-        <h4 className="app-admin-who-h">{w.network}</h4>
-        <dl>
+        <h3 className="adm-who-h">{w.network}</h3>
+        <dl className="adm-facts">
           {row(
             w.ip,
             <>
-              <span className="tabular">{s.ip}</span>{" "}
-              <button type="button" className="app-admin-link" onClick={() => navigator.clipboard?.writeText(s.ip).catch(() => {})}>
+              <span>{s.ip}</span>{" "}
+              <button type="button" className="adm-link" onClick={() => navigator.clipboard?.writeText(s.ip).catch(() => {})}>
                 {w.copy}
               </button>
             </>
@@ -125,7 +124,7 @@ export function SenderDetails({ s }: { s: Sender }) {
           {row(w.edge, s.viaCloudflare ? fill(w.edgeVia, { colo: s.colo ?? "?", ray: s.ray ?? "?" }) : w.direct)}
           {row(
             w.lookup,
-            <span className="app-admin-who-links">
+            <span className="adm-who-links">
               {LOOKUPS.map((l) => (
                 <a key={l.name} href={l.url(s.ip)} target="_blank" rel="noreferrer noopener">
                   {l.name}
@@ -135,8 +134,8 @@ export function SenderDetails({ s }: { s: Sender }) {
           )}
         </dl>
 
-        <h4 className="app-admin-who-h">{w.place}</h4>
-        <dl>
+        <h3 className="adm-who-h">{w.place}</h3>
+        <dl className="adm-facts">
           {row(w.cfPlace, [s.city, s.region, s.postal, countryName(s.country, lang), s.continent].filter(Boolean).join(", "))}
           {row(w.ipinfoPlace, net && [net.city, net.region, net.postal, countryName(net.country, lang)].filter(Boolean).join(", "))}
           {row(
@@ -151,8 +150,8 @@ export function SenderDetails({ s }: { s: Sender }) {
           {row(w.browserZone, s.timeZone)}
         </dl>
 
-        <h4 className="app-admin-who-h">{w.device}</h4>
-        <dl>
+        <h3 className="adm-who-h">{w.device}</h3>
+        <dl className="adm-facts">
           {row(w.browser, ua?.text)}
           {row(w.hints, c.brands?.join(", "))}
           {row(w.platform, [c.platform, c.mobile ? "mobile" : null].filter(Boolean).join(", "))}
@@ -174,8 +173,8 @@ export function SenderDetails({ s }: { s: Sender }) {
           {row(w.languages, c.languages?.join(", ") ?? s.acceptLanguage)}
         </dl>
 
-        <h4 className="app-admin-who-h">{w.visit}</h4>
-        <dl>
+        <h3 className="adm-who-h">{w.visit}</h3>
+        <dl className="adm-facts">
           {row(
             w.cameFrom,
             c.ref ? (
@@ -192,14 +191,14 @@ export function SenderDetails({ s }: { s: Sender }) {
           {row(w.writing, c.writingMs != null && [duration(c.writingMs, lang), c.pasted && w.flagPasted].filter(Boolean).join(" · "))}
         </dl>
 
-        <h4 className="app-admin-who-h">{w.checks}</h4>
-        <dl>
+        <h3 className="adm-who-h">{w.checks}</h3>
+        <dl className="adm-facts">
           {row(w.turnstile, s.turnstile === "passed" ? w.passed : w.notChecked)}
           {row(w.sameIp, s.sameIp.threads ? fill(w.sameIpSome, { n: s.sameIp.threads, spam: s.sameIp.spam }) : w.sameIpNone)}
         </dl>
 
         {s.headers && (
-          <details className="app-admin-who-headers">
+          <details className="adm-more">
             <summary>{w.headers}</summary>
             <pre>
               {Object.entries(s.headers)
@@ -208,7 +207,7 @@ export function SenderDetails({ s }: { s: Sender }) {
             </pre>
           </details>
         )}
-        <p className="app-admin-hint">{fill(w.kept, { days: KEPT_DAYS })}</p>
+        <p className="adm-hint">{fill(w.kept, { days: KEPT_DAYS })}</p>
       </details>
     </div>
   );

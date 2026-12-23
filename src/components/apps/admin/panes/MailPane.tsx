@@ -1,207 +1,194 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Chevron } from "@/components/Out";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useI18n } from "@/i18n/client";
 import { useToast } from "@/components/Toasts";
 import { useSound } from "@/lib/sound";
 import { rpc, type MailHealth, type Overview, type Thread, type ThreadStatus } from "../api";
-import { Btn, Section, Segmented, fill, useAgo } from "../ui";
+import { Icon } from "../icons";
+import { go } from "../route";
+import { River } from "../sky/River";
+import { steady, toulouse, TZ } from "../sky/toulouse";
+import { useNow } from "../sky/useNow";
+import { useReason } from "../useSave";
+import { Stamp } from "../sky/Stamp";
+import { Btn, Notice, Page, Segmented, Waiting, Warning, fill, useAgo } from "../ui";
 import { SenderDetails } from "./SenderDetails";
 
 type Box = "inbox" | "archived" | "spam";
 
-/**
- * The real inbox: letters from the Mail app and replies picked up from
- * the mailbox. Read a thread, answer it (sent from Elliot's address,
- * threaded, with the visitor's link), archive or mark spam. Each letter
- * from the site shows who sent it (SenderDetails).
- */
-export function MailPane({ data, onChanged }: { data: Overview; onChanged: () => void }) {
-  const { t, lang } = useI18n();
+/** replies being written, by letter: they outlive a look elsewhere, and a reload */
+const DRAFT = "em-admin-reply:";
+const readDraft = (id: string) => {
+  try {
+    return sessionStorage.getItem(DRAFT + id) ?? "";
+  } catch {
+    return "";
+  }
+};
+const writeDraft = (id: string, text: string) => {
+  try {
+    if (text) sessionStorage.setItem(DRAFT + id, text);
+    else sessionStorage.removeItem(DRAFT + id);
+  } catch {}
+};
+
+/** when a letter came, as short as it can be said: 08:49, Sunday, 17 Dec */
+function useWhen() {
+  const { lang } = useI18n();
+  const locale = lang === "fr" ? "fr-FR" : "en-GB";
+  const said = (ms: number, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { ...o, timeZone: TZ }).format(ms);
+  return (iso: string) => {
+    const at = Date.parse(iso);
+    const now = Date.now();
+    if (toulouse(at).day === toulouse(now).day) return toulouse(at).time;
+    return said(at, now - at < 6 * 86_400_000 ? { weekday: "long" } : { day: "numeric", month: "short" });
+  };
+}
+
+/** a letter in a list: who, about what, and when (or that it's answered); a new one is bold */
+export function LetterRow({ letter: x, on, onOpen }: { letter: Thread; on?: boolean; onOpen: () => void }) {
+  const { t } = useI18n();
   const m = t.admin.mail;
+  const when = useWhen();
+  return (
+    <li className="adm-item" data-on={on || undefined}>
+      <button type="button" className="adm-row adm-letter-row" data-new={x.adminUnread ? "" : undefined} onClick={onOpen} aria-current={on ? "true" : undefined}>
+        <Stamp at={Date.parse(x.createdAt)} />
+        <span className="adm-letter-who">
+          {x.adminUnread ? <span className="sr-only">{m.new} </span> : null}
+          {x.name || x.email}
+        </span>
+        <span className="adm-letter-about">{x.subject || m.noSubject}</span>
+        <time dateTime={x.lastAt}>{x.status === "answered" ? m.answered : when(x.lastAt)}</time>
+      </button>
+    </li>
+  );
+}
+
+/**
+ * The real inbox: letters from the Mail app and replies picked up from the
+ * mailbox. The list and the letter stand side by side; narrower, they take
+ * turns. A letter can be answered (from Elliot's address, threaded, with
+ * the visitor's link), archived or marked spam, and that can be undone.
+ */
+export function MailPane({ data, id, onChanged }: { data: Overview; id?: string; onChanged: () => void }) {
+  const { t } = useI18n();
+  const m = t.admin.mail;
+  const reason = useReason();
   const ago = useAgo();
   const { notify } = useToast();
   const { blip } = useSound();
   const [box, setBox] = useState<Box>("inbox");
   const [threads, setThreads] = useState<Thread[] | null>(null);
+  const [failed, setFailed] = useState("");
+  const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Thread | null>(null);
-  const [reply, setReply] = useState("");
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState("");
+  const [openFailed, setOpenFailed] = useState("");
+  const [busy, setBusy] = useState<"check" | "test" | "move" | null>(null);
+  const [undo, setUndo] = useState<{ thread: Thread; from: ThreadStatus; text: string } | null>(null);
+  const [trouble, setTrouble] = useState("");
   const [health, setHealth] = useState<MailHealth>(data.mail.health);
+  // only the last box asked for may answer
+  const asked = useRef<Box>("inbox");
 
-  const load = useCallback((b: Box) => {
-    rpc<{ threads: Thread[] }>("mail.list", { status: b === "inbox" ? "inbox" : b }).then((r) => {
-      if (r.ok) setThreads(r.threads);
-    });
-  }, []);
+  const load = useCallback(
+    (b: Box) => {
+      asked.current = b;
+      return rpc<{ threads: Thread[] }>("mail.list", { status: b }).then((r) => {
+        if (asked.current !== b) return;
+        if (!r.ok) return setFailed(reason(r));
+        setFailed("");
+        setThreads(r.threads);
+      });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the words only change with the page's language
+    [],
+  );
+  useEffect(() => {
+    load(box);
+  }, [load, box]);
 
-  useEffect(() => load(box), [load, box]);
+  const fetchOpen = useCallback(
+    (which: string, alive: () => boolean = () => true) =>
+      rpc<{ thread: Thread }>("mail.get", { id: which }).then((r) => {
+        if (!alive()) return;
+        if (!r.ok) return setOpenFailed(r.error === "notfound" ? m.gone : reason(r));
+        setOpenFailed("");
+        setOpen(r.thread);
+        // reading it clears its mark, here and beside Mail
+        setThreads((ts) => ts?.map((x) => (x.id === which ? { ...x, adminUnread: 0 } : x)) ?? ts);
+        onChanged();
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
+    [onChanged],
+  );
+  useEffect(() => {
+    if (!id) return;
+    let live = true;
+    fetchOpen(id, () => live);
+    return () => {
+      live = false;
+    };
+  }, [id, fetchOpen]);
 
-  const show = async (id: string) => {
-    setError("");
-    setReply("");
-    const r = await rpc<{ thread: Thread }>("mail.get", { id });
-    if (!r.ok) return;
-    setOpen(r.thread);
-    // reading it clears its unread mark: the sidebar count follows
-    if (threads?.find((x) => x.id === id)?.adminUnread) {
-      setThreads((ts) => ts?.map((x) => (x.id === id ? { ...x, adminUnread: 0 } : x)) ?? ts);
-      onChanged();
-    }
-  };
+  const letter = id && open?.id === id ? open : null;
+  // the sky over the page is the one the letter was written under
+  const sent = letter?.createdAt ?? threads?.find((x) => x.id === id)?.createdAt;
+  const unwell = !!health.lastError || !health.smtp || !health.imap;
+  const q = query.trim().toLowerCase();
+  const shown = threads?.filter((x) => !q || [x.name, x.email, x.subject].some((v) => v.toLowerCase().includes(q)));
 
-  const send = async () => {
-    if (!open || !reply.trim()) return;
-    setBusy("send");
-    setError("");
-    const r = await rpc("mail.reply", { id: open.id, body: reply });
+  const setStatus = async (thread: Thread, status: ThreadStatus) => {
+    setBusy("move");
+    const r = await rpc("mail.status", { id: thread.id, status });
     setBusy(null);
     if (!r.ok) {
       blip("error");
-      return setError(fill(m.failedSend, { message: r.message ?? r.error }));
+      setTrouble(reason(r));
+      return false;
     }
-    blip("send");
-    notify(m.sent, t.shell.apps.admin);
-    setReply("");
-    await show(open.id);
+    setTrouble("");
+    blip(status === "spam" ? "trash" : status === "open" ? "tap" : "close");
     load(box);
+    onChanged();
+    return true;
   };
-
   const move = async (status: ThreadStatus) => {
-    if (!open) return;
-    const r = await rpc("mail.status", { id: open.id, status });
-    if (r.ok) {
-      blip(status === "spam" ? "trash" : status === "open" ? "tap" : "close");
-      setOpen(null);
-      load(box);
-      onChanged();
-    }
+    if (!letter) return;
+    if (!(await setStatus(letter, status))) return;
+    const name = letter.name || letter.email;
+    setUndo({ thread: letter, from: letter.status, text: fill(status === "spam" ? m.didSpam : status === "archived" ? m.didArchive : m.didRestore, { name }) });
+    go({ pane: "mail" }, { replace: true });
   };
 
   const check = async () => {
     setBusy("check");
     const r = await rpc<{ health: MailHealth }>("mail.sync");
     setBusy(null);
-    if (r.ok) {
-      setHealth(r.health);
-      load(box);
-      onChanged();
-    }
+    if (!r.ok) return setTrouble(reason(r));
+    setTrouble("");
+    setHealth(r.health);
+    load(box);
+    onChanged();
   };
-
   const test = async () => {
     setBusy("test");
     const r = await rpc("mail.test");
     setBusy(null);
-    if (r.ok) notify(fill(m.testSent, { to: data.mail.addresses.to }), t.shell.apps.admin);
-    else notify(fill(m.failedSend, { message: r.message ?? r.error }), t.shell.apps.admin);
+    notify(r.ok ? fill(m.testSent, { to: data.mail.addresses.to }) : fill(m.failedSend, { message: reason(r) }), t.shell.apps.admin);
   };
 
-  const date = (iso: string) =>
-    new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
-  const via = (s: "site" | "admin" | "imap") => (s === "site" ? m.viaSite : s === "imap" ? m.viaMail : m.viaAdmin);
-
   return (
-    <Section title={m.title}>
-      <div className="app-admin-health" aria-label={m.health}>
-        <span className="app-admin-health-item" data-ok={health.smtp || undefined}>
-          {m.smtp}: {health.smtp ? m.ok : m.off}
-        </span>
-        <span className="app-admin-health-item" data-ok={health.imap || undefined}>
-          {m.imap}: {health.imap ? m.ok : m.off}
-        </span>
-        <span className="app-admin-hint">{health.lastSync ? fill(m.lastSync, { time: ago(health.lastSync) }) : m.never}</span>
-        {health.lastError && <span className="app-admin-error">{health.lastError}</span>}
-        <span className="app-admin-health-actions">
-          <Btn kind="ghost" onClick={check} disabled={!health.imap || busy === "check"}>
-            {m.check}
-          </Btn>
-          <Btn kind="ghost" onClick={test} disabled={!health.smtp || busy === "test"}>
-            {m.test}
-          </Btn>
-        </span>
-      </div>
-
-      {open ? (
-        <article className="app-admin-thread">
-          <div className="app-admin-thread-bar">
-            <Btn kind="ghost" onClick={() => setOpen(null)}>
-              <Chevron back /> {m.back}
-            </Btn>
-            <span className="app-admin-row">
-              {open.status === "archived" || open.status === "spam" ? (
-                <Btn onClick={() => move("open")}>{open.status === "spam" ? m.notSpam : m.unarchive}</Btn>
-              ) : (
-                <>
-                  <Btn onClick={() => move("archived")}>{m.archive}</Btn>
-                  <Btn kind="danger" onClick={() => move("spam")}>
-                    {m.markSpam}
-                  </Btn>
-                </>
-              )}
-            </span>
-          </div>
-          <header className="app-admin-thread-head">
-            <h3 className="app-admin-h3">{open.subject || m.noSubject}</h3>
-            <p className="app-admin-hint">
-              {m.from} {open.name ? `${open.name} · ` : ""}
-              <a href={`mailto:${open.email}`}>{open.email}</a> · {open.lang.toUpperCase()}
-            </p>
-          </header>
-          <ol className="app-admin-messages">
-            {open.messages?.map((msg) => (
-              <li key={msg.id} className="app-admin-message" data-dir={msg.direction}>
-                <p className="app-admin-message-meta">
-                  {msg.direction === "out" ? m.you : open.name || open.email} · {via(msg.source)} · <time dateTime={msg.createdAt}>{date(msg.createdAt)}</time>
-                </p>
-                <div className="app-admin-message-body">{msg.body}</div>
-                {msg.error && <p className="app-admin-error">{msg.error}</p>}
-                {msg.direction === "in" &&
-                  (msg.sender ? <SenderDetails s={msg.sender} /> : <p className="app-admin-hint app-admin-who-none">{m.who.none}</p>)}
-              </li>
-            ))}
-          </ol>
-          {open.status !== "spam" && (
-            <form
-              className="app-admin-reply"
-              onSubmit={(e) => {
-                e.preventDefault();
-                send();
-              }}
-            >
-              <label className="app-admin-label" htmlFor="admin-reply">
-                {m.reply}
-              </label>
-              <textarea
-                id="admin-reply"
-                className="app-admin-input app-admin-textarea"
-                rows={6}
-                lang={open.lang}
-                placeholder={m.replyPlaceholder}
-                value={reply}
-                onChange={(e) => setReply(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                    e.preventDefault();
-                    send();
-                  }
-                }}
-              />
-              <div className="app-admin-row">
-                <p className="app-admin-error" role="alert">
-                  {error}
-                </p>
-                <Btn kind="primary" type="submit" disabled={!reply.trim() || busy === "send" || !health.smtp}>
-                  {busy === "send" ? m.sending : m.send}
-                </Btn>
-              </div>
-            </form>
-          )}
-        </article>
-      ) : (
-        <>
+    <Page
+      title={m.title}
+      sky={id && sent ? <River from={steady(Date.parse(sent))} tall="letter" /> : undefined}
+      back={id ? { label: m.title, onClick: () => go({ pane: "mail" }) } : undefined}
+    >
+      {trouble && <Notice tone="bad">{trouble}</Notice>}
+      <div className="adm-split" data-mail="" data-item={id ? "" : undefined}>
+        <div className="adm-split-list">
           <Segmented<Box>
             label={m.title}
             value={box}
@@ -215,35 +202,262 @@ export function MailPane({ data, onChanged }: { data: Overview; onChanged: () =>
               { value: "spam", label: m.spam },
             ]}
           />
-          {!threads ? (
-            <p className="app-admin-empty">{t.admin.common.loading}</p>
-          ) : !threads.length ? (
-            <p className="app-admin-empty">{m.empty}</p>
-          ) : (
-            <ol className="app-admin-list app-admin-inbox">
-              {threads.map((th) => (
-                <li key={th.id} className="app-admin-list-item" data-unread={th.adminUnread ? "" : undefined}>
-                  <button type="button" className="app-admin-list-main" onClick={() => show(th.id)}>
-                    <span className="app-admin-list-name">
-                      {th.name || th.email}
-                      {th.status === "answered" && !th.adminUnread && (
-                        <span className="app-admin-answered" aria-hidden>
-                          {" "}↩
-                        </span>
-                      )}
-                    </span>
-                    <span className="app-admin-list-sub">{th.subject || m.noSubject}</span>
-                    <span className="app-admin-list-meta">
-                      {th.country && th.country !== "XX" ? `${th.country === "T1" ? "Tor" : th.country} · ` : ""}
-                      {ago(th.lastAt)}
-                    </span>
-                  </button>
-                </li>
+          {undo && (
+            <Notice
+              action={
+                <Btn
+                  onClick={async () => {
+                    if (await setStatus(undo.thread, undo.from)) setUndo(null);
+                  }}
+                  disabled={busy === "move"}
+                >
+                  {t.admin.common.undo}
+                </Btn>
+              }
+            >
+              {undo.text}
+            </Notice>
+          )}
+          {threads && threads.length > 7 && (
+            <input type="search" className="adm-input" value={query} placeholder={m.search} aria-label={m.search} onChange={(e) => setQuery(e.target.value)} />
+          )}
+          {!shown ? (
+            <Waiting error={failed} onRetry={() => load(box)} />
+          ) : shown.length ? (
+            <ol className="adm-list">
+              {shown.map((x) => (
+                <LetterRow key={x.id} letter={x} on={x.id === id} onOpen={() => go({ pane: "mail", id: x.id })} />
               ))}
             </ol>
+          ) : (
+            <p className="adm-quiet">{q ? m.noMatch : box === "inbox" ? m.empty : box === "archived" ? m.emptyArchived : m.emptySpam}</p>
           )}
-        </>
+          <details className="adm-more" data-bad={unwell || undefined}>
+            <summary>
+              {unwell && <Warning />}
+              {unwell ? m.healthBad : m.healthOk}
+            </summary>
+            <dl className="adm-facts">
+              <div>
+                <dt>{m.smtp}</dt>
+                <dd>{health.smtp ? m.ok : m.off}</dd>
+              </div>
+              <div>
+                <dt>{m.imap}</dt>
+                <dd>
+                  {health.imap ? m.ok : m.off}
+                  {health.imap && <>, {health.lastSync ? fill(m.lastSync, { time: ago(health.lastSync) }) : m.never}</>}
+                </dd>
+              </div>
+            </dl>
+            {health.lastError && <p className="adm-error">{health.lastError}</p>}
+            {!health.smtp && <p>{m.smtpFix}</p>}
+            {!health.imap && <p>{m.imapFix}</p>}
+            {(health.imap || health.smtp) && (
+              <div className="adm-keys">
+                {health.imap && (
+                  <Btn onClick={check} disabled={busy === "check"}>
+                    {busy === "check" ? m.checking : m.check}
+                  </Btn>
+                )}
+                {health.smtp && (
+                  <Btn onClick={test} disabled={busy === "test"}>
+                    {m.test}
+                  </Btn>
+                )}
+              </div>
+            )}
+          </details>
+        </div>
+
+        <div className="adm-split-item">
+          {letter ? (
+            <Letter
+              key={letter.id}
+              letter={letter}
+              canSend={health.smtp}
+              busy={busy === "move"}
+              onMove={move}
+              onSent={async () => {
+                setUndo(null);
+                await fetchOpen(letter.id);
+                load(box);
+              }}
+            />
+          ) : (
+            id && <Waiting error={openFailed} onRetry={() => fetchOpen(id)} />
+          )}
+        </div>
+      </div>
+    </Page>
+  );
+}
+
+function Letter({
+  letter,
+  canSend,
+  busy,
+  onMove,
+  onSent,
+}: {
+  letter: Thread;
+  canSend: boolean;
+  busy: boolean;
+  onMove: (to: ThreadStatus) => void;
+  onSent: () => Promise<unknown>;
+}) {
+  const { t, lang } = useI18n();
+  const m = t.admin.mail;
+  const reason = useReason();
+  const { notify } = useToast();
+  const { blip } = useSound();
+  const [reply, setReplyState] = useState(() => readDraft(letter.id));
+  /** narrow: the reply opens under the letter when it's asked for (or was already begun) */
+  const [writing, setWriting] = useState(() => !!readDraft(letter.id));
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const field = useRef<HTMLTextAreaElement>(null);
+  const setReply = (v: string) => {
+    setReplyState(v);
+    writeDraft(letter.id, v);
+  };
+  const now = useNow();
+  const locale = lang === "fr" ? "fr-FR" : "en-GB";
+  const date = (iso: string) => {
+    const at = Date.parse(iso);
+    const today = toulouse(at).day === toulouse(now).day;
+    return new Intl.DateTimeFormat(locale, { ...(today ? {} : { weekday: "long", day: "numeric", month: "long" }), hour: "2-digit", minute: "2-digit", timeZone: TZ }).format(at);
+  };
+  const first = letter.name.split(" ")[0] || letter.email;
+  const from = letter.messages?.find((x) => x.direction === "in" && x.sender)?.sender;
+  const city = from?.city ?? from?.network?.city;
+  const kept = letter.status === "open" || letter.status === "answered";
+  const canReply = letter.status !== "spam";
+
+  const mailto = `mailto:${letter.email}?${Object.entries({ subject: letter.subject ? `Re: ${letter.subject}` : "", body: reply })
+    .filter(([, v]) => v)
+    .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+    .join("&")}`;
+
+  const write = () => {
+    // in the same tap, or the phone's keyboard won't open
+    flushSync(() => setWriting(true));
+    field.current?.focus({ preventScroll: true });
+    field.current?.closest("form")?.scrollIntoView({ block: "center" });
+  };
+  const send = async () => {
+    if (!reply.trim() || sending) return;
+    setSending(true);
+    setError("");
+    const r = await rpc("mail.reply", { id: letter.id, body: reply });
+    if (!r.ok) {
+      setSending(false);
+      blip("error");
+      return setError(fill(m.failedSend, { message: reason(r) }));
+    }
+    blip("send");
+    notify(m.sent, t.shell.apps.admin);
+    setReply("");
+    await onSent();
+    setSending(false);
+    setWriting(false);
+  };
+
+  return (
+    <article className="adm-letter" data-writing={writing || undefined}>
+      <div className="adm-leaf">
+        <header>
+          {/* narrow: a bar at the thumb, in the tabs' place. With no mail server, the reply leaves from the mail app instead */}
+          <div className="adm-acts">
+            {canReply &&
+              (canSend ? (
+                <Btn kind="primary" className="adm-acts-reply" onClick={write}>
+                  {fill(m.replyTo, { name: first })}
+                </Btn>
+              ) : (
+                <a className="adm-key" data-kind="primary" href={mailto}>
+                  {m.useMailApp}
+                </a>
+              ))}
+            {kept ? (
+              <>
+                <Btn onClick={() => onMove("archived")} disabled={busy}>
+                  <Icon of="archive" />
+                  <span>{m.archive}</span>
+                </Btn>
+                <Btn onClick={() => onMove("spam")} disabled={busy}>
+                  <Icon of="prohibit" />
+                  <span>{m.markSpam}</span>
+                </Btn>
+              </>
+            ) : (
+              <Btn onClick={() => onMove("open")} disabled={busy}>
+                {letter.status === "spam" ? m.notSpam : m.unarchive}
+              </Btn>
+            )}
+          </div>
+          <h2 className="adm-letter-subject">{letter.subject || m.noSubject}</h2>
+          <p className="adm-letter-from">
+            <strong>{letter.name || letter.email}</strong>
+            {city && <>, {city}</>}
+            {letter.name && (
+              <>
+                {" "}
+                <a href={`mailto:${letter.email}`}>{letter.email}</a>
+              </>
+            )}
+          </p>
+        </header>
+        <ol className="adm-messages">
+          {letter.messages?.map((x, i) => (
+            <li key={x.id} data-dir={x.direction}>
+              <p className="adm-message-meta">
+                {i > 0 && <strong>{x.direction === "out" ? m.you : first} </strong>}
+                <time dateTime={x.createdAt}>{date(x.createdAt)}</time>
+              </p>
+              <p className="adm-message-body" lang={letter.lang}>
+                {x.body}
+              </p>
+              {x.error && <p className="adm-error">{x.error}</p>}
+              {x.direction === "in" && x.sender && <SenderDetails s={x.sender} />}
+            </li>
+          ))}
+        </ol>
+      </div>
+      {canReply && canSend && (
+        <form
+          className="adm-reply"
+          onSubmit={(e) => {
+            e.preventDefault();
+            send();
+          }}
+        >
+          <label htmlFor="admin-reply">{fill(m.replyTo, { name: first })}</label>
+          <textarea
+            ref={field}
+            id="admin-reply"
+            className="adm-input adm-area"
+            rows={5}
+            lang={letter.lang}
+            value={reply}
+            onChange={(e) => setReply(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                e.preventDefault();
+                send();
+              }
+            }}
+          />
+          {error && (
+            <p className="adm-error" role="alert">
+              {error}
+            </p>
+          )}
+          <Btn kind="primary" type="submit" disabled={!reply.trim() || sending}>
+            {sending ? m.sending : m.send}
+          </Btn>
+        </form>
       )}
-    </Section>
+    </article>
   );
 }

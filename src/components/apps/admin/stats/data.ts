@@ -1,27 +1,20 @@
 import type { StatsBucket, StatsRange } from "../api";
 
-/** what the big chart can show, picked from the figures above it */
-export const METRICS = ["visitors", "views", "perVisit", "bounce", "length"] as const;
+/** what the river can stand for */
+export const METRICS = ["visitors", "views", "length"] as const;
 export type Metric = (typeof METRICS)[number];
 
-/** a metric's value for a stretch of time: counts as they are; per-visit figures from the visits */
+/** a metric's value for a stretch of time: counts as they are; the length of an average visit */
 export function valueOf(b: StatsBucket, m: Metric): number {
   switch (m) {
     case "visitors":
       return b.visitors;
     case "views":
       return b.views;
-    case "perVisit":
-      return b.visits ? b.views / b.visits : 0;
-    case "bounce":
-      return b.visits ? b.bounces / b.visits : 0;
     case "length":
       return b.visits ? b.duration / b.visits : 0;
   }
 }
-
-/** fewer bounces is the good direction */
-export const upIsGood = (m: Metric) => m !== "bounce";
 
 export const sum = (bs: StatsBucket[]): StatsBucket =>
   bs.reduce((a, b) => ({ visitors: a.visitors + b.visitors, views: a.views + b.views, visits: a.visits + b.visits, bounces: a.bounces + b.bounces, duration: a.duration + b.duration }), {
@@ -35,16 +28,13 @@ export const sum = (bs: StatsBucket[]): StatsBucket =>
 export type Formats = {
   /** 1 284, 12,9 k */
   count: (n: number) => string;
-  /** a metric's value, the way it's read: 1.8, 42 %, 1 min 20 s */
+  /** a metric's value, the way it's read: 1 284, 1 min 20 s */
   metric: (m: Metric, v: number) => string;
-  /** an axis tick: shorter */
-  tick: (m: Metric, v: number) => string;
 };
 
 export function formats(locale: string): Formats {
   const num = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   const compact = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 });
-  const pct = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 });
   const unit = (u: "minute" | "second") => new Intl.NumberFormat(locale, { style: "unit", unit: u, unitDisplay: "narrow", maximumFractionDigits: 0 });
   const min = unit("minute");
   const sec = unit("second");
@@ -56,23 +46,8 @@ export function formats(locale: string): Formats {
     const r = s % 60;
     return r && m < 10 ? `${min.format(m)} ${sec.format(r)}` : min.format(Math.round(s / 60));
   };
-  const metric = (m: Metric, v: number) => (m === "bounce" ? pct.format(v) : m === "length" ? duration(v) : m === "perVisit" ? num.format(v) : count(v));
-  const tick = (m: Metric, v: number) => (m === "length" ? (v >= 60_000 ? min.format(v / 60_000) : sec.format(v / 1000)) : metric(m, v));
-  return { count, metric, tick };
-}
-
-/** round ticks from zero up past `max`: about four of them */
-export function ticks(max: number, m: Metric): number[] {
-  if (m === "bounce") return [0, 0.25, 0.5, 0.75, 1];
-  const base = m === "length" ? (max > 120_000 ? 60_000 : 1000) : 1;
-  const top = Math.max(max / base, m === "perVisit" ? 2 : 4);
-  const raw = top / 4;
-  const pow = 10 ** Math.floor(Math.log10(raw));
-  const n = raw / pow;
-  const step = (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * pow;
-  const out: number[] = [];
-  for (let v = 0; v <= top + step * 0.999; v += step) out.push(v * base);
-  return out;
+  const metric = (m: Metric, v: number) => (m === "length" ? duration(v) : count(v));
+  return { count, metric };
 }
 
 export type Point = { key: string; label: string; long: string; cur: StatsBucket; prev: StatsBucket | null; future: boolean };
