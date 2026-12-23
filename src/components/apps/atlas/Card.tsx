@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { useI18n } from "@/i18n/client";
 import { useQuarterHour } from "@/hooks/useQuarterHour";
 import { clockIn, tzForPlace } from "@/lib/tz";
@@ -16,11 +17,11 @@ import type { View } from "./world/sheet";
 export type Land = { state: "loading" | "failed" } | { state: "ready"; top: number };
 
 /**
- * The luggage label: what is known about the place that's open, and the way
- * to the next one. On the relief it tells about the land instead, with the
- * stops of the trip when there was one.
+ * The card about the place that's open, with its stamp, and the way to the
+ * next one. On the relief it tells about the land instead, and where there
+ * was a trip through it, its stops on their thread.
  */
-export function Tag({
+export function Card({
   place,
   home,
   i,
@@ -62,59 +63,64 @@ export function Tag({
   const isHome = place.home || place.id === home.id;
   const tone = isHome ? "home" : place.status;
   const day = (d: string) => new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
-  const meta = [`${a.status[tone]}${place.visited ? ` ${place.visited}` : ""}`, region].filter(Boolean).join(" · ");
-  const facts = [
-    isHome ? "" : fill(a.card.far, { km: fmt(km), dir: a.compass[compassIndex(bearingDeg(home, place))] }),
-    fill(a.card.clock, { time: clockIn(tzForPlace(place)) }),
-  ].filter(Boolean);
-  const trip = view === "land" && stops.length > 1 && land.state === "ready";
+  const ground = view === "land";
+  const trip = ground && stops.length > 1 && land.state === "ready";
+  const [from, to] = [stops[0], stops[stops.length - 1]];
+  const loop = trip && from[1] === to[1] && from[2] === to[2];
+  const dates = place.tripFrom && place.tripTo ? fill(a.card.trip, { from: day(place.tripFrom), to: day(place.tripTo) }) : "";
   const note = place.note?.[lang];
 
+  // the stop one has got to stays in sight on the strip
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = strip.current;
+    const key = stop == null ? null : (el?.children[stop] as HTMLElement | undefined);
+    if (el && key) el.scrollTo({ left: key.offsetLeft - (el.clientWidth - key.offsetWidth) / 2, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [stop]);
+
   return (
-    <section className="at-tag" data-view={view} data-tone={tone} data-place={place.id} aria-label={a.card.label}>
-      <span className="at-card k-paper" aria-hidden />
-      <span className="at-eye" aria-hidden />
+    <section className="at-card k-paper" data-tone={tone} data-place={place.id} aria-label={a.card.label}>
       <span key={place.id} className="at-stamp at-swap" data-struck={cancelled || undefined}>
         <Stamp place={place} name={name} postmark={cancelled} lang={lang} value={isHome ? a.stampHome : `${groupDigits(km)} KM`} />
       </span>
       <div className="at-words" aria-live="polite">
-        <div key={`${place.id}${view === "land"}`} className="at-swap">
-        <p className="at-meta">{meta}</p>
-        <h2>{name}</h2>
-        {view === "land" ? (
-          <p className="at-facts" role={land.state === "failed" ? "alert" : undefined}>
-            {land.state === "ready" ? fill(a.relief.high, { m: fmt(land.top) }) : land.state === "failed" ? a.relief.failed : a.relief.loading}
+        <div key={`${place.id}${ground}`} className="at-swap">
+          {/* (the time there is the reader's clock: the server doesn't know it) */}
+          <p className="at-meta" suppressHydrationWarning>
+            {ground ? (trip ? a.relief.trip : a.relief.land) : `${a.status[tone]}${place.visited ? ` ${place.visited}` : ""} · ${fill(isHome ? a.card.here : a.card.clock, { time: clockIn(tzForPlace(place)) })}`}
           </p>
-        ) : (
-          // (the time there is the reader's clock: the server doesn't know it)
-          <p className="at-facts" suppressHydrationWarning>
-            {facts.map((f) => (
-              <span key={f} suppressHydrationWarning>
-                {f}
-              </span>
-            ))}
+          <h2 data-long={name.length > 11 || undefined}>{name}</h2>
+          <p className="at-facts" role={ground && land.state === "failed" ? "alert" : undefined}>
+            {ground
+              ? land.state !== "ready"
+                ? a.relief[land.state]
+                : trip
+                  ? fill(loop ? a.relief.loop : a.relief.way, { from: from[0], to: to[0] })
+                  : fill(a.relief.high, { m: fmt(land.top) })
+              : isHome
+                ? region
+                : fill(a.card.far, { km: fmt(km), dir: a.compass[compassIndex(bearingDeg(home, place))] })}
+            {!ground && !isHome && region && <span>{region}</span>}
           </p>
-        )}
         </div>
       </div>
       {trip ? (
-        <p className="at-more at-rough">{a.relief.route}</p>
-      ) : (
-        (note || (place.tripFrom && place.tripTo)) && (
-          <div key={`${place.id}-note`} className="at-more at-swap" data-lenis-prevent>
-            {place.tripFrom && place.tripTo && <p>{fill(a.card.trip, { from: day(place.tripFrom), to: day(place.tripTo) })}</p>}
-            {note && <p>{note}</p>}
-          </div>
-        )
-      )}
-      {trip && (
-        <div className="at-route" role="group" aria-label={a.relief.stops}>
+        <div ref={strip} className="at-route" role="group" aria-label={a.relief.stops}>
           {stops.map(([city], k) => (
-            <button key={k} type="button" className="k-key" aria-pressed={stop === k} onClick={() => onStop(stop === k ? null : k)}>
-              <small aria-hidden>{k + 1}</small> {city}
+            <button key={k} type="button" className="at-stop" aria-pressed={stop === k} data-past={stop != null && k <= stop ? "" : undefined} onClick={() => onStop(stop === k ? null : k)}>
+              <b aria-hidden>{k + 1}</b> <span>{city}</span>
             </button>
           ))}
         </div>
+      ) : ground ? (
+        <p className="at-note" data-small>{a.relief.what}</p>
+      ) : (
+        (note || dates) && (
+          <div key={`${place.id}-note`} className="at-note at-swap" data-lenis-prevent>
+            {dates && <p>{dates}</p>}
+            {note && <p>{note}</p>}
+          </div>
+        )
       )}
       <div className="at-steps">
         <button type="button" className="k-key" data-round aria-label={a.card.prev} onClick={() => onStep(-1)} disabled={n < 2}>
@@ -124,7 +130,7 @@ export function Tag({
           <button type="button" className="k-key" onClick={onFollow}>
             <Thread /> {a.relief.follow}
           </button>
-        ) : view === "land" && land.state === "failed" ? (
+        ) : ground && land.state === "failed" ? (
           <button type="button" className="k-key" onClick={onRetry}>
             {a.relief.again}
           </button>

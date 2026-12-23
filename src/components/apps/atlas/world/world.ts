@@ -49,9 +49,11 @@ const RAD = Math.PI / 180;
 /** the ball (scripts/room/room.py, globe) */
 const C = new Vector3(2.47, 0.79, 2.0);
 const R = 0.29;
-/** where the visitor stands, seen from the ball */
-const EYE = new Vector3(-0.5, 0.62, 1.0).normalize();
+/** where the visitor stands, seen from the ball: on a narrow screen the ball alone, on a wide one the map and the chest behind it too */
+const EYES = { narrow: new Vector3(-0.5, 0.62, 1.0).normalize(), wide: new Vector3(-1, 0.3, 0.62).normalize() };
 const FAR = 1.7;
+/** what's in the middle of the wide picture, from the ball */
+const WIDE = { at: new Vector3(0.1, 0.26, -0.12), tall: 1.06 };
 /** the map's lower left corner, and how far the sheet is from the middle of the room */
 const WALL = { x: 2.9665, y: 1.24, z: 0.54 };
 const CHEST = { x0: 2.5, x1: 2.966, z0: 0.86, z1: 1.54, top: 0.6 };
@@ -93,6 +95,9 @@ export class World implements Fixture, Stage {
   private W = 1;
   private H = 1;
   private zone: Zone = { x: 0, y: 0, w: 1, h: 1 };
+  /** px to a metre for the zone, and on its way there when the label grows or shrinks */
+  private fit = 0;
+  private eye = EYES.narrow;
 
   /* the globe */
   private readonly ball = new Group();
@@ -109,6 +114,8 @@ export class World implements Fixture, Stage {
   private readonly mark: Mesh;
   private pop = 1;
   private landed: ((id: string) => void) | null = null;
+  /** asked for before the places were in */
+  private waiting: { plane?: boolean; now?: boolean } | null = null;
 
   /* the map */
   private readonly aim = { x: 0, y: 0, zoom: 1 };
@@ -118,7 +125,11 @@ export class World implements Fixture, Stage {
   /* the board */
   private readonly board = new Group();
   private piece: { mesh: Mesh; block: Block } | null = null;
-  private trip: { thread: Mesh; count: number; pins: Mesh; at: Vector3[]; share: number[] } | null = null;
+  private trip: { thread: Mesh; count: number; pins: Mesh; bead: Mesh; way: CatmullRomCurve3; at: Vector3[]; share: number[] } | null = null;
+  /** no trip through it: the highest ground has the flag */
+  private summit: Mesh | null = null;
+  private passed: ((i: number | null) => void) | null = null;
+  private told = 0;
   private rise = 1;
   private angle = 0;
   private angleTo: number | null = null;
@@ -136,7 +147,7 @@ export class World implements Fixture, Stage {
   private chosen: string | null = null;
   private readonly made: { dispose(): void }[] = [];
   private pins: Mesh[] = [];
-  private cards: { mesh: Mesh; shade: Mesh; ids: string[]; at: Vector3[] } | null = null;
+  private cards: { mesh: Mesh; shade: Mesh; pins: Mesh; ids: string[]; at: Vector3[] } | null = null;
   private readonly paint: Material;
   private readonly soft: ShaderMaterial;
   /** the picture lamp over the map: on while Atlas is open */
@@ -166,7 +177,7 @@ export class World implements Fixture, Stage {
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }",
       fragmentShader: "varying vec2 vUv; uniform float uLamp; void main(){ vec2 a = 1. - smoothstep(vec2(.35, .2), vec2(1.), abs(vUv - vec2(0., .12))); gl_FragColor = vec4(vec3(1., .72, .42)*uLamp*.16*a.x*a.y, 1.); }",
     });
-    this.base.setFromRotationMatrix(new Matrix4().lookAt(EYE, new Vector3(), new Vector3(0, 1, 0)));
+    this.stand(EYES.narrow);
     this.clear();
     this.globe();
     this.chest();
@@ -200,6 +211,12 @@ export class World implements Fixture, Stage {
     }
     await h.gl.compileAsync(test, h.camera, h.scene).catch(() => {});
     return new World(h, print);
+  }
+
+  /** the brass ring faces whoever stands there */
+  private stand(eye: Vector3) {
+    this.eye = eye;
+    this.base.setFromRotationMatrix(new Matrix4().lookAt(eye, new Vector3(), new Vector3(0, 1, 0)));
   }
 
   /* ── building ── */
@@ -423,7 +440,8 @@ export class World implements Fixture, Stage {
     }
     const been = places.filter((p) => !p.home && p.status === "been").slice(0, CARDS);
     const spots = this.hang(been.length);
-    spots.forEach((s) => pin(wall, upTo(new Vector3(WALL.x - 0.001, s.y + s.h / 2 - 0.013, s.z), new Vector3(-1, 0.2, 0.05).normalize()), "#2f5d4c", 0.0062, 0.015));
+    const tacks = new Pile();
+    spots.forEach((s) => pin(tacks, upTo(new Vector3(WALL.x - 0.001, s.y + s.h / 2 - 0.013, s.z), new Vector3(-1, 0.2, 0.05).normalize()), "#2f5d4c", 0.0062, 0.015));
     const make = (p: Pile, c: Cube, to: Group | typeof h.scene, by: number) => {
       const m = new Mesh(places.length ? c.even(p.geometry(), by) : p.geometry(), this.paint);
       m.receiveShadow = true;
@@ -432,11 +450,12 @@ export class World implements Fixture, Stage {
     };
     this.pins = places.length ? [make(ball, this.light.ball, this.ball, 1.1), make(wall, this.light.wall, h.scene, 1.8)] : [];
     this.place();
+    if (this.waiting && this.chosen) this.choose(this.chosen, this.waiting);
     this.stir();
     const [words, faces] = await Promise.all([ink(title, h.small), postcards(been, lang, h.small)]);
     if (this.places !== places) return void (words.dispose(), faces.dispose());
     this.print.write(words);
-    this.hangCards(been, spots, faces);
+    this.hangCards(been, spots, faces, tacks);
     this.stir();
   }
 
@@ -454,7 +473,7 @@ export class World implements Fixture, Stage {
       return { z: WALL.z + 0.7 + (k - (of - 1) / 2) * (w + gap), y: 1.24 - 0.075 - h / 2 - row * (h + 0.05) + wob * 0.008, w, h, turn: wob * 0.045 };
     });
   }
-  private hangCards(been: PlaceRow[], spots: ReturnType<World["hang"]>, t: Awaited<ReturnType<typeof postcards>>) {
+  private hangCards(been: PlaceRow[], spots: ReturnType<World["hang"]>, t: Awaited<ReturnType<typeof postcards>>, tacks: Pile) {
     const { h } = this;
     this.takeCards();
     if (!been.length) return void t.dispose();
@@ -481,15 +500,25 @@ export class World implements Fixture, Stage {
     const mesh = new Mesh(g, m);
     mesh.receiveShadow = true;
     const shade = this.shades(spots.map((s) => [mat(WALL.x + 0.0215, s.y - 0.012, s.z + 0.008, [s.turn, -Math.PI / 2, 0]), s.w / 2 + 0.02, s.h / 2 + 0.02]));
-    h.scene.add(shade, mesh);
-    this.cards = { mesh, shade, ids: been.map((p) => p.id), at: spots.map((s) => new Vector3(WALL.x, s.y, s.z)) };
+    const pins = new Mesh(this.light.wall.even(tacks.geometry(), 1.8), this.paint);
+    h.scene.add(shade, mesh, pins);
+    this.cards = { mesh, shade, pins, ids: been.map((p) => p.id), at: spots.map((s) => new Vector3(WALL.x, s.y, s.z)) };
+    this.showCards();
+  }
+  /** all of the row, or none of it: where there's little height it would only peep out from behind the label */
+  private showCards() {
+    if (!this.cards) return;
+    const close = this.zoom.map > 1.15 && this.zoomTo.map > 1.15 && this.zoom.map === this.zoomTo.map;
+    const on = this.view !== "map" || (this.zone.h >= 340 && !close);
+    if (on === this.cards.mesh.visible) return;
+    for (const k of ["mesh", "shade", "pins"] as const) this.cards[k].visible = on;
   }
   private takeCards() {
     if (!this.cards) return;
     const m = this.cards.mesh.material as MeshStandardMaterial;
     m.map?.dispose();
     m.dispose();
-    for (const x of [this.cards.mesh, this.cards.shade]) {
+    for (const x of [this.cards.mesh, this.cards.shade, this.cards.pins]) {
       x.removeFromParent();
       x.geometry.dispose();
     }
@@ -520,11 +549,14 @@ export class World implements Fixture, Stage {
    */
   choose(id: string, o: { plane?: boolean; now?: boolean } = {}) {
     const p = this.places.find((x) => x.id === id);
-    if (!p) return;
+    this.waiting = p ? null : o;
+    if (!p) return void (this.chosen = id);
     const was = this.places.find((x) => x.id === this.chosen);
+    // a plane that's still in the air goes on from there
+    const air = this.flight?.plane ? slerp(this.flight.a, this.flight.b, glide(this.flight.t)) : null;
     this.chosen = id;
     const to: [number, number] = [p.lon, Math.max(-62, Math.min(62, p.lat - 4))];
-    const from = this.flight ? this.flight.to : ([this.lon, this.lat] as [number, number]);
+    const from = [this.lon, this.lat] as [number, number];
     this.drift.set(0, 0);
     this.endFlight();
     this.place();
@@ -537,10 +569,12 @@ export class World implements Fixture, Stage {
       this.landed?.(id);
       return;
     }
-    const a = was && was !== p ? onBall(was.lat, was.lon) : onBall(from[1], from[0]);
+    const a = air ?? (was && was !== p ? onBall(was.lat, was.lon) : onBall(from[1], from[0]));
     const b = onBall(p.lat, p.lon);
     const wide = a.angleTo(b);
     const plane = !!o.plane && !!was && was !== p && this.view === "globe";
+    // (from close by one would only see a sea go past)
+    if (plane) this.zoomTo.globe = Math.min(this.zoomTo.globe, 1.5);
     this.flight = { a, b, wide, t: 0, lasts: plane ? 1.05 + 0.6 * Math.min(1, wide / 2) : 0.75, plane, from: [this.lon, this.lat], to };
     this.pop = plane ? 0 : 1;
     if (!plane) {
@@ -620,9 +654,12 @@ export class World implements Fixture, Stage {
 
   /** px to a metre at the object, as the camera stands */
   private get scale() {
+    return this.fit || this.fits;
+  }
+  private get fits() {
     const view = this.view ?? "globe";
     const { w, h } = this.zone;
-    if (view === "globe") return Math.min(w / (w < 520 ? 0.71 : 0.86), h / 0.545);
+    if (view === "globe") return this.eye === EYES.wide ? Math.min(w / 1.02, h / WIDE.tall) : Math.min(w / (w < 520 ? 0.71 : 0.86), h / 0.565);
     if (view === "map") {
       // the postcards too where there's room for them
       return Math.min(w / 1.5, h / this.tall);
@@ -731,17 +768,23 @@ export class World implements Fixture, Stage {
   /** Atlas is open, on this, with this much of the window free */
   open(view: View, zone: Zone) {
     if (this.view !== view) {
+      this.fit = 0;
       this.held = false;
       this.drift.set(0, 0);
       if (this.flight?.plane) this.endFlight();
     }
     this.view = view;
     this.zone = zone;
+    this.stand(zone.w >= 700 && zone.h >= 520 ? EYES.wide : EYES.narrow);
+    if (!this.fit || this.h.calm) this.fit = this.fits;
+    this.showCards();
     this.stir();
   }
   close() {
     this.view = null;
     this.endFlight();
+    this.showCards();
+    this.fit = 0;
     this.zoomTo.globe = this.zoomTo.map = this.zoomTo.land = 1;
     Object.assign(this.aim, { x: 0, y: 0, zoom: 1 });
     this.stir();
@@ -765,8 +808,8 @@ export class World implements Fixture, Stage {
       return { eye: look.clone().addScaledVector(LAND_EYE, LAND_FAR).toArray(), look: look.toArray(), fov: lens(LAND_FAR), lean: 0.05, gain: 1.8 };
     }
     // as it comes closer the middle of the picture moves from the ball and its stand to what faces you
-    const look = C.clone().add(new Vector3(0, 0.03 / this.zoom.globe, 0));
-    return { eye: C.clone().addScaledVector(EYE, FAR).toArray(), look: look.toArray(), fov: lens(FAR), lean: 0.05, gain: 1.45 };
+    const look = C.clone().add(this.eye === EYES.wide ? WIDE.at.clone().divideScalar(this.zoom.globe) : new Vector3(0, 0.03 / this.zoom.globe, 0));
+    return { eye: C.clone().addScaledVector(this.eye, FAR).toArray(), look: look.toArray(), fov: lens(FAR), lean: 0.05, gain: 1.45 };
   }
 
   /* ── the piece of country ── */
@@ -780,11 +823,16 @@ export class World implements Fixture, Stage {
       this.piece = null;
     }
     if (this.trip) {
-      for (const m of [this.trip.thread, this.trip.pins]) {
+      for (const m of [this.trip.thread, this.trip.pins, this.trip.bead]) {
         m.removeFromParent();
         m.geometry.dispose();
       }
       this.trip = null;
+    }
+    if (this.summit) {
+      this.summit.removeFromParent();
+      this.summit.geometry.dispose();
+      this.summit = null;
     }
     this.focus.set(0, 0, 0);
     this.focusTo.set(0, 0, 0);
@@ -803,7 +851,14 @@ export class World implements Fixture, Stage {
     this.board.add(mesh);
     this.piece = { mesh, block: b };
     this.rise = h.calm ? 1 : 0;
-    if (stops.length < 2) return;
+    if (stops.length < 2) {
+      const flag = new Pile();
+      pin(flag, new Matrix4(), "#e2412b", 0.0044, 0.022);
+      this.summit = new Mesh(this.light.chest.even(flag.geometry(), 1.9), this.paint);
+      this.summit.position.copy(b.summit);
+      this.board.add(this.summit);
+      return;
+    }
     const at = stops.map(([, lon, lat]) => b.at(lat, lon));
     const pins = new Pile();
     at.forEach((p, i) => (i === at.length - 1 && p.distanceTo(at[0]) < 0.001) || pin(pins, mat(p.x, p.y, p.z), i ? "#f7efdc" : "#eab64a", 0.0034, 0.013));
@@ -818,13 +873,18 @@ export class World implements Fixture, Stage {
       }
       share.push(points.length - 1);
     }
-    const g = new TubeGeometry(new CatmullRomCurve3(points), (points.length - 1) * 3, 0.00085, 5);
+    const way = new CatmullRomCurve3(points);
+    const g = new TubeGeometry(way, (points.length - 1) * 3, 0.0013, 5);
     tint(g, { color: colour, rough: 0.7 });
     this.light.chest.even(g, 1.9);
     const thread = new Mesh(g, this.paint);
     const heads = new Mesh(this.light.chest.even(pins.geometry(), 1.9), this.paint);
-    this.board.add(thread, heads);
-    this.trip = { thread, count: g.index!.count, pins: heads, at, share: share.map((v) => v / (points.length - 1)) };
+    // whoever makes the trip: a red bead on the thread
+    const one = new Pile().add(new SphereGeometry(0.005, 16, 12), { color: "#e2412b", rough: 0.3 });
+    const bead = new Mesh(this.light.chest.even(one.geometry(), 1.9), this.paint);
+    bead.visible = false;
+    this.board.add(thread, heads, bead);
+    this.trip = { thread, count: g.index!.count, pins: heads, bead, way, at, share: share.map((v) => v / (points.length - 1)) };
     this.spun = 1;
   }
   /** pull the thread through the stops from the start */
@@ -833,14 +893,20 @@ export class World implements Fixture, Stage {
     this.whole();
     this.spun = this.h.calm ? 1 : 0;
     this.spinning = !this.h.calm;
+    this.told = 0;
+    if (this.h.calm) this.passed?.(null);
     this.stir();
+  }
+  /** while the trip is followed: each stop as the thread gets to it, then null */
+  whenPassed(run: (i: number | null) => void) {
+    this.passed = run;
+    return () => {
+      if (this.passed === run) this.passed = null;
+    };
   }
   /** how many stops the thread has reached */
   get reached() {
     return this.trip ? this.trip.share.filter((s) => s <= this.spun + 0.001).length : 0;
-  }
-  get running() {
-    return this.spinning;
   }
   /** close to one stop, or all of them again */
   stop(i: number | null) {
@@ -919,14 +985,16 @@ export class World implements Fixture, Stage {
       this.pop = Math.min(1, this.pop + dt * 2.8);
       moved = true;
     }
-    const size = this.pop <= 0 ? 0.001 : 1 - (1 - this.pop) ** 3 * Math.cos(this.pop * 9);
-    this.mark.scale.setScalar(size / Math.sqrt(this.zoom.globe));
     const ease = (v: number, to: number, near: number, rate = 7) => {
       if (v === to) return v;
       moved = true;
       return calm || Math.abs(to - v) < near ? to : v + (to - v) * (1 - Math.exp(-rate * dt));
     };
+    if (this.fit && this.view) this.fit = ease(this.fit, this.fits, 0.5, 9);
+    const size = this.pop <= 0 ? 0.001 : 1 - (1 - this.pop) ** 3 * Math.cos(this.pop * 9);
+    this.mark.scale.setScalar(size / Math.sqrt(this.zoom.globe));
     for (const v of ["globe", "map", "land"] as const) this.zoom[v] = ease(this.zoom[v], this.zoomTo[v], 0.002);
+    this.showCards();
     if (!this.held) {
       this.pan.x = ease(this.pan.x, this.aim.x, 0.0004);
       this.pan.y = ease(this.pan.y, this.aim.y, 0.0004);
@@ -950,10 +1018,15 @@ export class World implements Fixture, Stage {
     }
     if (this.trip) {
       if (this.spinning && this.rise >= 1) {
-        this.spun = Math.min(1, this.spun + dt / Math.min(2.4, 0.5 * this.trip.at.length));
+        this.spun = Math.min(1, this.spun + dt / Math.min(3.6, 0.7 * this.trip.at.length));
         if (this.spun >= 1) this.spinning = false;
+        const n = this.reached;
+        if (n !== this.told) this.passed?.((this.told = n) - 1);
+        if (!this.spinning) this.passed?.(null);
         moved = true;
       }
+      this.trip.bead.visible = this.spinning && this.rise >= 1;
+      if (this.trip.bead.visible) this.trip.way.getPoint(this.spun, this.trip.bead.position);
       this.trip.thread.visible = this.trip.pins.visible = this.rise > 0.75;
       this.trip.thread.geometry.setDrawRange(0, Math.floor((this.trip.count * this.spun) / 30) * 30);
     }
@@ -978,6 +1051,10 @@ export class World implements Fixture, Stage {
       });
     if (this.view === "land") {
       const up = this.rise > 0.9;
+      if (this.summit) {
+        const [x, y] = this.seen(this.summit.position.clone().add(new Vector3(0, 0.022, 0)).applyQuaternion(this.board.quaternion).add(BOARD.at));
+        return [{ id: "top", x, y, on: up }];
+      }
       return (this.trip?.at ?? []).map((p, i) => {
         const [x, y] = this.seen(p.clone().add(new Vector3(0, 0.0135, 0)).applyQuaternion(this.board.quaternion).add(BOARD.at));
         return { id: String(i), x, y, on: up && i < this.reached };
@@ -1000,6 +1077,23 @@ export class World implements Fixture, Stage {
       return Math.abs(a - x) < Math.max(24, 0.115 * s) && Math.abs(b - y) < Math.max(24, 0.085 * s);
     });
     return i < 0 ? null : this.cards.ids[i];
+  }
+
+  /** what else of the corner is under a finger: the map or the board, seen past the globe */
+  behind(x: number, y: number): View | null {
+    if (this.view !== "globe") return null;
+    const eye = this.h.camera.position;
+    const d = new Vector3((x / this.W) * 2 - 1, 1 - (y / this.H) * 2, 0.5).unproject(this.h.camera).sub(eye).normalize();
+    const to = C.clone().sub(eye);
+    const near = to.dot(d);
+    // (the wooden ring counts as the globe)
+    if (to.addScaledVector(d, -near).length() < R + 0.05) return null;
+    const p = d.clone().multiplyScalar((WALL.x - eye.x) / d.x).add(eye);
+    const [u, v] = [p.z - WALL.z, p.y - WALL.y];
+    if (d.x > 0 && u > 0 && u < SHEET.w && v > 0 && v < SHEET.h) return "map";
+    if (d.y >= 0) return null;
+    p.copy(d).multiplyScalar((BOARD.at.y - eye.y) / d.y).add(eye);
+    return Math.hypot(p.x - BOARD.at.x, p.z - BOARD.at.z) < BOARD.r * 1.25 ? "land" : null;
   }
 
   dispose() {

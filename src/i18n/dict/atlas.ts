@@ -22,9 +22,10 @@ const en = {
   },
   card: {
     label: "About this place",
-    /** "6,224 km from Toulouse, heading WNW" */
-    far: "{km} km from home, heading {dir}",
+    /** "6,224 km WNW of home" */
+    far: "{km} km {dir} of home",
     clock: "{time} there",
+    here: "{time} here",
     trip: "Trip: {from} to {to}",
     prev: "Previous place",
     next: "Next place",
@@ -36,12 +37,15 @@ const en = {
     loading: "Looking for the relief…",
     failed: "The relief couldn’t be loaded.",
     again: "Try again",
-    high: "Highest ground {m} m",
-    /** the towns are real, the way between them is only drawn */
+    /** above the name: what this model is about */
+    land: "The land",
+    trip: "The trip",
+    high: "Highest point {m} m",
+    what: "The real shape of the country, with its heights exaggerated. The pin is on the highest point.",
+    way: "{from} to {to}",
+    loop: "{from} and back",
     stops: "Stops of the trip",
-    route: "The thread is a rough guide.",
     follow: "Follow the trip",
-    stopped: "Stop {i} of {n}: {name}",
   },
   passport: {
     title: "Travels",
@@ -57,7 +61,6 @@ const en = {
   /** pixel text on the home stamp's value strip (A–Z only) */
   stampHome: "HOME",
   km: "km",
-  copied: "Coordinates copied",
   /** display names for place regions (keyed by the English value); a
       region not listed here shows as written in the admin panel */
   regions: {
@@ -93,8 +96,9 @@ const fr: typeof en = {
   },
   card: {
     label: "À propos de ce lieu",
-    far: "À {km} km de chez moi, cap {dir}",
+    far: "À {km} km de chez moi, {dir}",
     clock: "{time} là-bas",
+    here: "{time} ici",
     trip: "Voyage : du {from} au {to}",
     prev: "Lieu précédent",
     next: "Lieu suivant",
@@ -106,11 +110,14 @@ const fr: typeof en = {
     loading: "Je cherche le relief…",
     failed: "Le relief n’a pas pu être chargé.",
     again: "Réessayer",
+    land: "Le terrain",
+    trip: "Le voyage",
     high: "Point culminant {m} m",
+    what: "La vraie forme du pays, avec ses hauteurs exagérées. L’épingle est sur le point culminant.",
+    way: "De {from} à {to}",
+    loop: "{from}, aller-retour",
     stops: "Étapes du voyage",
-    route: "Le fil est approximatif.",
     follow: "Suivre le voyage",
-    stopped: "Étape {i} sur {n} : {name}",
   },
   passport: {
     title: "Voyages",
@@ -125,7 +132,6 @@ const fr: typeof en = {
   },
   stampHome: "MAISON",
   km: "km",
-  copied: "Coordonnées copiées",
   regions: {
     europe: "Europe",
     "north america": "Amérique du Nord",

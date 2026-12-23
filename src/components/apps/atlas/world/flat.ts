@@ -60,6 +60,8 @@ export class Flat implements Stage {
       this.box.style.height = `${(w * SHEET.h) / SHEET.w}px`;
       this.fence();
       const k = w / SHEET.w;
+      // (pins and strings are as thick from close by as from afar)
+      this.chart.style.setProperty("--near", String(this.at.zoom));
       this.chart.style.transform = `scale(${this.at.zoom}) translate(${-this.at.x * k}px, ${this.at.y * k}px)`;
     } else {
       cancelAnimationFrame(this.pending);
@@ -93,6 +95,7 @@ export class Flat implements Stage {
     this.lay();
   }
   put(d: ReliefData | null, stops: Stop[]) {
+    clearInterval(this.walk);
     this.data = d;
     this.stops = stops;
     this.near = null;
@@ -142,12 +145,36 @@ export class Flat implements Stage {
   card() {
     return null;
   }
+  behind() {
+    return null;
+  }
   stop(i: number | null) {
+    clearInterval(this.walk);
     this.near = i;
     this.lay();
   }
+  private passed: ((i: number | null) => void) | null = null;
+  private walk = 0;
+  whenPassed(run: (i: number | null) => void) {
+    this.passed = run;
+    return () => {
+      clearInterval(this.walk);
+      if (this.passed === run) this.passed = null;
+    };
+  }
+  /** from stop to stop, a moment at each */
   follow() {
-    this.stop(0);
+    clearInterval(this.walk);
+    let i = 0;
+    const next = () => {
+      const at = i < this.stops.length ? i++ : null;
+      if (at == null) clearInterval(this.walk);
+      this.near = at;
+      this.lay();
+      this.passed?.(at);
+    };
+    next();
+    this.walk = window.setInterval(next, 1100);
   }
   get reached() {
     return this.stops.length;

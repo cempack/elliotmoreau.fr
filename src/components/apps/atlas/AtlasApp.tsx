@@ -1,19 +1,19 @@
 "use client";
 
 import "./atlas.css";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AppWindow } from "@/components/os/AppWindow";
 import { useContextMenu, useCopy } from "@/components/os/context/ContextMenu";
-import { share, useRoom, useRoomStatus } from "@/components/room/stage";
+import { share, status as roomStatus, useRoom, useRoomStatus } from "@/components/room/stage";
 import { useI18n } from "@/i18n/client";
 import type { PlaceRow } from "@/lib/content";
 import { useSound } from "@/lib/sound";
 import { useClassic } from "../home/deskMode";
-import { fill, fmtCoordsL } from "./fmt";
+import { Card, type Land } from "./Card";
+import { fill, fmtCoordsL, useKm } from "./fmt";
 import { Passport } from "./Passport";
 import { loadRelief, type ReliefData } from "./relief/load";
 import { Stage, type Named } from "./Stage";
-import { Tag, type Land } from "./Tag";
 import { tripStops } from "./terrain";
 import { useAtlas } from "./useAtlas";
 import type { Flat } from "./world/flat";
@@ -33,11 +33,11 @@ function Chart() {
       {/* eslint-disable-next-line @next/next/no-img-element -- one size, already small */}
       <img src="/studio/chart.webp" alt="" draggable={false} />
       <svg viewBox={`0 0 ${SHEET.w} ${SHEET.h}`} aria-hidden>
-        {ordered.map((p) => p !== home && p.status === "been" && <path key={p.id} d={`M${at(home)}L${at(p)}`} strokeWidth="2" />)}
+        {ordered.map((p) => p !== home && p.status === "been" && <path key={p.id} d={`M${at(home)}L${at(p)}`} />)}
         {ordered.map((p) => (
           <g key={p.id}>
-            <path d={`M${at(p)}h0`} style={{ stroke: "#2e2130" }} strokeWidth="12" />
-            <path d={`M${at(p)}h0`} style={{ stroke: p === home ? "#eab64a" : p.status === "been" ? "#d8412b" : "#f7efdc" }} strokeWidth="8" />
+            <path d={`M${at(p)}h0`} />
+            <path d={`M${at(p)}h0`} style={{ stroke: p === home ? "#eab64a" : p.status === "been" ? "#d8412b" : "#f7efdc" }} />
           </g>
         ))}
       </svg>
@@ -46,6 +46,10 @@ function Chart() {
   );
 }
 
+const narrow = (run: () => void) => {
+  window.addEventListener("resize", run);
+  return () => window.removeEventListener("resize", run);
+};
 const VIEWS: View[] = ["globe", "map", "land"];
 
 /** "#canada/map": the place, then what one is looking at when it isn't the globe */
@@ -61,7 +65,7 @@ function address() {
 /**
  * Atlas (/atlas): the globe in the corner of the room, the map on the wall
  * behind it and the relief on the chest under the map. Nothing opens over
- * them but a luggage label about the place, and the passport with the list.
+ * them but a card about the place, and the passport with the list.
  * The place and the view are in the address (`/atlas#japan/map`).
  */
 export function AtlasApp() {
@@ -69,6 +73,7 @@ export function AtlasApp() {
   const { t, lang, path } = useI18n();
   const a = t.atlas;
   const { blip } = useSound();
+  const fmt = useKm();
   const live = useRoom();
   const status = useRoomStatus();
   const classic = useClassic();
@@ -83,6 +88,8 @@ export function AtlasApp() {
   const [stop, setStop] = useState<number | null>(null);
   /** the place whose stamp has had its postmark */
   const [struck, setStruck] = useState(first);
+  /** how often the address turned it back to its place */
+  const [faced, setFaced] = useState(0);
   const place = byId(id) ?? home;
   const at = ordered.indexOf(place);
 
@@ -94,31 +101,56 @@ export function AtlasApp() {
   const [world, setWorld] = useState<World | null>(null);
   const [paper, setPaper] = useState<Flat | null>(null);
   const hand: Hand | null = flat ? paper : world;
+  /* opened directly: the photo of the room stays until the real corner has its pins and faces the
+     place, instead of a bare globe turned to wherever it was (or, should that fail, not for ever) */
+  const [direct] = useState(() => roomStatus.get() !== "on");
+  const [late, setLate] = useState(false);
+  const wait = direct && !flat && !world && !late;
+  useEffect(() => {
+    if (!wait || status !== "on") return;
+    const id = window.setTimeout(() => setLate(true), 8000);
+    return () => window.clearTimeout(id);
+  }, [wait, status]);
 
   /* ── the address ── */
+  const mine = useRef("");
   const write = useCallback((to: string, v: View, push = false) => {
     try {
       const url = new URL(window.location.href);
       url.hash = v === "globe" ? to : `${to}/${v}`;
+      mine.current = url.href;
       window.history[push ? "pushState" : "replaceState"](window.history.state, "", url);
     } catch {}
   }, []);
-  const now = useRef({ id, view: seen });
+  const now = useRef({ id, view: seen, hand });
   useEffect(() => {
-    now.current = { id, view: seen };
-  }, [id, seen]);
+    now.current = { id, view: seen, hand };
+  }, [id, seen, hand]);
   useEffect(() => {
     const read = () => {
       const to = address();
       if (to.id === "spain" && !byId(to.id)) to.id = "canaries";
-      setId(byId(to.id) ? to.id : first);
+      const id = byId(to.id) ? to.id : first;
+      mine.current = window.location.href;
+      // (the same place again: it may have been turned away)
+      if (id === now.current.id) now.current.hand?.choose(id);
+      setFaced((n) => n + 1);
+      setId(id);
       setView(to.view);
+      setList(false);
       setStop(null);
     };
     if (window.location.hash) queueMicrotask(read);
     window.addEventListener("hashchange", read);
     window.addEventListener("popstate", read);
+    // Search changes the address through the router, which tells nobody
+    const path = window.location.pathname;
+    const watch = window.setInterval(() => {
+      if (window.location.href !== mine.current && window.location.pathname === path) read();
+    }, 250);
+    mine.current = window.location.href;
     return () => {
+      window.clearInterval(watch);
       window.removeEventListener("hashchange", read);
       window.removeEventListener("popstate", read);
     };
@@ -175,6 +207,8 @@ export function AtlasApp() {
     const el = stage.current;
     if (!el || !hand) return;
     const fit = () => {
+      // (the passport over it on a phone: nothing to step back for)
+      if (root.current?.dataset.list && window.innerWidth < 1024) return;
       const r = el.getBoundingClientRect();
       if (!r.width || !r.height) return;
       hand.open(view, { x: r.x, y: r.y, w: r.width, h: r.height });
@@ -213,9 +247,9 @@ export function AtlasApp() {
       return;
     }
     // the first one is simply there; from then on a plane goes
-    hand.choose(id, { plane: opened.current });
+    hand.choose(id, { plane: opened.current, now: direct && !opened.current });
     opened.current = true;
-  }, [hand, id, ordered]);
+  }, [hand, id, ordered, direct]);
 
   /* ── the relief ── */
   const whole = byId("ireland")?.iso === "IE" && byId("northern-ireland")?.iso === "GB" && ["ireland", "northern-ireland"].every((x) => byId(x)?.status === "been" && !byId(x)?.home);
@@ -238,6 +272,7 @@ export function AtlasApp() {
   useEffect(() => {
     if (view === "land") (flat ? paper : world)?.put(ground ?? null, stops);
   }, [view, ground, stops, flat, paper, world]);
+  useEffect(() => hand?.whenPassed(setStop), [hand]);
   const toStop = (i: number | null) => {
     blip(i == null ? "zoom" : "pin");
     setStop(i);
@@ -245,10 +280,17 @@ export function AtlasApp() {
   };
 
   /* ── names ── */
+  // on a phone the strip on the card has the names: the tags on the model are numbers
+  const brief = useSyncExternalStore(narrow, () => window.innerWidth < 640, () => false);
   const named = useMemo<Named[]>(() => {
-    if (view === "land") return stops.filter((s, i) => i === 0 || i < stops.length - 1 || s[1] !== stops[0][1]).map(([name], i) => ({ id: String(i), name, tone: "stop" }));
+    if (view === "land") {
+      if (!stops.length) return ground ? [{ id: "top", name: `${fmt(ground.top)} m`, tone: "stop" }] : [];
+      return stops.filter((s, i) => i === 0 || i < stops.length - 1 || s[1] !== stops[0][1]).map(([name], i) => ({ id: String(i), name: brief ? String(i + 1) : `${i + 1} ${name}`, tone: "stop" }));
+    }
     return ordered.map((p) => ({ id: p.id, name: p.name[lang], tone: p.home ? "home" : p.status }));
-  }, [view, stops, ordered, lang]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fmt follows the language
+  }, [view, stops, ground, ordered, lang, brief]);
+  const still = useCallback(() => !live?.moving, [live]);
   const onFrame = useCallback(
     (run: () => void) => (flat ? paper?.onMove(run) : live?.onFrame(run)) ?? (() => {}),
     [flat, live, paper]
@@ -271,7 +313,7 @@ export function AtlasApp() {
   const name = place.name[lang];
   return (
     <AppWindow app="atlas" bare={!classic}>
-      <div ref={root} className="at" data-view={view} data-flat={flat || undefined} data-list={list || undefined}>
+      <div ref={root} className="at" data-view={view} data-flat={flat || undefined} data-list={list || undefined} data-wait={wait || undefined}>
         <div ref={stage} className="at-stage">
           {flat && (
             <>
@@ -290,18 +332,24 @@ export function AtlasApp() {
           label={view === "land" ? fill(a.land, { place: name }) : a[view]}
           named={named}
           chosen={view === "land" ? (stop == null ? null : String(stop)) : place.id}
-          onPick={view === "land" ? (s) => toStop(Number(s)) : choose}
+          onPick={view === "land" ? (s) => s !== "top" && toStop(Number(s) === stop ? null : Number(s)) : choose}
+          onView={look}
+          still={still}
+          faced={faced}
           onFrame={onFrame}
           recenter={{ label: fill(a.recenter, { place: name }), run: () => hand?.choose(place.id) }}
           busy={!hand || (view === "land" && land.state === "loading")}
         />
-        <nav className="at-views" aria-label={a.views.label}>
-          {VIEWS.filter((v) => !flat || v !== "globe").map((v) => (
-            <button key={v} type="button" className="k-key" aria-pressed={v === view} onClick={() => look(v)}>
-              {a.views[v]}
-            </button>
-          ))}
-        </nav>
+        <div className="at-side">
+          {!list && (
+            <nav className="at-views k-tabs" aria-label={a.views.label}>
+              {VIEWS.filter((v) => !flat || v !== "globe").map((v) => (
+                <button key={v} type="button" className="k-tab" aria-pressed={v === view} onClick={() => look(v)}>
+                  {a.views[v]}
+                </button>
+              ))}
+            </nav>
+          )}
         {list ? (
           <Passport
             selected={place.id}
@@ -313,7 +361,7 @@ export function AtlasApp() {
             }}
           />
         ) : (
-          <Tag
+          <Card
             place={place}
             home={home}
             i={at + 1}
@@ -340,6 +388,7 @@ export function AtlasApp() {
             }}
           />
         )}
+        </div>
       </div>
     </AppWindow>
   );

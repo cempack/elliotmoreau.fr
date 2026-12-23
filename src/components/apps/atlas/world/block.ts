@@ -12,6 +12,8 @@ export type Block = {
   geometry: BufferGeometry;
   /** where a place stands on it */
   at(lat: number, lon: number): Vector3;
+  /** its highest ground */
+  summit: Vector3;
 };
 
 /** low ground to summits, in poster paint */
@@ -131,6 +133,8 @@ export function block(d: ReliefData, size: number, small: boolean): Block {
         if (a.shore && q.shore) wall(a, q);
       }
     }
+  let peak = 0;
+  for (let i = 1; i < high.length; i++) if (land[i] >= 0.5 && high[i] > high[peak]) peak = i;
   const n = pos.length / 3;
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(Float32Array.from(pos), 3));
@@ -140,6 +144,7 @@ export function block(d: ReliefData, size: number, small: boolean): Block {
   g.userData.lit = lit;
   return {
     geometry: g,
+    summit: new Vector3(((peak % W) - (W - 1) / 2) * cell, lift(high[peak]), (Math.floor(peak / W) - (H - 1) / 2) * cell),
     at(lat, lon) {
       const x = ((lon - b[0]) / (b[1] - b[0])) * W - 0.5;
       const y = ((b[3] - lat) / (b[3] - b[2])) * H - 0.5;

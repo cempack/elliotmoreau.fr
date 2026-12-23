@@ -9,6 +9,13 @@ import type { Spot, Stage as Hand, View } from "./world/sheet";
 /** what can have a name on it: a place, or on the relief a stop of the trip */
 export type Named = { id: string; name: string; tone: "home" | "been" | "want" | "stop" };
 
+/** where a name may hang, in px from its pin: how far down, nearest first (negative: up) */
+const HANGS = [0, -23, 23, -46, 46, -69, 69, -92, 92, -116, 116];
+/** a name is a target for a finger, however small it's drawn */
+const TALL = 44;
+/** a name tag on its string: where its hole is from the pin, and where it's going */
+type Hung = { x: number; y: number; toX: number; toY: number; side: 1 | -1; at: number; box: [number, number, number, number] };
+
 /** how close a finger has to come to a pin, and a pointer */
 const FINGER = 30;
 const POINTER = 18;
@@ -17,7 +24,8 @@ const POINTER = 18;
  * The surface over the globe, the map and the relief: one finger turns
  * them, two bring them closer, a tap picks the pin under it. When several
  * pins are under the same finger, their names fan out as keys. The names
- * on the pins are drawn here too, as many as fit without covering another.
+ * are luggage tags, each on a string to its pin: where places are close the
+ * strings get longer, so that no tag lies on another.
  */
 export function Stage({
   hand,
@@ -26,6 +34,9 @@ export function Stage({
   named,
   chosen,
   onPick,
+  onView,
+  still,
+  faced,
   onFrame,
   recenter,
   busy,
@@ -36,6 +47,12 @@ export function Stage({
   named: Named[];
   chosen: string | null;
   onPick: (id: string) => void;
+  /** the map or the chest was touched, behind the globe */
+  onView: (v: View) => void;
+  /** false while the camera walks from one to the other: names wait until it's there */
+  still: () => boolean;
+  /** goes up when something else turned it back to the place that's open */
+  faced: number;
   /** runs what it is given whenever things may have moved; returns how to stop */
   onFrame: (run: () => void) => () => void;
   recenter: { label: string; run: () => void };
@@ -47,22 +64,33 @@ export function Stage({
   const grip = useRef<HTMLDivElement>(null);
   const flags = useRef(new Map<string, HTMLElement>());
   const shown = useRef<Spot[]>([]);
+  const calm = useRef(false);
+  useEffect(() => {
+    const m = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const read = () => void (calm.current = m.matches);
+    read();
+    m.addEventListener("change", read);
+    return () => m.removeEventListener("change", read);
+  }, []);
   const [fan, setFan] = useState<{ ids: string[]; x: number; y: number } | null>(null);
   const [close, setClose] = useState(false);
+  const closer = useRef(false);
   /** turned away from the place that's open */
   const [away, setAway] = useState(false);
   const fanRef = useRef<HTMLDivElement>(null);
 
   /* ── the names ── */
-  const sizes = useRef(new Map<string, [number, number]>());
-  const last = useRef("");
+  const sizes = useRef(new Map<string, number>());
+  const hung = useRef(new Map<string, Hung>());
+  const last = useRef("?");
+  const before = useRef(0);
   const keysAt = useRef<[number, number, number, number][]>([]);
   const near = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const again = () => {
       sizes.current.clear();
-      last.current = "";
-      keysAt.current = [...(near.current?.parentElement?.querySelectorAll(".at-near .k-key, .at-views") ?? [])].map((el) => {
+      last.current = "?";
+      keysAt.current = [...document.querySelectorAll(".at-near .k-key, .at-views, .at-stamp, .os-bare-tools > *")].map((el) => {
         const r = el.getBoundingClientRect();
         return [r.x, r.y, r.width, r.height];
       });
@@ -73,46 +101,85 @@ export function Stage({
   }, [named, chosen, view, close, away]);
   const lay = useCallback(() => {
     if (!hand || !grip.current) return;
-    const spots = hand.spots();
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - before.current) / 1000);
+    before.current = now;
+    const nearer = hand.zoomed(view) > 1.02;
+    if (nearer !== closer.current) setClose((closer.current = nearer));
+    const spots = still() ? hand.spots() : [];
     shown.current = spots;
     const key = spots.map((s) => `${s.x.toFixed(1)},${s.y.toFixed(1)},${+s.on}`).join(";");
     if (key === last.current) return;
-    last.current = key;
     const at = new Map(spots.map((s) => [s.id, s]));
     // (the keys in front of it stay clear of names)
     const taken: [number, number, number, number][] = keysAt.current.slice();
     const W = window.innerWidth;
     const box = grip.current.getBoundingClientRect();
-    // the one that's open first, then home, then the list's own order; a crowd keeps quiet until you come closer
+    // (beside a card the hand reaches as far as its edge: names keep clear of it)
+    const left = box.left > 0 ? box.left + 30 : 6;
+    const pins = spots.filter((s) => s.on);
     const crowd = named.length > 14 && hand.zoomed(view) < 1.7;
-    const order = [...named].sort((p, q) => +(q.id === chosen) - +(p.id === chosen) || +(q.tone === "home") - +(p.tone === "home"));
-    for (const n of order) {
+    let room = crowd ? 7 : 99;
+    let moving = false;
+    // the one that's open first, then home, then those that have theirs already: a tag doesn't come and go for nothing
+    const order = named
+      .map((n) => ({ n, w: (n.id === chosen ? 4 : 0) + (n.tone === "home" ? 2 : 0) + (hung.current.has(n.id) ? 1 : 0) }))
+      .sort((p, q) => q.w - p.w);
+    for (const { n } of order) {
       const el = flags.current.get(n.id);
-      const s = at.get(n.id);
       if (!el) continue;
-      let size = sizes.current.get(n.id);
-      if (!size) sizes.current.set(n.id, (size = [el.offsetWidth, el.offsetHeight]));
-      const [w, h] = size;
-      let on = !!s?.on && s.x > box.left && s.x < box.right && s.y > box.top - 10 && s.y < box.bottom && (!crowd || n.id === chosen || n.tone === "home");
-      if (on && s) {
-        const y = Math.max(box.top - 4, s.y - h - 3);
-        const free = [s.x + 5, s.x - w - 5].find(
-          (x) => x > 6 && x + w < W - 6 && !taken.some(([p, q, r, d]) => x < p + r + 3 && p < x + w + 3 && y < q + d + 2 && q < y + h + 2)
-        );
-        // the one that's open always has its name on
-        const x = free ?? (n.id === chosen ? Math.min(s.x + 5, W - w - 6) : null);
-        if (x == null) on = false;
-        else {
-          taken.push([x, y, w, h]);
-          el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      const s = at.get(n.id);
+      let w = sizes.current.get(n.id);
+      if (!w) sizes.current.set(n.id, (w = (el.lastElementChild as HTMLElement).offsetWidth));
+      const was = hung.current.get(n.id);
+      let best: { cost: number; at: number; side: 1 | -1; x: number; y: number } | null = null;
+      if (s?.on && room > 0 && s.x > box.left && s.x < box.right && s.y > box.top - 10 && s.y < box.bottom)
+        for (let k = 0; k < HANGS.length; k++)
+          for (const side of [1, -1] as const) {
+            const dy = HANGS[k];
+            if (Math.abs(dy) > (crowd ? 46 : Math.max(70, box.height * 0.3))) continue;
+            const dx = side * (22 + Math.abs(dy) * 0.22);
+            const x = side > 0 ? s.x + dx - 11 : s.x + dx - w + 11;
+            const y = s.y + dy - TALL / 2;
+            if (x < left || x + w > W - 6 || y < box.top || y + TALL > box.bottom + 6) continue;
+            if (taken.some(([p, q, r, d]) => x < p + r + 4 && p < x + w + 4 && y < q + d && q < y + TALL)) continue;
+            const over = pins.filter((q) => q.id !== n.id && q.x > x - 6 && q.x < x + w + 6 && q.y > y + 2 && q.y < y + TALL - 2).length;
+            const cost = Math.abs(dy) + (side < 0 ? 8 : 0) + over * 26 - (was?.at === k && was.side === side ? 30 : 0);
+            if (!best || cost < best.cost) best = { cost, at: k, side, x: dx, y: dy };
+          }
+      if (!best || !s) {
+        if (was) {
+          hung.current.delete(n.id);
+          delete el.dataset.on;
         }
+        continue;
       }
-      if (on !== (el.dataset.on === "")) {
-        if (on) el.dataset.on = "";
-        else delete el.dataset.on;
+      room--;
+      // (a new place for the tag: it swings over, in step with the pin)
+      const h: Hung = was ?? { x: best.x, y: best.y, toX: 0, toY: 0, side: best.side, at: 0, box: [0, 0, 0, 0] };
+      if (h.side !== best.side) h.x = best.x;
+      Object.assign(h, { toX: best.x, toY: best.y, side: best.side, at: best.at });
+      const by = calm.current ? 1 : 1 - Math.exp(-16 * dt);
+      for (const [v, to] of [["x", "toX"], ["y", "toY"]] as const) {
+        h[v] = Math.abs(h[to] - h[v]) < 0.4 ? h[to] : h[v] + (h[to] - h[v]) * by;
+        if (h[v] !== h[to]) moving = true;
+      }
+      const x = h.side > 0 ? h.x - 11 : h.x - w + 11;
+      h.box = [s.x + x, s.y + h.y - TALL / 2, w, TALL];
+      taken.push([s.x + (h.side > 0 ? h.toX - 11 : h.toX - w + 11), s.y + h.toY - TALL / 2, w, TALL]);
+      const [string, tag] = el.children as unknown as [HTMLElement, HTMLElement];
+      el.style.transform = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px)`;
+      string.style.transform = `rotate(${Math.atan2(h.y, h.x).toFixed(3)}rad) scaleX(${(Math.hypot(h.x, h.y) / 100).toFixed(3)})`;
+      tag.style.transform = `translate(${x.toFixed(1)}px, calc(${h.y.toFixed(1)}px - 50%))`;
+      el.dataset.side = h.side > 0 ? "right" : "left";
+      if (!was) {
+        hung.current.set(n.id, h);
+        el.dataset.on = "";
       }
     }
-  }, [hand, named, chosen, view]);
+    // (one that's still swinging is looked at again next time)
+    last.current = moving ? "?" : key;
+  }, [hand, named, chosen, view, still]);
   useEffect(() => (hand ? onFrame(lay) : undefined), [hand, onFrame, lay]);
 
   /* ── the hand ── */
@@ -120,12 +187,7 @@ export function Stage({
     (x: number, y: number, reach: number) => {
       const names = new Map(named.map((n) => [n.id, n]));
       // a name is as good as its pin
-      for (const [id, el] of flags.current) {
-        if (el.dataset.on !== "") continue;
-        const r = el.getBoundingClientRect();
-        const pad = Math.max(0, (reach > 20 ? 40 : 24) - r.height) / 2;
-        if (x > r.left - 4 && x < r.right + 4 && y > r.top - pad && y < r.bottom + pad) return [id];
-      }
+      for (const [id, { box }] of hung.current) if (names.has(id) && x > box[0] - 2 && x < box[0] + box[2] + 2 && y > box[1] && y < box[1] + box[3]) return [id];
       const near = shown.current
         .filter((s) => s.on && names.has(s.id))
         .map((s) => ({ id: s.id, d: Math.hypot(s.x - x, s.y - y) }))
@@ -139,15 +201,28 @@ export function Stage({
     [hand, named]
   );
 
+  // (kept to the side: a new picture halfway through a drag must not make the hand let go)
+  const act = useRef({ pick, onPick, onView, view });
+  useEffect(() => {
+    act.current = { pick, onPick, onView, view };
+  }, [pick, onPick, onView, view]);
   useEffect(() => {
     const el = grip.current;
     if (!el || !hand) return;
+    const pick = (x: number, y: number, reach: number) => act.current.pick(x, y, reach);
     const down = new Map<number, { x: number; y: number }>();
     let from: { x: number; y: number; at: number } | null = null;
     let moved = false;
     let apart = 0;
     let trail: { x: number; y: number; at: number }[] = [];
     let tapped = 0;
+    // it answers at once, whatever comes of it
+    let under: HTMLElement | undefined;
+    const press = (id?: string) => {
+      if (under) delete under.dataset.down;
+      under = id ? flags.current.get(id) : undefined;
+      if (under) under.dataset.down = "";
+    };
     const gap = () => {
       const [p, q] = [...down.values()];
       return p && q ? Math.hypot(p.x - q.x, p.y - q.y) : 0;
@@ -160,8 +235,13 @@ export function Stage({
         from = { x: e.clientX, y: e.clientY, at: e.timeStamp };
         moved = false;
         trail = [{ x: e.clientX, y: e.clientY, at: e.timeStamp }];
+        const ids = pick(e.clientX, e.clientY, e.pointerType === "mouse" ? POINTER : FINGER);
+        press(ids.length === 1 ? ids[0] : undefined);
       } else {
+        // (the second finger may be the first to move)
+        if (!moved) hand.grab();
         moved = true;
+        press();
         apart = gap();
       }
     };
@@ -172,6 +252,7 @@ export function Stage({
       if (!moved && from && Math.hypot(e.clientX - from.x, e.clientY - from.y) < (e.pointerType === "mouse" ? 4 : 9)) return;
       if (!moved) {
         moved = true;
+        press();
         el.dataset.held = "";
         setFan(null);
         setAway(true);
@@ -184,7 +265,6 @@ export function Stage({
         if (apart > 0 && now > 0) hand.nearer(now / apart, true);
         apart = now;
         hand.drag(dx / down.size, dy / down.size);
-        setClose(hand.zoomed(view) > 1.02);
         return;
       }
       trail.push({ x: e.clientX, y: e.clientY, at: e.timeStamp });
@@ -196,8 +276,10 @@ export function Stage({
       if (down.size) {
         // one of two fingers left: the other goes on from where it is
         trail = [];
+        apart = 0;
         return;
       }
+      press();
       delete el.dataset.held;
       if (moved) {
         const a0 = trail.find((q) => e.timeStamp - q.at < 90);
@@ -207,17 +289,18 @@ export function Stage({
         hand.toss(dt > 0.004 ? (b0.x - a0!.x) / dt : 0, dt > 0.004 ? (b0.y - a0!.y) / dt : 0);
         return;
       }
-      if (e.type === "pointercancel") return;
+      if (e.type !== "pointerup") return;
       const ids = pick(e.clientX, e.clientY, e.pointerType === "mouse" ? POINTER : FINGER);
       if (ids.length > 1) {
         blip("menu");
         setFan({ ids, x: e.clientX, y: e.clientY });
       } else {
         setFan(null);
-        if (ids.length) onPick(ids[0]);
+        const other = ids.length ? null : hand.behind(e.clientX, e.clientY);
+        if (ids.length) act.current.onPick(ids[0]);
+        else if (other) act.current.onView(other);
         else if (e.timeStamp - tapped < 340) {
           hand.nearer(1.7);
-          setClose(true);
           tapped = 0;
         } else tapped = e.timeStamp;
       }
@@ -225,17 +308,25 @@ export function Stage({
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       hand.nearer(Math.exp(-Math.max(-60, Math.min(60, e.deltaMode ? e.deltaY * 18 : e.deltaY)) * (e.ctrlKey ? 0.012 : 0.004)));
-      setClose(hand.zoomed(view) > 1.02);
     };
+    let hot: HTMLElement | undefined;
     const over = (e: PointerEvent) => {
       if (e.pointerType !== "mouse" || down.size) return;
-      el.dataset.over = pick(e.clientX, e.clientY, POINTER).length ? "pin" : "";
+      const ids = pick(e.clientX, e.clientY, POINTER);
+      el.dataset.over = ids.length || hand.behind(e.clientX, e.clientY) ? "pin" : "";
+      const on = ids.length === 1 ? flags.current.get(ids[0]) : undefined;
+      if (on === hot) return;
+      if (hot) delete hot.dataset.hot;
+      hot = on;
+      if (hot) hot.dataset.hot = "";
     };
     el.addEventListener("pointerdown", start);
     el.addEventListener("pointermove", move);
     el.addEventListener("pointermove", over);
     el.addEventListener("pointerup", end);
     el.addEventListener("pointercancel", end);
+    // (let go somewhere else, or taken away by the system)
+    el.addEventListener("lostpointercapture", end);
     el.addEventListener("wheel", wheel, { passive: false });
     return () => {
       el.removeEventListener("pointerdown", start);
@@ -243,14 +334,14 @@ export function Stage({
       el.removeEventListener("pointermove", over);
       el.removeEventListener("pointerup", end);
       el.removeEventListener("pointercancel", end);
+      el.removeEventListener("lostpointercapture", end);
       el.removeEventListener("wheel", wheel);
     };
-  }, [hand, view, pick, onPick, blip]);
+  }, [hand, blip]);
 
   const step = (by: number) => {
     if (!hand) return;
     hand.nearer(by);
-    setClose(hand.zoomed(view) > 1.02);
     blip("zoom", { amount: by > 1 ? 0.6 : 0.3 });
   };
   const keys = (e: React.KeyboardEvent) => {
@@ -267,12 +358,11 @@ export function Stage({
     e.preventDefault();
   };
   // (another view, another place: the old fan has nothing to point at)
-  const [was, setWas] = useState(`${view}|${chosen}`);
-  if (was !== `${view}|${chosen}`) {
-    setWas(`${view}|${chosen}`);
+  const [was, setWas] = useState(`${view}|${chosen}|${faced}`);
+  if (was !== `${view}|${chosen}|${faced}`) {
+    setWas(`${view}|${chosen}|${faced}`);
     setFan(null);
     setAway(false);
-    setClose((hand?.zoomed(view) ?? 1) > 1.02);
   }
   useEffect(() => {
     if (!fan) return;
@@ -306,11 +396,12 @@ export function Stage({
               if (el) flags.current.set(n.id, el);
               else flags.current.delete(n.id);
             }}
-            className="at-flag k-label"
+            className="at-flag"
             data-tone={n.tone}
             data-chosen={n.id === chosen || undefined}
           >
-            {n.name}
+            <i />
+            <b>{n.name}</b>
           </span>
         ))}
       </div>
@@ -340,7 +431,6 @@ export function Stage({
             aria-label={a.whole}
             onClick={() => {
               hand?.whole();
-              setClose(false);
               blip("zoom", { amount: 0 });
             }}
           >

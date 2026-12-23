@@ -21,9 +21,9 @@ const SKIES = ["day", "dusk", "night"];
 const SHAPES = { "": [2064, 960], "-tall": [798, 1680] };
 /**
  * Some pages draw over their photo, so it's taken in the window they count on, at the density given last:
- * the Blog lays its covers on it (apps/writing/shelf.ts), Now its records and keys (now/useStage.ts), on a phone's side too.
+ * Atlas stands closer on a phone, the Blog lays its covers on it (apps/writing/shelf.ts), Now its records and keys (now/useStage.ts), on a phone's side too.
  */
-const OWN = { blog: { "": [1484, 928, 1.4] }, now: { "-tall": [399, 840, 2], "-near": [740, 360, 2] } };
+const OWN = { atlas: { "-tall": [399, 840, 2] }, blog: { "": [1484, 928, 1.4] }, now: { "-tall": [399, 840, 2], "-near": [740, 360, 2] } };
 const OUT = new URL("../../public/room/", import.meta.url).pathname;
 
 const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
@@ -45,6 +45,8 @@ async function shoot({ place, shape, size: [width, height, deviceScaleFactor = 1
     await page.addInitScript((s) => localStorage.setItem("em-sky", s), sky);
     await page.goto(BASE + PLACES[place], { waitUntil: "load", timeout: 90000 });
     await page.waitForSelector("html[data-room]", { timeout: 120000 });
+    // (Atlas keeps its photo up until the globe is dressed)
+    await page.waitForFunction(() => !document.querySelector("[data-wait]"), null, { timeout: 60000 });
     await page.waitForTimeout(3500);
     if (place === "home" && sky === "day") {
       seats[shape ? "tall" : "wide"] = await page.evaluate(() =>

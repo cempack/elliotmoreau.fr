@@ -33,6 +33,10 @@ export type Stage = {
   zoomed(v: View): number;
   spots(): Spot[];
   card(x: number, y: number): string | null;
+  /** another view that can be seen from this one, under a finger */
+  behind(x: number, y: number): View | null;
+  /** the trip is followed: called at each stop, then with null */
+  whenPassed(run: (i: number | null) => void): () => void;
   stop(i: number | null): void;
   follow(): void;
   readonly reached: number;
