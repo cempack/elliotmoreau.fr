@@ -45,6 +45,8 @@ async function shoot({ place, shape, size: [width, height, deviceScaleFactor = 1
     await page.addInitScript((s) => localStorage.setItem("em-sky", s), sky);
     await page.goto(BASE + PLACES[place], { waitUntil: "load", timeout: 90000 });
     await page.waitForSelector("html[data-room]", { timeout: 120000 });
+    // (Atlas keeps its photo up until the globe is dressed)
+    await page.waitForFunction(() => !document.querySelector("[data-wait]"), null, { timeout: 60000 });
     await page.waitForTimeout(3500);
     if (place === "home" && sky === "day") {
       seats[shape ? "tall" : "wide"] = await page.evaluate(() =>

@@ -50,10 +50,10 @@ const RAD = Math.PI / 180;
 const C = new Vector3(2.47, 0.79, 2.0);
 const R = 0.29;
 /** where the visitor stands, seen from the ball: on a narrow screen the ball alone, on a wide one the map and the chest behind it too */
-const EYES = { narrow: new Vector3(-0.5, 0.62, 1.0).normalize(), wide: new Vector3(-1, 0.4, 0.62).normalize() };
+const EYES = { narrow: new Vector3(-0.5, 0.62, 1.0).normalize(), wide: new Vector3(-1, 0.3, 0.62).normalize() };
 const FAR = 1.7;
 /** what's in the middle of the wide picture, from the ball */
-const WIDE = new Vector3(0.1, 0.16, -0.12);
+const WIDE = { at: new Vector3(0.1, 0.26, -0.12), tall: 1.06 };
 /** the map's lower left corner, and how far the sheet is from the middle of the room */
 const WALL = { x: 2.9665, y: 1.24, z: 0.54 };
 const CHEST = { x0: 2.5, x1: 2.966, z0: 0.86, z1: 1.54, top: 0.6 };
@@ -115,7 +115,7 @@ export class World implements Fixture, Stage {
   private pop = 1;
   private landed: ((id: string) => void) | null = null;
   /** asked for before the places were in */
-  private waiting = false;
+  private waiting: { plane?: boolean; now?: boolean } | null = null;
 
   /* the map */
   private readonly aim = { x: 0, y: 0, zoom: 1 };
@@ -450,7 +450,7 @@ export class World implements Fixture, Stage {
     };
     this.pins = places.length ? [make(ball, this.light.ball, this.ball, 1.1), make(wall, this.light.wall, h.scene, 1.8)] : [];
     this.place();
-    if (this.waiting && this.chosen) this.choose(this.chosen);
+    if (this.waiting && this.chosen) this.choose(this.chosen, this.waiting);
     this.stir();
     const [words, faces] = await Promise.all([ink(title, h.small), postcards(been, lang, h.small)]);
     if (this.places !== places) return void (words.dispose(), faces.dispose());
@@ -547,7 +547,7 @@ export class World implements Fixture, Stage {
    */
   choose(id: string, o: { plane?: boolean; now?: boolean } = {}) {
     const p = this.places.find((x) => x.id === id);
-    this.waiting = !p;
+    this.waiting = p ? null : o;
     if (!p) return void (this.chosen = id);
     const was = this.places.find((x) => x.id === this.chosen);
     // a plane that's still in the air goes on from there
@@ -571,6 +571,8 @@ export class World implements Fixture, Stage {
     const b = onBall(p.lat, p.lon);
     const wide = a.angleTo(b);
     const plane = !!o.plane && !!was && was !== p && this.view === "globe";
+    // (from close by one would only see a sea go past)
+    if (plane) this.zoomTo.globe = Math.min(this.zoomTo.globe, 1.5);
     this.flight = { a, b, wide, t: 0, lasts: plane ? 1.05 + 0.6 * Math.min(1, wide / 2) : 0.75, plane, from: [this.lon, this.lat], to };
     this.pop = plane ? 0 : 1;
     if (!plane) {
@@ -655,7 +657,7 @@ export class World implements Fixture, Stage {
   private get fits() {
     const view = this.view ?? "globe";
     const { w, h } = this.zone;
-    if (view === "globe") return this.eye === EYES.wide ? Math.min(w / 1.02, h / 0.86) : Math.min(w / (w < 520 ? 0.71 : 0.86), h / 0.545);
+    if (view === "globe") return this.eye === EYES.wide ? Math.min(w / 1.02, h / WIDE.tall) : Math.min(w / (w < 520 ? 0.71 : 0.86), h / 0.565);
     if (view === "map") {
       // the postcards too where there's room for them
       return Math.min(w / 1.5, h / this.tall);
@@ -804,7 +806,7 @@ export class World implements Fixture, Stage {
       return { eye: look.clone().addScaledVector(LAND_EYE, LAND_FAR).toArray(), look: look.toArray(), fov: lens(LAND_FAR), lean: 0.05, gain: 1.8 };
     }
     // as it comes closer the middle of the picture moves from the ball and its stand to what faces you
-    const look = C.clone().add(this.eye === EYES.wide ? WIDE.clone().divideScalar(this.zoom.globe) : new Vector3(0, 0.03 / this.zoom.globe, 0));
+    const look = C.clone().add(this.eye === EYES.wide ? WIDE.at.clone().divideScalar(this.zoom.globe) : new Vector3(0, 0.03 / this.zoom.globe, 0));
     return { eye: C.clone().addScaledVector(this.eye, FAR).toArray(), look: look.toArray(), fov: lens(FAR), lean: 0.05, gain: 1.45 };
   }
 

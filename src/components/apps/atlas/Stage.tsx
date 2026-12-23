@@ -36,6 +36,7 @@ export function Stage({
   onPick,
   onView,
   still,
+  faced,
   onFrame,
   recenter,
   busy,
@@ -50,6 +51,8 @@ export function Stage({
   onView: (v: View) => void;
   /** false while the camera walks from one to the other: names wait until it's there */
   still: () => boolean;
+  /** goes up when something else turned it back to the place that's open */
+  faced: number;
   /** runs what it is given whenever things may have moved; returns how to stop */
   onFrame: (run: () => void) => () => void;
   recenter: { label: string; run: () => void };
@@ -109,6 +112,8 @@ export function Stage({
     const taken: [number, number, number, number][] = keysAt.current.slice();
     const W = window.innerWidth;
     const box = grip.current.getBoundingClientRect();
+    // (beside a card the hand reaches as far as its edge: names keep clear of it)
+    const left = box.left > 0 ? box.left + 30 : 6;
     const pins = spots.filter((s) => s.on);
     const crowd = named.length > 14 && hand.zoomed(view) < 1.7;
     let room = crowd ? 7 : 99;
@@ -133,7 +138,7 @@ export function Stage({
             const dx = side * (22 + Math.abs(dy) * 0.22);
             const x = side > 0 ? s.x + dx - 11 : s.x + dx - w + 11;
             const y = s.y + dy - TALL / 2;
-            if (x < 6 || x + w > W - 6 || y < box.top || y + TALL > box.bottom + 6) continue;
+            if (x < left || x + w > W - 6 || y < box.top || y + TALL > box.bottom + 6) continue;
             if (taken.some(([p, q, r, d]) => x < p + r + 4 && p < x + w + 4 && y < q + d && q < y + TALL)) continue;
             const over = pins.filter((q) => q.id !== n.id && q.x > x - 6 && q.x < x + w + 6 && q.y > y + 2 && q.y < y + TALL - 2).length;
             const cost = Math.abs(dy) + (side < 0 ? 8 : 0) + over * 26 - (was?.at === k && was.side === side ? 30 : 0);
@@ -355,9 +360,9 @@ export function Stage({
     e.preventDefault();
   };
   // (another view, another place: the old fan has nothing to point at)
-  const [was, setWas] = useState(`${view}|${chosen}`);
-  if (was !== `${view}|${chosen}`) {
-    setWas(`${view}|${chosen}`);
+  const [was, setWas] = useState(`${view}|${chosen}|${faced}`);
+  if (was !== `${view}|${chosen}|${faced}`) {
+    setWas(`${view}|${chosen}|${faced}`);
     setFan(null);
     setAway(false);
     setClose((hand?.zoomed(view) ?? 1) > 1.02);
