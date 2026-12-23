@@ -187,12 +187,6 @@ export function StatsPane() {
               )}
             </div>
           )}
-          {stats && (
-            <p className="st-bar-live" aria-live="polite">
-              <i className="adm-boat" data-empty={stats.live ? undefined : ""} aria-hidden />
-              {stats.live === 1 ? s.liveOne : fill(s.liveCount, { n: stats.live })}
-            </p>
-          )}
         </div>
 
         {stats && failed && <Notice tone="bad">{failed}</Notice>}
@@ -203,30 +197,39 @@ export function StatsPane() {
         ) : (
           <>
             <section className="st-main" aria-label={chartTitle}>
-              <div className="st-kpis" role="tablist" aria-label={s.metricsLabel}>
-                {METRICS.map((m) => {
-                  const dl = delta(m);
-                  return (
-                    <button key={m} type="button" role="tab" aria-selected={metric === m} className="st-kpi" onClick={() => setMetric(m)} title={s.metricHints[m]}>
-                      <span className="st-kpi-label">{metricName[m]}</span>
-                      <span className="st-kpi-value">{f.metric(m, valueOf(stats.totals, m))}</span>
-                      <span
-                        className="st-kpi-delta"
-                        title={stats.previous.visits > 0 ? s.vsPrevious[String(stats.range) as keyof typeof s.vsPrevious] : undefined}
-                        data-dir={dl?.dir} data-good={dl?.good === undefined ? undefined : dl.good ? "1" : "0"}
-                      >
-                        {dl ? (
-                          <>
-                            {dl.dir !== "flat" && <span aria-hidden>{dl.dir === "up" ? "↑" : "↓"}</span>}
-                            {dl.text}
-                          </>
-                        ) : (
-                          " "
-                        )}
-                      </span>
-                    </button>
-                  );
-                })}
+              <div className="st-kpis">
+                <div className="st-kpi-tabs" role="tablist" aria-label={s.metricsLabel}>
+                  {METRICS.map((m) => {
+                    const dl = delta(m);
+                    return (
+                      <button key={m} type="button" role="tab" aria-selected={metric === m} className="st-kpi" onClick={() => setMetric(m)} title={s.metricHints[m]}>
+                        <span className="st-kpi-label">{metricName[m]}</span>
+                        <span className="st-kpi-value">{f.metric(m, valueOf(stats.totals, m))}</span>
+                        <span
+                          className="st-kpi-delta"
+                          title={stats.previous.visits > 0 ? s.vsPrevious[String(stats.range) as keyof typeof s.vsPrevious] : undefined}
+                          data-dir={dl?.dir} data-good={dl?.good === undefined ? undefined : dl.good ? "1" : "0"}
+                        >
+                          {dl ? (
+                            <>
+                              {dl.dir !== "flat" && <span aria-hidden>{dl.dir === "up" ? "↑" : "↓"}</span>}
+                              {dl.text}
+                            </>
+                          ) : (
+                            " "
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="st-kpi st-here" aria-live="polite">
+                  <span className="st-kpi-label">{s.hereNow}</span>
+                  <span className="st-kpi-value">
+                    <i className="adm-boat" data-empty={stats.live ? undefined : ""} aria-hidden />
+                    {f.count(stats.live)}
+                  </span>
+                </p>
               </div>
               <div className="st-main-chart" role="tabpanel">
                 <h2 className="adm-h2">{chartTitle}</h2>

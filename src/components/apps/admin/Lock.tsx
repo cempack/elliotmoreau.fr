@@ -119,6 +119,8 @@ export function Lock({
     }
   };
 
+  // Enter unlocks straight away; under a thumb the ring would only look like a mistake
+  const [keyboard] = useState(() => !window.matchMedia("(pointer: coarse)").matches);
   const to = (v: View) => {
     setView(v);
     setError("");
@@ -136,7 +138,7 @@ export function Lock({
       ) : view === "locked" ? (
         <>
           {note && <p>{note}</p>}
-          <Btn kind="primary" onClick={unlock} disabled={busy} autoFocus>
+          <Btn kind="primary" onClick={unlock} disabled={busy} autoFocus={keyboard}>
             {busy ? l.waiting : l.unlock}
           </Btn>
           {problem}

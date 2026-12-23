@@ -189,6 +189,8 @@ html:has(.adm-lock) {
 }
 .adm-line {
   position: absolute;
+  /* clear of the sections */
+  top: 72px;
   bottom: 0;
   width: 2px;
   margin-left: -1px;
@@ -197,21 +199,24 @@ html:has(.adm-lock) {
 }
 .adm-line time {
   position: absolute;
-  top: 84px;
-  left: 11px;
-  font-size: 46px;
+  top: 12px;
+  left: 2px;
+  padding: 5px 12px 7px;
+  /* on the night, since the line stands in the brightest part of the sky */
+  background: var(--night-sky);
+  font-size: 34px;
   font-weight: 600;
   line-height: 1.02;
   letter-spacing: -0.02em;
 }
 .adm-line[data-under] time {
-  top: -2px;
-  left: 9px;
-  font-size: 22px;
+  top: 0;
+  padding: 3px 8px 5px;
+  font-size: 20px;
   letter-spacing: 0;
 }
 .adm-line[data-flip] time {
-  right: 11px;
+  right: 2px;
   left: auto;
 }
 .adm-stem {
@@ -296,6 +301,16 @@ html:has(.adm-lock) {
   height: 6px;
   background: currentColor;
   content: "";
+}
+/* no sections up there: the date and the line start higher */
+@media (max-width: 1023px) {
+  .adm-date,
+  .adm-line:not([data-under]) time {
+    top: calc(var(--safe-top) + 26px);
+  }
+  .adm-line:not([data-under]) {
+    top: 0;
+  }
 }
 @media (max-width: 699px) {
   .adm-date {
@@ -417,7 +432,7 @@ html:has(.adm-lock) {
   flex: 1;
   flex-direction: column;
   width: 100%;
-  max-width: 1500px;
+  max-width: 1760px;
   padding: 26px max(var(--adm-pad), env(safe-area-inset-right)) 56px max(var(--adm-pad), env(safe-area-inset-left));
 }
 .adm-head {
@@ -1341,6 +1356,10 @@ input.adm-input::-webkit-date-and-time-value {
   display: grid;
   gap: 26px;
 }
+.adm-letter-side {
+  display: grid;
+  gap: 16px;
+}
 .adm-letter-subject,
 .adm-editor-title {
   font-size: 42px;
@@ -1440,6 +1459,9 @@ input.adm-input::-webkit-date-and-time-value {
 .adm-reply .adm-key {
   align-self: flex-end;
 }
+.adm-notice .adm-key {
+  flex: 1 1 auto;
+}
 .adm-acts {
   display: flex;
   flex-wrap: wrap;
@@ -1450,25 +1472,30 @@ input.adm-input::-webkit-date-and-time-value {
     display: none;
   }
 }
+@media (max-width: 1023px) {
+  .adm-letter-side > .adm-notice .adm-key {
+    display: none;
+  }
+}
 /* the letter, and the reply beside it */
 @media (min-width: 1240px) {
   .adm-letter {
     grid-template-columns: minmax(0, 1fr) 372px;
-    grid-template-rows: auto auto 1fr;
+    grid-template-rows: auto 1fr;
     align-items: start;
     gap: 26px 56px;
   }
   .adm-letter > * {
     grid-column: 1;
   }
-  .adm-letter > :is(.adm-reply, .adm-notice) {
-    grid-row: 1 / span 3;
+  .adm-letter > .adm-letter-side {
+    position: sticky;
+    top: 84px;
+    grid-row: 1 / span 2;
     grid-column: 2;
   }
   .adm-reply {
-    position: sticky;
-    top: 84px;
-    min-height: min(520px, calc(100svh - 330px));
+    min-height: min(460px, calc(100svh - 400px));
   }
 }
 @media (max-width: 1023px) {
@@ -1500,18 +1527,19 @@ input.adm-input::-webkit-date-and-time-value {
   }
   .adm-letter:not([data-writing]) .adm-acts > .adm-key {
     flex: 1;
+    min-height: 52px;
+    line-height: 1.15;
+    text-wrap: balance;
   }
   .adm-letter:not([data-writing]) .adm-acts > .adm-key:has(.adm-icon) {
     flex: none;
-    width: 48px;
-    padding: 0;
-  }
-  .adm-letter:not([data-writing]) .adm-acts .adm-icon + span {
-    position: absolute;
-    overflow: hidden;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
+    flex-direction: column;
+    gap: 2px;
+    min-width: 60px;
+    min-height: 52px;
+    padding: 0 6px;
+    border-color: transparent;
+    font-size: 12px;
   }
   .adm-letter[data-writing] .adm-acts-reply {
     display: none;
@@ -1851,6 +1879,19 @@ input.adm-input::-webkit-date-and-time-value {
 .adm-lock .adm-date,
 .adm-lock .adm-line:not([data-under]) time {
   top: 36px;
+}
+.adm-lock .adm-line:not([data-under]) {
+  top: 0;
+}
+/* a phone on its side */
+@media (max-height: 480px) {
+  .adm-lock .adm-river[data-tall="day"] {
+    min-height: 220px;
+  }
+  .adm-lock .adm-door {
+    min-height: 0;
+    padding-block: 12px;
+  }
 }
 .adm-door {
   display: flex;

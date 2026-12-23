@@ -113,7 +113,7 @@ export function Day({
               {tags.map((g) => (
                 <i key={g.letter.id} className="adm-stem" style={{ left: Math.round(g.stem), top: g.box.b, height: Math.max(0, water - g.box.b + 6) }} />
               ))}
-              <div className="adm-line" data-under={under || undefined} data-flip={flip || undefined} style={{ left: Math.round(line.x), top: line.top }}>
+              <div className="adm-line" data-under={under || undefined} data-flip={flip || undefined} style={{ left: Math.round(line.x), top: under ? line.top : undefined }}>
                 <time dateTime={time}>{time}</time>
               </div>
               {tags.map((g) => (

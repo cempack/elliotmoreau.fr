@@ -5,10 +5,9 @@ import { skyLight } from "@/components/os/wallpaper/light";
 import { midnight } from "./toulouse";
 
 const W = 240;
-const H = 12;
-const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+const H = 6;
 
-/** a day's sky, midnight to midnight, as a small dithered picture to fill bars with (a CSS url) */
+/** a day's sky, midnight to midnight, as a small picture to fill bars with (a CSS url) */
 export function useDayGradient(day: string) {
   const [url, setUrl] = useState("none");
   useEffect(() => {
@@ -22,10 +21,11 @@ export function useDayGradient(day: string) {
     for (let x = 0; x < W; x++) {
       const { sky } = skyLight(from + ((x + 0.5) / W) * 86_400_000);
       for (let y = 0; y < H; y++) {
-        // from the sky's middle to just over the horizon, a step at a time
-        const v = 1.6 + (y / H) * 2 + (B4[(y % 4) * 4 + (x % 4)] / 16 - 0.5) * 0.9;
-        const c = sky[Math.max(0, Math.min(4, Math.round(v)))];
-        px.data.set([c[0], c[1], c[2], 255], (y * W + x) * 4);
+        // from the sky's middle to just over the horizon
+        const v = 1 + (y / (H - 1)) * 3;
+        const i = Math.min(3, Math.floor(v));
+        const c = [0, 1, 2].map((k) => sky[i][k] + (sky[i + 1][k] - sky[i][k]) * (v - i));
+        px.data.set([...c, 255], (y * W + x) * 4);
       }
     }
     ctx.putImageData(px, 0, 0);

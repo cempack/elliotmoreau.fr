@@ -30,20 +30,6 @@
 .st-bar .adm-seg {
   max-width: 480px;
 }
-.st-bar-live {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin-left: auto;
-  color: var(--quiet);
-}
-/* a boat on the water for whoever is here; an empty one is only its shadow */
-.st-bar-live .adm-boat {
-  position: static;
-}
-.st-bar-live .adm-boat[data-empty] {
-  opacity: 0.45;
-}
 .st-chips {
   display: flex;
   flex-wrap: wrap;
@@ -111,7 +97,27 @@
 .st-kpi[aria-selected="true"] {
   background: var(--paper);
 }
-.st-kpi:not([aria-selected="true"]) .st-kpi-label {
+.st-kpi-tabs {
+  display: contents;
+}
+/* who's here: a figure too, but not one the chart can draw */
+.st-kpi.st-here,
+.st-kpi.st-here:hover {
+  margin-left: auto;
+  background: none;
+}
+.st-here .st-kpi-value {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.st-here .adm-boat {
+  position: static;
+}
+.st-here .adm-boat[data-empty] {
+  opacity: 0.45;
+}
+.st-kpi:is([role="tab"]):not([aria-selected="true"]) .st-kpi-label {
   color: var(--press);
   text-decoration: underline;
   text-decoration-thickness: 1px;
@@ -206,11 +212,11 @@
 }
 .st-wash-top,
 .st-wash-bottom {
-  stop-color: var(--st-ink);
-  stop-opacity: 0.16;
+  stop-color: #ea9f92;
+  stop-opacity: 0.75;
 }
 .st-wash-bottom {
-  stop-opacity: 0.03;
+  stop-opacity: 0.15;
 }
 .st-dot {
   fill: var(--st-ink);
@@ -361,7 +367,7 @@
 }
 .st-rank tr {
   position: relative;
-  --wash: #2f2b8f26;
+  --wash: #efb3a7;
   background: linear-gradient(90deg, var(--wash) var(--w), transparent var(--w));
 }
 .st-rank tr[data-on] {
@@ -537,14 +543,19 @@
 @container st (max-width: 760px) {
   .st-kpis {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 2px;
   }
   .st-kpi {
+    align-content: start;
     min-width: 0;
+    padding-inline: 14px 4px;
   }
-  .st-bar-live {
-    margin-left: 0;
+  .st-kpi-label {
+    font-size: 15px;
+  }
+  .st-kpi-value {
+    font-size: 27px;
   }
   .st-legend {
     position: static;
@@ -573,5 +584,10 @@
     fill: Highlight;
     background: Highlight;
     forced-color-adjust: none;
+  }
+}
+@media (max-width: 379px) {
+  .st-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

@@ -19,7 +19,19 @@ function strideAt(ms: number) {
   return e < -19 ? 14 : e < 12 ? 2 : 8;
 }
 
-export function paint({ W, H, from, to }: Painting): Uint32Array<ArrayBuffer> {
+export function paint(p: Painting): Uint32Array<ArrayBuffer> {
+  const steps = painting(p);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+/**
+ * The same, a slice at a time, so that it can be dropped halfway. `rough`
+ * lights a day in a sixth of the time: something to show while the real
+ * one is painted.
+ */
+export function* painting({ W, H, from, to }: Painting, rough = false): Generator<void, Uint32Array<ArrayBuffer>> {
   if (built?.W !== W || built.H !== H) built = buildCity(W, H);
   const city = built;
   const out = new Uint32Array(W * H);
@@ -38,7 +50,7 @@ export function paint({ W, H, from, to }: Painting): Uint32Array<ArrayBuffer> {
   let xa = 0;
   light(0, a);
   while (xa < W) {
-    const xb = Math.min(W, xa + strideAt(at(xa)));
+    const xb = Math.min(W, xa + strideAt(at(xa)) * (rough ? 6 : 1));
     light(xb, b);
     for (let x = xa; x < xb; x++) {
       const t = (x - xa) / (xb - xa);
@@ -46,6 +58,7 @@ export function paint({ W, H, from, to }: Painting): Uint32Array<ArrayBuffer> {
     }
     [a, b] = [b, a];
     xa = xb;
+    yield;
   }
   return out;
 }

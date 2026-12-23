@@ -393,74 +393,83 @@ function Letter({
           </li>
         ))}
       </ol>
-      {/* nothing can leave from here: no box to write in, the mail app instead (with whatever was already written) */}
-      {canReply && !canSend && (
-        <Notice tone="warn" title={m.noSmtp}>
-          {m.noSmtpReply}
-        </Notice>
-      )}
-      {canReply && canSend && (
-        <form
-          className="adm-reply"
-          onSubmit={(e) => {
-            e.preventDefault();
-            send();
-          }}
-        >
-          <label htmlFor="admin-reply">{fill(m.replyTo, { name: first })}</label>
-          <textarea
-            ref={field}
-            id="admin-reply"
-            className="adm-input adm-area"
-            rows={5}
-            lang={letter.lang}
-            value={reply}
-            onChange={(e) => setReply(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                e.preventDefault();
-                send();
-              }
-            }}
-          />
-          {error && (
-            <p className="adm-error" role="alert">
-              {error}
-            </p>
-          )}
-          <Btn kind="primary" type="submit" disabled={!reply.trim() || sending}>
-            {sending ? m.sending : m.send}
-          </Btn>
-        </form>
-      )}
-      {/* narrow: a bar at the thumb, in the tabs' place */}
-      <div className="adm-acts">
-        {canReply &&
-          (canSend ? (
-            <Btn kind="primary" className="adm-acts-reply" onClick={write}>
-              {fill(m.replyTo, { name: first })}
-            </Btn>
-          ) : (
-            <a className="adm-key" data-kind="primary" href={mailto}>
-              {m.useMailApp}
-            </a>
-          ))}
-        {kept ? (
-          <>
-            <Btn onClick={() => onMove("archived")} disabled={busy}>
-              <Icon of="archive" />
-              <span>{m.archive}</span>
-            </Btn>
-            <Btn onClick={() => onMove("spam")} disabled={busy}>
-              <Icon of="prohibit" />
-              <span>{m.markSpam}</span>
-            </Btn>
-          </>
-        ) : (
-          <Btn onClick={() => onMove("open")} disabled={busy}>
-            {letter.status === "spam" ? m.notSpam : m.unarchive}
-          </Btn>
+      <div className="adm-letter-side">
+        {/* nothing can leave from here: no box to write in, the mail app instead (with whatever was already written) */}
+        {canReply && !canSend && (
+          <Notice
+            tone="warn"
+            action={
+              <a className="adm-key" data-kind="primary" href={mailto}>
+                {m.useMailApp}
+              </a>
+            }
+          >
+            {m.noSmtp}
+          </Notice>
         )}
+        {canReply && canSend && (
+          <form
+            className="adm-reply"
+            onSubmit={(e) => {
+              e.preventDefault();
+              send();
+            }}
+          >
+            <label htmlFor="admin-reply">{fill(m.replyTo, { name: first })}</label>
+            <textarea
+              ref={field}
+              id="admin-reply"
+              className="adm-input adm-area"
+              rows={5}
+              lang={letter.lang}
+              value={reply}
+              onChange={(e) => setReply(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                  e.preventDefault();
+                  send();
+                }
+              }}
+            />
+            {error && (
+              <p className="adm-error" role="alert">
+                {error}
+              </p>
+            )}
+            <Btn kind="primary" type="submit" disabled={!reply.trim() || sending}>
+              {sending ? m.sending : m.send}
+            </Btn>
+          </form>
+        )}
+        {/* narrow: a bar at the thumb, in the tabs' place */}
+        <div className="adm-acts">
+          {canReply &&
+            (canSend ? (
+              <Btn kind="primary" className="adm-acts-reply" onClick={write}>
+                {fill(m.replyTo, { name: first })}
+              </Btn>
+            ) : (
+              <a className="adm-key adm-acts-reply" data-kind="primary" href={mailto}>
+                {m.useMailApp}
+              </a>
+            ))}
+          {kept ? (
+            <>
+              <Btn onClick={() => onMove("archived")} disabled={busy}>
+                <Icon of="archive" />
+                <span>{m.archive}</span>
+              </Btn>
+              <Btn onClick={() => onMove("spam")} disabled={busy}>
+                <Icon of="prohibit" />
+                <span>{m.markSpam}</span>
+              </Btn>
+            </>
+          ) : (
+            <Btn onClick={() => onMove("open")} disabled={busy}>
+              {letter.status === "spam" ? m.notSpam : m.unarchive}
+            </Btn>
+          )}
+        </div>
       </div>
     </article>
   );

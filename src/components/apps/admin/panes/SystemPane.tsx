@@ -149,7 +149,7 @@ export function SystemPane({ data, onChanged }: { data: Overview; onChanged: () 
     <Page title={s.title}>
       {msg && <Notice tone="bad">{msg}</Notice>}
 
-      <Group title={s.passkeys} hint={s.passkeysHint}>
+      <Group title={s.passkeys}>
         <ul className="adm-rows">
           {passkeys.map((p) => (
             <li key={p.id}>

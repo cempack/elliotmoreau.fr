@@ -7,15 +7,15 @@ import { paint, type Painting } from "./paint";
 
 let worker: Worker | null | undefined;
 let seq = 0;
-const asked = new Map<number, (px: Uint32Array<ArrayBuffer> | null) => void>();
+const asked = new Map<number, (px: Uint32Array<ArrayBuffer> | null, rough?: boolean) => void>();
 
 function painter() {
   if (worker !== undefined) return worker;
   try {
     worker = new Worker(new URL("./paint.worker.ts", import.meta.url), { type: "module" });
-    worker.addEventListener("message", (e: MessageEvent<{ id: number; px: Uint32Array<ArrayBuffer> }>) => {
-      asked.get(e.data.id)?.(e.data.px);
-      asked.delete(e.data.id);
+    worker.addEventListener("message", (e: MessageEvent<{ id: number; px: Uint32Array<ArrayBuffer>; rough?: boolean }>) => {
+      asked.get(e.data.id)?.(e.data.px, e.data.rough);
+      if (!e.data.rough) asked.delete(e.data.id);
     });
     worker.addEventListener("error", () => {
       worker = null;
@@ -32,22 +32,27 @@ const KEEP = 8;
 const kept = new Map<string, Uint32Array<ArrayBuffer>>();
 const keyOf = (p: Painting) => [p.W, p.H, p.from, p.to].join();
 
-function order(p: Painting): Promise<Uint32Array<ArrayBuffer>> {
-  const keep = (px: Uint32Array<ArrayBuffer>) => {
+/** Has a picture painted: `show` gets it, perhaps a rough one first. Returns the way to call it off. */
+function order(p: Painting, show: (px: Uint32Array<ArrayBuffer>) => void): () => void {
+  const finish = (px: Uint32Array<ArrayBuffer>) => {
     kept.set(keyOf(p), px);
     for (const k of kept.keys()) {
       if (kept.size <= KEEP) break;
       kept.delete(k);
     }
-    return px;
+    show(px);
   };
   const w = painter();
-  if (!w) return Promise.resolve().then(() => keep(paint(p)));
-  return new Promise((resolve) => {
-    const id = ++seq;
-    asked.set(id, (px) => resolve(keep(px ?? paint(p))));
-    w.postMessage({ id, ...p });
-  });
+  if (!w) {
+    const wait = setTimeout(() => finish(paint(p)));
+    return () => clearTimeout(wait);
+  }
+  const id = ++seq;
+  asked.set(id, (px, rough) => (rough && px ? show(px) : finish(px ?? paint(p))));
+  w.postMessage({ id, ...p });
+  return () => {
+    if (asked.delete(id)) w.postMessage({ drop: id });
+  };
 }
 
 const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -106,11 +111,7 @@ export function River({
     };
     const ready = kept.get(keyOf(p));
     if (ready) return show(ready);
-    let gone = false;
-    order(p).then((px) => !gone && show(px));
-    return () => {
-      gone = true;
-    };
+    return order(p, show);
   }, [size, from, to]);
 
   return (

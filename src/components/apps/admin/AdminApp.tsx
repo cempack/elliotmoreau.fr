@@ -67,24 +67,30 @@ export function AdminApp() {
         }}
       />
     );
-  if (!state)
+  if (!state && failed)
     return (
       <Screen>
-        <p role="status" className={failed ? undefined : "sr-only"}>
-          {failed ? a.lock.errors.unavailable : a.common.loading}
-        </p>
-        {failed && (
-          <Btn
-            kind="primary"
-            onClick={() => {
-              setFailed(false);
-              load();
-            }}
-          >
-            {a.lock.retry}
-          </Btn>
-        )}
+        <p role="status">{a.lock.errors.unavailable}</p>
+        <Btn
+          kind="primary"
+          onClick={() => {
+            setFailed(false);
+            load();
+          }}
+        >
+          {a.lock.retry}
+        </Btn>
       </Screen>
+    );
+  // a moment of plain night: whichever page comes next brings its own river
+  if (!state)
+    return (
+      <main className="adm-lock">
+        <div className="adm-river" data-tall="strip" />
+        <p role="status" className="sr-only">
+          {a.common.loading}
+        </p>
+      </main>
     );
   return (
     <>
