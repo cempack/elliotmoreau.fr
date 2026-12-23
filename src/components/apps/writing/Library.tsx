@@ -29,8 +29,8 @@ const MANY = 8;
 /**
  * Blog: the bookcase itself. The newest posts stand on it with their covers
  * out, the newest first and larger, with a blank one for the post to come.
- * The one that leans out is named on the wall, as things are everywhere in
- * the room; a tap on a book takes it down and opens it.
+ * The one that leans out is dated under the shelf; its cover says the rest. A
+ * tap on a book takes it down and opens it.
  */
 export function Library({ catalog }: { catalog: GhostPost[] | null }) {
   const data = useSiteData();
@@ -192,8 +192,9 @@ export function Library({ catalog }: { catalog: GhostPost[] | null }) {
           <Blank label={out.length || silent ? SAID[lang].next : SAID[lang].first} />
         </button>
       )}
-      <article className="sign lib-sign" aria-live="polite">
-        <h2>{asking ? w.memberTitle : (post?.title ?? (silent ? w.slipBare : w.slipFirst))}</h2>
+      <article className="sign lib-sign" data-quiet={(post && !asking) || undefined} aria-live="polite">
+        {/* (its cover says it already, in large letters) */}
+        <h2 className={post && !asking ? "sr-only" : undefined}>{asking ? w.memberTitle : (post?.title ?? (silent ? w.slipBare : w.slipFirst))}</h2>
         {post && !asking && (
           <p>
             <time dateTime={post.published_at}>{dateLong(w, post.published_at)}</time>

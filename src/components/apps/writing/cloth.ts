@@ -1,4 +1,5 @@
 import type { GhostPost } from "@/lib/ghost";
+import { wide } from "@/lib/letters";
 import { realImage } from "./util";
 
 /** a post as a book: its subject picks the cloth it's bound in and the print on its cover */
@@ -52,12 +53,6 @@ export const pictureOf = (post: Bound) => realImage(post) ?? printOf(post);
    A cover is 500 by 700 units, drawn twice: with CSS on the page (Book.tsx)
    and on a canvas for the room (cover.ts). The lines are broken here, so that
    both say the same thing in the same places. */
-
-/** what a letter takes, in ems, as the site's typeface sets it at this weight */
-const WIDTHS: Record<string, string> = { 0.2: "’'", 0.26: " .:!", 0.31: "iljI;îï\",", 0.38: "()“”", 0.48: "-", 0.54: "fLtF", 0.6: "zEZ17É/", 0.65: "ckvyKT23?ç045689", 0.77: "dgBCDGHOQSUVXYÇ«»AÀ", 0.84: "N&", 1: "mwMW", 1.13: "œ" };
-const LETTER = new Map(Object.entries(WIDTHS).flatMap(([w, all]) => Array.from(all, (c) => [c, Number(w)] as const)));
-/** (set a little tight, as on every sign) */
-const wide = (s: string) => Array.from(s).reduce((sum, c) => sum + (LETTER.get(c) ?? 0.68) - 0.02, 0);
 
 /** where the lettering starts, how wide a line may be, and how far down it may go before the picture */
 export const LETTERS = { x: 40, y: 44, wide: 424, tall: 312 };

@@ -38,7 +38,29 @@ body:has(.lib, .tome) .room-photo {
 .lib-sign {
   width: min(560px, 44vw);
 }
-/* (its title is on the cover already, in large letters) */
+/* one line under the shelf: when it came out, how long it takes, and what to press */
+.lib-sign[data-quiet] {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 24px;
+  width: max-content;
+  max-width: calc(100vw - 44px);
+}
+.sign.lib-sign[data-quiet] :is(p, div) {
+  margin: 0;
+}
+.sign.lib-sign[data-quiet] p {
+  font-weight: 650;
+  white-space: nowrap;
+}
+/* (the line needs the shade only behind itself: the things on the shelf stay in the light) */
+.sign.lib-sign[data-quiet]::before {
+  inset: -46px -30% calc(-26px - var(--foot, 96px)) -64px;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--paint) 82%, transparent) 64px, var(--paint) 84px);
+  mask: linear-gradient(90deg, #000 62%, transparent);
+}
 .sign.lib-sign h2 {
   font-size: clamp(27px, 2.5vw, 40px);
   line-height: 1.02;
@@ -127,6 +149,16 @@ body:has(.lib, .tome) .room-photo {
   }
   .lib-sign {
     width: auto;
+  }
+  .lib-sign[data-quiet] {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+    width: auto;
+  }
+  .sign.lib-sign[data-quiet]::before {
+    inset: -72px -22px calc(-18px - var(--foot, 96px));
+    mask: none;
   }
   .lib-all {
     left: 12px;

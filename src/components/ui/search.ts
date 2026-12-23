@@ -78,13 +78,3 @@ export function find<C extends Findable>(cards: readonly C[], query: string, mos
     .flatMap((g) => g.hits.sort((a, b) => b.s - a.s).slice(0, most))
     .map((h) => h.c);
 }
-
-/** where in the title the first word typed is, to underline it */
-export function found(label: string, query: string): [number, number] | null {
-  const t = query.trim().split(/\s+/)[0];
-  if (!t) return null;
-  // folding keeps one letter for one letter, so places in the folded title are places in the title
-  const flat = (s: string) => [...s].map((ch) => ch.normalize("NFD")[0].toLowerCase()).join("");
-  const at = flat(label).indexOf(flat(t));
-  return at < 0 ? null : [at, at + [...t].length];
-}

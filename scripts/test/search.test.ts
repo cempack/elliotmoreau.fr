@@ -5,7 +5,8 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { find, found, score } from "../../src/components/ui/search";
+import { find, score } from "../../src/components/ui/search";
+import { BROAD, NARROW, fill, wide } from "../../src/lib/letters";
 
 const cards = [
   { id: "app-atlas", label: "Atlas", group: "In the room", keywords: "travel map globe" },
@@ -41,8 +42,16 @@ test("a few letters in order find a name, not any long text", () => {
   assert.equal(score(cards[2], "ntl"), 0);
 });
 
-test("the typed letters are underlined where they are", () => {
-  assert.deepEqual(found("São Paulo", "sao"), [0, 3]);
-  assert.deepEqual(found("Ricing a laptop", "lap"), [9, 12]);
-  assert.equal(found("Atlas", "travel"), null);
+test("a poster says the whole name, inside its sheet, in letters the typeface has", () => {
+  for (const name of ["Euclide", "Dos Moos", "Standard Notes server", "Epitech setup for Arch", "16:02 in Toulouse", "X"]) {
+    const lines = fill(name, 130, 80);
+    assert.equal(lines.map((l) => l.text).join(" "), name);
+    for (const l of lines) {
+      assert.ok(l.y <= 80.01, `${name}: "${l.text}" stands on the sheet`);
+      assert.ok(l.stretch >= NARROW && l.stretch <= BROAD);
+    }
+  }
+  // a long name is broken where its lines come out even
+  assert.deepEqual(fill("Dos Moos", 130, 80).map((l) => l.text), ["Dos", "Moos"]);
+  assert.ok(wide("mmm") > wide("iii"));
 });

@@ -19,8 +19,9 @@ import { useSpotifyStatus } from "@/hooks/useSpotifyStatus";
 import { PlaceArt } from "./PlaceArt";
 import { loadDraft, saveDraft } from "@/components/apps/contact/mail";
 import { suggest } from "@/components/apps/notfound/suggest";
-import { PlateThumb } from "@/components/apps/writing/PlateThumb";
-import { RepoArt } from "@/components/apps/work/RepoArt";
+import { Picture } from "@/components/ui/Picture";
+import { Book } from "@/components/apps/writing/Book";
+import { plainOf, titleOf } from "@/components/apps/work/kind";
 import { loc } from "@/lib/content";
 import { timeAgo } from "@/lib/format";
 import { trail } from "./trail";
@@ -31,20 +32,12 @@ const host = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/$/, "")
 
 /** the same pictures as in the Dock */
 const PICTURE: Record<PublicAppId | "terminal", string> = { home: "house", work: "crt", writing: "books", atlas: "globe", now: "tape", contact: "letter", terminal: "console" };
-const picture = (app: keyof typeof PICTURE) => createElement("img", { src: `/desk/${PICTURE[app]}.png`, width: 32, height: 32, alt: "", className: "ix-object" });
-
-/** a language as a call number: "TS", "SH" */
-const SHORT: Record<string, string> = { TypeScript: "TS", JavaScript: "JS", Python: "PY", Shell: "SH", Rust: "RS", Kotlin: "KT", Ruby: "RB", Markdown: "MD" };
-const short = (language: string | null | undefined) => (language ? (SHORT[language] ?? language.slice(0, 4).toUpperCase()) : "—");
-
-/* Intl formatters are costly to build: once is enough */
-let dayMonth: Intl.DateTimeFormat | null = null;
-const date = (iso: string) => (dayMonth ??= new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit" })).format(new Date(iso)).replace("/", ".");
+const picture = (app: keyof typeof PICTURE) => createElement("img", { src: `/desk/${PICTURE[app]}.png`, alt: "" });
 
 /**
- * Every card in the search drawer: what's new, the things in the room,
- * posts, projects, places, switches and links. A card with `lead` is there
- * before anything is typed, one marked "only" is gone once something is.
+ * Everything Search can find: what's new, the things in the room, posts,
+ * projects, places, switches and links. A card with `lead` is there before
+ * anything is typed, one marked "only" is gone once something is.
  */
 export function useSearchCards(): Card[] {
   const router = useRouter();
@@ -64,32 +57,34 @@ export function useSearchCards(): Card[] {
     const s = t.shell;
     const sp = s.spotlight;
     const c = s.control;
+    // (as the Dock calls them)
+    const names = t.dock.names;
     const visit = (href: string) => () => router.push(href, { transitionTypes: ["app-open"] } as never);
 
     const postCard = (p: (typeof posts)[number]) => ({
-      mark: date(p.published_at),
       hint: p.reading_time ? fill(sp.minRead, { n: p.reading_time }) : p.tags[0]?.name,
-      body: p.excerpt,
-      art: () => createElement(PlateThumb, { post: p, cols: 96, rows: 72 }),
-      go: sp.read,
+      art: () => createElement(Book, { post: p }),
+      shape: "book" as const,
       perform: visit(path(`/blog/${encodeURIComponent(p.slug)}`)),
+    });
+    /** a project's own picture, or its name as a poster */
+    const face = (r: (typeof repos)[number]): Partial<Card> => ({
+      poster: titleOf(r),
+      ...(r.preview && { art: () => createElement(Picture, { src: r.preview, name: titleOf(r) }) }),
     });
     const repoHref = (name: string) => `${path("/work")}?repo=${encodeURIComponent(name)}`;
 
     const fresh: Card[] = [];
-    if (posts[0]) fresh.push({ id: "new-post", group: sp.fresh, label: posts[0].title, lead: "only", ...postCard(posts[0]), note: sp.latestPost });
+    if (posts[0]) fresh.push({ id: "new-post", group: sp.fresh, label: posts[0].title, lead: "only", ...postCard(posts[0]), hint: sp.fresh });
     if (activity) {
       const r = repos.find((x) => x.name === activity.repo);
       fresh.push({
         id: "new-push",
         group: sp.fresh,
-        label: activity.repo,
+        label: r ? titleOf(r) : activity.repo,
         lead: "only",
-        mark: date(activity.createdAt),
         hint: fill(sp.changed, { ago: timeAgo(activity.createdAt, lang) }),
-        note: sp.latestPush,
-        body: activity.message,
-        art: () => createElement(RepoArt, { name: activity.repo, language: r?.language ?? null }),
+        ...(r && face(r)),
         perform: visit(repoHref(activity.repo)),
       });
     }
@@ -100,11 +95,9 @@ export function useSearchCards(): Card[] {
         group: sp.fresh,
         label: track.title,
         lead: "only",
-        mark: "♪",
         hint: music.playing ? sp.nowPlaying : sp.lastPlayed,
-        body: track.artist,
         art: track.cover ? () => createElement("img", { src: track.cover, alt: "" }) : undefined,
-        go: sp.listen,
+        shape: "disc",
         perform: visit(path("/now")),
       });
 
@@ -116,13 +109,14 @@ export function useSearchCards(): Card[] {
       .map((st) => {
         const place = st.app === "atlas" ? places.find((x) => x.id === st.item) : undefined;
         const post = st.app === "writing" ? posts.find((p) => p.slug === st.item) : undefined;
+        const project = st.app === "work" ? repos.find((x) => x.name === st.item) : undefined;
         return {
           id: `back-${st.app}-${st.item}`,
           group: sp.back,
-          label: post?.title ?? (place ? loc(place.name, lang) : st.item),
+          label: post?.title ?? (place ? loc(place.name, lang) : (project ? titleOf(project) : st.item)),
           lead: "only",
-          mark: "↩",
-          hint: s.apps[st.app],
+          hint: names[st.app as PublicAppId],
+          ...(post ? { art: () => createElement(Book, { post }), shape: "book" as const } : place && { art: () => createElement(PlaceArt, { place }), shape: "square" as const }),
           perform: visit(st.href),
         };
       });
@@ -130,27 +124,27 @@ export function useSearchCards(): Card[] {
     const apps: Card[] = APPS.map((app) => ({
       id: `app-${app.id}`,
       group: sp.apps,
-      label: s.apps[app.label],
+      label: names[app.id as PublicAppId],
       keywords: `${app.id} ${app.path} app open ouvrir ${app.id === "contact" ? "write letter message écrire lettre" : ""}`,
       lead: true,
-      mark: picture(app.id as PublicAppId),
-      hint: sp.appHint[app.id as PublicAppId],
+      art: () => picture(app.id as PublicAppId),
+      shape: "thing",
       perform: visit(path(app.path)),
     }));
     apps.push({
       id: "app-terminal",
       group: sp.apps,
-      label: s.apps.terminal,
+      label: names.terminal,
       keywords: "shell console cli bash open ouvrir",
       lead: true,
-      mark: picture("terminal"),
-      hint: sp.appHint.terminal,
+      art: () => picture("terminal"),
+      shape: "thing",
       perform: () => setTerminal(true),
     });
 
-    const ask: Card[] = (["time", "where", "reply"] as const).map((k) => ({ id: `ask-${k}`, group: sp.ask, label: sp.questions[k], lead: "only", mark: "?", types: sp.questions[k], perform: () => {} }));
+    const ask: Card[] = (["time", "where", "reply"] as const).map((k) => ({ id: `ask-${k}`, group: sp.ask, label: sp.questions[k], lead: "only", types: sp.questions[k], perform: () => {} }));
 
-    const action = (id: string, label: string, keywords: string, perform: () => void, more: Partial<Card> = {}): Card => ({ id, group: sp.actions, label, keywords, mark: "›", go: sp.doIt, perform, ...more });
+    const action = (id: string, label: string, keywords: string, perform: () => void, more: Partial<Card> = {}): Card => ({ id, group: sp.actions, label, keywords, perform, ...more });
     const actions: Card[] = [
       action(
         "copy-email",
@@ -161,7 +155,7 @@ export function useSearchCards(): Card[] {
           blip("copy");
           notify(SOCIALS.email, s.toast.copied);
         },
-        { lead: true, body: SOCIALS.email, go: sp.copy, mark: "@" }
+        { poster: SOCIALS.email }
       ),
       action(
         "switch-lang",
@@ -172,7 +166,7 @@ export function useSearchCards(): Card[] {
           blip("toggle");
           router.push(switchLocaleHref(pathname, other));
         },
-        { lead: true, mark: other.toUpperCase() }
+        { poster: other.toUpperCase() }
       ),
       action(
         "toggle-sound",
@@ -182,8 +176,7 @@ export function useSearchCards(): Card[] {
           toggle();
           if (muted) window.setTimeout(() => blip("on"), 0);
           notify(muted ? s.toast.soundOn : s.toast.soundOff, s.toast.sound);
-        },
-        { lead: true }
+        }
       ),
       ...SKY_MODES.map((md) =>
         action(
@@ -195,7 +188,7 @@ export function useSearchCards(): Card[] {
             blip(skySound(phase, md === "auto" ? (live ?? phase) : md));
             notify(md === "auto" ? s.toast.skySet : fill(s.toast.skyPinned, { phase: c[md] }), s.toast.sky);
           },
-          { hint: md === mode ? sp.current : undefined }
+          { hint: md === mode ? sp.current : undefined, art: md === "auto" ? undefined : () => createElement("img", { src: `/studio/${md}.png`, alt: "" }) }
         )
       ),
       ...(fs.supported ? [action("fullscreen", fs.active ? sp.exitFullscreen : sp.fullscreen, "fullscreen maximize agrandir", fs.toggle)] : []),
@@ -216,12 +209,9 @@ export function useSearchCards(): Card[] {
     const projects: Card[] = repos.map((r) => ({
       id: `repo-${r.name}`,
       group: sp.repos,
-      label: r.name,
-      keywords: `${r.description} ${r.topics.join(" ")} ${r.language ?? ""} repo github project`,
-      mark: short(r.language),
-      hint: r.stars ? `★ ${r.stars}` : (r.language ?? undefined),
-      body: r.description,
-      art: () => createElement(RepoArt, { name: r.name, language: r.language }),
+      label: titleOf(r),
+      keywords: `${r.name} ${plainOf(r, lang)} ${r.description} ${r.topics.join(" ")} ${r.language ?? ""} repo github project`,
+      ...face(r),
       perform: visit(repoHref(r.name)),
     }));
 
@@ -232,11 +222,9 @@ export function useSearchCards(): Card[] {
         group: sp.places,
         label: loc(pl.name, lang),
         keywords: `${pl.id} ${pl.name.en} ${pl.name.fr} ${pl.region.en} ${pl.region.fr} atlas travel voyage`,
-        mark: pl.iso,
         hint: pl.status === "been" ? sp.been : sp.want,
-        body: pl.note ? loc(pl.note, lang) : pl.tripFrom && pl.tripTo ? fill(sp.trip, { from: pl.tripFrom, to: pl.tripTo }) : loc(pl.region, lang),
         art: () => createElement(PlaceArt, { place: pl }),
-        go: sp.go,
+        shape: "square",
         perform: visit(`${path("/atlas")}#${pl.id}`),
       }));
 
@@ -250,7 +238,7 @@ export function useSearchCards(): Card[] {
         ["ln-spotify", "Spotify", "elliot", SOCIALS.spotifyUser, "music musique playlists"],
         ["ln-blog", sp.blog, host(BLOG_URL), BLOG_URL, "ghost writing articles rss"],
       ] as const
-    ).map(([id, label, hint, href, keywords]) => ({ id, group: sp.links, label, hint, keywords, lead: true, mark: "↗", go: sp.visit, perform: ext(href) }));
+    ).map(([id, label, hint, href, keywords]) => ({ id, group: sp.links, label, hint, keywords, perform: ext(href) }));
 
     return [...fresh, ...back, ...apps, ...ask, ...writing, ...projects, ...atlas, ...actions, ...links];
   }, [t, other, path, router, pathname, muted, toggle, blip, notify, mode, setMode, phase, live, setTerminal, posts, repos, activity, music, lang, places, stops, fs.supported, fs.active, fs.toggle, systemCursor]);
@@ -278,8 +266,8 @@ export function useSearchFallback() {
         out.push({
           id: "fb-mean",
           group: sp.didYouMean,
-          label: hit.kind === "app" ? t.shell.apps[app.label] : hit.name,
-          mark: picture(hit.app),
+          label: hit.kind === "app" ? t.dock.names[hit.app] : hit.name,
+          ...(hit.kind === "app" && { art: () => picture(hit.app), shape: "thing" as const }),
           perform: visit(path(hit.kind === "app" ? app.path : hit.href)),
         });
       }
@@ -288,9 +276,8 @@ export function useSearchFallback() {
           id: "fb-letter",
           group: sp.nothing,
           label: fill(sp.letter, { query: q }),
-          mark: picture("contact"),
-          body: sp.letterBody,
-          go: sp.write,
+          art: () => picture("contact"),
+          shape: "thing",
           perform: () => {
             // the search becomes the subject, unless a draft already has one
             const d = loadDraft();

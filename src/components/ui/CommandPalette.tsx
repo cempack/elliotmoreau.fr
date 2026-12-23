@@ -5,29 +5,26 @@ import { createContext, useCallback, useContext, useDeferredValue, useEffect, us
 import { useSound } from "@/lib/sound";
 import { lenisRef } from "@/lib/lenisRef";
 import { claimSurface } from "@/components/os/surface";
-import { useFinePointer, useMedia } from "@/hooks/env";
-import { find, found, score } from "./search";
+import { useReduced } from "@/hooks/env";
+import { between, wide } from "@/lib/letters";
+import { Poster } from "./Poster";
+import { find, score } from "./search";
 
 export type Card = {
   id: string;
-  /** what its divider says */
+  /** what it stands with: posts, places, switches */
   group: string;
-  /** typed on the card's first line */
   label: string;
   keywords?: string;
-  /** in the margin, where a library writes the call number: a date, a country, the picture from the Dock */
-  mark?: React.ReactNode;
-  /** at the end of the first line */
+  /** a few words under its name: a date, a country, "playing now" */
   hint?: string;
-  /** the rest of the card, seen while it stands open */
-  note?: string;
-  body?: string;
+  /** what it looks like; without one, its name (or `poster`) is drawn as a poster */
   art?: () => React.ReactNode;
-  /** what the key on the open card says ("Read", "Copy") */
-  go?: string;
-  /** an answer: its first line is the point, so it is typed large */
-  big?: boolean;
-  /** in the drawer before anything is typed; "only": and not after */
+  shape?: "book" | "disc" | "thing" | "square";
+  poster?: string;
+  /** an answer: the poster is the answer, and this says the rest */
+  body?: string;
+  /** there before anything is typed; "only": and not after */
   lead?: true | "only";
   /** a question: opening it types this */
   types?: string;
@@ -43,31 +40,17 @@ export const usePalette = () => useContext(PaletteCtx);
 export type Words = {
   title: string;
   placeholder: string;
-  clear: string;
   close: string;
   results: string;
-  open: string;
 };
 
-/** the drawer goes back in faster than it comes out: whoever picked a card is already elsewhere */
+/** it leaves faster than it comes: whoever picked something is already elsewhere */
 const LEAVE = 170;
 
-/** px: a card's visible strip, a divider's tab, and an open card with a picture, with words, with neither */
-const SIZES = {
-  finger: [54, 34, 158, 126, 66],
-  /** a tablet: fingers, and a bigger picture */
-  tablet: [54, 34, 190, 142, 66],
-  pointer: [46, 32, 180, 134, 62],
-  /** a phone held sideways with its keyboard up: a hand's width is left */
-  slit: [48, 27, 60, 60, 60],
-} as const;
-type Shape = "tall" | "mid" | "flat";
-
 /**
- * Search: a field, and under it what it finds, sorted by kind. The chosen
- * one stands open, with a picture and a few words; moving down the list is
- * nothing but rows sliding by the height of a row, which a phone does
- * without laying anything out again.
+ * Search: what you type is written across the wall, as wide as the wall, and
+ * what it finds stands below it in a row: books, records, maps, the things in
+ * the room. Poupie runs to the one that Enter opens.
  *
  * It is a native modal <dialog> (nothing traps it, the page behind is
  * inert, Escape and Android's Back close it) and an ARIA combobox with its
@@ -100,10 +83,7 @@ export function CommandPalette({
   const [active, setActive] = useState(0);
   const { blip } = useSound();
   const listId = useId();
-  const pointer = useFinePointer();
-  const wide = useMedia("(min-width: 768px) and (min-height: 500px)");
-  const [slit, setSlit] = useState(false);
-  const [STRIP, TAB, ...OPENS] = SIZES[slit ? "slit" : wide ? (pointer ? "pointer" : "tablet") : "finger"];
+  const reduced = useReduced();
 
   // the letters appear at once; the cards follow as soon as there's time
   const query = useDeferredValue(typed.trim());
@@ -124,21 +104,23 @@ export function CommandPalette({
     return [...hits.slice(0, lead), ...asked, ...hits.slice(lead), ...letter];
   }, [cards, query, answers, fallback]);
   const at = Math.min(active, shown.length - 1);
-  const shapeOf = (c: Card | undefined): Shape => (slit || !c || (!c.art && !c.body) ? "flat" : c.art ? "tall" : "mid");
-  const OPEN = OPENS[["tall", "mid", "flat"].indexOf(shapeOf(shown[at]))];
 
-  // the cards by divider, each with what stands before it
-  const groups = useMemo(() => {
-    const out: { name: string; first: number; cards: Card[] }[] = [];
-    shown.forEach((c, i) => {
-      const last = out[out.length - 1];
-      if (last?.name === c.group) last.cards.push(c);
-      else out.push({ name: c.group, first: i, cards: [c] });
-    });
-    return out;
-  }, [shown]);
-  const placeOf = (i: number, tabs: number) => i * STRIP + tabs * TAB + (i > at ? OPEN - STRIP : 0);
-  const length = placeOf(shown.length, groups.length);
+  // what is typed fills the wall: broad letters for a short word, narrow ones for a long one, and smaller only after that
+  const wallRef = useRef<HTMLLabelElement>(null);
+  const [wall, setWall] = useState({ w: 1000, h: 200 });
+  useEffect(() => {
+    const el = wallRef.current;
+    if (!el) return;
+    const watch = new ResizeObserver(([e]) => setWall({ w: e.contentRect.width, h: e.contentRect.height }));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  const letters = useMemo(() => {
+    const em = Math.max(1.6, wide(typed || w.placeholder)) * 1.05;
+    const tall = wall.h / 1.06;
+    const stretch = between((100 * wall.w) / (em * tall));
+    return { fontSize: Math.max(26, Math.min(tall, wall.w / (em * (stretch / 100)))), fontStretch: `${stretch}%` };
+  }, [typed, w.placeholder, wall]);
 
   const open = useCallback(() => {
     const d = dialogRef.current;
@@ -150,7 +132,7 @@ export function CommandPalette({
     setVisible(true);
     setTyped("");
     setActive(0);
-    if (listRef.current) listRef.current.scrollTop = 0;
+    if (listRef.current) listRef.current.scrollLeft = 0;
     lenisRef.current?.stop();
     blip("open");
     claimSurface("palette");
@@ -184,7 +166,7 @@ export function CommandPalette({
   const type = (v: string) => {
     setTyped(v);
     setActive(0);
-    if (listRef.current) listRef.current.scrollTop = 0;
+    if (listRef.current) listRef.current.scrollLeft = 0;
   };
   const run = (c: Card) => {
     if (!visibleRef.current) return;
@@ -216,14 +198,13 @@ export function CommandPalette({
   }, [open, close]);
 
   // a phone's keyboard covers the page instead of making it smaller, and
-  // Safari may push the page up behind it: the drawer fills what's left
+  // Safari may push the page up behind it: this fills what's left
   useEffect(() => {
     const vv = window.visualViewport;
     const d = dialogRef.current;
     if (!visible || !vv || !d) return;
     const sync = () => {
       if (vv.scale > 1.01) return;
-      setSlit(vv.height < 300);
       d.style.setProperty("--seen", `${Math.round(vv.height)}px`);
       d.style.setProperty("--above", `${Math.round(vv.offsetTop)}px`);
     };
@@ -237,41 +218,67 @@ export function CommandPalette({
     };
   }, [visible]);
 
-  // the keys turn the cards, and the drawer follows: worked out from where
-  // the card is going, not from where it is while it still moves
-  const byKey = useRef(false);
+  // the row follows the keys, and Poupie runs to the chosen one
+  const pointed = useRef(false);
+  const dogRef = useRef<HTMLElement>(null);
+  const [facing, setFacing] = useState(1);
   useLayoutEffect(() => {
     const list = listRef.current;
-    if (!byKey.current || !list) return;
-    byKey.current = false;
-    const tabs = groups.filter((g) => g.first <= at).length;
-    const top = at * STRIP + tabs * TAB - (groups.some((g) => g.first === at) ? TAB : 0);
-    const bottom = at * STRIP + tabs * TAB + OPEN;
-    if (top < list.scrollTop) list.scrollTop = top;
-    else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
-  }, [at, groups, STRIP, OPEN, TAB]);
+    const dog = dogRef.current;
+    const it = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!visible || !list || !dog) return;
+    if (!it) return dog.removeAttribute("data-here");
+    const to = it.offsetLeft + it.offsetWidth - dog.offsetWidth * 0.4;
+    const from = Number(dog.dataset.x ?? -160);
+    dog.dataset.x = String(to);
+    dog.dataset.here = "";
+    dog.style.translate = `${to}px 0`;
+    const far = Math.abs(to - from);
+    dog.style.transitionDuration = `${Math.min(620, 160 + far * 0.7)}ms`;
+    if (far > 1) {
+      dog.dataset.run = "";
+      // (she looks where she runs)
+      setFacing(to < from ? -1 : 1);
+    }
+    // (under a mouse it stays put: the thing pointed at is in sight already)
+    const still = pointed.current;
+    pointed.current = false;
+    if (!still) {
+      const edge = parseFloat(getComputedStyle(list).paddingLeft) || 0;
+      const left = it.offsetLeft - edge;
+      const right = Math.min(left, it.offsetLeft + it.offsetWidth + dog.offsetWidth * 0.7 + 8 - list.clientWidth);
+      if (left < list.scrollLeft || right > list.scrollLeft) list.scrollTo({ left: left < list.scrollLeft ? left : right, behavior: reduced ? "auto" : "smooth" });
+    }
+  }, [at, shown, visible, reduced, wall]);
 
   const move = (to: number) => {
     const n = Math.min(shown.length - 1, Math.max(0, to));
     if (n === at) return;
-    byKey.current = true;
     blip("card");
     setActive(n);
   };
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return;
-    const g = groups.findIndex((x) => at >= x.first && at < x.first + x.cards.length);
-    const keys: Record<string, () => void> = {
+    const el = inputRef.current;
+    const end = !el || (el.selectionStart === el.value.length && el.selectionEnd === el.value.length);
+    const next = shown.findIndex((c, i) => i > at && c.group !== shown[at]?.group);
+    const first = shown.findIndex((c) => c.group === shown[at]?.group);
+    const before = first > 0 ? shown.findIndex((c) => c.group === shown[first - 1].group) : 0;
+    const keys: Record<string, (() => void) | false> = {
       ArrowDown: () => move(at + 1),
       ArrowUp: () => move(at - 1),
-      // from divider to divider
-      PageDown: () => move(groups[g + 1]?.first ?? shown.length - 1),
-      PageUp: () => move(groups[g]?.first === at ? (groups[g - 1]?.first ?? 0) : (groups[g]?.first ?? 0)),
+      // left and right belong to the text until its end, where there's nothing left to walk through
+      ArrowRight: end && (() => move(at + 1)),
+      ArrowLeft: end && at > 0 && (() => move(at - 1)),
+      // from one kind to the next
+      PageDown: () => move(next < 0 ? shown.length - 1 : next),
+      PageUp: () => move(first === at ? before : first),
       Enter: () => (shown[at] ? run(shown[at]) : blip("error")),
     };
-    if (!keys[e.key]) return;
+    const act = keys[e.key];
+    if (!act) return;
     e.preventDefault();
-    keys[e.key]();
+    act();
   };
 
   const value = useMemo(() => ({ open, close, isOpen: visible }), [open, close, visible]);
@@ -284,83 +291,59 @@ export function CommandPalette({
         className="em-palette ix"
         data-visible={visible || undefined}
         aria-label={w.title}
-        style={{ "--strip": `${STRIP}px`, "--open": `${OPEN}px`, "--tab": `${TAB}px` } as React.CSSProperties}
         onCancel={(e) => {
           e.preventDefault();
           close();
         }}
         onPointerDown={(e) => {
-          if (e.target === dialogRef.current) close();
+          if (!(e.target as HTMLElement).closest(".ix-wall, .ix-it, .ix-shut")) close();
         }}
       >
-        <div className="ix-case">
-          <div className="ix-rail">
-            <label className="ix-holder">
-              <input
-                ref={inputRef}
-                className="ix-field"
-                role="combobox"
-                aria-label={w.title}
-                aria-expanded="true"
-                aria-controls={listId}
-                aria-activedescendant={shown[at] ? `${listId}-${shown[at].id}` : undefined}
-                aria-autocomplete="list"
-                value={typed}
-                onChange={(e) => type(e.target.value)}
-                onKeyDown={onKeyDown}
-                placeholder={w.placeholder}
-                spellCheck={false}
-                autoComplete="off"
-                autoCapitalize="none"
-                autoCorrect="off"
-                enterKeyHint="go"
-              />
-              {typed && (
-                <button
-                  type="button"
-                  className="ix-clear"
-                  aria-label={w.clear}
-                  onClick={() => {
-                    type("");
-                    inputRef.current?.focus({ preventScroll: true });
-                  }}
-                >
-                  <Cross />
-                </button>
-              )}
-            </label>
-            <button type="button" className="ix-shut" aria-label={w.close} onClick={close}>
-              <Cross />
-            </button>
+        <button type="button" className="ix-shut" aria-label={w.close} onClick={close}>
+          <Cross />
+        </button>
+        <label ref={wallRef} className="ix-wall">
+          <input
+            ref={inputRef}
+            className="ix-word"
+            style={letters}
+            role="combobox"
+            aria-label={w.title}
+            aria-expanded="true"
+            aria-controls={listId}
+            aria-activedescendant={shown[at] ? `${listId}-${shown[at].id}` : undefined}
+            aria-autocomplete="list"
+            value={typed}
+            onChange={(e) => type(e.target.value)}
+            onKeyDown={onKeyDown}
+            placeholder={w.placeholder}
+            spellCheck={false}
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            enterKeyHint="go"
+          />
+        </label>
+        <div
+          ref={listRef}
+          className="ix-row"
+          data-lenis-prevent
+          onWheel={(e) => {
+            // a mouse wheel only turns one way
+            if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
+          }}
+        >
+          {/* (a new search is new things: they come up again) */}
+          <div key={query} id={listId} role="listbox" aria-label={w.title} aria-orientation="horizontal" className="ix-things">
+            {shown.map((c, i) => (
+              <Thing key={c.id} id={`${listId}-${c.id}`} card={c} i={i} chosen={i === at} apart={i > 0 && shown[i - 1].group !== c.group} point={() => {
+                  if (i === at) return;
+                  pointed.current = true;
+                  setActive(i);
+                }} pick={() => run(c)} />
+            ))}
           </div>
-          <div className="ix-slot">
-            <div className="ix-drawer">
-              <div ref={listRef} id={listId} role="listbox" aria-label={w.title} className="ix-cards" data-lenis-prevent>
-                {/* (a new search is new cards: they don't slide over from the last one) */}
-                <div key={query} className="ix-row" style={{ height: length }}>
-                  {groups.map((g, k) => (
-                    <div key={g.name} role="group" aria-label={g.name}>
-                      <div className="ix-divider" aria-hidden style={{ translate: `0 ${placeOf(g.first, k)}px` }}>
-                        <span>{g.name}</span>
-                      </div>
-                      {g.cards.map((c, j) => (
-                        <CardRow
-                          key={c.id}
-                          id={`${listId}-${c.id}`}
-                          card={c}
-                          y={placeOf(g.first + j, k + 1)}
-                          open={g.first + j === at ? shapeOf(c) : null}
-                          query={query}
-                          goes={c.go ?? w.open}
-                          pick={() => run(c)}
-                        />
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
+          <i ref={dogRef} className="ix-dog" aria-hidden style={{ "--facing": facing } as React.CSSProperties} onTransitionEnd={(e) => e.currentTarget.removeAttribute("data-run")} />
         </div>
         <p className="sr-only" role="status">
           {visible && query ? w.results.replace("{n}", String(shown.length)) : ""}
@@ -370,46 +353,29 @@ export function CommandPalette({
   );
 }
 
-function CardRow({ id, card: c, y, open, query, goes, pick }: { id: string; card: Card; y: number; open: Shape | null; query: string; goes: string; pick: () => void }) {
-  const hit = query ? found(c.label, query) : null;
-  const chars = hit ? [...c.label] : null;
+function Thing({ id, card: c, i, chosen, apart, point, pick }: { id: string; card: Card; i: number; chosen: boolean; /** the first of its kind */ apart: boolean; point: () => void; pick: () => void }) {
+  // a cover and a poster say their own name: under them, only the rest
+  const said = !c.art || c.shape === "book";
+  const more = c.body ?? c.hint;
   return (
-    <div id={id} role="option" aria-selected={!!open} data-shape={open ?? undefined} className="ix-card" data-big={c.big || undefined} style={{ translate: `0 ${y}px` }} onClick={pick}>
-      <div className="ix-face">
-        <span className="ix-mark" aria-hidden>
-          {typeof c.mark === "string" && c.mark.length === 1 ? <b>{c.mark}</b> : c.mark}
-        </span>
-        <span className="ix-title">
-          {hit && chars ? (
-            <>
-              {chars.slice(0, hit[0]).join("")}
-              <u>{chars.slice(...hit).join("")}</u>
-              {chars.slice(hit[1]).join("")}
-            </>
-          ) : (
-            c.label
-          )}
-        </span>
-        {c.hint && !open && <span className="ix-hint">{c.hint}</span>}
-        {open && (
-          <span className="ix-rest">
-            {open !== "flat" && (
-              <span className="ix-words">
-                {(c.note || c.hint) && <span className="ix-note">{[c.note, c.hint].filter(Boolean).join(", ")}</span>}
-                {c.body && <span className="ix-body">{c.body}</span>}
-              </span>
-            )}
-            {open === "tall" && c.art && (
-              <span className="ix-art" aria-hidden>
-                {c.art()}
-              </span>
-            )}
-            <span className="ix-go" aria-hidden>
-              {goes}
-            </span>
-          </span>
-        )}
-      </div>
+    <div
+      id={id}
+      role="option"
+      aria-selected={chosen}
+      aria-label={[c.label, c.body ?? c.hint, c.group].filter(Boolean).join(", ")}
+      className="ix-it"
+      data-shape={c.art ? c.shape : "poster"}
+      data-apart={apart || undefined}
+      data-answer={(!c.art && !!c.body) || undefined}
+      style={{ "--i": Math.min(i, 9) } as React.CSSProperties}
+      onPointerMove={(e) => e.pointerType === "mouse" && point()}
+      onClick={pick}
+    >
+      <span className="ix-art">{c.art ? c.art() : <Poster text={c.poster ?? c.label} w={c.body ? 190 : 150} />}</span>
+      <span className="ix-name">
+        {(!said || more) && <b>{said ? more : c.label}</b>}
+        {!said && more && <small>{more}</small>}
+      </span>
     </div>
   );
 }

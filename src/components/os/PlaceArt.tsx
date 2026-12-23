@@ -11,5 +11,5 @@ const PixelMap = dynamic(() => import("@/components/apps/atlas/PixelMap").then((
 
 /** Search's picture of a place: its Atlas postcard map, small. */
 export function PlaceArt({ place }: { place: PlaceRow }) {
-  return <PixelMap place={place} className="ix-map" />;
+  return <PixelMap place={place} />;
 }

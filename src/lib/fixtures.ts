@@ -56,7 +56,7 @@ export const FIXTURE_REPOS: RepoInfo[] = [
     forks: 0,
     pushedAt: daysAgo(0.2),
     topics: [],
-    preview: "https://raw.githubusercontent.com/cempack/omarchy-dos-moos-theme/main/preview.png",
+    preview: "/api/repo/screen?name=omarchy-dos-moos-theme&file=%2Fcempack%2Fomarchy-dos-moos-theme%2Fmain%2Fpreview.png",
   },
   {
     name: "euclide",
@@ -68,7 +68,7 @@ export const FIXTURE_REPOS: RepoInfo[] = [
     forks: 0,
     pushedAt: daysAgo(2),
     topics: [],
-    preview: "https://raw.githubusercontent.com/cempack/euclide/main/docs/dashboard.jpg",
+    preview: "/api/repo/screen?name=euclide&file=%2Fcempack%2Feuclide%2Fmain%2Fdocs%2Fdashboard.jpg",
   },
   {
     name: "epitech-dump-arch",
@@ -92,7 +92,7 @@ export const FIXTURE_REPOS: RepoInfo[] = [
     forks: 0,
     pushedAt: daysAgo(26),
     topics: [],
-    preview: "https://raw.githubusercontent.com/cempack/omapods/main/preview.png",
+    preview: "/api/repo/screen?name=omapods&file=%2Fcempack%2Fomapods%2Fmain%2Fpreview.png",
   },
   {
     name: "ProtonPassPlugin",
@@ -164,7 +164,7 @@ export const FIXTURE_REPOS: RepoInfo[] = [
     forks: 0,
     pushedAt: daysAgo(61),
     topics: ["appimage", "arch-linux", "aur", "deb"],
-    preview: "https://raw.githubusercontent.com/cempack/archloom/main/docs/archloom-window.png",
+    preview: "/api/repo/screen?name=archloom&file=%2Fcempack%2Farchloom%2Fmain%2Fdocs%2Farchloom-window.png",
   },
   {
     name: "standard-notes-project",
@@ -200,7 +200,7 @@ export const FIXTURE_REPOS: RepoInfo[] = [
     forks: 0,
     pushedAt: daysAgo(205),
     topics: ["flask", "javascript", "opensky-network"],
-    preview: "https://raw.githubusercontent.com/cempack/2026_1584_Stratus/main/example/screenshots/globe-overview.png",
+    preview: "/api/repo/screen?name=2026_1584_Stratus&file=%2Fcempack%2F2026_1584_Stratus%2Fmain%2Fexample%2Fscreenshots%2Fglobe-overview.png",
   },
   {
     name: "Jeu-du-Dragon",

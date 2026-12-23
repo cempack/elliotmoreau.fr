@@ -1,5 +1,5 @@
 import "server-only";
-import { repoScreens, readmeExample } from "./repoMedia";
+import { repoScreens, readmeExample, screenPath } from "./repoMedia";
 import type { ProjectNote } from "@/lib/content";
 import { deployedByCoolify, deployedSha } from "@/lib/deploy";
 // Server-only GitHub helper with minute-scale in-memory cache.
@@ -32,7 +32,7 @@ export type RepoInfo = {
   forks: number;
   pushedAt: string;
   topics: string[];
-  /** First real screenshot from the README, if the project showcases one. */
+  /** The first real screenshot of its README, served from here; null without one, or until it has been found. */
   preview: string | null;
   /** set on the server from the admin panel's Projects: what it is, in plain words */
   note?: ProjectNote;
@@ -80,6 +80,28 @@ export async function getReadme(name: string) {
   if (!doc) return null;
   return {intro: readmeIntro(doc.md), images: repoScreens(doc.md,doc.base,name), example: readmeExample(doc.md)};
 }
+/** each project's picture, the first real screenshot of its README, and the push it was found at */
+const pictures = new Map<string, { path: string | null; pushedAt: string }>();
+let looking = false;
+
+/** Nobody waits for these: a page made before they're found shows the name instead. One at a time, and only after a push. */
+async function findPictures(repos: RepoInfo[]) {
+  if (looking) return;
+  looking = true;
+  try {
+    for (const r of repos) {
+      if (pictures.get(r.name)?.pushedAt === r.pushedAt) continue;
+      const doc = await getReadme(r.name);
+      if (!doc) continue;
+      const shot = doc.images[0];
+      r.preview = shot ? screenPath(r.name, shot) : null;
+      pictures.set(r.name, { path: r.preview, pushedAt: r.pushedAt });
+    }
+  } finally {
+    looking = false;
+  }
+}
+
 export async function getRepos(): Promise<RepoInfo[] | null> {
   if (reposCache && Date.now() - reposCache.at < REPOS_TTL) return reposCache.data;
   try {
@@ -106,8 +128,10 @@ export async function getRepos(): Promise<RepoInfo[] | null> {
         preview: null,
       }))
       .sort((a, b) => +new Date(b.pushedAt) - +new Date(a.pushedAt));
-    // Screenshots and history load on demand in Projects. Other routes need only the catalog.
+    // history loads on demand in Projects; the pictures arrive behind the page's back
     reposCache = { at: Date.now(), data };
+    for (const r of data) r.preview = pictures.get(r.name)?.path ?? null;
+    void findPictures(data);
     return data;
   } catch {
     return reposCache?.data ?? null;

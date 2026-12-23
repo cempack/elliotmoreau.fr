@@ -16,6 +16,7 @@ import { rebootOS } from "../Intro";
 import { useTerminal, useTerminalSession, type Entry } from "../Terminal";
 import { SILENT, complete, cwdLabel, runCommand, type RunCtx } from "./commands";
 import { ActionsCtx, Cmd, Prompt, fill, nodes, type Actions } from "./ui";
+import { Postcard } from "./Postcard";
 import { termQueue } from "./queue";
 import { shortcut, useContextMenu } from "../context/ContextMenu";
 
@@ -433,6 +434,7 @@ export function Welcome({ last }: { last: string | null }) {
     new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", { timeZone: "Europe/Paris", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(last));
   return (
     <div className="os-term-welcome">
+      <Postcard />
       <h2>
         elliot<span>@</span>emOS
       </h2>
