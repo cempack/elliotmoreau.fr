@@ -40,7 +40,7 @@ export function Project({ repo, all, pick, inCity }: { repo: RepoInfo; all: Repo
   const ago = useAgo(repo.pushedAt);
   const next = all[(all.indexOf(repo) + 1) % all.length];
   const bytes = data?.languages.reduce((n, l) => n + l.bytes, 0) ?? 0;
-  const date = (v: string) => (v ? new Date(v).toLocaleDateString(lang, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "");
+  const date = (v: string) => (v ? new Date(v).toLocaleDateString(lang === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "");
   const plain = plainOf(repo, lang);
   const year = useYear(repo.name);
   const [failed, setFailed] = useState<string[]>([]);
@@ -78,7 +78,7 @@ export function Project({ repo, all, pick, inCity }: { repo: RepoInfo; all: Repo
         {shots.length > 0 && <Pictures repo={repo} shots={shots} failed={(url) => setFailed((old) => [...old, url])} />}
       </div>
 
-      <section>
+      <section className="disk-going">
         <h3>{f.going}</h3>
         {year && (
           <figure className="disk-year">

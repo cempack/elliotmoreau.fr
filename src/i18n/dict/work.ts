@@ -56,8 +56,8 @@ const en = {
   facts: {
     going: "How it’s going",
     updated: "Last worked on",
-    yearOne: "{n} commit in the last year, week by week",
-    yearOther: "{n} commits in the last year, week by week",
+    yearOne: "{n} commit in the last year",
+    yearOther: "{n} commits in the last year",
     release: "Latest release",
     madeWith: "Made with",
     stars: "Stars",
@@ -135,9 +135,9 @@ const fr: typeof en = {
   unreachable: "GitHub ne répond pas : les images et l’historique manquent pour l’instant.",
   facts: {
     going: "Où ça en est",
-    updated: "Dernière retouche",
-    yearOne: "{n} commit en un an, semaine par semaine",
-    yearOther: "{n} commits en un an, semaine par semaine",
+    updated: "Retouché",
+    yearOne: "{n} commit en un an",
+    yearOther: "{n} commits en un an",
     release: "Dernière version",
     madeWith: "Fait avec",
     stars: "Étoiles",

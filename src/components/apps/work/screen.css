@@ -704,6 +704,14 @@
   .disk-keys .pc-key {
     flex: 0 1 auto;
   }
+  .disk-going:has(.disk-year) {
+    display: grid;
+    grid-template-columns: 1.12fr 1fr;
+    gap: 0 26px;
+  }
+  .disk-going > :is(h3, .disk-wait) {
+    grid-column: 1 / -1;
+  }
   .disk-lists {
     display: grid;
     grid-template-columns: 1.12fr 1fr;

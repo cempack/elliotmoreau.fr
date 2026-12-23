@@ -45,33 +45,11 @@ body .os-win .os-win-sub { color: var(--color-label-3); }
     --os-win-gap: 1rem;
   }
 }
-.studio-query {
-  width: 100%;
-  height: 42px;
-  border: 1px solid var(--rule);
-  border-radius: 6px;
-  padding: 0 13px;
-  font: 500 14px var(--font-sans);
-  background: var(--night);
-  color: var(--cream);
-}
-.studio-query::placeholder {
-  color: var(--quiet);
-}
-.studio-query:focus-visible {
-  outline: 2px solid var(--accent);
-}
-/* Projects: a scrollable library, a model on a drafting grid and a fixed spec sheet. */
 .os-win .app-writing-sec {
   color: var(--accent);
   font: 600 11px/1.5 var(--font-mono);
   text-transform: uppercase;
   letter-spacing: 0.1em;
-}
-.os-win .app-work-row-thumb {
-  border-radius: 4px;
-  background: var(--color-ink-800);
-  box-shadow: none;
 }
 .os-win .app-contact-btn--primary {
   background: var(--accent);
@@ -81,12 +59,6 @@ body .os-win .os-win-sub { color: var(--color-label-3); }
 }
 .os-win .app-contact-btn--primary:hover {
   background: var(--cream);
-}
-/* A project showroom with filters and a browsable catalog below. */
-.studio-drag {
-  position:absolute;bottom:3%;left:0;right:0;
-  text-align:center;pointer-events:none;color:var(--quiet);
-  font:500 11px var(--font-mono);
 }
 /* Journal: the cover opens along its spine. */
 body .os-win .app-writing-home {padding:0;max-width:none;}
@@ -159,9 +131,6 @@ body .os-win .app-writing-home {padding:0;max-width:none;}
   letter-spacing: -0.04em;
 }
 @media (max-width: 767px) {
-  .os-win .app-writing-intro .studio-query {
-    max-width: none;
-  }
   .os-win .app-writing-lead-plate .app-writing-plate {
     margin: 0;
   }
