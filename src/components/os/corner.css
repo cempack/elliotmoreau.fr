@@ -5,6 +5,8 @@
   right: max(16px, env(safe-area-inset-right));
   display: flex;
   color: var(--ink);
+  background: color-mix(in srgb, var(--paint) 88%, transparent);
+  border-radius: 99px;
 }
 .corner > * {
   display: grid;

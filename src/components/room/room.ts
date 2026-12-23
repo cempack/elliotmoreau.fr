@@ -29,6 +29,7 @@ import {
   Texture,
   Vector2,
   Vector3,
+  Vector4,
   WebGLRenderer,
   WebGLRenderTarget,
 } from "three";
@@ -284,9 +285,9 @@ export class Room {
     this.glow = { neon: glowing([1, 0.15, 0.055], false), lantern: glowing([2.1, 1.3, 0.66], true, [1.12, 1.0, 0.83]), lampglow: glowing([3, 1.15, 0.42], true, [0.62, 0.13, 0.05]) };
 
     this.pane = new ShaderMaterial({
-      uniforms: { uTex: { value: picture("/studio/day.png", { srgb: true, pixel: true }) }, uGain: { value: 1 }, uAt: { value: 0.8 } },
+      uniforms: { uTex: { value: picture("/studio/day.png", { srgb: true, pixel: true }) }, uGain: { value: 1 }, uAt: { value: 0.8 }, uFit: { value: new Vector4(0, 0, 0, 0) } },
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-      fragmentShader: "uniform sampler2D uTex; uniform float uGain, uAt; varying vec2 vUv; void main(){ vec2 q = (vUv - .5)*1.7 + vec2(uAt, .46); if(q.y < 0.) q.y = .14 - abs(mod(-q.y, .28) - .14); gl_FragColor = vec4(texture2D(uTex, q).rgb*uGain, 1.); }",
+      fragmentShader: "uniform sampler2D uTex; uniform float uGain, uAt; uniform vec4 uFit; varying vec2 vUv; void main(){ vec2 q = (vUv - .5)*1.7 + vec2(uAt, .46); if(uFit.z > 0.) q = (q - uFit.xy)*uFit.zw + .5; else if(q.y < 0.) q.y = .14 - abs(mod(-q.y, .28) - .14); gl_FragColor = vec4(texture2D(uTex, q).rgb*uGain, 1.); }",
     });
 
     this.crt = new ShaderMaterial({
@@ -556,6 +557,8 @@ export class Room {
   private bared = false;
   bare(on: boolean) {
     this.bared = on;
+    // Poupie's ball would be in the way of whatever the rug becomes
+    for (const m of this.parts.get("ball") ?? []) m.visible = !on;
     this.stale = true;
   }
   private measureTube(g: BufferGeometry) {
@@ -1012,6 +1015,11 @@ export class Room {
     else at.x += by;
     const see = new Vector3(this.pointer.x, this.pointer.y, 0.6).unproject(this.camera);
     see.sub(this.camera.position).normalize().multiplyScalar(at.distanceTo(this.camera.position) * 0.55).add(this.camera.position);
+    // what lights up is worth a look
+    if (this.hot && !on) {
+      const b = SPOTS[this.hot];
+      see.set((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2 + 1.2);
+    }
     // a paper plane is worth more than a pointer
     if (this.machine.airborne) {
       see.copy(this.machine.planeAt);
@@ -1020,7 +1028,8 @@ export class Room {
     const d = see.sub(at).applyMatrix4(new Matrix4().extractRotation(on ? this.awake.matrixWorld.clone().multiply(head.pivot) : head.pivot).invert()).normalize();
     const yaw = Math.max(-1, Math.min(1, Math.atan2(d.x, d.z)));
     const pitch = Math.max(-0.1, Math.min(0.12, -Math.asin(d.y)));
-    this.gaze.x = toward(this.gaze.x, yaw, 5, dt);
+    // (never so far that only the back of the head shows)
+    this.gaze.x = toward(this.gaze.x, on ? Math.max(-0.9 - on.turn, Math.min(0.9 - on.turn, yaw)) : yaw, 5, dt);
     this.gaze.y = toward(this.gaze.y, pitch, 5, dt);
     const breath = Math.sin(now * 0.0026);
     // now and then the head tips to one side, the way dogs ask what you said
@@ -1169,7 +1178,7 @@ export class Room {
     cam.updateMatrixWorld();
 
     // the armchair makes way for whoever wants to see the records
-    const make = this.at === "now" ? smooth(c01(this.travel * 1.9)) : this.from === SHOTS.now ? 1 - smooth(c01(this.travel * 1.6 - 0.6)) : 0;
+    const make = this.at === "now" && !this.bared ? smooth(c01(this.travel * 1.9)) : this.from === SHOTS.now && !this.bared ? 1 - smooth(c01(this.travel * 1.6 - 0.6)) : 0;
     const aside = make * 1.9;
     if (aside !== this.aside) {
       this.aside = aside;
@@ -1218,7 +1227,13 @@ export class Room {
     const across = (jamb: number) => ((x + ((jamb - x) * (z + 7)) / (z + 0.1) + 0.2) / 12.8) * 1.7 + 0.8;
     const left = across(-1.16);
     const right = across(0.46);
-    this.pane.uniforms.uAt.value = 0.8 + (right - left > 1 ? 0.5 - (left + right) / 2 : right > 0.995 ? 0.995 - right : left < 0.005 ? 0.005 - left : 0);
+    const fit = this.pane.uniforms.uFit.value as Vector4;
+    const image = this.abroad?.image as { width: number; height: number } | undefined;
+    // a view of its own shows itself whole, as wide as the window looks from here
+    const px = image ? (0.86 * image.width) / ((right - left) * 432) : 0;
+    if (image) fit.set((left + right) / 2, 0.24, (px * 432) / image.width, (px * 270) / image.height);
+    else fit.set(0, 0, 0, 0);
+    this.pane.uniforms.uAt.value = image ? 0.8 : 0.8 + (right - left > 1 ? 0.5 - (left + right) / 2 : right > 0.995 ? 0.995 - right : left < 0.005 ? 0.005 - left : 0);
   }
 
   private tagged: Place | null = null;

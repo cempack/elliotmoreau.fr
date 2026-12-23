@@ -101,7 +101,7 @@
   /* what is written straight on the room: the walls' colour at this hour
      (room/hours.ts), and an ink that can be read on it */
   --font-show: var(--font-anybody), system-ui, sans-serif;
-  --paint: #6fb0e6;
+  --paint: #64a0d4;
   --ink: #0a1f4d;
   --ink-inverse: #f4f9ff;
   --foot: calc(var(--dock-h) + 8px);
@@ -139,12 +139,12 @@
 }
 
 html:is([data-sky="dusk"], [data-sky="dawn"]) {
-  --paint: #e98d86;
-  --ink: #420a26;
-  --ink-inverse: #fff3ee;
+  --paint: #a2453e;
+  --ink: #fff3ee;
+  --ink-inverse: #4d0b1c;
 }
 html[data-sky="night"] {
-  --paint: #23297a;
+  --paint: #1f266c;
   --ink: #f3f1ff;
   --ink-inverse: #1b1f63;
 }

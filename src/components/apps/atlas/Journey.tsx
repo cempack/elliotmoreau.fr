@@ -1,11 +1,13 @@
 "use client";
 
+import "@/components/room/scene.css";
 import "@/components/room/sign.css";
 import "./journey.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MirroredRepeatWrapping, NearestFilter, SRGBColorSpace, TextureLoader } from "three";
 import { Chevron } from "@/components/Out";
 import { useSky } from "@/components/os/sky";
+import { overRug } from "@/components/room/rug";
 import { useRoom, useRoomStatus } from "@/components/room/stage";
 import { coat, inkWith } from "@/components/room/tint";
 import { useI18n } from "@/i18n/client";
@@ -29,12 +31,6 @@ const LOOK: Record<string, { h: number; s: number; view: number }> = {
 };
 const hue = (id: string) => LOOK[id] ?? { h: ([...id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 97) / 97, s: 0.5, view: 0 };
 
-function above(W: number, H: number) {
-  const a = W / H;
-  if (a >= 1.15) return { eye: [-0.4, 2.5, 6.6] as [number, number, number], look: [-0.46, 0.22, 2.3] as [number, number, number], fov: a > 1.5 ? 37 : 42, lean: 0.5, gain: 1.08 };
-  const fov = Math.min(64, (Math.atan(1.32 / a / 4.2) * 360) / Math.PI);
-  return { eye: [0.2, 2.7, 6.4] as [number, number, number], look: [0.2, 0.05, 2.45] as [number, number, number], fov, lean: 0.2, gain: 1.08 };
-}
 const asked = () => {
   try {
     return decodeURIComponent(window.location.hash.slice(1)).split("/")[0];
@@ -104,7 +100,7 @@ export function Journey() {
     let gone = false;
     let c: Country | null = null;
     room.bare(true);
-    const give = room.seat("atlas", above, 0.9);
+    const give = room.seat("atlas", overRug, 0.9);
     void import("./country").then(({ Country }) => {
       if (gone) return;
       c = room.fix("country", (host) => new Country(host, room));
@@ -136,9 +132,9 @@ export function Journey() {
   }, [land, place, stops]);
   useEffect(() => {
     // home is home: the sky's own colour, and Toulouse in the window
-    const c = place.home ? null : coat(hue(place.id), phase === "night");
+    const c = place.home ? null : coat(hue(place.id), phase);
     inkWith(c);
-    room?.dye(c?.paint ?? null);
+    room?.dye(c?.wall ?? null);
     if (!room || !c) return void room?.visit(null);
     let dead = false;
     new TextureLoader().load(`/studio/scene-${hue(place.id).view}-${phase === "night" ? 1 : phase === "day" ? 2 : 0}.png`, (v) => {
@@ -167,10 +163,10 @@ export function Journey() {
 
   const stop = leg >= 0 ? stops[leg] : undefined;
   return (
-    <section className="journey" data-flat={flat || undefined} aria-label={t.shell.apps.atlas}>
+    <section className="scene journey" data-flat={flat || undefined} aria-label={t.shell.apps.atlas}>
       <h1 className="sr-only">{t.shell.apps.atlas}</h1>
       <div
-        className="journey-ground"
+        className="scene-ground"
         aria-hidden
         onPointerDown={(e) => {
           swipe.current = e.clientX;
@@ -208,7 +204,10 @@ function Whereabouts({ name }: { name?: string }) {
       const p = room.perch;
       const b = p && el.current && room.rect([p.x - 0.12, p.y, p.z - 0.05, p.x + 0.12, p.y + 0.62, p.z + 0.05]);
       if (!b) return;
-      el.current!.style.transform = `translate(${(b.x + b.w / 2).toFixed(1)}px, ${b.y.toFixed(1)}px)`;
+      // whole, also when Poupie stands near the edge
+      const half = el.current!.firstElementChild ? (el.current!.firstElementChild as HTMLElement).offsetWidth / 2 + 10 : 0;
+      const x = Math.max(half, Math.min(window.innerWidth - half, b.x + b.w / 2));
+      el.current!.style.transform = `translate(${x.toFixed(1)}px, ${b.y.toFixed(1)}px)`;
     });
   }, [room]);
   return (

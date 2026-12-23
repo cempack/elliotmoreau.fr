@@ -1,6 +1,8 @@
 import { BoxGeometry, BufferGeometry, Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, Raycaster, Vector2, Vector3 } from "three";
 import type { Fixture, Host } from "@/components/room/fixture";
 import type { Perch } from "@/components/room/room";
+import { c01 } from "@/components/room/ease";
+import { HOME, lay, pixels, PX, RUG, TOP, wool } from "@/components/room/rug";
 import { dress } from "@/components/room/surface";
 
 /**
@@ -10,32 +12,33 @@ import { dress } from "@/components/room/surface";
  * one that's chosen.
  */
 
-/** the rug on the floor (scripts/room/room.py), in metres, and how many pixels it was drawn with */
-const RUG = { x: 0.2, z: 2.75, w: 2.55, d: 1.76, px: 104, py: 72 };
-const PX = RUG.w / RUG.px;
 const PLOT = 4;
 const [NX, NZ] = [RUG.px / PLOT - 2, RUG.py / PLOT - 2];
-const GROUND = 0.012;
 /** the coffee stands here */
 const STOOL = [-0.86, 1.95, 0.27] as const;
 /** how long a jump takes at least (s) */
 const LEAP = 0.42;
 
+/** the colours of the rug, one for each quarter and never the same next door */
+const INKS = ["#c8402c", "#e0a63a", "#1f7468", "#f0e2c6", "#3b2350", "#e98a80", "#3f83c9"].map((c) => new Color(c));
+
 export type Lot = { name: string; /** 0 to 1: how much there is of it */ weight: number };
 type House = { lot: number; x: number; z: number; wide: number; tall: number; late: number; now: number; lit: number; cap: number };
-type Quarter = { x: number; z: number; tall: number; houses: number[] };
+type Quarter = { x: number; z: number; tall: number; ink: Color; houses: number[] };
 
 const roll = (n: number) => {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return s - Math.floor(s);
 };
-const c01 = (v: number) => Math.min(1, Math.max(0, v));
 
 export class City implements Fixture {
   private readonly walls: InstancedMesh<BufferGeometry, MeshStandardMaterial>;
   private readonly caps: InstancedMesh<BufferGeometry, MeshStandardMaterial>;
   private readonly lit: InstancedBufferAttribute;
   private readonly houses: House[] = [];
+  /** what the rug has where each house stands */
+  private readonly ground: Color[] = [];
+  private readonly ink = new Color();
   private quarters: Quarter[] = [];
   private lots: Lot[] = [];
   private readonly m = new Matrix4();
@@ -46,7 +49,7 @@ export class City implements Fixture {
   private chosen = -1;
   private near = -1;
   /** Poupie, on the way from one quarter to the next */
-  private readonly from = new Vector3(RUG.x - 0.1, GROUND, RUG.z - 0.05);
+  private readonly from = new Vector3(HOME.x, HOME.y, HOME.z);
   private readonly to = this.from.clone();
   private leap = 1;
   private lasts = LEAP;
@@ -62,14 +65,12 @@ export class City implements Fixture {
     private readonly host: Host,
     private readonly dog: { perch: Perch | null; readonly evening: number }
   ) {
-    const rug = host.part("rug").find((m) => m.geometry.hasAttribute("uv1") && (m.material as MeshStandardMaterial).map);
-    const image = (rug?.material as MeshStandardMaterial | undefined)?.map?.image as CanvasImageSource | undefined;
-    const pen = Object.assign(document.createElement("canvas"), { width: RUG.px, height: RUG.py }).getContext("2d", { willReadFrequently: true })!;
-    if (image) pen.drawImage(image, 0, 0, RUG.px, RUG.py);
-    const px = pen.getImageData(0, 0, RUG.px, RUG.py).data;
-    const light = rug ? spread(rug.geometry) : () => [0.5, 0.5] as const;
+    const rug = wool(host);
+    const px = pixels(rug);
+    const m = lay(rug);
+    const light = (x: number, z: number) => [m[0] * x + m[1] * z + m[2], m[3] * x + m[4] * z + m[5]] as const;
 
-    const colours: Color[] = [];
+    const colours = this.ground;
     for (let j = 1; j <= NZ; j++)
       for (let i = 1; i <= NX; i++) {
         const [cx, cy] = [i * PLOT + 2, j * PLOT + 2];
@@ -153,6 +154,8 @@ export class City implements Fixture {
     this.caps = make(false);
   }
   private readonly glow = { value: 1 };
+  /** the place it gave Poupie last: another scene may have taken over since */
+  private mine: Perch | null = null;
 
   /** the projects, the most important first; the tallest quarters stand at the back, so none hides another */
   fill(lots: Lot[]) {
@@ -176,8 +179,16 @@ export class City implements Fixture {
     const big = lots.map((_, i) => i).sort((a, b) => lots[b].weight - lots[a].weight);
     const seat: number[] = [];
     back.forEach((spot, k) => (seat[spot] = big[k]));
-    this.quarters = lots.map(() => ({ x: 0, z: 0, tall: 0, houses: [] }));
+    this.quarters = lots.map(() => ({ x: 0, z: 0, tall: 0, ink: INKS[0], houses: [] }));
     at.forEach((p, spot) => Object.assign(this.quarters[seat[spot]], p));
+    const done: Quarter[] = [];
+    const apart = (a: Quarter, b: Quarter) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
+    for (const q of this.quarters) {
+      const near = done.slice().sort((a, b) => apart(a, q) - apart(b, q)).slice(0, 4);
+      const free = INKS.filter((ink) => !near.some((n) => n.ink === ink));
+      q.ink = free[(done.length * 3) % free.length];
+      done.push(q);
+    }
     this.houses.forEach((h, i) => {
       h.lot = seat[mine(h)];
       const q = this.quarters[h.lot];
@@ -227,8 +238,8 @@ export class City implements Fixture {
     this.host.redraw();
   }
   private hop(x: number, z: number, lasts = 0) {
-    this.from.copy(this.paws).setY(GROUND);
-    this.to.set(x, GROUND, z);
+    this.from.copy(this.paws).setY(TOP);
+    this.to.set(x, TOP, z);
     const far = this.from.distanceTo(this.to);
     this.lasts = lasts || LEAP + far * 0.16;
     this.leap = this.host.calm ? 1 : 0;
@@ -247,7 +258,7 @@ export class City implements Fixture {
   /** the box round a project's quarter, for `room.rect` */
   box(name: string): readonly number[] | null {
     const q = this.quarters[this.lots.findIndex((l) => l.name === name)];
-    return q ? [q.x - 0.17, GROUND, q.z - 0.13, q.x + 0.17, Math.max(0.16, q.tall * 0.8), q.z + 0.13] : null;
+    return q ? [q.x - 0.17, TOP, q.z - 0.13, q.x + 0.17, Math.max(0.16, q.tall * 0.8), q.z + 0.13] : null;
   }
 
   frame(now: number, dt: number) {
@@ -259,7 +270,7 @@ export class City implements Fixture {
       this.leap = Math.min(1, this.leap + dt / this.lasts);
       const k = this.leap;
       this.paws.lerpVectors(this.from, this.to, k * k * (3 - 2 * k));
-      this.paws.y = GROUND + (0.2 + this.from.distanceTo(this.to) * 0.24) * 4 * k * (1 - k);
+      this.paws.y = TOP + (0.2 + this.from.distanceTo(this.to) * 0.24) * 4 * k * (1 - k);
       this.live = true;
     }
     if (this.leap >= 1 && this.landing) {
@@ -271,7 +282,7 @@ export class City implements Fixture {
     if (this.leap >= 1 && this.landed > 0.7) this.turn = Math.max(-0.35, Math.min(0.35, (0.2 - this.to.x) * 0.3));
     if (Math.abs(this.turn - this.turned) > 0.002) this.live = true;
     const squash = this.leap < 1 ? 1 + 0.1 * Math.sin(this.leap * Math.PI) : 1 - 0.16 * Math.exp(-this.landed * 13) * Math.cos(this.landed * 22);
-    if (this.up || this.t < 0.75) this.dog.perch = { x: this.paws.x, y: this.paws.y, z: this.paws.z, turn: this.turned, squash };
+    if (this.up || (this.t < 0.75 && this.dog.perch === this.mine)) this.dog.perch = this.mine = { x: this.paws.x, y: this.paws.y, z: this.paws.z, turn: this.turned, squash };
 
     const night = this.dog.evening;
     if (Math.abs(night - this.night) > 0.01) {
@@ -281,7 +292,7 @@ export class City implements Fixture {
     if (this.t < 3.2 || this.landed < 1.6) this.live = true;
     if (!this.live) return false;
     this.live = false;
-    this.glow.value = 2.4 + 2.6 * (1 - night);
+    this.glow.value = 2.6 + 4.6 * (1 - night);
 
     let still = true;
     const near = (v: number, to: number, rate: number) => {
@@ -301,26 +312,36 @@ export class City implements Fixture {
       const mine = h.lot === this.chosen;
       // the ones under the paws make room, the chosen quarter stands up straighter
       const room = c01((far - 0.13) / 0.12);
-      const goal = h.tall * (mine ? 1.22 : h.lot === this.near ? 1.12 : this.chosen >= 0 ? 0.86 : 1) * (0.04 + 0.96 * room * room);
+      // and nothing tall stands between Poupie's face and the visitor
+      const ahead = h.z - this.paws.z;
+      const front = ahead > 0.05 ? c01((0.72 - ahead) / 0.3) * c01((0.3 - Math.abs(h.x - this.paws.x)) / 0.12) : 0;
+      const goal = Math.min(h.tall, h.tall + (0.13 - h.tall) * front) * (mine ? 1.42 : h.lot === this.near ? 1.2 : this.chosen >= 0 ? 0.8 : 1) * (0.04 + 0.96 * room * room);
       h.now = near(h.now || goal, goal, 11);
       const wave = 1 + 0.3 * Math.exp(-this.landed * 3) * Math.exp(-(((far - this.landed * 1.7) / 0.13) ** 2));
       const tall = Math.max(0.0008, h.now * rise * wave);
-      const lit = mine || h.lot === this.near ? 0.92 : (this.chosen >= 0 ? 0.03 : 0.08) + night * 0.4;
+      const lit = mine || h.lot === this.near ? 0.92 : (this.chosen >= 0 ? 0.1 : 0.16) + night * 0.36;
       h.lit = near(h.lit, this.t < 1.1 && this.up ? 0 : lit, 5);
       this.lit.setX(i, h.lit);
+      // the rug's own colour at first; up in the air it's the quarter's, and the chosen one's is the brightest
+      const full = c01(rise * 1.6 - 0.2);
+      const bright = (mine ? 1.25 : h.lot === this.near ? 1.12 : this.chosen >= 0 ? 0.72 : 0.95) * (0.88 + 0.24 * h.late);
+      this.ink.copy(this.ground[i]).lerp(this.quarters[h.lot].ink, full * 0.9).multiplyScalar(1 + (bright - 1) * full);
+      this.walls.setColorAt(i, this.ink);
+      this.caps.setColorAt(i, this.ink);
       const w = h.wide * PX;
-      this.walls.setMatrixAt(i, this.m.makeScale(w, tall, w).setPosition(h.x, GROUND, h.z));
+      this.walls.setMatrixAt(i, this.m.makeScale(w, tall, w).setPosition(h.x, TOP, h.z));
       const cap = h.cap * c01(rise * 4 - 3) * room;
-      this.caps.setMatrixAt(i, this.m.makeScale(w * 0.52, Math.max(0.0004, cap), w * 0.52).setPosition(h.x, GROUND + tall - 0.0004, h.z));
+      this.caps.setMatrixAt(i, this.m.makeScale(w * 0.52, Math.max(0.0004, cap), w * 0.52).setPosition(h.x, TOP + tall - 0.0004, h.z));
     }
+    this.walls.instanceColor!.needsUpdate = this.caps.instanceColor!.needsUpdate = true;
     this.lit.needsUpdate = this.walls.instanceMatrix.needsUpdate = this.caps.instanceMatrix.needsUpdate = true;
     this.walls.boundingSphere = this.caps.boundingSphere = null;
     this.host.gl.shadowMap.needsUpdate = true;
     if (!still) this.live = true;
     if (!this.up && this.t > 0.75) {
       this.walls.visible = this.caps.visible = false;
-      this.dog.perch = null;
-      this.to.set(RUG.x - 0.1, GROUND, RUG.z - 0.05);
+      if (this.dog.perch === this.mine) this.dog.perch = null;
+      this.to.set(HOME.x, HOME.y, HOME.z);
       this.paws.copy(this.to);
     }
     void now;
@@ -335,24 +356,4 @@ export class City implements Fixture {
       m.dispose();
     }
   }
-}
-
-/** where a point of the rug finds its light on the room's light picture */
-function spread(g: BufferGeometry) {
-  const [p, uv] = [g.getAttribute("position"), g.getAttribute("uv1")];
-  // the three corners that are furthest apart say how the whole sheet lies
-  const id = Array.from({ length: p.count }, (_, i) => i);
-  const far = (f: (i: number) => number) => id.reduce((a, b) => (f(b) > f(a) ? b : a));
-  const a = far((i) => -p.getX(i) - p.getZ(i));
-  const b = far((i) => p.getX(i) - p.getZ(i));
-  const c = far((i) => p.getZ(i) - p.getX(i));
-  const [ax, az] = [p.getX(a), p.getZ(a)];
-  const [bx, bz] = [p.getX(b) - ax, p.getZ(b) - az];
-  const [cx, cz] = [p.getX(c) - ax, p.getZ(c) - az];
-  const d = bx * cz - cx * bz;
-  return (x: number, z: number) => {
-    const s = ((x - ax) * cz - cx * (z - az)) / d;
-    const t = (bx * (z - az) - (x - ax) * bz) / d;
-    return [uv.getX(a) + (uv.getX(b) - uv.getX(a)) * s + (uv.getX(c) - uv.getX(a)) * t, uv.getY(a) + (uv.getY(b) - uv.getY(a)) * s + (uv.getY(c) - uv.getY(a)) * t] as const;
-  };
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import "@/components/room/scene.css";
 import "@/components/room/sign.css";
 import "./groove.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -8,6 +9,7 @@ import { listen as hear, playable, position, stop, toggle, type Song } from "@/c
 import { live } from "@/components/os/listen/live";
 import { useListening, useLive, useOffline } from "@/components/os/listen/useListening";
 import { useSky } from "@/components/os/sky";
+import { overRug } from "@/components/room/rug";
 import { useRoom, useRoomStatus } from "@/components/room/stage";
 import { coat, hueOf, inkWith } from "@/components/room/tint";
 import { useI18n } from "@/i18n/client";
@@ -18,13 +20,6 @@ import { drawSleeve, looks } from "./sleeves";
 
 const keyOf = (s?: Signal) => (s ? s.url || `${s.title} ${s.body}` : "");
 
-/** where the eye stands; on a phone Poupie rides by at the bottom */
-function over(W: number, H: number) {
-  const a = W / H;
-  if (a >= 1.15) return { eye: [-0.28, 2.05, 6.55] as [number, number, number], look: [-0.36, 0.56, 1.9] as [number, number, number], fov: a > 1.5 ? 37 : 42, lean: 0.5, gain: 1.08 };
-  const fov = Math.min(62, (Math.atan(1.13 / a / 4.1) * 360) / Math.PI);
-  return { eye: [0.2, 2.1, 6.75] as [number, number, number], look: [0.2, 0.3, 2.2] as [number, number, number], fov, lean: 0.2, gain: 1.08 };
-}
 
 /**
  * Now: the rug is the record Elliot is playing, and the room takes the
@@ -45,7 +40,7 @@ export function Groove(sources: Sources) {
   const his = beat ? beat.playing : sources.listen.playing;
   const room = useRoom();
   const flat = useRoomStatus() === "off";
-  const night = useSky().phase === "night";
+  const { phase } = useSky();
 
   /* ── which record ── */
   const [at, setAt] = useState(0);
@@ -72,7 +67,7 @@ export function Groove(sources: Sources) {
     if (!room) return;
     let gone = false;
     room.bare(true);
-    const give = room.seat("now", over, 0.9);
+    const give = room.seat("now", overRug, 0.9);
     void import("./disc").then(({ Disc }) => {
       if (gone) return;
       const d = room.fix("disc", (host) => new Disc(host, room));
@@ -106,14 +101,14 @@ export function Groove(sources: Sources) {
   }, [song, pick, front]);
   useEffect(() => {
     if (!art) return;
-    const c = coat(hueOf(art.canvas), night);
+    const c = coat(hueOf(art.canvas), phase);
     inkWith(c);
-    room?.dye(c.paint);
+    room?.dye(c.wall);
     if (!ready) return () => inkWith(null);
     const last = shown.current;
     shown.current = art.at;
     disc.current?.put(art.canvas, last < 0 || last === art.at ? 0 : art.at > last ? 1 : -1);
-  }, [art, night, room, ready]);
+  }, [art, phase, room, ready]);
   useEffect(() => () => inkWith(null), []);
   useEffect(() => disc.current?.play(sounding || live_ || (on && heard.state === "waiting")), [sounding, live_, on, heard.state, ready]);
   useEffect(() => {
@@ -179,10 +174,10 @@ export function Groove(sources: Sources) {
   const label = sounding || hint === "stall" ? l.pause : waiting ? l.stop : on && heard.state === "blocked" ? l.retry : on ? l.resume : live_ ? h.join : l.listen;
 
   return (
-    <section className="groove" data-flat={flat || undefined} aria-label={t.shell.apps.now}>
+    <section className="scene groove" data-flat={flat || undefined} aria-label={t.shell.apps.now}>
       <h1 className="sr-only">{t.shell.apps.now}</h1>
       <div
-        className="groove-ground"
+        className="scene-ground"
         aria-hidden
         onPointerDown={(e) => {
           swipe.current = e.clientX;

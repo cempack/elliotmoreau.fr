@@ -96,6 +96,24 @@ export function RoomHome() {
     return () => r?.hover(null);
   }, [r, over]);
 
+  // nothing says "press me": each thing lights up in turn, and Poupie looks at it
+  const busy = over !== null;
+  useEffect(() => {
+    if (!r || busy) return;
+    const timers: number[] = [];
+    const show = (s: Spot, at: number, lasts: number) => {
+      timers.push(window.setTimeout(() => r.hover(s), at), window.setTimeout(() => r.hover(null), at + lasts));
+    };
+    DOORS.forEach((d, i) => show(d.spot, 1600 + i * 620, 540));
+    let n = 0;
+    const again = window.setInterval(() => !document.hidden && show(DOORS[n++ % DOORS.length].spot, 0, 1100), 9000);
+    return () => {
+      window.clearInterval(again);
+      timers.forEach((t) => window.clearTimeout(t));
+      r.hover(null);
+    };
+  }, [r, busy]);
+
   // held upright, a phone sees a quarter of the room at a time
   const [stop, setStop] = useState(FIRST);
   const look = useCallback(

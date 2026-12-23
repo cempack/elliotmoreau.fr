@@ -1,6 +1,7 @@
 import { BoxGeometry, BufferGeometry, Color, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial } from "three";
 import type { Fixture, Host } from "@/components/room/fixture";
 import type { Perch } from "@/components/room/room";
+import { HOME, lay, pixels, PX, RUG, TOP, wool } from "@/components/room/rug";
 import { dress } from "@/components/room/surface";
 import type { ReliefData } from "./relief/load";
 import type { Stop } from "./terrain";
@@ -12,10 +13,6 @@ import type { Stop } from "./terrain";
  * and the way turns red behind them.
  */
 
-/** the rug on the floor (scripts/room/room.py), in metres, and how many pixels it was drawn with */
-const RUG = { x: 0.2, z: 2.75, w: 2.55, d: 1.76, px: 104, py: 72 };
-const PX = RUG.w / RUG.px;
-const GROUND = 0.012;
 /** how long the wave takes over the whole rug, and one column in it (s) */
 const WAVE = 0.95;
 const ONE = 0.5;
@@ -41,7 +38,7 @@ export class Country implements Fixture {
   /** the stops of the trip, on the rug, and how far along it is */
   private legs: Leg[] = [];
   private leg = -1;
-  private from: Leg = { x: RUG.x - 0.1, y: GROUND, z: RUG.z - 0.05 };
+  private from: Leg = { ...HOME };
   private to = { ...this.from };
   private paws = { ...this.from };
   private hop = 1;
@@ -50,6 +47,8 @@ export class Country implements Fixture {
   private landed = 9;
   private turn = -0.3;
   private turned = -0.3;
+  /** the place it gave Poupie last: another scene may have taken over since */
+  private mine: Perch | null = null;
   private told: ((leg: number) => void) | null = null;
 
   constructor(
@@ -57,12 +56,8 @@ export class Country implements Fixture {
     private readonly dog: { perch: Perch | null }
   ) {
     const count = RUG.px * RUG.py;
-    const rug = host.part("rug").find((m) => m.geometry.hasAttribute("uv1") && (m.material as MeshStandardMaterial).map);
-    const pen = Object.assign(document.createElement("canvas"), { width: RUG.px, height: RUG.py }).getContext("2d", { willReadFrequently: true })!;
-    const image = (rug?.material as MeshStandardMaterial | undefined)?.map?.image as CanvasImageSource | undefined;
-    pen.imageSmoothingEnabled = false;
-    if (image) pen.drawImage(image, 0, 0, RUG.px, RUG.py);
-    const px = pen.getImageData(0, 0, RUG.px, RUG.py).data;
+    const rug = wool(host);
+    const px = pixels(rug);
     const blank = (): Field => ({ high: new Float32Array(count), paint: new Float32Array(count * 3), way: new Float32Array(count).fill(9) });
     this.rug = blank();
     const c = new Color();
@@ -72,7 +67,7 @@ export class Country implements Fixture {
     const g = new BoxGeometry(PX, 1, PX).translate(0, 0.5, 0) as BufferGeometry;
     g.deleteAttribute("uv");
     const uv1 = new Float32Array(count * 2);
-    const lay = rug ? spot(rug.geometry) : () => [0.5, 0.5] as const;
+    const l = lay(rug);
     const m4 = new Matrix4();
     const m = new MeshStandardMaterial({ roughness: 0.82, metalness: 0, lightMap: host.light, lightMapIntensity: 0 });
     dress(m, host.shared, host.file.groups.length, { mapped: true });
@@ -93,7 +88,8 @@ export class Country implements Fixture {
           vInk = e < .4 ? aA.rgb : aB.rgb;
           float sea = step(aB.a, .004)*step(.4, e);
           tall += sea*(.004 + .003*sin(seat.x*9. + uTick*1.7)*sin(seat.y*11. - uTick*1.1));
-          if (aWay < uWay && e >= .99) { vInk = vec3(${WAY.r.toFixed(3)}, ${WAY.g.toFixed(3)}, ${WAY.b.toFixed(3)}); tall += ${(PX * 0.45).toFixed(4)}; }
+          // the way there: laid out in white, and red behind Poupie
+          if (aWay < 8.5 && e >= .99) { vInk = aWay <= uWay ? vec3(${WAY.r.toFixed(3)}, ${WAY.g.toFixed(3)}, ${WAY.b.toFixed(3)}) : vec3(.95, .93, .86); tall += ${(PX * 0.5).toFixed(4)}; }
           tall = max(tall, .001);
           vUp = normal; vH = tall;
           vec3 transformed = vec3(position.x, position.y*tall, position.z); vH = transformed.y;`
@@ -108,8 +104,8 @@ export class Country implements Fixture {
       for (let i = 0; i < RUG.px; i++) {
         const [x, z] = [RUG.x + (i + 0.5 - RUG.px / 2) * PX, RUG.z + (j + 0.5 - RUG.py / 2) * PX];
         const n = j * RUG.px + i;
-        this.mesh.setMatrixAt(n, m4.makeTranslation(x, GROUND, z));
-        uv1.set(lay(x, z), n * 2);
+        this.mesh.setMatrixAt(n, m4.makeTranslation(x, TOP, z));
+        uv1.set([l[0] * x + l[1] * z + l[2], l[3] * x + l[4] * z + l[5]], n * 2);
       }
     g.setAttribute("uv1", new InstancedBufferAttribute(uv1, 2));
     this.at.a = new InstancedBufferAttribute(new Float32Array(count * 4), 4);
@@ -163,7 +159,7 @@ export class Country implements Fixture {
     this.up = !!d;
     this.mesh.visible = true;
     if (made) this.jump(this.legs[0], 0.95);
-    else this.jump({ x: RUG.x - 0.1, y: GROUND, z: RUG.z - 0.05 }, 0.6);
+    else this.jump({ ...HOME }, 0.6);
     this.wake();
   }
   private jump(to: Leg, lasts = HOP) {
@@ -214,12 +210,12 @@ export class Country implements Fixture {
     this.landed += dt;
     this.turned += (this.turn - this.turned) * (calm ? 1 : 1 - Math.exp(-8 * dt));
     const squash = this.hop < 1 ? 1 + 0.09 * Math.sin(this.hop * Math.PI) : 1 - 0.16 * Math.exp(-this.landed * 13) * Math.cos(this.landed * 22);
-    this.dog.perch = { ...this.paws, turn: this.turned, squash };
+    if (this.up || this.dog.perch === this.mine) this.dog.perch = this.mine = { ...this.paws, turn: this.turned, squash };
     this.host.gl.shadowMap.needsUpdate = true;
     if (!this.up && this.t > WAVE + ONE + 0.1 && this.hop >= 1) {
       // flat again: the real rug takes over
       this.mesh.visible = false;
-      this.dog.perch = null;
+      if (this.dog.perch === this.mine) this.dog.perch = null;
       this.live = true;
     }
     // the sea never lies still; a visitor who wants less movement has it frozen
@@ -272,7 +268,7 @@ function raise(d: ReliefData, stops: Stop[]) {
       const at = j * RUG.px + i;
       const speck = Math.abs(Math.sin(i * 127.1 + j * 311.7) * 43758.5453) % 1;
       if (lands[at]) {
-        const up = (field.high[at] - PX * 0.8) / steep;
+        const up = Math.max(0, field.high[at] - PX * 0.8) / steep;
         const t = Math.min(LAND.length - 1, Math.floor(up ** 0.6 * (LAND.length - 1) * Math.min(1, 0.5 + d.max / 3000) + speck * 0.8));
         // the slopes that look at the window are lighter
         const slope = Math.max(-0.2, Math.min(0.2, (h(i, j) - h(i - 1, j - 1)) * 5));
@@ -291,7 +287,7 @@ function raise(d: ReliefData, stops: Stop[]) {
   };
   const spot = (lat: number, lon: number): Leg => {
     const [i, j] = cell(lat, lon);
-    return { x: RUG.x + (i + 0.5 - RUG.px / 2) * PX, z: RUG.z + (j + 0.5 - RUG.py / 2) * PX, y: GROUND + field.high[j * RUG.px + i] };
+    return { x: RUG.x + (i + 0.5 - RUG.px / 2) * PX, z: RUG.z + (j + 0.5 - RUG.py / 2) * PX, y: TOP + field.high[j * RUG.px + i] };
   };
   // the way, pixel by pixel
   stops.slice(1).forEach(([, lon, lat], n) => {
@@ -303,25 +299,11 @@ function raise(d: ReliefData, stops: Stop[]) {
       field.way[at] = Math.min(field.way[at], n + s / steps);
     }
   });
+  // each stop a little square
+  stops.forEach(([, lon, lat], n) => {
+    const [x, y] = cell(lat, lon);
+    for (let j = Math.max(0, y - 1); j <= Math.min(RUG.py - 1, y + 1); j++)
+      for (let i = Math.max(0, x - 1); i <= Math.min(RUG.px - 1, x + 1); i++) field.way[j * RUG.px + i] = Math.min(field.way[j * RUG.px + i], n);
+  });
   return { field, spot, legs: stops.map(([, lon, lat]) => spot(lat, lon)) };
-}
-
-/** where a point of the rug finds its light on the room's light picture */
-function spot(g: BufferGeometry) {
-  const [p, uv] = [g.getAttribute("position"), g.getAttribute("uv1")];
-  const far = (f: (i: number) => number) => {
-    let best = 0;
-    for (let i = 1; i < p.count; i++) if (f(i) > f(best)) best = i;
-    return best;
-  };
-  const a = far((i) => -p.getX(i) - p.getZ(i));
-  const b = far((i) => p.getX(i) - p.getZ(i));
-  const c = far((i) => p.getZ(i) - p.getX(i));
-  const [ax, az, bx, bz, cx, cz] = [p.getX(a), p.getZ(a), p.getX(b) - p.getX(a), p.getZ(b) - p.getZ(a), p.getX(c) - p.getX(a), p.getZ(c) - p.getZ(a)];
-  const d = bx * cz - cx * bz;
-  return (x: number, z: number) => {
-    const s = ((x - ax) * cz - cx * (z - az)) / d;
-    const t = (bx * (z - az) - (x - ax) * bz) / d;
-    return [uv.getX(a) + (uv.getX(b) - uv.getX(a)) * s + (uv.getX(c) - uv.getX(a)) * t, uv.getY(a) + (uv.getY(b) - uv.getY(a)) * s + (uv.getY(c) - uv.getY(a)) * t] as const;
-  };
 }

@@ -122,7 +122,7 @@ body .os-off .os-off-power {
 body .os-off .os-off-power:hover {
   background: var(--cream);
 }
-html:has(.os-win, .window-desk, .room-home) {scrollbar-gutter:auto;}
+html:has(.os-win, .window-desk, .room-home, .scene) {scrollbar-gutter:auto;}
 @media (max-width:767px) {
   .os-win .app-contact-compose .app-contact-title {font-size:32px;}
 }

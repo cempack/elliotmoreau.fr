@@ -1,15 +1,4 @@
-.town {
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  color: var(--ink);
-}
-.town-ground {
-  position: absolute;
-  inset: 0;
-  touch-action: pan-y;
-}
-.town-ground[data-over] {
+.town .scene-ground[data-over] {
   cursor: pointer;
 }
 /* the quarters are chosen on the city itself; these are for the keyboard and for screen readers */
@@ -35,6 +24,28 @@
   outline: 3px solid var(--ink);
   outline-offset: 4px;
 }
+/* the name of the quarter under the pointer */
+.town-lots button span {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  padding: 7px 14px 8px;
+  color: var(--ink-inverse);
+  font: 750 18px/1 var(--font-show);
+  white-space: nowrap;
+  background: var(--ink);
+  border-radius: 99px;
+  opacity: 0;
+  transform: translateX(-50%) translateY(10px) scale(0.8);
+  transition: opacity 0.12s, transform 0.32s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.town-lots button:is([data-near], :focus-visible) span {
+  opacity: 1;
+  transform: translateX(-50%);
+}
+.town[data-flat] .town-lots button span {
+  all: unset;
+}
 /* no 3D: the names themselves, on the hour's colour */
 .town[data-flat] {
   position: relative;
@@ -42,7 +53,7 @@
   padding: 90px clamp(22px, 6vw, 90px) 130px;
   background: var(--paint);
 }
-.town[data-flat] .town-ground {
+.town[data-flat] .town .scene-ground {
   display: none;
 }
 .town[data-flat] .town-lots {

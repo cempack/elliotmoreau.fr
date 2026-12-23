@@ -15,9 +15,9 @@
 .shelf::before {
   content: "";
   position: absolute;
-  inset: -34px 0 0;
-  background: linear-gradient(transparent, var(--paint) 62%);
-  opacity: 0.86;
+  inset: -18px 0 0;
+  background: linear-gradient(transparent, var(--paint) 70%);
+  opacity: 0.92;
 }
 .shelf-list {
   position: relative;

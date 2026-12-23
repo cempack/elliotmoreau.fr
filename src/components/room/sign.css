@@ -1,4 +1,12 @@
-/* written on the bare floor */
+/* written on the bare floor, in the shade: no patch of sun runs through the letters */
+.sign::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -46px -60px -70px -90px;
+  background: radial-gradient(closest-side, var(--paint) 52%, transparent);
+  opacity: 0.9;
+}
 .sign {
   position: absolute;
   left: clamp(22px, 4vw, 64px);

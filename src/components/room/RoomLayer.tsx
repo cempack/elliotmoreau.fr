@@ -47,7 +47,8 @@ const PLACE: Record<AppId, Place> = { home: "home", work: "work", writing: "blog
 /** what each app leaves free for its object (theme.css puts the app in the rest) */
 function clearFor(place: Place): Clear {
   const wide = window.innerWidth >= 1024 && window.innerHeight >= 560;
-  if (place === "work" && wide) return [0, 0, 1, 1];
+  // the rug has the whole window (room/rug.ts)
+  if (place === "work") return [0, 0, 1, 1];
   // Mail's sheet is where the machine says it is
   if (place === "contact") return [0, 0, 1, 1];
   // Now has its own sums for every window (now/places.ts)
@@ -56,10 +57,7 @@ function clearFor(place: Place): Clear {
   if (place === "blog") return [0, 0.06, 1, 0.4];
   // the Dock covers the foot of the picture
   if (place === "home") return [0, 0, 1, wide ? 0.9 : 0.94];
-  // Atlas lays itself out and says what it leaves
-  if (place === "atlas") return share.get() ?? [0, 0, 1, 1];
-  if (!wide) return window.innerHeight >= 560 ? [0, 0.05, 1, 0.27] : [0, 0, 1, 1];
-  return [0, 0, 1 - Math.min(0.58, 1000 / window.innerWidth) - 0.03, 0.94];
+  return share.get() ?? [0, 0, 1, 1];
 }
 /** sharpness, best first; a machine that can't keep up steps down */
 const RATIOS = [2, 1.6, 1.25, 1];

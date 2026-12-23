@@ -1,6 +1,8 @@
 import { BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Matrix3, Mesh, MeshStandardMaterial, SRGBColorSpace, Texture, type WebGLProgramParametersWithUniforms } from "three";
 import type { Fixture, Host } from "@/components/room/fixture";
 import type { Perch } from "@/components/room/room";
+import { c01, smooth } from "@/components/room/ease";
+import { HOME, lay, RUG, wool } from "@/components/room/rug";
 import { dress } from "@/components/room/surface";
 
 /**
@@ -9,8 +11,6 @@ import { dress } from "@/components/room/surface";
  * cover. Poupie rides it, and jumps when it's turned over for another song.
  */
 
-/** the rug on the floor (scripts/room/room.py), in metres */
-const RUG = { x: 0.2, z: 2.75, w: 2.55, d: 1.76 };
 const R = 0.98;
 const RINGS = 40;
 const ROUND = 120;
@@ -21,8 +21,6 @@ const SEAT = 0.68;
 /** how long turning it over takes (s) */
 const FLIP = 0.78;
 
-const c01 = (v: number) => Math.min(1, Math.max(0, v));
-const ease = (v: number) => v * v * (3 - 2 * v);
 
 export class Disc implements Fixture {
   private readonly mesh: Mesh<BufferGeometry, MeshStandardMaterial>;
@@ -41,21 +39,24 @@ export class Disc implements Fixture {
   private way = 1;
   private landed = 9;
   private live = true;
+  /** the place it gave Poupie last: another scene may have taken over since */
+  private mine: Perch | null = null;
 
   constructor(
     private readonly host: Host,
     private readonly dog: { perch: Perch | null }
   ) {
     this.rug = host.part("rug");
-    const wool = this.rug.find((m) => m.geometry.hasAttribute("uv1") && (m.material as MeshStandardMaterial).map);
+    const rug = wool(host);
+    const l = lay(rug);
     const blank = new Texture();
     this.u = {
       uDisc: { value: 0 },
-      uWool: { value: (wool?.material as MeshStandardMaterial | undefined)?.map ?? blank },
+      uWool: { value: rug?.material.map ?? blank },
       uCover: { value: blank as Texture },
       uPlayed: { value: 0 },
       uTurn: { value: 0 },
-      uLay: { value: wool ? lay(wool.geometry) : new Matrix3() },
+      uLay: { value: new Matrix3().set(l[0], l[1], l[2], l[3], l[4], l[5], 0, 0, 1) },
       uSheen: { value: 1 },
     };
     const m = new MeshStandardMaterial({ roughness: 0.5, metalness: 0, lightMap: host.light, lightMapIntensity: 0, side: DoubleSide });
@@ -78,7 +79,7 @@ export class Disc implements Fixture {
           "#include <worldpos_vertex>",
           `#include <worldpos_vertex>
           { vec3 w = (modelMatrix*vec4(transformed, 1.)).xyz; vec2 half_ = vec2(${(RUG.w / 2 - 0.05).toFixed(3)}, ${(RUG.d / 2 - 0.05).toFixed(3)});
-            vec2 q = clamp(w.xz - vec2(${RUG.x}, ${RUG.z}), -half_, half_); vLightMapUv = (uLay*vec3(q, 1.)).xy; }`
+            vec2 mid = vec2(${RUG.x}, ${RUG.z}); vLightMapUv = (uLay*vec3(mid + clamp(w.xz - mid, -half_, half_), 1.)).xy; }`
         );
       s.fragmentShader = s.fragmentShader
         .replace("#include <common>", "#include <common>\nuniform float uDisc, uPlayed, uTurn, uSheen; uniform sampler2D uWool, uCover; varying vec2 vAt; varying vec2 vWool; float isVinyl;")
@@ -109,7 +110,7 @@ export class Disc implements Fixture {
           `#include <emissivemap_fragment>
           // two fans of light that stay where they are while it turns under them
           { float a = vAt.y - uTurn; float fan = pow(abs(cos(a - .9)), 26.) + .55*pow(abs(cos(a + .55)), 40.);
-            totalEmissiveRadiance += isVinyl*step(.424, vAt.x)*step(vAt.x, .99)*fan*(.55 + .45*sin(vAt.x*310.))*(.16 + gBaked*.34)*uSheen; }`
+            totalEmissiveRadiance += isVinyl*step(.424, vAt.x)*step(vAt.x, .99)*fan*(.55 + .45*sin(vAt.x*310.))*(.02 + gBaked*.13)*uSheen; }`
         );
       // the light has to be known before it can glitter
       const lit = s.fragmentShader.match(/gBaked = [^;]+;/)?.[0] ?? "";
@@ -170,7 +171,7 @@ export class Disc implements Fixture {
     const before = this.k;
     this.k = c01(this.k + (this.up ? dt / 1.15 : -dt / 0.7));
     const changing = this.k !== before || (this.k > 0 && this.k < 1);
-    const k = ease(this.k);
+    const k = smooth(this.k);
     // a good push at the start, then the pace of the music
     const push = changing ? Math.sin(this.k * Math.PI) * 5.5 : 0;
     this.speed += (this.goal * 0.75 + push - this.speed) * (1 - Math.exp(-(push ? 9 : 2.6) * dt));
@@ -184,7 +185,7 @@ export class Disc implements Fixture {
       const was = this.flip;
       this.flip = Math.min(1, this.flip + dt / FLIP);
       if (was < 0.5 && this.flip >= 0.5) this.swap();
-      const e = ease(this.flip);
+      const e = smooth(this.flip);
       // once round, so the new cover comes up from below
       tilt = (e < 0.5 ? e : e - 1) * Math.PI * this.way;
       lift = Math.sin(this.flip * Math.PI) * 0.9;
@@ -199,19 +200,19 @@ export class Disc implements Fixture {
     this.u.uTurn.value = this.spin;
 
     // the rider: up in the air while it's turned over
-    if (this.k > 0) {
+    if (this.k > 0 && (this.up || this.dog.perch === this.mine)) {
       const a = 0.62 - this.spin;
       const hop = this.flip < 1 ? Math.sin(c01(this.flip * 1.08) * Math.PI) * 1.05 : changing ? Math.sin(k * Math.PI) * 0.3 : 0;
       const seat = SEAT * k;
-      this.dog.perch = {
-        x: RUG.x - 0.1 * (1 - k) + Math.cos(a) * seat,
+      this.dog.perch = this.mine = {
+        x: RUG.x + (HOME.x - RUG.x) * (1 - k) + Math.cos(a) * seat,
         y: LOW + (THICK + 0.002) * k + hop + ripple,
         z: RUG.z + Math.sin(a) * seat * 0.92,
         // looking out over the edge, then ahead when it goes behind
         turn: Math.max(-0.9, Math.min(0.9, Math.cos(a) * 0.75)) * k,
         squash: this.flip < 1 ? 1.07 : 1 - 0.14 * Math.exp(-this.landed * 12) * Math.cos(this.landed * 20),
       };
-    } else if (!this.up) this.dog.perch = null;
+    } else if (!this.up && this.dog.perch === this.mine) this.dog.perch = null;
     const moves = changing || this.flip < 1 || this.landed < 0.6 || (!calm && (this.goal > 0 || Math.abs(this.speed) > 0.01));
     if (moves) this.host.gl.shadowMap.needsUpdate = true;
     const drew = moves || this.live;
@@ -248,20 +249,4 @@ function round() {
   g.setAttribute("uv1", new BufferAttribute(new Float32Array(n * 2), 2));
   g.setIndex(id);
   return g;
-}
-
-/** from metres on the floor, counted from the rug's middle, to the place on the room's light picture */
-function lay(g: BufferGeometry) {
-  const [p, uv] = [g.getAttribute("position"), g.getAttribute("uv1")];
-  const far = (f: (i: number) => number) => {
-    let best = 0;
-    for (let i = 1; i < p.count; i++) if (f(i) > f(best)) best = i;
-    return best;
-  };
-  const a = far((i) => -p.getX(i) - p.getZ(i));
-  const b = far((i) => p.getX(i) - p.getZ(i));
-  const c = far((i) => p.getZ(i) - p.getX(i));
-  const from = new Matrix3().set(p.getX(a) - RUG.x, p.getX(b) - RUG.x, p.getX(c) - RUG.x, p.getZ(a) - RUG.z, p.getZ(b) - RUG.z, p.getZ(c) - RUG.z, 1, 1, 1);
-  const to = new Matrix3().set(uv.getX(a), uv.getX(b), uv.getX(c), uv.getY(a), uv.getY(b), uv.getY(c), 1, 1, 1);
-  return to.multiply(from.invert());
 }

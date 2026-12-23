@@ -1,4 +1,5 @@
 import { Color } from "three";
+import type { SkyPhase } from "@/components/os/sky";
 
 /**
  * A scene can paint the whole room in its own colour: the walls (`room.dye`)
@@ -30,9 +31,14 @@ export function hueOf(art: HTMLCanvasElement): { h: number; s: number } {
 }
 
 /** the walls' colour, and the two inks that go with it */
-export function coat({ h, s }: { h: number; s: number }, night: boolean) {
+export function coat({ h, s }: { h: number; s: number }, phase: SkyPhase) {
+  const night = phase === "night";
   const of = (sat: number, l: number) => new Color().setHSL(h, sat, l, "srgb");
-  return night ? { paint: of(s * 0.9, 0.27), ink: of(0.7, 0.955), inverse: of(s, 0.2) } : { paint: of(s, 0.64), ink: of(Math.min(1, s + 0.1), 0.115), inverse: of(0.8, 0.965) };
+  const wall = night ? of(s * 0.9, 0.27) : of(s, 0.64);
+  // the floor, where the writing stands, is in the shade: that's the colour to be read against
+  const paint = wall.clone().multiplyScalar(night ? 0.8 : phase === "day" ? 0.62 : 0.28);
+  const light = 0.2126 * paint.r + 0.7152 * paint.g + 0.0722 * paint.b < 0.19;
+  return light ? { wall, paint, ink: of(0.85, 0.965), inverse: of(Math.min(1, s + 0.1), 0.17) } : { wall, paint, ink: of(Math.min(1, s + 0.1), 0.1), inverse: of(0.8, 0.965) };
 }
 
 /** what's written on the room takes the scene's colours; null: the hour's own again */

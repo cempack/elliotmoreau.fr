@@ -1,0 +1,15 @@
+/* a page that happens in the room: the whole window, to point at and to swipe */
+.scene {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  color: var(--ink);
+}
+.scene[data-flat] {
+  background: var(--paint);
+}
+.scene-ground {
+  position: absolute;
+  inset: 0;
+  touch-action: pan-y;
+}

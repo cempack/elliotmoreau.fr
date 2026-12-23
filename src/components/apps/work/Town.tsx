@@ -1,9 +1,12 @@
 "use client";
 
+import "@/components/room/scene.css";
 import "@/components/room/sign.css";
 import "./town.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Chevron } from "@/components/Out";
 import { useLive, useSiteData } from "@/components/os/SiteData";
+import { overRug } from "@/components/room/rug";
 import { useRoom, useRoomStatus } from "@/components/room/stage";
 import { useI18n } from "@/i18n/client";
 import type { RepoInfo } from "@/lib/github";
@@ -14,14 +17,6 @@ import { actionOf, kindOf, plainOf, siteOf, titleOf } from "./kind";
 import { fmt } from "./model";
 import { useWhere, visit } from "./place";
 
-/** where the eye stands over the rug; on a phone it goes along with Poupie */
-function above(W: number, H: number, x: number) {
-  const a = W / H;
-  if (a >= 1.15) return { eye: [-0.4, 2.3, 6.9] as [number, number, number], look: [-0.46, 0.3, 2.3] as [number, number, number], fov: a > 1.5 ? 37 : 42, lean: 0.5, gain: 1.08 };
-  const to = 0.2 + Math.max(-0.42, Math.min(0.42, (x - 0.2) * 0.62));
-  const fov = Math.min(56, (Math.atan(1.02 / a / 4.3) * 360) / Math.PI);
-  return { eye: [to, 2.3, 6.3] as [number, number, number], look: [to, 0.02, 2.75] as [number, number, number], fov, lean: 0.2, gain: 1.08 };
-}
 
 /**
  * Projects: the rug's pixels rise into a city with a quarter for every
@@ -41,6 +36,7 @@ export function Town() {
   const city = useRef<City | null>(null);
   const [greeted, setGreeted] = useState("");
   const [risen, setRisen] = useState(false);
+  const [near, setNear] = useState("");
 
   const all = useMemo(() => {
     const first = featuredRepo?.toLowerCase();
@@ -59,7 +55,7 @@ export function Town() {
     let gone = false;
     let timer = 0;
     room.bare(true);
-    const give = room.seat("work", (W, H) => above(W, H, 0.2), 0.9);
+    const give = room.seat("work", (W, H) => overRug(W, H, 0.2), 0.9);
     void import("./city").then(({ City }) => {
       if (gone) return;
       const it = room.fix("city", (h) => new City(h, room));
@@ -89,7 +85,7 @@ export function Town() {
     if (!risen || !repo || !room) return;
     city.current?.choose(repo.name);
     const b = city.current?.box(repo.name);
-    if (b && window.innerWidth / window.innerHeight < 1.15) return void room.seat("work", (W, H) => above(W, H, (b[0] + b[3]) / 2), 0.7);
+    if (b && window.innerWidth / window.innerHeight < 1.15) return void room.seat("work", (W, H) => overRug(W, H, (b[0] + b[3]) / 2), 0.7);
   }, [risen, repo, room]);
 
   // the buttons follow the quarters they stand for
@@ -131,18 +127,22 @@ export function Town() {
 
   const action = repo && actionOf(repo, kindOf(repo));
   return (
-    <section ref={root} className="town" data-flat={flat || undefined} aria-label={t.shell.apps.work}>
+    <section ref={root} className="scene town" data-flat={flat || undefined} aria-label={t.shell.apps.work}>
       <h1 className="sr-only">{t.shell.apps.work}</h1>
       <div
-        className="town-ground"
+        className="scene-ground"
         aria-hidden
         onPointerMove={(e) => {
           if (e.pointerType !== "mouse") return;
           const over = point(e);
           city.current?.hover(over);
+          setNear(over);
           e.currentTarget.toggleAttribute("data-over", !!over);
         }}
-        onPointerLeave={() => city.current?.hover("")}
+        onPointerLeave={() => {
+          city.current?.hover("");
+          setNear("");
+        }}
         onPointerDown={(e) => {
           swipe.current = e.clientX;
         }}
@@ -165,8 +165,8 @@ export function Town() {
         >
           {all.map((r) => (
             <li key={r.name}>
-              <button type="button" data-lot={r.name} aria-current={r === repo ? "true" : undefined} onClick={() => pick(r.name)} onFocus={() => city.current?.hover(r.name)} onBlur={() => city.current?.hover("")}>
-                {titleOf(r)}
+              <button type="button" data-lot={r.name} data-near={(near === r.name && r !== repo) || undefined} aria-current={r === repo ? "true" : undefined} onClick={() => pick(r.name)} onFocus={() => city.current?.hover(r.name)} onBlur={() => city.current?.hover("")}>
+                <span>{titleOf(r)}</span>
               </button>
             </li>
           ))}
@@ -194,6 +194,12 @@ export function Town() {
               {action === "code" ? w.actions.code : w.actions.source}
               <span className="sr-only"> {fmt(w.openNamed, { title: titleOf(repo) })}</span>
             </a>
+            <button type="button" data-round onClick={() => along(-1)} aria-label={w.previousProject}>
+              <Chevron back />
+            </button>
+            <button type="button" data-round onClick={() => along(1)} aria-label={w.nextProject}>
+              <Chevron />
+            </button>
           </div>
         </article>
       )}

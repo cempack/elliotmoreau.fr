@@ -1,17 +1,3 @@
-.journey {
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  color: var(--ink);
-}
-.journey[data-flat] {
-  background: var(--paint);
-}
-.journey-ground {
-  position: absolute;
-  inset: 0;
-  touch-action: pan-y;
-}
 .journey-stop {
   position: absolute;
   top: 0;
