@@ -4,7 +4,7 @@ import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { animate, m, useMotionValue, useMotionValueEvent, type AnimationPlaybackControls } from "motion/react";
 import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
-import { useReduced } from "@/hooks/env";
+import { useFinePointer, useReduced } from "@/hooks/env";
 import { useArtPalette } from "@/hooks/useTheme";
 import { project, rubberband, spring } from "@/lib/motion";
 import { mix } from "@/lib/theme";
@@ -190,6 +190,7 @@ function MetroMap({ lines, lang }: { lines: MetroLine[]; lang: "en" | "fr" }) {
   const { blip } = useSound();
   const reduced = useReduced();
   const { run } = useContext(ActionsCtx);
+  const fine = useFinePointer();
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   useEffect(() => {
@@ -568,7 +569,7 @@ function MetroMap({ lines, lang }: { lines: MetroLine[]; lang: "en" | "fr" }) {
         )}
       </div>
       {more > 0 && <p className="os-term-dim">{fill(mt.more, { n: more })}</p>}
-      <p className="os-term-dim">{mt.hint}</p>
+      <p className="os-term-dim">{fine ? mt.hint : mt.hintTouch}</p>
       <p className="os-term-dim">
         {mt.site} <Cmd value="git log --oneline" />
       </p>

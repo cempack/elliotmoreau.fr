@@ -4,7 +4,7 @@ import "./pc.css";
 import "./screen.css";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AppWindow } from "@/components/os/AppWindow";
 import { useLive, useSiteData } from "@/components/os/SiteData";
 import { useContextMenu, useCopy, type MenuItem } from "@/components/os/context/ContextMenu";
@@ -16,10 +16,10 @@ import { useSound } from "@/lib/sound";
 import { SOCIALS } from "@/lib/socials";
 import { CodeCity } from "./CodeCity";
 import { Disks } from "./Disks";
-import { Floppy } from "./Floppy";
-import { facing, watching } from "./frame";
+import { CAUGHT, Flight, type Rect } from "./Flight";
+import { facing, HELD, watching } from "./frame";
 import { Icon } from "./icons";
-import { actionOf, kindOf, siteOf, titleOf } from "./kind";
+import { actionOf, kindOf, plainOf, siteOf, titleOf } from "./kind";
 import { fmt } from "./model";
 import { useWhere, visit, type Program } from "./place";
 import { Project } from "./Project";
@@ -30,6 +30,8 @@ import { useKeyboardRoom } from "./useKeyboardRoom";
 
 const TerminalScreen = dynamic(() => import("@/components/os/terminal/View").then((m) => m.TerminalScreen), { ssr: false });
 
+/** the screen goes through a disk before it shows what's on it (ms) */
+const READS = 440;
 const PROGRAMS: Program[] = ["disks", "city", "terminal"];
 
 /**
@@ -41,7 +43,7 @@ const PROGRAMS: Program[] = ["disks", "city", "terminal"];
 export function ProjectsApp() {
   const { repos } = useSiteData();
   const { featuredRepo } = useLive();
-  const { t, path } = useI18n();
+  const { t, lang, path } = useI18n();
   const w = t.work;
   const { blip } = useSound();
   const router = useRouter();
@@ -55,8 +57,12 @@ export function ProjectsApp() {
   const root = useRef<HTMLDivElement>(null);
   const rack = useRef<Rack | null>(null);
   const [spots, setSpots] = useState<{ x: number; y: number; w: number; h: number }[]>([]);
-  const [ride, setRide] = useState<{ repo: RepoInfo; real: boolean } | null>(null);
+  /** the disk on its way to the drive, and the one on its way back to the box */
+  const [ride, setRide] = useState<{ repo: RepoInfo; real: boolean; from: Rect | null; caught: boolean } | null>(null);
+  const [out, setOut] = useState<{ repo: RepoInfo; from: Rect | null } | null>(null);
   const [language, setLanguage] = useState("");
+  /** the building pointed at in the city; its disk stands up in the rack, and the other way round */
+  const [focus, setFocus] = useState("");
   useKeyboardRoom(root);
 
   const all = useMemo(() => {
@@ -72,17 +78,27 @@ export function ProjectsApp() {
   // with the disks standing beside it the screen is free for the city
   const run: Program = where.run || (racked ? "city" : "disks");
   const at = repo ? "disk" : run;
-  const disk = useCallback((r: RepoInfo) => ({ name: r.name, title: titleOf(r), line: w.kinds[kindOf(r)].one, colour: colour(r.language) }), [w]);
+  const disk = useCallback((r: RepoInfo) => ({ name: r.name, title: titleOf(r), line: w.kinds[kindOf(r)].one, about: plainOf(r, lang), colour: colour(r.language) }), [w, lang]);
 
   /* ── the rack in the room ── */
   useEffect(() => {
     if (!room || !roomy || !all.length) return;
     let gone = false;
-    const place = () => setSpots(racked && rack.current ? rack.current.spots(window.innerWidth, window.innerHeight) : []);
-    void Promise.all([import("./rack"), document.fonts.load("42px EmPixel").catch(() => null)]).then(([m]) => {
+    const place = () => {
+      const [W, H] = [window.innerWidth, window.innerHeight];
+      rack.current?.fit(W, H);
+      setSpots(racked && rack.current ? rack.current.spots(W, H) : []);
+    };
+    // a new window size prints the labels again, once it has settled
+    let timer = 0;
+    const resized = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(place, 180);
+    };
+    void Promise.all([import("./rack"), document.fonts.load("22px EmPixel").catch(() => null)]).then(([m]) => {
       if (gone) return;
       const it = room.fix("disks", (h) => new m.Rack(h, room.tube));
-      it.fill(all.map(disk));
+      it.fill(all.map(disk), { taken: w.taken, more: fmt(w.moreOnScreen, { n: all.length - HELD }) });
       it.show(true);
       rack.current = it;
       const now = new URLSearchParams(location.search).get("repo")?.toLowerCase();
@@ -90,36 +106,54 @@ export function ProjectsApp() {
       it.hold(held ? disk(held) : null);
       place();
     });
-    window.addEventListener("resize", place);
+    window.addEventListener("resize", resized);
     return () => {
       gone = true;
-      window.removeEventListener("resize", place);
+      window.clearTimeout(timer);
+      window.removeEventListener("resize", resized);
       rack.current?.show(false);
       rack.current = null;
       setSpots([]);
     };
-  }, [room, roomy, racked, all, disk]);
+  }, [room, roomy, racked, all, disk, w]);
+  useEffect(() => rack.current?.raise(at === "city" ? focus : ""), [focus, at]);
   // what's in the drive is what's on the screen, however the visitor got there
   useEffect(() => {
     if (!ride) rack.current?.hold(repo ? disk(repo) : null);
   }, [repo, ride, disk]);
 
   /* ── a disk's way to the drive ── */
-  const skip = useRef<((go?: boolean) => void) | null>(null);
-  const hurried = useRef(false);
+  /** ends the ride: at the drive, or (`false`) nowhere */
+  const end = useRef<((go?: boolean) => void) | null>(null);
+  /** no time to watch: the quickest way there from here */
+  const hurry = useRef(() => {});
   /** the step before this one is ours, so Back is the way out */
   const stepped = useRef(false);
+  /** where a project lies on the page just now: its disk in the box, its building, the key that offers it */
+  const lies = (name: string): Rect | null => {
+    const el = root.current?.querySelector(`.pc-prog:not([inert]) [data-repo="${CSS.escape(name)}"]`);
+    const r = (el?.querySelector(".floppy") ?? el)?.getBoundingClientRect();
+    const glass = root.current?.querySelector(".pc-screen")?.getBoundingClientRect();
+    if (!r || !glass || r.bottom < glass.top + 20 || r.top > glass.bottom - 20) return null;
+    // anything but a disk is only where one comes from
+    const w = el?.querySelector(".floppy") ? r.width : 40;
+    return { x: r.x + (r.width - w) / 2, y: r.y + (r.height - w) / 2, w, h: el?.querySelector(".floppy") ? r.height : w };
+  };
   const pick = (name: string) => {
     const r = all.find((x) => x.name === name);
-    if (!r || skip.current || r === repo) return;
+    if (!r || r === repo || r === ride?.repo) return;
+    if (end.current) {
+      // another one while a disk is in the air: that one is back in the box
+      end.current(false);
+    }
     preload(name);
     const real = !!room && roomy && !!rack.current;
     const timers: number[] = [];
     const later = (ms: number, f: () => void) => timers.push(window.setTimeout(f, ms));
     let undo = () => {};
     const arrive = (go = true) => {
-      if (skip.current !== arrive) return;
-      skip.current = null;
+      if (end.current !== arrive) return;
+      end.current = null;
       timers.forEach((id) => window.clearTimeout(id));
       undo();
       setRide(null);
@@ -127,72 +161,90 @@ export function ProjectsApp() {
       stepped.current = true;
       visit({ repo: name });
     };
-    skip.current = arrive;
-    hurried.current = false;
+    end.current = arrive;
+    hurry.current = arrive;
     blip("lift");
     if (reduced) {
       blip("disk");
       return arrive();
     }
-    setRide({ repo: r, real });
+    setRide({ repo: r, real, from: real ? null : lies(name), caught: false });
     if (!real) {
-      later(560, () => blip("disk"));
-      later(1080, arrive);
+      setOut(repo ? { repo, from: null } : null);
+      later(CAUGHT - 20, () => {
+        blip("disk");
+        setRide((now) => now && { ...now, caught: true });
+        later(READS, arrive);
+      });
       return;
     }
     const it = rack.current!;
-    void import("./rack").then(({ reading }) => {
-      if (skip.current !== arrive) return;
-      const shows = reading(titleOf(r), w.reading);
-      const before = room.screen(shows);
+    void import("./rack").then(({ readout, BLOCKS }) => {
+      if (end.current !== arrive) return;
+      const glass = readout(titleOf(r), w.reading);
+      const before = room.screen(glass.texture);
+      const land = () => (room.moving ? later(30, land) : arrive());
       // back in front of the glass, and the page is there once the camera is
       let homeward = false;
-      const back = () => {
-        if (homeward) return;
+      const home = (lasts: number) => {
         homeward = true;
-        room.seat("work", (W, H) => facing(room.tube, W, H));
+        room.seat("work", (W, H) => facing(room.tube, W, H), lasts);
+        later(50, land);
       };
-      const land = () => (room.moving ? later(40, land) : arrive());
       room.bared = true;
-      room.seat("work", () => watching(room.tube));
+      room.seat("work", () => watching(room.tube), 0.46);
       undo = () => {
         it.finish();
-        back();
+        if (!homeward) room.seat("work", (W, H) => facing(room.tube, W, H));
         room.bared = false;
         room.screen(before);
-        shows.dispose();
+        glass.texture.dispose();
+      };
+      let hurried = false;
+      hurry.current = () => {
+        if (hurried || homeward) return;
+        hurried = true;
+        it.finish();
       };
       void it.insert(disk(r)).then(() => {
-        if (skip.current !== arrive) return;
+        if (end.current !== arrive) return;
         blip("disk");
-        later(hurried.current ? 0 : 340, () => {
-          back();
-          later(60, land);
-        });
+        for (let i = 0; i <= BLOCKS; i++)
+          later(hurried ? 0 : i * 34, () => {
+            glass.read(i / BLOCKS);
+            room.screen(glass.texture);
+          });
+        if (hurried) home(0.24);
+        else later(60, () => home(0.46));
       });
     });
   };
-  useEffect(() => () => skip.current?.(false), []);
-  // whoever is in a hurry taps anywhere
+  useEffect(() => () => end.current?.(false), []);
+  // whoever is in a hurry taps anywhere, and Escape calls it off; another disk, or something outside the computer, still does what it does
   useEffect(() => {
     if (!ride) return;
     const cut = (e: Event) => {
-      if ((e as KeyboardEvent).repeat || !skip.current) return;
+      const to = e.target as Element;
+      const other = to.closest?.<HTMLElement>("[data-repo]")?.dataset.repo;
+      if (e.type === "click" && ((other && other !== ride.repo.name) || (to.closest?.("a, button") && !to.closest(".pc")))) return;
+      const key = (e as KeyboardEvent).key;
+      if (e.type === "keydown" && ((e as KeyboardEvent).repeat || /^(Tab|Shift|Control|Alt|Meta)$/.test(key))) return;
       e.preventDefault();
       e.stopPropagation();
-      // in the room the disk is in at once and the camera comes straight back; a second tap doesn't wait for that either
-      if (ride.real && !hurried.current && rack.current) {
-        hurried.current = true;
-        rack.current.finish();
-      } else skip.current();
+      // the second half of a double click isn't impatience
+      if (other && performance.now() - born < 400) return;
+      if (key === "Escape") end.current?.(false);
+      else hurry.current();
     };
-    window.addEventListener("pointerdown", cut, true);
+    const born = performance.now();
+    window.addEventListener("click", cut, true);
     window.addEventListener("keydown", cut, true);
     return () => {
-      window.removeEventListener("pointerdown", cut, true);
+      window.removeEventListener("click", cut, true);
       window.removeEventListener("keydown", cut, true);
     };
-  }, [ride]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ride?.repo]);
 
   /* ── from one thing to another ── */
   const last = useRef<Program | "">("");
@@ -216,15 +268,17 @@ export function ProjectsApp() {
     visit({ run: p });
   };
   // the keyboard lands where the eye does: in the project, and back on its disk
-  const opened = useRef("");
-  useEffect(() => {
-    const now = repo?.name ?? "";
+  const opened = useRef<RepoInfo | undefined>(undefined);
+  useLayoutEffect(() => {
     const was = opened.current;
-    opened.current = now;
-    if (now === was) return;
-    const to = now ? ".disk-page" : `.pc-prog:not([inert]) [data-repo="${CSS.escape(was)}"]`;
-    root.current?.querySelector<HTMLElement>(to)?.focus({ preventScroll: true });
-  }, [repo]);
+    opened.current = repo;
+    if (repo === was) return;
+    const to = root.current?.querySelector<HTMLElement>(repo ? ".disk-page" : `.pc-prog:not([inert]) [data-repo="${CSS.escape(was!.name)}"]`);
+    if (!repo) to?.scrollIntoView({ block: "nearest" });
+    to?.focus({ preventScroll: true });
+    // out of the drive and back where it was, whichever way the visitor left it
+    if (!repo && was && !reduced && !rack.current && !end.current) setOut({ repo: was, from: lies(was.name) });
+  }, [repo, reduced]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("dialog[open]")) return;
@@ -255,7 +309,9 @@ export function ProjectsApp() {
     return { items };
   });
 
-  const inDrive = ride?.repo ?? repo;
+  const inDrive = ride ? (ride.caught ? ride.repo : undefined) : repo;
+  /** whose place in the box is empty */
+  const away = [ride?.repo.name, repo?.name, out?.from ? out.repo.name : ""];
   return (
     <AppWindow app="work" bare>
       <div ref={root} className="pc" data-ride={ride ? (ride.real ? "real" : "page") : undefined} data-at={at} data-upright={upright || undefined}>
@@ -278,11 +334,11 @@ export function ProjectsApp() {
               ) : (
                 <>
                   <div className="pc-prog" inert={at !== "disks" || undefined}>
-                    <Disks repos={all} pick={pick} language={language} filter={setLanguage} />
+                    <Disks repos={all} away={away} pick={pick} language={language} filter={setLanguage} />
                   </div>
                   {at === "city" && (
                     <div className="pc-prog">
-                      <CodeCity all={all} pick={pick} language={language} filter={setLanguage} />
+                      <CodeCity all={all} pick={pick} language={language} filter={setLanguage} focus={focus} setFocus={setFocus} />
                     </div>
                   )}
                 </>
@@ -294,10 +350,20 @@ export function ProjectsApp() {
               )}
               {repo && (
                 <div className="pc-prog">
-                  <Project key={repo.name} repo={repo} all={all} pick={pick} />
+                  <Project
+                    key={repo.name}
+                    repo={repo}
+                    all={all}
+                    pick={pick}
+                    inCity={() => {
+                      setLanguage("");
+                      setFocus(repo.name);
+                      start("city");
+                    }}
+                  />
                 </div>
               )}
-              {ride && !ride.real && (
+              {ride?.caught && (
                 <div className="pc-prog pc-reading" role="status">
                   <p>{w.reading}</p>
                   <strong>{titleOf(ride.repo)}</strong>
@@ -307,40 +373,44 @@ export function ProjectsApp() {
             </div>
             <i className="pc-scan" aria-hidden />
           </div>
-          <div className="pc-front">
+          <div className="pc-front" data-caught={ride?.caught || undefined}>
             <span className="pc-badge" aria-hidden>
               emOS
             </span>
             <span className="pc-slot" aria-hidden>
               {inDrive && <i key={inDrive.name} style={{ background: colour(inDrive.language) }} />}
             </span>
-            <i className="pc-light" data-on={inDrive ? "" : undefined} data-busy={ride ? "" : undefined} aria-hidden />
-            <button type="button" className="pc-eject" disabled={!repo} onClick={eject} aria-label={w.eject}>
+            <i className="pc-light" data-on={inDrive ? "" : undefined} data-busy={ride?.caught ? "" : undefined} aria-hidden />
+            <button type="button" className="pc-eject" disabled={!repo || !!ride} onClick={eject} aria-label={w.eject}>
               <Icon name="eject" />
             </button>
           </div>
-          {ride && !ride.real && (
-            <div className="pc-fly" aria-hidden>
-              <Floppy repo={ride.repo} />
-            </div>
-          )}
+          {out && <Flight key={`${out.repo.name} out`} repo={out.repo} from={out.from} back done={() => setOut(null)} />}
+          {ride && !ride.real && !ride.caught && <Flight key={ride.repo.name} repo={ride.repo} from={ride.from} />}
         </div>
         {spots.length > 0 && (
-          <nav className="pc-rack" aria-label={w.rack} onPointerLeave={() => rack.current?.hover(-1)}>
-            {spots.map((s, i) => (
-              <button
-                key={all[i].name}
-                type="button"
-                data-repo={all[i].name}
-                aria-label={fmt(w.openNamed, { title: titleOf(all[i]) })}
-                aria-current={all[i] === repo ? "true" : undefined}
-                style={{ left: s.x, top: s.y, width: s.w, height: s.h }}
-                onPointerEnter={() => rack.current?.hover(i)}
-                onFocus={() => rack.current?.hover(i)}
-                onBlur={() => rack.current?.hover(-1)}
-                onClick={() => pick(all[i].name)}
-              />
-            ))}
+          <nav className="pc-rack" aria-label={w.rack} onPointerLeave={() => rack.current?.raise(at === "city" ? focus : "")}>
+            {spots.map((s, i) => {
+              // the last card stands for all those the rack has no room for
+              const r = i < HELD ? all[i] : undefined;
+              const show = () => {
+                rack.current?.raise(r?.name ?? "");
+                if (r && at === "city") setFocus(r.name);
+              };
+              return (
+                <button
+                  key={r?.name ?? ""}
+                  type="button"
+                  data-repo={r?.name}
+                  aria-label={r ? fmt(w.openNamed, { title: titleOf(r) }) : w.showAll}
+                  aria-current={r && r === repo ? "true" : undefined}
+                  style={{ left: s.x, top: s.y, width: s.w, height: s.h }}
+                  onPointerEnter={show}
+                  onFocus={show}
+                  onClick={() => (r ? (r === repo ? eject() : pick(r.name)) : start("disks"))}
+                />
+              );
+            })}
           </nav>
         )}
       </div>

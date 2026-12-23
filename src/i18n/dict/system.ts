@@ -104,7 +104,7 @@ const en = {
     ],
     projects: {
       title: "Projects",
-      empty: "No public repositories yet.",
+      empty: "The projects couldn’t load just now.",
       all: "or walk through them: {cmd}",
     },
     posts: {
@@ -170,7 +170,6 @@ const en = {
     history: {
       empty: "no history yet",
     },
-    exit: "logout",
     git: {
       loading: "Reading the log from GitHub…",
       offline: "fatal: unable to access 'github.com': try again in a minute",
@@ -193,12 +192,13 @@ const en = {
       noService: "no service",
       noServiceHint: "no commits in the last 30 days. See the projects:",
       hint: "drag the train · ← → step · ↑ ↓ change at a transfer · enter opens the commit · o opens Projects",
+      hintTouch: "tap a stop, or drag the train along the line",
       station: "{msg}, {repo}, {ago}",
       site: "this site’s history:",
     },
     sudo: {
       prompt: "[sudo] password for visitor:",
-      granted: "Access granted. Elliot’s a student at Epitech for now, but he reads every message.",
+      granted: "Access granted. I’m studying at Epitech for now, but I read every message.",
       opening: "Opening Mail…",
       denied: "visitor is not in the sudoers file. This incident will be reported.",
       sandwich: "Okay.",
@@ -213,7 +213,6 @@ const en = {
       running: "Running the moulinette on emOS…",
       build: "make re: OK",
       style: "coding style: 0 major, 0 minor, 0 info",
-      tests: "tests: {n}/{n} apps open",
       grade: "Result: 100%, and no -42.",
     },
     eggs: {
@@ -327,7 +326,7 @@ const fr: typeof en = {
     ],
     projects: {
       title: "Projets",
-      empty: "Aucun dépôt public pour l’instant.",
+      empty: "Les projets n’ont pas pu se charger.",
       all: "ou en vous y promenant : {cmd}",
     },
     posts: {
@@ -393,7 +392,6 @@ const fr: typeof en = {
     history: {
       empty: "aucun historique pour l’instant",
     },
-    exit: "déconnexion",
     git: {
       loading: "Lecture de l’historique sur GitHub…",
       offline: "fatal : impossible d’accéder à 'github.com' : réessayez dans une minute",
@@ -415,12 +413,13 @@ const fr: typeof en = {
       noService: "service interrompu",
       noServiceHint: "aucun commit ces 30 derniers jours. Voir les projets :",
       hint: "faites glisser la rame · ← → avancer · ↑ ↓ changer à une correspondance · entrée ouvre le commit · o ouvre Projets",
+      hintTouch: "touchez une station, ou glissez la rame sur la ligne",
       station: "{msg}, {repo}, {ago}",
       site: "l’historique de ce site :",
     },
     sudo: {
       prompt: "[sudo] mot de passe pour visiteur :",
-      granted: "Accès accordé. Elliot est étudiant à Epitech pour l’instant, mais il lit tous les messages.",
+      granted: "Accès accordé. J’étudie à Epitech pour l’instant, mais je lis tous les messages.",
       opening: "Ouverture de Mail…",
       denied: "visiteur n’est pas dans le fichier sudoers. Cet incident sera signalé.",
       sandwich: "D’accord.",
@@ -434,7 +433,6 @@ const fr: typeof en = {
       running: "Passage de la moulinette sur emOS…",
       build: "make re : OK",
       style: "coding style : 0 major, 0 minor, 0 info",
-      tests: "tests : {n}/{n} apps ouvertes",
       grade: "Résultat : 100 %, et pas de -42.",
     },
     eggs: {

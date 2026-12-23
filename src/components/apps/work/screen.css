@@ -7,19 +7,26 @@
 /* ── the disks ── */
 .disks {
   height: 100%;
-  padding: 14px 14px 22px;
+  display: flex;
+  flex-direction: column;
+}
+.disks-all {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 14px 20px;
   overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--tube-3) transparent;
 }
-.disks > header {
-  display: grid;
-  gap: 12px;
+.disks-all > .pc-line {
+  max-width: 46ch;
+  margin-top: 20px;
 }
-.disks .pc-langs {
-  margin: 10px -14px 14px;
-  padding-inline: 14px;
+.disks-all > .pc-none {
+  flex: 1;
 }
 .disks-box {
   display: grid;
@@ -27,66 +34,122 @@
   gap: 14px 12px;
 }
 .disks-box button {
+  position: relative;
   display: block;
   width: 100%;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+}
+.disks-box .floppy {
   transition: translate var(--k-press);
 }
-.disks-box button:active {
+.disks-box button:active .floppy {
   translate: 0 4px;
 }
+/* its place in the box while it's in the drive */
+.disks-box [data-away] {
+  background: #0b1914;
+  box-shadow: inset 0 0 0 2px var(--tube-3);
+}
+.disks-box [data-away] .floppy {
+  visibility: hidden;
+}
 @media (hover: hover) {
-  .disks-box button:hover {
+  .disks-box button:hover .floppy {
     translate: 0 -5px;
   }
 }
+/* the line at the foot of the screen: for finding one among many */
+.disks > footer {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  background: #0b1914;
+  border-top: 2px solid var(--tube-3);
+}
+.disks > footer .pc-field {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 0 14px;
+  background: none;
+  box-shadow: none;
+}
+.disks-sort {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 48px;
+  height: 48px;
+  padding: 0 14px;
+  font: 400 14px/1 var(--font-jetbrains), monospace;
+  color: var(--pale);
+  border-left: 2px solid var(--tube-3);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.disks-sort:active {
+  background: var(--tube-3);
+}
+.disks-sort > i {
+  width: 10px;
+  height: 10px;
+}
+.disks-sort > span {
+  margin-left: 5px;
+}
+.disks-sort > .pc-icon {
+  margin-left: 7px;
+  color: var(--amber);
+}
+.disks > footer .pc-langs {
+  display: none;
+  order: -1;
+  flex: 0 0 100%;
+  padding: 7px 14px;
+  border-bottom: 2px solid var(--tube-3);
+}
+.disks > footer[data-sorting] .pc-langs {
+  display: flex;
+}
 @container prog (width >= 700px) {
-  .disks {
-    padding: 22px 26px 30px;
-  }
-  .disks > header {
-    grid-template-columns: 1fr 260px;
-    align-items: center;
-    gap: 26px;
-  }
-  .disks .pc-langs {
-    margin: 14px 0 18px;
-    padding: 0;
-    flex-wrap: wrap;
+  .disks-all {
+    padding: 22px 26px 24px;
   }
   .disks-box {
     grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
     gap: 20px 18px;
   }
 }
-/* a phone on its side: straight to the disks */
-@container prog (height < 330px) {
-  .disks {
-    display: grid;
-    grid-template-columns: 210px minmax(0, 1fr);
-    align-content: start;
-    gap: 12px 10px;
-    padding: 12px 16px 18px;
+/* with room for them all, the languages stand beside it */
+@container prog (width >= 850px) {
+  .disks > footer {
+    flex-wrap: nowrap;
+    padding: 6px 18px 8px;
   }
-  .disks > header {
-    display: block;
+  .disks > footer .pc-field {
+    flex: 1 0 172px;
   }
-  .disks .pc-line {
+  .disks-sort {
     display: none;
   }
-  .disks .pc-langs {
-    flex-wrap: nowrap;
-    margin: 0;
+  .disks > footer .pc-langs button {
+    padding-inline: 8px;
   }
-  .disks-box,
-  .disks > .pc-none {
-    grid-column: 1 / -1;
+  .disks > footer .pc-langs {
+    display: flex;
+    order: 0;
+    flex: 0 1 auto;
+    padding: 2px 0;
+    border: 0;
   }
+}
+
+@container prog (width >= 1000px) {
   .disks-box {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   }
 }
 
@@ -96,78 +159,82 @@
   display: flex;
   flex-direction: column;
 }
+/* the languages are on the disks' screen; here they only show on a phone when one of them is picked out */
+.city > header:not([data-set]) {
+  display: none;
+}
 .city > header {
   flex: none;
-  display: grid;
-  gap: 9px;
-  padding: 11px 14px 10px;
+  padding: 7px 14px;
 }
 .city > header .pc-langs {
   margin-inline: -14px;
   padding-inline: 14px;
-}
-.city-long {
-  display: none;
 }
 .city-scene {
   position: relative;
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  container-type: size;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
   box-shadow: 0 0 0 2px var(--tube-3);
 }
 .city-scene > .sky-stage {
   position: absolute;
   inset: 0;
 }
-/* as big as it takes to tell one building from the next; what doesn't fit slides past */
+/* how big it is and where, view.ts says */
 .city-plane {
-  --pw: max(100cqw, min(210cqw, 172cqh));
-  --ph: calc(var(--pw) * 0.594);
   position: absolute;
-  width: var(--pw);
-  aspect-ratio: 1280 / 760;
-  left: 0;
   top: 0;
-  translate:
-    clamp(100cqw - var(--pw), 50cqw - var(--cx) * var(--pw), 0px)
-    clamp(min(100cqh - var(--ph), (100cqh - var(--ph)) / 2), 46cqh - var(--cy) * var(--ph), max(0px, (100cqh - var(--ph)) / 2));
-  transition: translate 0.32s cubic-bezier(0.2, 0.9, 0.25, 1);
+  left: 0;
+  width: 1280px;
+  height: 760px;
+  transform-origin: 0 0;
 }
 .city-plane canvas {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  pointer-events: none;
   image-rendering: pixelated;
 }
-.city-plane canvas:first-child {
-  filter: brightness(0.72) saturate(0.72);
-}
-.city-plane .city-chosen {
-  pointer-events: none;
-  filter: drop-shadow(2px 0 0 #fff6dd) drop-shadow(-2px 0 0 #fff6dd) drop-shadow(0 -2px 0 #fff6dd);
+.city-plane[data-small] canvas {
+  image-rendering: auto;
 }
 .city-plane button {
   position: absolute;
   transform: translate(-50%, -4%);
-  min-height: 40px;
-  min-width: 34px;
+  min-width: calc(40px / var(--s, 1));
+  min-height: calc(44px / var(--s, 1));
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 .city-plane button:focus-visible {
-  outline: 3px solid var(--mint);
+  outline: 4px solid var(--mint);
 }
 .city-mark {
   position: absolute;
   z-index: 1;
-  margin: -20px 0 0 -10.5px;
+  width: 21px;
+  height: 12px;
+  margin: -15px 0 0 -10.5px;
   color: var(--amber);
   pointer-events: none;
-  filter: drop-shadow(0 2px 0 #12261f) drop-shadow(0 -2px 0 #12261f) drop-shadow(2px 0 0 #12261f) drop-shadow(-2px 0 0 #12261f);
+  transform: scale(calc(1 / var(--s, 1)));
+  transform-origin: 50% 100%;
+}
+.city-mark .pc-icon {
   animation: city-mark 0.34s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+.city-mark path {
+  stroke: #12261f;
+  stroke-width: 1.4;
+  paint-order: stroke;
+}
+.city-mark .pc-icon {
+  overflow: visible;
 }
 @keyframes city-mark {
   from {
@@ -175,19 +242,35 @@
     opacity: 0;
   }
 }
+/* what height and colour mean, once */
+.city-key {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 5px 12px 6px 14px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--mint);
+  background: var(--tube);
+  pointer-events: none;
+}
 .city > footer {
+  position: relative;
   flex: none;
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 10px;
-  padding: 12px 14px 14px;
+  padding: 11px 14px 13px;
+}
+/* a city of one building has nowhere to step to */
+.city > footer > [data-main]:last-child {
+  grid-column: 1 / -1;
 }
 .city-about {
   grid-column: 1 / -1;
   order: -1;
   min-width: 0;
-  height: 88px;
 }
 .city-about h2 {
   overflow: hidden;
@@ -196,54 +279,51 @@
   font: 500 22px/28px EmPixel, monospace;
   color: var(--amber);
 }
-.city-about p {
-  display: -webkit-box;
+.city-about p:last-child {
+  display: none;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
+  height: 40px;
+  margin-top: 4px;
   overflow: hidden;
   font-size: 14px;
   line-height: 20px;
 }
+@container prog (height >= 480px) {
+  .city-about p:last-child {
+    display: -webkit-box;
+  }
+}
 @container prog (width >= 560px) {
-  .city > header {
-    padding: 13px 26px 12px;
-  }
-  .city-short {
-    display: none;
-  }
-  .city-long {
-    display: inline;
+  .city > header,
+  .city > header:not([data-set]) {
+    display: block;
+    padding: 11px 26px;
   }
   .city > header .pc-langs {
     margin: 0;
     padding: 0;
   }
+  .city-key {
+    padding-left: 26px;
+  }
   .city > footer {
     display: flex;
     gap: 12px;
-    padding: 14px 26px 18px;
+    padding: 12px 26px 16px;
   }
   .city-about {
     flex: 1;
-    height: auto;
-    min-height: 68px;
-  }
-  .city-about p {
-    -webkit-line-clamp: 2;
   }
 }
+/* a phone on its side */
 @container prog (height < 330px) {
-  .city > header {
+  .city > header,
+  .city > header:not([data-set]) {
     display: none;
   }
   .city > footer {
-    padding-block: 8px;
-  }
-  .city-about {
-    min-height: 0;
-  }
-  .city-about p {
-    -webkit-line-clamp: 1;
+    padding-block: 7px;
   }
 }
 
@@ -255,43 +335,47 @@
   outline: none;
   scrollbar-width: thin;
   scrollbar-color: var(--tube-3) transparent;
-  animation: disk-in 0.24s steps(6) both;
+}
+/* it scrolls up into the glass by lines, as such a screen does */
+.disk-page > * {
+  animation: disk-in 0.2s steps(4) backwards;
 }
 @keyframes disk-in {
   from {
-    opacity: 0;
-    translate: 0 12px;
+    transform: translateY(32px);
   }
+}
+.disk-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+/* its building from the city, beside its name */
+.disk-building {
+  grid-area: 1 / 1;
+  justify-self: end;
+  width: 108px;
+  height: 124px;
+  margin: 6px 8px 0 0;
+  overflow: hidden;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.disk-building canvas {
+  width: 100%;
+  height: auto;
+  margin-top: -12px;
+}
+.disk-building:active {
+  translate: 0 2px;
 }
 .disk-pictures {
   position: relative;
   width: 100%;
-  height: min(62.5cqw, 48cqh);
-  min-height: 150px;
+  height: min(62.5cqw, 62cqh);
+  min-height: 190px;
+  margin-top: 18px;
   background: #0a1511;
-}
-.disk-pictures[data-wait] {
-  background: repeating-linear-gradient(#0a1511 0 8px, #0f1f1a 8px 16px);
-}
-.disk-pictures[data-building] {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 18px;
-  padding: 10px 16px 0;
-  background: linear-gradient(#1b3a2f, #12261f 88%, #2f5a49 88% 90%, #0a1511 90%);
-}
-.disk-pictures[data-building] canvas {
-  height: 100%;
-  width: auto;
-  image-rendering: pixelated;
-}
-.disk-pictures figcaption {
-  align-self: center;
-  max-width: 21ch;
-  color: var(--leaf);
-  font-size: 14px;
-  line-height: 1.45;
 }
 .disk-reel {
   display: flex;
@@ -334,7 +418,15 @@
   background: var(--tube);
 }
 .disk-what {
+  grid-area: 1 / 1;
   padding: 16px 16px 0;
+}
+/* the name keeps clear of the building; what it is runs under both */
+.disk-what > :is(.disk-kind, h2) {
+  padding-right: 88px;
+}
+.disk-what h2 {
+  min-height: 78px;
 }
 .disk-kind {
   display: flex;
@@ -375,6 +467,28 @@
 }
 .disk-page section:not(.disk-pictures) {
   padding: 26px 16px 0;
+}
+/* a year of it: a column a week, a block for every sixth of the busiest one */
+.disk-year {
+  margin-bottom: 12px;
+}
+.disk-year > div {
+  display: flex;
+  gap: 1px;
+  max-width: 520px;
+}
+.disk-year i {
+  flex: 1;
+  height: 47px;
+  background:
+    repeating-linear-gradient(0deg, var(--tube) 0 1px, transparent 1px 8px) 0 100% / 100% 48px no-repeat,
+    linear-gradient(var(--amber), var(--amber)) 0 100% / 100% calc(var(--n) * 8px) no-repeat,
+    linear-gradient(var(--tube-3), var(--tube-3)) 0 100% / 100% 3px no-repeat;
+}
+.disk-year figcaption {
+  margin-top: 8px;
+  color: var(--leaf);
+  font-size: 14px;
 }
 .disk-page h3 {
   display: flex;
@@ -551,29 +665,59 @@
   bottom: max(16px, env(safe-area-inset-bottom));
   color: var(--pale);
 }
-/* the end of a list isn't lost in the curve of the glass */
 @container prog (width >= 700px) {
   .disk-page {
     padding: 24px 26px 12px;
   }
   .disk-top {
-    display: grid;
-    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
-    gap: 26px;
-    align-items: start;
+    grid-template-columns: 190px minmax(0, 1fr);
+    gap: 0 26px;
+    align-items: center;
   }
-  .disk-pictures {
-    height: min(33cqw, 60cqh);
-    box-shadow: 0 0 0 2px var(--tube-3);
+  .disk-building {
+    width: 190px;
+    height: 236px;
+    margin: 0;
+  }
+  .disk-building canvas {
+    margin-top: -4px;
   }
   .disk-what {
+    grid-area: 1 / 2;
     padding: 0;
+  }
+  .disk-what h2 {
+    min-height: 0;
+  }
+  .disk-what > :is(.disk-kind, h2) {
+    padding-right: 0;
+  }
+  .disk-top[data-pictures] {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .disk-top[data-pictures] .disk-building {
+    display: none;
+  }
+  .disk-pictures {
+    grid-area: 1 / 1;
+    height: min(33cqw, 60cqh);
+    margin: 0;
+    box-shadow: 0 0 0 2px var(--tube-3);
   }
   .disk-page section:not(.disk-pictures) {
     padding-inline: 0;
   }
   .disk-keys .pc-key {
     flex: 0 1 auto;
+  }
+  .disk-going:has(.disk-year) {
+    display: grid;
+    grid-template-columns: 1.12fr 1fr;
+    gap: 0 26px;
+  }
+  .disk-going > :is(h3, .disk-wait) {
+    grid-column: 1 / -1;
   }
   .disk-lists {
     display: grid;
@@ -586,12 +730,11 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .disk-page,
-  .city-mark {
+  .disk-page > *,
+  .city-mark .pc-icon {
     animation: none;
   }
-  .city-plane,
-  .disks-box button {
+  .disks-box .floppy {
     transition: none;
   }
 }

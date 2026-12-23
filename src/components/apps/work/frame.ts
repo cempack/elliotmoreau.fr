@@ -14,6 +14,9 @@ export const roomy = (W: number, H: number) => W >= 1024 && H >= 560;
 /** and wide enough for the rack of disks beside it */
 export const racked = (W: number, H: number) => W >= 1280 && W / H >= 1.5;
 
+/** the rack holds this many; the others are found on the screen */
+export const HELD = 11;
+
 export type Frame = { x: number; y: number; w: number; h: number; /** pixels in a metre, at the glass */ ppm: number };
 
 export function frame(W: number, H: number): Frame {
@@ -51,7 +54,7 @@ export function facing(t: Tube, W: number, H: number): Shot {
 /** a step back, to watch a disk go from the rack into the drive */
 export function watching(t: Tube): Shot {
   const { right, up } = axes(t);
-  const look = t.at.clone().addScaledVector(right, 0.11).addScaledVector(up, -0.11);
-  const eye = look.clone().addScaledVector(t.out, 0.98).addScaledVector(up, 0.17).addScaledVector(right, 0.04);
+  const look = t.at.clone().addScaledVector(right, 0.11).addScaledVector(up, -0.135);
+  const eye = look.clone().addScaledVector(t.out, 0.86).addScaledVector(up, 0.16).addScaledVector(right, 0.05);
   return { eye: eye.toArray(), look: look.toArray(), fov: 34, lean: 0 };
 }

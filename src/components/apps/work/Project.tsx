@@ -10,7 +10,7 @@ import { useSound } from "@/lib/sound";
 import { Icon } from "./icons";
 import { actionOf, kindOf, plainOf, siteOf, titleOf } from "./kind";
 import { fmt, plural } from "./model";
-import { useRepository, type Doc } from "./repository";
+import { useRepository, useYear, type Doc } from "./repository";
 import { colour, layout, paint } from "./skyline";
 
 /** "3 days ago", in words anyone reads (empty on the server: it depends on now) */
@@ -30,7 +30,7 @@ function useAgo(iso: string) {
 }
 
 /** What's on a disk: pictures, what it is, where to open it, and how it's going. */
-export function Project({ repo, all, pick }: { repo: RepoInfo; all: RepoInfo[]; pick: (name: string) => void }) {
+export function Project({ repo, all, pick, inCity }: { repo: RepoInfo; all: RepoInfo[]; pick: (name: string) => void; inCity: () => void }) {
   const { t, lang } = useI18n();
   const w = t.work;
   const f = w.facts;
@@ -40,16 +40,17 @@ export function Project({ repo, all, pick }: { repo: RepoInfo; all: RepoInfo[]; 
   const ago = useAgo(repo.pushedAt);
   const next = all[(all.indexOf(repo) + 1) % all.length];
   const bytes = data?.languages.reduce((n, l) => n + l.bytes, 0) ?? 0;
-  const date = (v: string) => (v ? new Date(v).toLocaleDateString(lang, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "");
+  const date = (v: string) => (v ? new Date(v).toLocaleDateString(lang === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "");
   const plain = plainOf(repo, lang);
-  const last = data?.commits[0];
+  const year = useYear(repo.name);
+  const [failed, setFailed] = useState<string[]>([]);
+  const shots = (doc?.images ?? []).filter((s) => !failed.includes(s.url));
   const shares = data?.languages.map((l) => ({ name: l.name, part: l.bytes / bytes })).filter((l) => l.part >= 0.005) ?? [];
   const tabbed = <span className="sr-only">{w.actions.newTab}</span>;
 
   return (
     <article className="disk-page" tabIndex={-1} aria-label={titleOf(repo)} data-lenis-prevent>
-      <div className="disk-top">
-        <Pictures repo={repo} doc={doc} all={all} />
+      <div className="disk-top" data-pictures={shots.length > 0 || undefined}>
         <div className="disk-what">
           <p className="disk-kind">
             <i style={{ background: colour(repo.language) }} aria-hidden />
@@ -71,25 +72,29 @@ export function Project({ repo, all, pick }: { repo: RepoInfo; all: RepoInfo[]; 
             )}
           </div>
         </div>
+        <button type="button" className="disk-building" onClick={inCity} aria-label={w.building} title={w.building}>
+          <Building repo={repo} all={all} />
+        </button>
+        {shots.length > 0 && <Pictures repo={repo} shots={shots} failed={(url) => setFailed((old) => [...old, url])} />}
       </div>
 
-      <section>
+      <section className="disk-going">
         <h3>{f.going}</h3>
+        {year && (
+          <figure className="disk-year">
+            <div aria-hidden>
+              {year.weeks.map((n, i) => (
+                <i key={i} style={{ "--n": n ? Math.max(1, Math.round((n / Math.max(...year.weeks)) * 6)) : 0 } as React.CSSProperties} />
+              ))}
+            </div>
+            <figcaption>{plural(lang, year.total, f.yearOne, f.yearOther)}</figcaption>
+          </figure>
+        )}
         <dl className="disk-facts">
           <div>
             <dt>{f.updated}</dt>
             <dd>{ago || "\u00a0"}</dd>
           </div>
-          {last && (
-            <div>
-              <dt>{f.change}</dt>
-              <dd>
-                <a className="pc-link" href={`${repo.url}/commit/${last.sha}`} target="_blank" rel="noopener noreferrer">
-                  {last.title}
-                </a>
-              </dd>
-            </div>
-          )}
           {data?.release && (
             <div>
               <dt>{f.release}</dt>
@@ -159,9 +164,9 @@ export function Project({ repo, all, pick }: { repo: RepoInfo; all: RepoInfo[]; 
         </section>
       )}
 
-      {data && (data.commits.length > 1 || data.files.length > 0) && (
+      {data && (data.commits.length > 0 || data.files.length > 0) && (
         <div className="disk-lists">
-          {data.commits.length > 1 && (
+          {data.commits.length > 0 && (
             <section>
               <h3>{w.history}</h3>
               <ol className="disk-list">
@@ -209,15 +214,13 @@ export function Project({ repo, all, pick }: { repo: RepoInfo; all: RepoInfo[]; 
 }
 
 /** the pictures its README shows, one screen each; a swipe, a key or a button goes on */
-function Pictures({ repo, doc, all }: { repo: RepoInfo; doc: Doc | undefined; all: RepoInfo[] }) {
+function Pictures({ repo, shots, failed }: { repo: RepoInfo; shots: NonNullable<Doc>["images"]; failed: (url: string) => void }) {
   const w = useI18n().t.work;
   const { blip } = useSound();
-  const [failed, setFailed] = useState<string[]>([]);
   const [at, setAt] = useState(0);
   const [big, setBig] = useState(false);
   const reel = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const shots = (doc?.images ?? []).filter((s) => !failed.includes(s.url));
   const n = shots.length;
   const i = Math.min(at, Math.max(0, n - 1));
   const name = titleOf(repo);
@@ -248,14 +251,6 @@ function Pictures({ repo, doc, all }: { repo: RepoInfo; doc: Doc | undefined; al
     </div>
   );
 
-  if (doc === undefined) return <div className="disk-pictures" data-wait aria-hidden />;
-  if (!n)
-    return (
-      <figure className="disk-pictures" data-building>
-        <Building repo={repo} all={all} />
-        <figcaption>{w.building}</figcaption>
-      </figure>
-    );
   return (
     <section className="disk-pictures" aria-label={w.pictures} onKeyDown={onKey}>
       <div
@@ -282,7 +277,7 @@ function Pictures({ repo, doc, all }: { repo: RepoInfo; doc: Doc | undefined; al
             }}
           >
             {Math.abs(k - i) < 2 && (
-              <Image fill src={s.url} alt={s.alt || fmt(w.picture, { n: k + 1, title: name })} sizes="(max-width: 1023px) 96vw, 560px" loading={k ? "lazy" : "eager"} onError={() => setFailed((old) => [...old, s.url])} />
+              <Image fill src={s.url} alt={s.alt || fmt(w.picture, { n: k + 1, title: name })} sizes="(max-width: 1023px) 96vw, 560px" loading={k ? "lazy" : "eager"} onError={() => failed(s.url)} />
             )}
           </button>
         ))}
@@ -317,5 +312,5 @@ function Building({ repo, all }: { repo: RepoInfo; all: RepoInfo[] }) {
     const ctx = ref.current?.getContext("2d");
     if (ctx) paint(ctx, lots, light, repo.name);
   }, [lots, light, repo]);
-  return <canvas ref={ref} width="230" height="310" aria-hidden />;
+  return <canvas ref={ref} width="230" height="290" aria-hidden />;
 }

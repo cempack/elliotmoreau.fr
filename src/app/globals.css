@@ -375,19 +375,6 @@ html[data-intro="done"] .em-intro {
 .em-repo {
   display: block;
 }
-.em-repo-caret {
-  animation: em-repo-caret 1.06s steps(1, end) infinite;
-}
-@keyframes em-repo-caret {
-  50% {
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .em-repo-caret {
-    animation: none;
-  }
-}
 
 /* app glyphs (os/icons.tsx): a recolour eases (a new cover tinting Now's
    headphones, the sky relighting the theme) and what only a live state

@@ -216,25 +216,6 @@ button > .os-chevron:only-child {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
-.studio-input {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  border: 1px solid var(--field-edge);
-  background: var(--field);
-  border-radius: 7px;
-  font: 450 14px var(--font-sans);
-  color: var(--quiet);
-}
-.studio-input input {
-  width: 100%;
-  min-width: 0;
-  outline: none;
-}
-.studio-input:focus-within {
-  border-color: var(--accent);
-}
 body .window-desk .wd-heading h1 {
   font:
     640 clamp(48px, 7vw, 118px) / 1 EmPixel,
