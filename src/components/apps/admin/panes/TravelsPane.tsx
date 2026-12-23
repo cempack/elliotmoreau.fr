@@ -77,22 +77,26 @@ export function TravelsPane({ data, id, onSaved }: { data: Overview; id?: string
 
   return (
     <Page
-      title={fresh ? tr.newTitle : tr.title}
+      title={tr.title}
       wide
       back={editing ? { label: tr.title, onClick: () => go({ pane: "places" }) } : undefined}
       actions={
-        editing ? undefined : (
-          <>
-            <Btn aria-pressed={sorting} onClick={() => setSorting(!sorting)}>
-              {sorting ? t.admin.desk.reorderDone : t.admin.desk.reorder}
+        <span className={editing ? "adm-only-wide" : undefined}>
+          <Btn
+            kind={sorting && !editing ? "primary" : "plain"}
+            onClick={() => {
+              setSorting(editing || !sorting);
+              if (editing) go({ pane: "places" });
+            }}
+          >
+            {sorting && !editing ? t.admin.desk.reorderDone : t.admin.desk.reorder}
+          </Btn>
+          {(editing || !sorting) && !fresh && (
+            <Btn kind="primary" onClick={() => go({ pane: "places", id: NEW })}>
+              {tr.add}
             </Btn>
-            {!sorting && (
-              <Btn kind="primary" onClick={() => go({ pane: "places", id: NEW })}>
-                {tr.add}
-              </Btn>
-            )}
-          </>
-        )
+          )}
+        </span>
       }
     >
       {trouble && <Notice tone="bad">{trouble}</Notice>}

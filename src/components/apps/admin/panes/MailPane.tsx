@@ -240,7 +240,7 @@ export function MailPane({ data, id, onChanged }: { data: Overview; id?: string;
           )}
           <details className="adm-more">
             <summary>
-              {m.health}: {health.lastError || !health.smtp || !health.imap ? m.healthBad : m.healthOk}
+              {m.health} {health.lastError || !health.smtp || !health.imap ? m.healthBad : m.healthOk}
             </summary>
             <dl className="adm-facts">
               <div>

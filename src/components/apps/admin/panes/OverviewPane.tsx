@@ -57,7 +57,7 @@ export function OverviewPane({ data, onSaved }: { data: Overview; onSaved: () =>
   const trip = !saved && data.away ? (data.away.place ? loc(data.away.place.name, lang) : (data.away.city ?? "")) : "";
 
   return (
-    <Page title={o.title}>
+    <Page title={o.title} wide>
       <section className="adm-now" aria-label={o.where}>
         <div className="adm-view" aria-hidden />
         <div className="adm-now-card">

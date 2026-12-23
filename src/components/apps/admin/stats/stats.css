@@ -98,8 +98,10 @@
     inset 0 -4px var(--key-shade);
   text-align: left;
 }
-.st-kpi:hover {
-  background: #fff;
+@media (hover: hover) {
+  .st-kpi:hover {
+    background: #fff;
+  }
 }
 .st-kpi[aria-selected="true"] {
   background: var(--glass);
@@ -190,7 +192,7 @@
   touch-action: pan-y;
 }
 .st-trend-plot:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
 }
 .st-trend-plot svg {
   display: block;
@@ -405,8 +407,10 @@
   min-height: 34px;
   padding: 0 9px;
 }
-.st-rank-btn:hover {
-  background: var(--over);
+@media (hover: hover) {
+  .st-rank-btn:hover {
+    background: var(--over);
+  }
 }
 .st-rank-btn:focus-visible {
   outline-offset: -2px !important;
@@ -484,7 +488,7 @@
   background: var(--st-ink);
 }
 .st-week-cell[data-on] {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
 }
 .st-week-hour {
   color: var(--quiet);
@@ -513,11 +517,13 @@
 .st-foot {
   display: grid;
   gap: 4px;
-  max-width: 80ch;
   padding-top: 18px;
   border-top: 1px solid var(--rule);
   color: var(--quiet);
   font-size: 13.5px;
+}
+.st-foot p {
+  max-width: 80ch;
 }
 .st-foot span + span {
   margin-left: 12px;

@@ -6,7 +6,7 @@ import { sourceHost, sourceName } from "./data";
 
 /* ───────────── when they come: weekday × hour ───────────── */
 
-type WeekStrings = { weekdays: string[]; weekdaysLong: string[]; fewer: string; more: string; tipVisitors: string; tipVisitorsOne: string; table: string; hour: string };
+type WeekStrings = { when: string; weekdays: string[]; weekdaysLong: string[]; fewer: string; more: string; tipVisitors: string; tipVisitorsOne: string; table: string; hour: string };
 
 /** five steps of the accent, from a faint wash to full; an empty hour stays the paper's own tone */
 const STEPS = 5;
@@ -25,7 +25,7 @@ export function WeekGrid({ week, fmt, s }: { week: number[]; fmt: (n: number) =>
   const tip = hover != null ? { day: s.weekdaysLong[Math.floor(hover / 24)], hour: hover % 24, v: week[hover] } : null;
   return (
     <div className="st-week">
-      <div className="st-week-grid" role="img" aria-describedby={`${id}-t`} onPointerLeave={() => setHover(null)}>
+      <div className="st-week-grid" role="img" aria-label={s.when} aria-describedby={`${id}-t`} onPointerLeave={() => setHover(null)}>
         {s.weekdays.map((d, r) => (
           <div key={d} className="st-week-row">
             <span className="st-week-day">{d}</span>

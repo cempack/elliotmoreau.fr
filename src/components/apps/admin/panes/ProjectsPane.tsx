@@ -68,10 +68,11 @@ export function ProjectsPane({ data, onSaved }: { data: Overview; onSaved: () =>
   const reason = useReason();
   const [open, setOpen] = useState<string | null>(null);
 
-  const load = () => {
-    setFailed("");
-    return rpc<{ repos: Repo[] }>("projects.options").then((r) => (r.ok ? setRepos(r.repos) : setFailed(reason(r))));
-  };
+  const load = () =>
+    rpc<{ repos: Repo[] }>("projects.options").then((r) => {
+      setFailed(r.ok ? "" : reason(r));
+      if (r.ok) setRepos(r.repos);
+    });
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, and again on Try again
@@ -156,7 +157,7 @@ export function ProjectsPane({ data, onSaved }: { data: Overview; onSaved: () =>
       actions={
         repos && repos.length > 1 ? (
           <Btn
-            aria-pressed={sorting}
+            kind={sorting ? "primary" : "plain"}
             onClick={() => {
               setSorting(!sorting);
               setOpen(null);
@@ -256,7 +257,7 @@ export function ProjectsPane({ data, onSaved }: { data: Overview; onSaved: () =>
                             error={save.fieldError(`notes.${k}.plain`)}
                           />
                           <p className="adm-hint">
-                            {p.github}: {r.description || p.noDescription}{" "}
+                            {p.github} {r.description || p.noDescription}{" "}
                             <a href={r.url} target="_blank" rel="noopener noreferrer" className="adm-link">
                               {r.url.replace(/^https:\/\/github\.com\//, "")} <Out />
                             </a>

@@ -78,9 +78,10 @@ export function Desk({ onLock }: { onLock: () => void }) {
   }, [refresh]);
 
   // a new section starts at its top, and a screen reader hears its name
-  const first = useRef(true);
+  const last = useRef(pane);
   useEffect(() => {
-    if (first.current) return void (first.current = false);
+    if (last.current === pane) return;
+    last.current = pane;
     window.scrollTo(0, 0);
     main.current?.focus({ preventScroll: true });
   }, [pane]);
@@ -140,7 +141,7 @@ export function Desk({ onLock }: { onLock: () => void }) {
         <div className="adm-rail-foot">{away}</div>
       </nav>
 
-      <main className="adm-sheet" ref={main} tabIndex={-1} aria-label={name}>
+      <section className="adm-sheet" ref={main} tabIndex={-1} aria-label={name}>
         {pane === "menu" ? (
           <Page title={a.desk.all}>
             <ul className="adm-menu">
@@ -173,7 +174,7 @@ export function Desk({ onLock }: { onLock: () => void }) {
             {pane === "system" && <SystemPane data={data} onChanged={refresh} />}
           </>
         )}
-      </main>
+      </section>
 
       <nav className="adm-tabs" aria-label={a.nav.label}>
         {TABS.map((p) => (

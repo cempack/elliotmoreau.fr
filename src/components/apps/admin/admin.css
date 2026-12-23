@@ -33,6 +33,7 @@ html body:has(.adm, .adm-lock, .adm-codes) {
   --glass-lit: #2a6157;
   --glass-ink: #f2ecd2;
   --gold: #ffc56b;
+  --focus: #1c4740;
   --key: #fffaf0;
   --key-edge: #2e213055;
   --key-shade: #d9c7a1;
@@ -62,6 +63,9 @@ html:has(.adm, .adm-lock, .adm-codes) {
   background: #1c4740;
   scrollbar-color: #8fa69b #1c4740;
 }
+html:has(.adm-lock) {
+  scrollbar-gutter: auto;
+}
 
 :is(.adm, .adm-lock, .adm-codes) {
   --color-label: var(--cream);
@@ -79,7 +83,7 @@ html:has(.adm, .adm-lock, .adm-codes) {
   touch-action: manipulation;
 }
 :is(.adm, .adm-lock, .adm-codes, .adm-ask) :is(button, a, summary, input, textarea):focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -87,6 +91,7 @@ html:has(.adm, .adm-lock, .adm-codes) {
 
 .adm {
   min-height: 100svh;
+  overflow-x: clip;
   background:
     radial-gradient(120% 70% at 18% 0, #2f6c6180, transparent 70%),
     repeating-linear-gradient(#0000 0 2px, #0b231e24 2px 3px),
@@ -122,12 +127,20 @@ html:has(.adm, .adm-lock, .adm-codes) {
   text-decoration-color: #f2ecd266;
   text-underline-offset: 4px;
 }
-.adm-glass-link:hover {
-  color: var(--gold);
-  text-decoration-color: currentColor;
+@media (hover: hover) {
+  .adm-glass-link:hover {
+    color: var(--gold);
+    text-decoration-color: currentColor;
+  }
 }
-:is(.adm-rail, .adm-tabs, .adm-menu, .adm-menu-foot, .adm-glass) :is(button, a):focus-visible {
-  outline-color: var(--gold);
+/* on the green, focus is gold */
+:is(.adm-rail, .adm-tabs, .adm-menu, .adm-menu-foot, .adm-glass, .adm-save-bar) {
+  --focus: var(--gold);
+}
+@media (max-width: 1023px) {
+  .adm-head {
+    --focus: var(--gold);
+  }
 }
 
 /* ── the sheet, and a section's page ── */
@@ -165,7 +178,8 @@ html:has(.adm, .adm-lock, .adm-codes) {
 .adm-head .adm-title {
   color: var(--glass-ink);
 }
-.adm-head-actions {
+.adm-head-actions,
+.adm-head-actions > span {
   display: flex;
   flex: none;
   gap: 6px;
@@ -186,6 +200,12 @@ html:has(.adm, .adm-lock, .adm-codes) {
 }
 .adm-head[data-back="narrow"] .adm-head-actions {
   margin-left: auto;
+}
+
+@media (max-width: 1023px) {
+  .adm-only-wide {
+    display: none;
+  }
 }
 
 /* ── the bar at the thumb ── */
@@ -381,6 +401,11 @@ html:has(.adm, .adm-lock, .adm-codes) {
   }
 }
 
+/* a table for screen readers keeps to its one pixel */
+.adm table.sr-only {
+  display: block;
+}
+
 /* ───────────── words ───────────── */
 
 .adm-h2 {
@@ -418,8 +443,10 @@ html:has(.adm, .adm-lock, .adm-codes) {
   text-decoration-color: #2e213066;
   text-underline-offset: 3px;
 }
-.adm-link:hover {
-  color: var(--accent);
+@media (hover: hover) {
+  .adm-link:hover {
+    color: var(--accent);
+  }
 }
 .adm-loading {
   padding: 14px 0;
@@ -487,8 +514,10 @@ html:has(.adm, .adm-lock, .adm-codes) {
   font: 600 14.5px/1.2 var(--font-sans);
   white-space: nowrap;
 }
-.adm-key:hover {
-  background: #fff;
+@media (hover: hover) {
+  .adm-key:hover {
+    background: #fff;
+  }
 }
 .adm-key:active,
 .adm-key[aria-pressed="true"] {
@@ -509,8 +538,10 @@ html:has(.adm, .adm-lock, .adm-codes) {
     0 1px 2px #2e213040;
   color: #fff6e6;
 }
-.adm-key[data-kind="primary"]:hover {
-  background: #bf3f29;
+@media (hover: hover) {
+  .adm-key[data-kind="primary"]:hover {
+    background: #bf3f29;
+  }
 }
 .adm-key[data-kind="primary"]:active {
   box-shadow:
@@ -520,7 +551,7 @@ html:has(.adm, .adm-lock, .adm-codes) {
 .adm-key[data-kind="danger"] {
   color: var(--danger);
 }
-.adm-key:disabled {
+.adm-key:is(:disabled, :disabled:hover, :disabled:active) {
   background: #ebe0c8;
   box-shadow: inset 0 0 0 1px #2e213038;
   color: #6f6063;
@@ -556,7 +587,8 @@ html:has(.adm, .adm-lock, .adm-codes) {
   gap: 6px;
   min-width: 0;
 }
-:is(.adm-input, .adm-pick > .app-admin-input) {
+.adm-input,
+.adm-pick > .app-admin-input {
   display: block;
   width: 100%;
   min-width: 0;
@@ -605,7 +637,8 @@ input.adm-input::-webkit-date-and-time-value {
     inset 3px 0 var(--sage);
 }
 @media (pointer: coarse) {
-  :is(.adm-input, .adm-pick > .app-admin-input) {
+  .adm-input,
+  .adm-pick > .app-admin-input {
     font-size: 16px;
   }
 }
@@ -630,8 +663,10 @@ input.adm-input::-webkit-date-and-time-value {
   font-weight: 550;
   text-align: left;
 }
-.adm-pick > .app-admin-input:hover {
-  background: #fff;
+@media (hover: hover) {
+  .adm-pick > .app-admin-input:hover {
+    background: #fff;
+  }
 }
 .adm-pick .os-picker-value {
   overflow: hidden;
@@ -730,7 +765,7 @@ input.adm-input::-webkit-date-and-time-value {
   transform: translateX(21px);
 }
 .adm-toggle input:focus-visible + .adm-switch {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 .adm-toggle-text {
@@ -775,8 +810,10 @@ input.adm-input::-webkit-date-and-time-value {
 .adm-seg label:last-child {
   border-radius: 0 6px 6px 0;
 }
-.adm-seg label:hover {
-  background: #fff;
+@media (hover: hover) {
+  .adm-seg label:hover {
+    background: #fff;
+  }
 }
 .adm-seg label[data-on] {
   padding: 1px 10px 0;
@@ -792,7 +829,7 @@ input.adm-input::-webkit-date-and-time-value {
 }
 .adm-seg label:has(:focus-visible) {
   z-index: 1;
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 .adm-seg-short {
@@ -870,8 +907,10 @@ input.adm-input::-webkit-date-and-time-value {
   padding: 8px 6px;
   text-align: left;
 }
-button.adm-row:hover {
-  background: var(--over);
+@media (hover: hover) {
+  button.adm-row:hover {
+    background: var(--over);
+  }
 }
 button.adm-row:active {
   background: var(--highlight);
@@ -1073,8 +1112,10 @@ button.adm-row:active {
 .adm-more[open] > summary::before {
   transform: rotate(90deg);
 }
-.adm-more > summary:hover {
-  color: var(--cream);
+@media (hover: hover) {
+  .adm-more > summary:hover {
+    color: var(--cream);
+  }
 }
 @media (pointer: coarse) {
   .adm-more > summary {
@@ -1236,9 +1277,16 @@ button.adm-row:active {
   padding-top: 20px;
   border-top: 1px solid var(--rule);
 }
+/* the world, and a closer look at where the pin is */
 .adm-map {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: 10px;
+}
+.adm-map canvas {
   display: block;
   width: 100%;
+  height: auto;
   border-radius: 6px;
   box-shadow: 0 0 0 1px var(--field-edge);
   image-rendering: pixelated;
@@ -1258,7 +1306,6 @@ button.adm-row:active {
   border-radius: 12px;
   corner-shape: bevel;
   background: #87b6bb url("/studio/day.png") center 62% / cover;
-  image-rendering: pixelated;
 }
 html:is([data-sky="dawn"], [data-sky="dusk"]) .adm-view {
   background-image: url("/studio/sunset.png");
@@ -1482,16 +1529,13 @@ html[data-sky="night"] .adm-view {
   display: none;
 }
 .adm-save-bar > p {
-  flex: 1 1 9rem;
+  flex: 1 1 7rem;
   font-size: 14px;
   font-weight: 550;
 }
 .adm-save-bar > p[data-error] {
   flex-basis: 100%;
   color: #ffc9b0;
-}
-.adm-save-bar .adm-key:focus-visible {
-  outline-color: var(--gold);
 }
 @media (min-width: 1024px) {
   .adm-save {
@@ -1564,6 +1608,9 @@ html[data-sky="night"] .adm-photo {
 .adm-glass-body > form {
   display: contents;
 }
+.adm-glass-art {
+  margin: 0 0 4px -8px;
+}
 .adm-glass h1 {
   font: 400 clamp(28px, 3.4vw, 46px) / 1.1 var(--pixel);
 }
@@ -1610,16 +1657,23 @@ html[data-sky="night"] .adm-photo {
     left: calc(var(--x) + var(--w) * 0.2231);
     width: calc(var(--w) * 0.6491);
     height: calc(var(--h) * 0.232);
-    border-radius: 12px;
+    border-radius: 2px;
   }
   .adm-glass-bar {
     margin: 6px 6px 0;
     font-size: 16px;
     line-height: 1.2;
   }
+  .adm-glass-art {
+    display: none;
+  }
   .adm-glass-body {
     gap: 9px;
     width: calc(100% - 32px);
+  }
+  /* a small glass: what went wrong takes the explanation's place */
+  .adm-glass-body > form:has(.adm-glass-error:not(:empty)) > p:first-child {
+    display: none;
   }
   .adm-glass-body > p,
   .adm-glass-body > form > p {
@@ -1636,7 +1690,7 @@ html[data-sky="night"] .adm-photo {
   padding: calc(var(--safe-top) + 16px) 16px max(16px, env(safe-area-inset-bottom));
   background: var(--glass);
 }
-.adm-codes main {
+.adm-codes > div {
   display: grid;
   gap: 16px;
   width: min(480px, 100%);

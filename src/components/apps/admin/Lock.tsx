@@ -31,12 +31,16 @@ export function Screen({ busy, children }: { busy?: boolean; children: React.Rea
   return (
     <div className="adm-lock">
       <div className="adm-photo" aria-hidden />
-      <main className="adm-glass" data-busy={busy || undefined}>
+      <div className="adm-glass" data-busy={busy || undefined}>
         <p className="adm-glass-bar" aria-hidden>
           emOS
         </p>
-        <div className="adm-glass-body">{children}</div>
-      </main>
+        <div className="adm-glass-body">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="adm-glass-art" src="/desk/admin-system.png" alt="" width={88} height={88} />
+          {children}
+        </div>
+      </div>
     </div>
   );
 }
@@ -224,7 +228,7 @@ export function Codes({ codes, onDone }: { codes: string[]; onDone: () => void }
   };
   return (
     <div className="adm-codes">
-      <main>
+      <div>
         <h1 className="adm-title">{l.codesTitle}</h1>
         <p>{l.codesLede}</p>
         <ol>
@@ -250,7 +254,7 @@ export function Codes({ codes, onDone }: { codes: string[]; onDone: () => void }
             {l.saved}
           </Btn>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

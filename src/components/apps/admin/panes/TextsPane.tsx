@@ -72,15 +72,14 @@ export function TextsPane() {
   const [shown, setShown] = useState(PAGE);
   const q = useDeferredValue(query.trim().toLowerCase());
 
-  const load = () => {
-    setFailed("");
-    return rpc<{ base: { en: Flat; fr: Flat }; copy: Copy }>("copy.options").then((r) => {
+  const load = () =>
+    rpc<{ base: { en: Flat; fr: Flat }; copy: Copy }>("copy.options").then((r) => {
       if (!r.ok) return setFailed(reason(r));
+      setFailed("");
       setBase(r.base);
       setInitial(r.copy);
       setDraft(r.copy);
     });
-  };
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, and again on Try again
