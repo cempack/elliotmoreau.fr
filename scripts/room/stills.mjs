@@ -59,11 +59,13 @@ async function shoot({ place, shape, size: [width, height, deviceScaleFactor = 1
         )
       );
     }
-    await page.addStyleTag({ content: "body > *:not(:has(.room-layer)):not(.room-layer), .os-menubar, .os-dock, .os-tabbar, .os-stage, nextjs-portal { visibility: hidden !important }" });
+    await page.addStyleTag({ content: "body > *:not(:has(.room-layer)):not(.room-layer), .corner, .shelf, .os-stage, nextjs-portal { visibility: hidden !important }" });
     await page.waitForTimeout(200);
     const png = await page.screenshot();
     await sharp(png).webp({ quality: shape ? 74 : 78, effort: 6 }).toFile(`${OUT}still-${place}${place === "404" ? "" : `-${sky}`}${shape}.webp`);
   }
+  // Mail lies its sheet on the one in the photo (apps/contact/place.ts, TALL and BROAD)
+  if (place === "contact") console.log(shape || "wide", await page.evaluate(() => document.querySelector(".tw").style.cssText));
   await context.close();
   console.log(place + shape);
 }

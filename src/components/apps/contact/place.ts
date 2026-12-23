@@ -23,39 +23,42 @@ export type View = {
   bars: { top: number; foot: number };
 };
 
-/** how far a tab sticks out */
-export const TAB = 46;
-/** Send, under the sheet: how far down it starts, and how tall it is */
+/** the row of buttons over the sheet */
+export const TAB = 52;
+/** Send, under a phone's sheet: how far down it starts, and how tall it is */
 const FOOT = 48;
+/** from where the sheet meets the roller down to the space bar, in sheet widths */
+const KEYS = 0.66;
 
-export const isWide = (W: number, H: number) => W >= 1024 && H >= 560;
+export const isWide = (W: number, H: number) => W >= 720 && H >= 560;
 
 export function pageFor(W: number, H: number, v: View): Page {
+  const top = v.bars.top + TAB;
   if (isWide(W, H)) {
-    const w = Math.round(Math.min(640, Math.max(540, H * 0.62)));
-    const top = v.bars.top + TAB + 12;
-    const base = Math.min(H - 60, Math.max(top + 380, H - 90 - w * (v.read ? 0.25 : 0.47)));
+    // the whole machine stands on the Dock, and the sheet gets what's over it
+    const foot = H - v.bars.foot;
+    // (and Send has to fit beside it)
+    const w = Math.round(Math.min(600, Math.max(380, foot * 0.56), (W / 2 - 124) / 0.67));
+    const base = v.free ? v.free.bottom - 24 : foot - w * (v.read ? 0.25 : KEYS);
     return { x: Math.round((W - w) / 2), w, base: Math.round(base), top, full: false };
   }
   // on its side, a phone has room for Send next to the sheet, not under it
   const flat = H < 560 && W > H;
-  const w = Math.round(flat ? Math.min(560, W - 190) : Math.min(600, W - (W < 360 ? 24 : 32)));
-  const x = Math.round(flat ? Math.min((W - w) / 2, W - w - 164) : (W - w) / 2);
-  if (v.free) return { x, w, base: Math.round(v.free.bottom - (flat ? 6 : FOOT + 16)), top: Math.round(v.free.top + 8), full: true };
-  const top = v.bars.top + TAB + 6;
+  const w = Math.round(flat ? Math.min(560, W - 210) : W - (W < 360 ? 24 : 32));
+  const x = Math.round(flat ? Math.min((W - w) / 2, W - w - 178) : (W - w) / 2);
+  if (v.free) return { x, w, base: Math.round(v.free.bottom - (flat ? 6 : FOOT + 18)), top: Math.round(v.free.top + 8), full: true };
   if (flat) return { x, w, base: H - 26, top, full: true };
   const foot = H - v.bars.foot;
-  // the machine's own keyboard down to its space bar, or three whole rows of it where that leaves the letter too little
-  const keys = w * ((foot - top) * 0.36 > w * 0.6 ? 0.6 : 0.39);
-  return { x, w, base: Math.round(foot - (v.read ? w * 0.13 : keys)), top, full: true };
+  // the whole keyboard, unless that leaves too little to write on
+  return { x, w, base: Math.round(v.read ? foot - w * 0.13 : Math.max(foot - w * KEYS, Math.min(top + 236, foot - w * 0.4))), top, full: true };
 }
 
 /**
  * Without a room there is a photo of it (room.css, `cover`), with a sheet in
  * its typewriter: where that sheet is in the picture, in the picture's px.
  */
-const TALL = { W: 798, H: 1680, x: 120, w: 556, base: 1374 };
-const BROAD = { W: 2064, H: 960, x: 738, w: 590, base: 587 };
+const TALL = { W: 798, H: 1680, x: 194, w: 410, base: 1331 };
+const BROAD = { W: 2064, H: 960, x: 785, w: 494, base: 556 };
 
 /** lays the photo so that its sheet is under ours, and moves ours where the photo wouldn't fill the window */
 export function onPhoto(W: number, H: number, p: Page) {

@@ -2,14 +2,13 @@
 
 import { useEffect, useId, useState } from "react";
 import { useI18n } from "@/i18n/client";
-import { SITE_URL } from "@/i18n/config";
 import { CopyButton } from "./Copy";
 import { groups, loadKey, normalizeFp, type KeyInfo } from "./pgp";
 import { groupMatches } from "./Seal";
 
-/** The PGP key as a typed sheet: the fingerprint large enough to read out loud, a line to check another against it, and the key to take away. */
+/** The PGP key: the fingerprint large enough to read out loud, a line to check another against it, and the key to take away. */
 export function KeySheet({ active }: { active: boolean }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const c = t.contact;
   const uid = useId();
   const [info, setInfo] = useState<KeyInfo | null>(null);
@@ -32,13 +31,10 @@ export function KeySheet({ active }: { active: boolean }) {
   const same = !!info && typed.slice(0, info.fingerprint.length) === info.fingerprint;
   const match = info ? groupMatches(info.fingerprint, check) : [];
   const wrong = match.some((m) => m === "bad");
-  const command = `curl -sL ${SITE_URL}/pgp.asc | gpg --import`;
-  const created = info && new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }).format(info.created);
 
   return (
     <div className="tw-key">
       <h2>{c.keyTitle}</h2>
-      <p>{c.keyLead}</p>
       {failed ? (
         <p className="tw-error" role="alert">
           {c.keyError}{" "}
@@ -48,7 +44,7 @@ export function KeySheet({ active }: { active: boolean }) {
         </p>
       ) : (
         <>
-          <h3>{c.fingerprint}</h3>
+          <h3 className="sr-only">{c.fingerprint}</h3>
           <p className="tw-fp" aria-busy={!info || undefined}>
             {info
               ? groups(info.fingerprint).flatMap((g, i) => [
@@ -59,30 +55,25 @@ export function KeySheet({ active }: { active: boolean }) {
                 ])
               : c.keyLoading}
           </p>
-          <p className="tw-small">{info ? `${info.algorithm} · ${created}` : " "}</p>
           <div className="tw-line">
             <label htmlFor={`${uid}-check`} className="sr-only">
               {c.checkLabel}
             </label>
             <input id={`${uid}-check`} value={check} placeholder={c.checkPlaceholder} autoComplete="off" autoCapitalize="characters" spellCheck={false} onChange={(e) => setCheck(e.target.value)} />
           </div>
-          <p className="tw-small" role="status" data-wrong={wrong || undefined}>
-            {same ? c.checkSame : wrong ? c.checkDiff : c.checkNote}
+          <p className="tw-small" role="status" data-wrong={wrong || undefined} data-same={same || undefined}>
+            {same ? c.checkSame : wrong ? c.checkDiff : " "}
           </p>
         </>
       )}
       <div className="tw-do">
-        <CopyButton className="k-key" text={info?.armored ?? null} ok={c.keyCopied} fail={c.keyCopyFailed}>
+        <CopyButton className="tw-btn" text={info?.armored ?? null} ok={c.keyCopied} fail={c.keyCopyFailed}>
           <span>{c.copyKey}</span>
         </CopyButton>
-        <a className="k-key" href="/pgp.asc" download="elliot-moreau.asc">
+        <a className="tw-btn" href="/pgp.asc" download="elliot-moreau.asc">
           {c.download}
         </a>
-        <CopyButton className="k-key" text={command} ok={c.commandCopied} fail={c.commandCopyFailed}>
-          <span>{c.copyCommand}</span>
-        </CopyButton>
       </div>
-      <p className="tw-small tw-command">{command}</p>
     </div>
   );
 }

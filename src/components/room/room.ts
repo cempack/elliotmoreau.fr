@@ -842,7 +842,7 @@ export class Room {
     this.exposure = (1.9 + (h.exposure - 1.9) * up) * (1 + 0.24 * this.tuned * (1 - h.evening));
     const mean = up * (0.16 * h.weight.sky.y + 0.3 * h.weight.flat.y + 0.03 * h.weight.sun.y + 0.12 * this.lampOn.lantern + 0.04 * (this.lampOn.shelf + this.lampOn.desk)) + 0.02 * this.lampOn.neon;
     this.shared.uMeanLight.value = mean;
-    this.machine?.bright(1.72 - 0.54 * h.evening);
+    this.machine?.bright(2.5 - 1.32 * h.evening);
     this.mixDue = true;
     if (this.wake >= 1) this.envDue = 1;
     this.stale = true;

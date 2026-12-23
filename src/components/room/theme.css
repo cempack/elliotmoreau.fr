@@ -108,7 +108,7 @@ body:has(.room-layer) .os-win:not([data-app="admin"]) .os-win-light:active,
     inset 0 0 0 1px #2e213038,
     inset 0 2px 0 #2e213033;
 }
-/* no window, only a way out: one cream key, in the same corner of every app */
+/* no window, only a way out: one round button, in the same corner of every app */
 .os-bare-tools {
   position: fixed;
   z-index: 5;
@@ -122,18 +122,21 @@ body:has(.room-layer) .os-bare-tools > * {
   width: 44px;
   min-width: 0;
   height: 44px;
-  border-radius: 9px;
-  color: var(--k-ink);
-  background: linear-gradient(#fffdf6, #f3e8cf);
-  box-shadow:
-    0 0 0 1px rgb(46 33 48 / 0.3),
-    0 3px 0 #b79c72,
-    0 4px 0 rgb(46 33 48 / 0.35),
-    0 8px 12px rgb(24 12 14 / 0.3);
-  transition: translate var(--k-press);
+  border-radius: 99px;
+  color: #0a1f4d;
+  background: #fffdf8;
+  box-shadow: none;
+  transition:
+    scale 0.15s,
+    color 0.15s,
+    background 0.15s;
+}
+body:has(.room-layer) .os-bare-tools > :hover {
+  color: #fffdf8;
+  background: #0a1f4d;
 }
 body:has(.room-layer) .os-bare-tools > :active {
-  translate: 0 2px;
+  scale: 0.94;
 }
 .os-bare-tools svg {
   width: 16px;

@@ -9,7 +9,6 @@ import { sleeveGrid } from "../apps/now/Cover";
  */
 
 const FONT = "EmPixel";
-const ink = "#33203a";
 
 function sheet(w: number, h: number) {
   const c = document.createElement("canvas");
@@ -55,7 +54,6 @@ function wrap(g: CanvasRenderingContext2D, text: string, width: number) {
   return out;
 }
 
-/** a clean sheet of airmail paper, `w` by `h` CSS px: laid lines, and the stripes along its top edge */
 /** laid paper, close up: a cloudy pulp, fine lines from the mould, and here and there a fibre */
 let pulp: HTMLCanvasElement | null = null;
 function grain() {
@@ -98,49 +96,15 @@ function grain() {
   return pulp;
 }
 
-export function sheetOf(w: number, h: number, scale: number, whole = false) {
+/** a clean sheet, `w` by `h` CSS px */
+export function sheetOf(w: number, h: number, scale: number) {
   const c = document.createElement("canvas");
   c.width = Math.round(w * scale);
   c.height = Math.max(2, Math.round(h * scale));
   const g = c.getContext("2d")!;
   g.scale(scale, scale);
-  g.fillStyle = "#fbf5e6";
+  g.fillStyle = "#fffdf8";
   g.fillRect(0, 0, w, h);
-  // air mail all the way round: what's left of it on the wings is what makes the plane this letter
-  const edge = (long: number) => {
-    // slimmer on a phone's sheet, where the words need the width
-    const [wide, deep] = w < 480 ? [17, 6] : [24, 9];
-    g.save();
-    // a clean corner where two edges meet
-    g.beginPath();
-    g.moveTo(3, 3);
-    g.lineTo(long - 3, 3);
-    g.lineTo(long - 3 - deep, 3 + deep);
-    g.lineTo(3 + deep, 3 + deep);
-    g.clip();
-    for (let x = -wide, i = 0; x < long + wide; x += wide, i++) {
-      if (i % 2) continue;
-      g.fillStyle = i % 4 ? "#2f5d9e" : "#c23a2c";
-      g.beginPath();
-      g.moveTo(x, 3 + deep);
-      g.lineTo(x + deep, 3);
-      g.lineTo(x + deep + wide, 3);
-      g.lineTo(x + wide, 3 + deep);
-      g.fill();
-    }
-    g.restore();
-  };
-  edge(w);
-  for (const [x, y, turn, long] of [[w, 0, 1, h], [w, h, 2, w], [0, h, 3, h]] as const) {
-    // a sheet still in the machine has its foot behind the roller
-    if (turn === 2 && !whole) continue;
-    g.save();
-    g.translate(x, y);
-    g.rotate((turn * Math.PI) / 2);
-    edge(long);
-    g.restore();
-  }
-  // the grain goes over the printed edge too: ink sinks into paper
   g.save();
   g.globalCompositeOperation = "multiply";
   const tile = g.createPattern(grain(), "repeat")!;
@@ -169,19 +133,19 @@ export const typeFace = async () => {
 
 /** the sheet in the typewriter while nobody writes on it: the letter as it was left */
 export async function letter(subject: string, body: string, greeting: string) {
-  const face = await typeFace();
+  const face = getComputedStyle(document.documentElement).getPropertyValue("--font-show").trim() || "sans-serif";
+  await Promise.all([500, 700].map((w) => document.fonts.load(`${w} 22px ${face}`).catch(() => [])));
   const [w, h] = [560, 458];
   const { c, g } = sheetOf(w, h, 1.6);
-  g.fillStyle = "#a3301f";
-  g.font = `700 21px ${face}`;
-  const head = wrap(g, subject.trim(), 480).slice(0, 2);
-  head.forEach((l, i) => g.fillText(l, 38, 62 + i * 30));
-  g.fillStyle = ink;
-  g.font = `21px ${face}`;
-  const top = head.length && head[0] ? 72 + head.length * 32 : 62;
+  g.fillStyle = "#071433";
+  g.font = `700 46px ${face}`;
+  const head = subject.trim() ? wrap(g, subject.trim(), 480).slice(0, 2) : [];
+  head.forEach((l, i) => g.fillText(l, 40, 84 + i * 48));
+  g.font = `500 27px ${face}`;
+  const top = 78 + head.length * 52;
   const lines = wrap(g, body || greeting, 480);
-  const room = Math.floor((h - 40 - top) / 30);
-  lines.slice(-Math.max(1, room)).forEach((l, i) => g.fillText(l, 38, top + i * 30));
+  const room = Math.floor((h - 40 - top) / 38);
+  lines.slice(-Math.max(1, room)).forEach((l, i) => g.fillText(l, 40, top + i * 38));
   return onPaper(c);
 }
 

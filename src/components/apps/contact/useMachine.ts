@@ -12,7 +12,7 @@ type El = React.RefObject<HTMLElement | null>;
 
 const typesetting = () => import("./typeset");
 /** what isn't typed on the sheet, and so isn't printed on the room's paper */
-const NOT_INK = ".tw-ideas, .tw-do, .tw-air, button";
+const NOT_INK = ".tw-do, button";
 
 /** it comes up like something on a ratchet: quick, and held for an instant at each tooth */
 const ratchet = (t: number) => {
@@ -24,9 +24,11 @@ const ratchet = (t: number) => {
 /** the menu bar and the Dock, whichever of them this window has */
 const bars = (H: number): View["bars"] => {
   const at = (css: string) => [...document.querySelectorAll<HTMLElement>(css)].filter((e) => e.offsetHeight > 0);
+  const docks = at(".shelf");
   return {
-    top: Math.max(0, ...at(".os-menubar").map((e) => e.offsetTop + e.offsetHeight)) || 40,
-    foot: Math.max(0, ...at(".os-tabbar, .os-dock").map((e) => H - e.offsetTop)) || 84,
+    top: Math.max(0, ...at(".corner").map((e) => e.offsetTop + e.offsetHeight)) || 40,
+    // (a low window has it step out: paper.css)
+    foot: docks.length && docks.every((e) => getComputedStyle(e).visibility === "hidden") ? 16 : Math.max(0, ...docks.map((e) => H - e.offsetTop)) || 84,
   };
 };
 
@@ -36,10 +38,10 @@ const bars = (H: number): View["bars"] => {
  * room's paper whenever the page itself can't be there. Without a room it
  * still finds the sheet its place, clear of a phone's keyboard.
  *
- * `slip` holds the sheet and its tabs, and moves when paper comes out of the
+ * `slip` holds the sheet, and moves when paper comes out of the
  * roller. `shown`: what the sheet carries, "compose" while it is to write on.
  */
-export function useMachine(root: El, slip: El, sheet: El, tabs: El, shown: string) {
+export function useMachine(root: El, slip: El, sheet: El, shown: string) {
   const read = shown !== "compose";
   const r = useRoom();
   const reduced = useReduced();
@@ -52,6 +54,8 @@ export function useMachine(root: El, slip: El, sheet: El, tabs: El, shown: strin
   /** where the letter was scrolled to, in case it comes back */
   const held = useRef<[Element, number][]>([]);
   const sound = useRef(blip);
+  /** the bell has rung for this line */
+  const rung = useRef(false);
   useEffect(() => {
     sound.current = blip;
   }, [blip]);
@@ -96,7 +100,7 @@ export function useMachine(root: El, slip: El, sheet: El, tabs: El, shown: strin
       const field = document.activeElement;
       const typing = !!field && el.contains(field) && field.matches("input, textarea");
       // (a pinch makes it smaller too, and that isn't a keyboard)
-      const free = vv && typing && !isWide(W, H) && vv.scale < 1.1 && vv.height < H - 130 ? { top: vv.offsetTop, bottom: vv.offsetTop + vv.height } : null;
+      const free = vv && typing && vv.scale < 1.1 && vv.height < H - 130 ? { top: vv.offsetTop, bottom: vv.offsetTop + vv.height } : null;
       const v: View = { read: false, free, bars: bars(H) };
       if (read) {
         // the machine only goes down for what wouldn't fit over it
@@ -148,8 +152,7 @@ export function useMachine(root: El, slip: El, sheet: El, tabs: El, shown: strin
     const el = root.current;
     const paper = sheet.current;
     const move = slip.current;
-    const nav = tabs.current;
-    if (!r || !el || !paper || !move || !nav) return;
+    if (!r || !el || !paper || !move) return;
     const m = r.machine;
     let dead = false;
     let was = "";
@@ -160,8 +163,6 @@ export function useMachine(root: El, slip: El, sheet: El, tabs: El, shown: strin
     /** how much of the sheet is out, in px: as wanted, and as last drawn */
     let out = -1;
     let drawn = -1;
-    let tucked = "";
-    let toned = "";
     m.hush(true);
     // the words on the room's paper until the page's own can lie on it
     const ink = async (on: boolean) => {
@@ -172,29 +173,6 @@ export function useMachine(root: El, slip: El, sheet: El, tabs: El, shown: strin
       if (dead || inked !== on) return tex.dispose();
       r.show("letter", tex);
       printed = true;
-    };
-    /** each tab goes in behind the paper right where its edge is */
-    const tuck = () => {
-      const w = paper.offsetWidth;
-      for (const t of nav.children as HTMLCollectionOf<HTMLElement>) {
-        const [a, b] = [m.edge(t.offsetLeft / w), m.edge((t.offsetLeft + t.offsetWidth) / w)];
-        t.style.transform = `matrix(1, ${((b - a) / t.offsetWidth).toFixed(4)}, 0, 1, 0, ${((a + b) / 2).toFixed(2)})`;
-      }
-    };
-    /** and the open one is the paper: it takes its colour from the picture just drawn, between the stripes and the first line */
-    const tone = (p: Page) => {
-      const t = nav.querySelector<HTMLElement>("[aria-current]");
-      if (!t) return true;
-      const gl = r.gl.getContext();
-      const k = r.gl.getPixelRatio();
-      const u = (t.offsetLeft + t.offsetWidth / 2) / p.w;
-      const px = new Uint8Array(16 * 2 * 4);
-      gl.readPixels(Math.round((p.x + u * p.w) * k) - 8, gl.drawingBufferHeight - Math.round((p.base - out + m.edge(u) + 16) * k), 16, 2, gl.RGBA, gl.UNSIGNED_BYTE, px);
-      const c = [0, 1, 2].map((i) => Math.round(px.reduce((s, v, j) => (j % 4 === i ? s + v : s), 0) / 32));
-      // nothing was drawn this time
-      if (c[0] + c[1] + c[2] === 0) return false;
-      nav.style.setProperty("--sheet", `rgb(${c.join(" ")})`);
-      return true;
     };
     // a room that keeps still only draws when asked
     const grown = new ResizeObserver(() => r.redraw());
@@ -213,7 +191,6 @@ export function useMachine(root: El, slip: El, sheet: El, tabs: El, shown: strin
       const tall = paper.offsetHeight;
       // (what the picture shows is what was asked for a frame ago)
       drawn = out;
-      const before = out;
       if (!m.busy) {
         if (gone.current) out = 0;
         else if (feed.current != null) {
@@ -233,19 +210,6 @@ export function useMachine(root: El, slip: El, sheet: El, tabs: El, shown: strin
 
       const there = r.seated && !m.busy && !gone.current && feed.current == null;
       if (there !== el.hasAttribute("data-there")) el.toggleAttribute("data-there", there);
-      if (there) {
-        const names = `${p.w},${nav.childElementCount},${nav.offsetWidth}`;
-        if (names !== tucked) {
-          tucked = names;
-          tuck();
-        }
-        const light = `${names},${nav.querySelector("[aria-current]")?.getAttribute("href")},${p.full},${r.hour.elevation.toFixed(1)},${r.lampOn.desk.toFixed(1)}`;
-        if (light !== toned) {
-          // (once the picture shows it where it is)
-          if (!moved && before === out && tone(p)) toned = light;
-          else r.redraw();
-        }
-      }
       // a new sheet comes in already typed; a few frames, so that the page has set it
       fresh = feed.current === 0 ? fresh + 1 : 0;
       if (fresh === 1) {
@@ -280,6 +244,8 @@ export function useMachine(root: El, slip: El, sheet: El, tabs: El, shown: strin
     if (kind === "insertLineBreak") m.feed();
     else m.press(typed?.slice(-1) || " ");
   };
+  /** the lever is thrown: that's what Send does on the machine */
+  const pull = () => r?.machine.feed();
   /** the ribbon goes where the caret is, and the paper so that it can be seen */
   const follow = async (el: Field, typing = false) => {
     const paper = sheet.current;
@@ -290,20 +256,18 @@ export function useMachine(root: El, slip: El, sheet: El, tabs: El, shown: strin
     } catch {}
     const end = col === el.value.length;
     if (typing && end) reveal(el);
-    const { columns, pitch, wrapType } = await typesetting();
+    const { caretAt } = await typesetting();
     if (!el.isConnected) return;
     const cs = getComputedStyle(el);
-    if (el instanceof HTMLTextAreaElement) {
-      const cols = columns(el);
-      const lines = wrapType(el.value, cols);
-      const i = lines.findLastIndex((l) => l.from <= col);
-      col -= lines[i]?.from ?? 0;
+    const at = caretAt(el, col);
+    if (el instanceof HTMLTextAreaElement && typing) {
       // the bell, a few letters before the edge
-      if (typing && col === cols - 5) sound.current("ding");
-      const tall = parseFloat(cs.lineHeight);
-      if (typing && !end) reveal(el, { at: i * tall, tall });
+      const near = at.x > at.across - 56;
+      if (near && !rung.current) sound.current("ding");
+      rung.current = near;
+      if (!end) reveal(el, { at: at.y, tall: parseFloat(cs.lineHeight) });
     }
-    const x = el.getBoundingClientRect().left - paper.getBoundingClientRect().left + parseFloat(cs.paddingLeft) + (col + 0.5) * pitch(cs);
+    const x = el.getBoundingClientRect().left - paper.getBoundingClientRect().left + parseFloat(cs.paddingLeft) + Math.min(at.x, el.clientWidth) + 4;
     r?.machine.aim((Math.min(x, paper.offsetWidth - 20) / paper.offsetWidth - 0.5) * SHEET_W);
   };
   const keyAt = (x: number, y: number) => {
@@ -367,6 +331,6 @@ export function useMachine(root: El, slip: El, sheet: El, tabs: El, shown: strin
     gone.current = false;
   };
 
-  return { on: !!r, strike, follow, keyAt, fold, fly, unfold, next };
+  return { on: !!r, strike, pull, follow, keyAt, fold, fly, unfold, next };
 }
 export type Machine = ReturnType<typeof useMachine>;

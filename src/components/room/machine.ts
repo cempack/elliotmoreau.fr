@@ -323,7 +323,7 @@ export class Machine {
     const u = this.veil?.material.uniforms.uDark;
     if (!u || !this.veil) return false;
     // only where the wall is all there is around it
-    const to = (this.state === "flying" ? 0 : this.quiet) * (this.win.W < 1024 ? 0.62 : 0.2);
+    const to = (this.state === "flying" ? 0 : this.quiet) * 0.2;
     if (u.value === to) return false;
     const v = u.value + (to - u.value) * (1 - Math.exp(-5 * dt));
     u.value = this.h.calm || Math.abs(to - v) < 0.004 ? to : v;

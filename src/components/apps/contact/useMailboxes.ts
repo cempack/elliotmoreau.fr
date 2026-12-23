@@ -5,7 +5,6 @@ import { useReduced } from "@/hooks/env";
 import { useSound } from "@/lib/sound";
 import { scrollToY, scrollTop } from "@/lib/scroller";
 import { TOKEN_RE } from "./api";
-import type { Mode } from "./Compose";
 import { HASH, type Box } from "./Sidebar";
 import { threadStore } from "./threads";
 import { useSent } from "./useSent";
@@ -22,16 +21,14 @@ function boxFromHash(hash: string): Box {
   return h === HASH.sent ? "sent" : h === HASH.elsewhere ? "elsewhere" : h === HASH.key ? "key" : "compose";
 }
 
-/** which mailbox is open, kept in the address, and how letters leave: what the window and the sheet share */
-export function useMailboxes(mailReady: boolean) {
+/** which mailbox is open, kept in the address: what the window and the sheet share */
+export function useMailboxes() {
   const reduced = useReduced();
   const { blip } = useSound();
   const [box, setBox] = useState<Box>("compose");
   const [ready, setReady] = useState(false);
   const [switched, setSwitched] = useState(false);
-  const [fallback, setFallback] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
-  const mode: Mode = mailReady && !fallback ? "send" : "mailto";
   const sent = useSent(box === "sent");
   const hasSent = sent.items.length > 0;
   // Sent only exists once there's a letter in it
@@ -72,5 +69,5 @@ export function useMailboxes(mailReady: boolean) {
     if (scrollTop() > 4) scrollToY(0, !reduced);
   };
 
-  return { box: shown, ready, switched, select, mode, sent, hasSent, selected, setSelected, giveUp: () => setFallback(true) };
+  return { box: shown, ready, switched, select, sent, hasSent, selected, setSelected };
 }
