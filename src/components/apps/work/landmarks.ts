@@ -1,5 +1,5 @@
 import type { Object3D } from "three";
-import { Cubes, CUBE } from "./voxels";
+import { Cubes, CUBE } from "@/components/room/cubes";
 
 /**
  * What each project looks like as a building: its own shape, its own

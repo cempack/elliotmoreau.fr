@@ -27,3 +27,61 @@
     transform: translateY(12px) scale(0.7);
   }
 }
+/* the trip as a line: a dot for each stop */
+.journey-way {
+  display: flex;
+  margin: 6px 0 6px -11px;
+  padding: 0;
+  list-style: none;
+}
+.journey-way li {
+  position: relative;
+}
+.journey-way li + li::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 50%;
+  width: 100%;
+  height: 4px;
+  translate: 0 -50%;
+  background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 8px);
+  opacity: 0.5;
+}
+.journey-way li[data-been] + li[data-been]::before {
+  background: currentColor;
+  opacity: 1;
+}
+.sign .journey-way button {
+  position: relative;
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.journey-way button::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paint);
+  transition: scale 0.18s;
+}
+.journey-way li[data-been] button::before {
+  background: var(--ink);
+}
+.journey-way button[aria-current]::before {
+  background: #ff3b2f;
+  scale: 1.35;
+}
+.journey-way button:hover::before {
+  scale: 1.35;
+}
+@media (pointer: coarse) {
+  .sign .journey-way button {
+    width: 44px;
+    min-height: 44px;
+  }
+}

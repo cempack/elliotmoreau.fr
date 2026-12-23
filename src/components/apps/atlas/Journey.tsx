@@ -41,8 +41,8 @@ const asked = () => {
 
 /**
  * Atlas: the room goes there. The rug rises into the country, the walls take
- * its colour, its sky hangs in the window, and Poupie does Elliot's trip
- * again from stop to stop.
+ * its colour, its sky hangs in the window, and Poupie drives Elliot's trip
+ * again. Touch a stop and she goes there.
  */
 export function Journey() {
   const { ordered, home, byId } = useAtlas();
@@ -56,7 +56,8 @@ export function Journey() {
   const place = byId(id) ?? home;
   const at = ordered.indexOf(place);
   const stops = useMemo(() => tripStops(place, lang === "fr"), [place, lang]);
-  const [leg, setLeg] = useState(-1);
+  /** the last stop she came to, and whether she is still there */
+  const [{ leg, here }, setTrip] = useState({ leg: -1, here: false });
   const [land, setLand] = useState<Country | null>(null);
 
   /* ── the address ── */
@@ -120,10 +121,10 @@ export function Journey() {
   useEffect(() => {
     if (!land) return;
     let dead = false;
-    land.whenThere(setLeg);
+    land.whenThere((leg, here) => setTrip({ leg, here }));
     void loadRelief(place, false).then((d) => {
       if (dead) return;
-      setLeg(-1);
+      setTrip({ leg: -1, here: false });
       land.become(d, place, stops);
     });
     return () => {
@@ -161,7 +162,11 @@ export function Journey() {
   }, [step]);
   const swipe = useRef<number | null>(null);
 
-  const stop = leg >= 0 ? stops[leg] : undefined;
+  const drive = (n: number) => {
+    blip("whirl");
+    land?.drive(n);
+  };
+  const stop = here && leg >= 0 ? stops[leg] : undefined;
   return (
     <section className="scene journey" data-flat={flat || undefined} aria-label={t.shell.apps.atlas}>
       <h1 className="sr-only">{t.shell.apps.atlas}</h1>
@@ -174,13 +179,31 @@ export function Journey() {
         onPointerUp={(e) => {
           const d = e.clientX - (swipe.current ?? e.clientX);
           swipe.current = null;
-          if (Math.abs(d) > 40) step(d < 0 ? 1 : -1);
+          if (Math.abs(d) > 40) return step(d < 0 ? 1 : -1);
+          // the stop under the finger, or the nearest one within its reach
+          let best = -1;
+          let reach = 34;
+          land?.stops.forEach((p, n) => {
+            const b = room?.rect([p.x, p.y, p.z, p.x, p.y, p.z]);
+            const far = b ? Math.hypot(b.x + b.w / 2 - e.clientX, b.y + b.h / 2 - e.clientY) : 99;
+            if (far < reach) [best, reach] = [n, far];
+          });
+          if (best >= 0) drive(best);
         }}
       />
       <Whereabouts name={stop?.[0]} />
       <article className="sign" key={place.id} aria-live="polite">
         <h2>{place.name[lang]}</h2>
         {place.note && <p>{place.note[lang]}</p>}
+        {land && stops.length > 1 && (
+          <ol className="journey-way">
+            {stops.map(([name], n) => (
+              <li key={n} data-been={n <= leg || undefined}>
+                <button type="button" onClick={() => drive(n)} aria-label={name} aria-current={here && n === leg ? "step" : undefined} />
+              </li>
+            ))}
+          </ol>
+        )}
         <div>
           <button type="button" data-round onClick={() => step(-1)} aria-label={a.card.prev}>
             <Chevron back />
@@ -202,7 +225,7 @@ function Whereabouts({ name }: { name?: string }) {
     if (!room) return;
     return room.onFrame(() => {
       const p = room.perch;
-      const b = p && el.current && room.rect([p.x - 0.12, p.y, p.z - 0.05, p.x + 0.12, p.y + 0.62, p.z + 0.05]);
+      const b = p && el.current && room.rect([p.x - 0.12, p.y, p.z - 0.05, p.x + 0.12, p.y + 0.62 * (p.size ?? 1), p.z + 0.05]);
       if (!b) return;
       // whole, also when Poupie stands near the edge
       const half = el.current!.firstElementChild ? (el.current!.firstElementChild as HTMLElement).offsetWidth / 2 + 10 : 0;

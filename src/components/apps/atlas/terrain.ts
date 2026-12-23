@@ -1,8 +1,8 @@
 import type { PlaceRow } from "@/lib/content";
 import type { ReliefData } from "./relief/load";
 
-// City centres anchor the illustration. The curves between them are schematic.
-export type Stop = [string, number, number];
+// City centres anchor the illustration. The curves between them are schematic; the last pair is a town the road to a stop goes through.
+export type Stop = [name: string, lon: number, lat: number, via?: [number, number]];
 export function tripStops(place: Pick<PlaceRow, "home" | "id" | "status">, fr = false): Stop[] {
   if (place.home || place.status !== "been") return [];
   switch (place.id) {
@@ -10,7 +10,7 @@ export function tripStops(place: Pick<PlaceRow, "home" | "id" | "status">, fr = 
       return [
         ["Toronto", -79.38, 43.65],
         [fr ? "Chutes du Niagara" : "Niagara Falls", -79.08, 43.09],
-        ["Kingston", -76.48, 44.23],
+        ["Kingston", -76.48, 44.23, [-79.38, 43.65]],
         ["Ottawa", -75.7, 45.42],
         ["Montréal", -73.57, 45.5],
         [fr ? "Québec" : "Québec City", -71.21, 46.81],

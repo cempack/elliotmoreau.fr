@@ -38,6 +38,7 @@ import type { Fixture, Host } from "./fixture";
 import { Machine, type Page } from "./machine";
 import type { RoomFile } from "./load";
 import { facing } from "../apps/work/frame";
+import { HOME, RUG, TOP } from "./rug";
 import { dress, glass, LightMix, picture, pictures, surface, type Shared } from "./surface";
 
 
@@ -48,7 +49,7 @@ import { dress, glass, LightMix, picture, pictures, surface, type Shared } from 
 
 export type Place = "home" | "work" | "blog" | "now" | "atlas" | "contact";
 export type Lamp = "lantern" | "shelf" | "desk" | "neon";
-type Shot = { eye: [number, number, number]; look: [number, number, number]; fov: number; lean?: number; /** how far the eye opens up close to it */ gain?: number; /** never widened for a narrow window */ exact?: boolean };
+type Shot = { eye: [number, number, number]; look: [number, number, number]; fov: number; lean?: number; /** how far the eye opens up close to it */ gain?: number; /** never widened for a narrow window */ exact?: boolean; /** straight down at the floor */ down?: boolean };
 /** the part of the window a place leaves free for its object, as fractions: left, top, right, bottom */
 export type Clear = [number, number, number, number];
 
@@ -141,7 +142,10 @@ const NAP = -0.3;
 const COAT: Record<string, number> = { floorpaint: 0.9, green: 1.25, greenin: 1.1 };
 
 /** where Poupie is when something else than the nap decides: their paws, which way they face, how squashed they are */
-export type Perch = { x: number; y: number; z: number; turn: number; squash: number };
+export type Perch = { x: number; y: number; z: number; turn: number; squash: number; /** next to her usual size */ size?: number };
+
+/** a turn between −π and π */
+const round = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Room {
   readonly gl: WebGLRenderer;
@@ -669,26 +673,50 @@ export class Room {
     this.travel = this.o.calm ? 1 : 0;
   }
   private leaning = 0.4;
-  /** 0 in the dark with only the sign on, 1 once the hour's light is in */
+  /** 0 while a fault has the lights out, 1 once the hour's light is back */
   private wake = 1;
+  /** seconds since the rug lay flat and Poupie left it, or -1 */
+  private landing = -1;
   /**
-   * The first look at the room: the sign alone in the dark, `share` of the
-   * window wide, then a step back as the light of the hour comes in.
+   * The first look at the room: straight down at the rug, `share` of the
+   * window wide, just as Poupie unrolled it. Then you come down into the
+   * room, and she hops to her place.
    */
   arrive(share: number) {
     if (this.o.calm || this.at !== "home") return;
-    const tan = Math.tan((37 * Math.PI) / 360);
-    const far = Math.min(8.2, 1.84 / share / (2 * tan * (this.W / this.H)));
-    const y = 2.21;
-    this.from = { eye: [1.95, y, far], look: [1.95, y, 0], fov: 37, lean: 0, exact: true };
+    // from under the ceiling, whatever the window's shape
+    const high = 2.7;
+    const fov = (Math.atan(RUG.w / share / (this.W / this.H) / 2 / high) * 360) / Math.PI;
+    this.from = { eye: [RUG.x, high, RUG.z + 0.02], look: [RUG.x, 0, RUG.z], fov, lean: 0, exact: true, down: true };
     this.to = SHOTS.home;
     this.travel = 0;
-    this.bow.set(0, 0.12, 0);
-    this.lasts = 3.4;
-    this.wake = 0;
-    this.lampOn.neon = 1;
-    this.off.set(0, 0);
-    this.relight();
+    this.bow.set(0, 0, 0);
+    this.lasts = 1.9;
+    this.landing = 0;
+    this.pose = 1;
+    this.upUntil = 4;
+    this.stale = true;
+  }
+  /** her hop from the edge of the rug to her place, on a phone too */
+  private land(dt: number, by: number): Perch | null {
+    if (this.landing < 0) return null;
+    this.landing += dt;
+    const t = this.landing;
+    const k = c01((t - 0.36) / 0.62);
+    const after = t - 0.98;
+    if (after > 0.7 || this.at !== "home") {
+      this.landing = -1;
+      return null;
+    }
+    const [x, z] = [HOME.x + by, HOME.z];
+    const from = { x: RUG.x + 0.98, z: RUG.z + 0.22 };
+    return {
+      x: from.x + (x - from.x) * smooth(k),
+      y: TOP + 0.42 * 4 * k * (1 - k),
+      z: from.z + (z - from.z) * smooth(k),
+      turn: -0.9 * (1 - smooth(k)),
+      squash: after > 0 ? 1 - 0.18 * Math.exp(-after * 11) * Math.cos(after * 22) : 1 + 0.06 * Math.sin(k * Math.PI),
+    };
   }
   get calm() {
     return this.o.calm;
@@ -983,7 +1011,7 @@ export class Room {
     return this.hour?.evening ?? 0;
   }
   private get tired() {
-    return !this.perch && this.hour.elevation < -8 && this.upUntil <= 0;
+    return !this.perch && this.landing < 0 && this.hour.elevation < -8 && this.upUntil <= 0;
   }
   private poupie(now: number, dt: number) {
     const j = (n: string) => this.joints.get(n);
@@ -1006,13 +1034,13 @@ export class Room {
       g.position.set(x * (1 - g.scale.x) + dx, 0.012 * (1 - g.scale.y), z * (1 - g.scale.z) + dz);
     };
     place(this.awake, up, 0.1, 2.5, by, 1);
-    const on = this.perch;
+    const on = this.perch ?? this.land(dt, by);
     this.awake.rotation.y = on ? on.turn : 0;
     if (on) {
       const e = body.pivot.elements;
       const g = this.awake;
       const k = Math.max(0.01, up) * on.squash;
-      g.scale.set(2 - k < 1.3 ? 2 - k : 1.3, k, 2 - k < 1.3 ? 2 - k : 1.3);
+      g.scale.set(2 - k < 1.3 ? 2 - k : 1.3, k, 2 - k < 1.3 ? 2 - k : 1.3).multiplyScalar(on.size ?? 1);
       const p = new Vector3(e[12], 0.012, e[14]).multiply(g.scale).applyEuler(g.rotation);
       g.position.set(on.x - p.x, on.y - p.y, on.z - p.z);
       g.updateMatrixWorld();
@@ -1043,7 +1071,7 @@ export class Room {
     const yaw = Math.max(-1, Math.min(1, Math.atan2(d.x, d.z)));
     const pitch = Math.max(-0.1, Math.min(0.12, -Math.asin(d.y)));
     // (never so far that only the back of the head shows)
-    this.gaze.x = toward(this.gaze.x, on ? Math.max(-0.9 - on.turn, Math.min(0.9 - on.turn, yaw)) : yaw, 5, dt);
+    this.gaze.x = toward(this.gaze.x, on ? Math.max(-1.25, Math.min(1.25, Math.max(-0.9 - round(on.turn), Math.min(0.9 - round(on.turn), yaw)))) : yaw, 5, dt);
     this.gaze.y = toward(this.gaze.y, pitch, 5, dt);
     const breath = Math.sin(now * 0.0026);
     // now and then the head tips to one side, the way dogs ask what you said
@@ -1150,7 +1178,8 @@ export class Room {
     this.fading = changed;
     this.shared.uTime.value = now / 1000;
 
-    if (this.travel < 1) this.travel = Math.min(1, this.travel + dt / this.lasts);
+    // (still, until the drawn rug has given way to this one)
+    if (this.travel < 1 && !(this.from.down && this.landing >= 0 && this.landing < 0.24)) this.travel = Math.min(1, this.travel + dt / this.lasts);
     this.panNow = settle(this.panNow, this.pan, 11);
     this.lean.x = calm ? 0 : settle(this.lean.x, this.pointer.x, 4);
     this.lean.y = calm ? 0 : settle(this.lean.y, this.pointer.y, 4);
@@ -1163,6 +1192,11 @@ export class Room {
     this.eye.fromArray(a.eye).lerp(new Vector3(...b.eye), k);
     // the head turns first, the feet follow
     this.look.fromArray(a.look).lerp(new Vector3(...b.look), glide(Math.min(1, this.travel * 1.12)));
+    // looking straight down there is no ahead: hold the heading, or the floor would spin
+    if (this.from.down && this.travel < 1) {
+      const ahead = Math.atan2(b.look[0] - b.eye[0], b.eye[2] - b.look[2]) * k;
+      this.look.x = this.eye.x + (this.eye.z - this.look.z) * Math.tan(ahead);
+    }
     // a letter on its way: the eye steps back and goes with it
     if (this.machine.frame(now, dt)) moved = true;
     for (const f of this.fixtures.values()) if (f.frame(now, dt)) moved = true;

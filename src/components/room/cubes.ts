@@ -1,4 +1,7 @@
-import { BufferAttribute, BufferGeometry, Color } from "three";
+import { BufferAttribute, BufferGeometry, Color, MeshStandardMaterial } from "three";
+import type { Host } from "./fixture";
+import { lay } from "./rug";
+import { dress } from "./surface";
 
 /** one little cube of a landmark (m) */
 export const CUBE = 0.0146;
@@ -103,4 +106,30 @@ export class Cubes {
     g.setIndex(index);
     return g;
   }
+}
+
+/**
+ * What the cubes are made of: painted wood, in the light that falls on the
+ * floor where they stand, wherever they go. `lamp` is how bright their
+ * windows and headlights are.
+ */
+export function cubeMaterial(host: Host, rug: Parameters<typeof lay>[0]) {
+  const m = new MeshStandardMaterial({ roughness: 0.62, metalness: 0, vertexColors: true, lightMap: host.light, lightMapIntensity: 0 });
+  const seat = lay(rug).map((n) => n.toFixed(6));
+  const [u, v] = [seat.slice(0, 3).join(), seat.slice(3).join()];
+  const lamp = { value: 1 };
+  dress(m, host.shared, host.file.groups.length, { mapped: true });
+  const inner = m.onBeforeCompile;
+  m.onBeforeCompile = (s, gl) => {
+    inner.call(m, s, gl);
+    s.uniforms.uLamp = lamp;
+    s.vertexShader = s.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute float aGlow; varying float vGlow;")
+      .replace("#include <worldpos_vertex>", `#include <worldpos_vertex>\nvGlow = aGlow; { vec4 on = modelMatrix * vec4(transformed, 1.); vLightMapUv = vec2(dot(vec3(${u}), vec3(on.x, on.z, 1.)), dot(vec3(${v}), vec3(on.x, on.z, 1.))); }`);
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vGlow; uniform float uLamp;")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow * uLamp;");
+  };
+  m.customProgramCacheKey = () => "cubes";
+  return Object.assign(m, { lamp });
 }

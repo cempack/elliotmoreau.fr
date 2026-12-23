@@ -1,115 +1,90 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
-import { loaded, room, status } from "@/components/room/stage";
+import { room } from "@/components/room/stage";
 import { rememberArrival } from "../intro-script";
 import { playStartupChord } from "./chime";
-import { SIGN, TUBES } from "./tubes";
+import { Unroll } from "./Unroll";
 
-/** how much of the window the sign takes; the live room starts from the same size */
-const SHARE = 0.72;
-/** the tubes take at least this long to light, and wait no longer than that for the room */
-const SHORTEST = 1500;
+/** no longer than this for the room to arrive, in ms: its photo is there */
 const LONGEST = 9000;
 
 /**
- * Coming in: a dark room, and the name in unlit glass on its wall. The
- * tubes light one by one as the room arrives; when the last one catches,
- * the drawing gives way to the real sign, in the same place, and the light
- * of the hour comes in as you step back.
+ * Coming in: the painted floor seen from above, and Poupie unrolling the
+ * rug on it as the room loads. Once it lies flat it is the real rug, in the
+ * same place, and you come down into the room around it.
  */
 export default function Gate({ onDone }: { onDone: () => void }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { muted } = useSound();
   const root = useRef<HTMLDivElement>(null);
-  const [lit, light] = useState(0);
   const [leaving, leave] = useState(false);
-  const done = useRef(onDone);
+  const closing = useRef(false);
+  const timer = useRef(0);
+  const release = useRef(() => {});
+  const latest = useRef({ onDone, muted });
   useEffect(() => {
-    done.current = onDone;
-  }, [onDone]);
+    latest.current = { onDone, muted };
+  }, [onDone, muted]);
+
+  const finish = useCallback((gesture = false) => {
+    const el = root.current;
+    if (closing.current || !el) return;
+    closing.current = true;
+    // skipped before the rug lies flat: straight to the room, there's nothing to match
+    const rug = el.querySelector<HTMLElement>(".unroll");
+    if (!gesture && rug) room.get()?.arrive(rug.offsetWidth / window.innerWidth);
+    leave(true);
+    release.current();
+    rememberArrival();
+    window.dispatchEvent(new CustomEvent("em:intro-done", { detail: { delay: gesture ? 60 : 900 } }));
+    if (!latest.current.muted) playStartupChord({ onlyIfAllowed: !gesture });
+    timer.current = window.setTimeout(() => {
+      document.documentElement.dataset.intro = "done";
+      latest.current.onDone();
+    }, 260);
+  }, []);
+
   useEffect(() => {
     const html = document.documentElement;
     const el = root.current;
     window.dispatchEvent(new Event("em:gate-ready"));
     if (!el || html.dataset.intro === "done" || matchMedia("(prefers-reduced-motion: reduce)").matches) {
       delete html.dataset.introUp;
-      queueMicrotask(() => done.current());
+      queueMicrotask(() => latest.current.onDone());
       return;
     }
     const siblings = Array.from(el.parentElement?.children ?? []).filter((n) => n !== el && !n.hasAttribute("inert"));
     siblings.forEach((n) => n.setAttribute("inert", ""));
     html.dataset.introUp = "first";
-    let raf = 0;
-    let timer = 0;
-    let closing = false;
-    const release = () => {
+    release.current = () => {
       delete html.dataset.introUp;
       siblings.forEach((n) => n.removeAttribute("inert"));
     };
-    const finish = (gesture = false) => {
-      if (closing) return;
-      closing = true;
-      cancelAnimationFrame(raf);
-      light(TUBES.length);
-      room.get()?.arrive(SHARE);
-      leave(true);
-      release();
-      rememberArrival();
-      window.dispatchEvent(new CustomEvent("em:intro-done", { detail: { delay: gesture ? 60 : 1500 } }));
-      if (!muted) playStartupChord({ onlyIfAllowed: !gesture });
-      timer = window.setTimeout(() => {
-        html.dataset.intro = "done";
-        done.current();
-      }, 720);
-    };
     const skip = (event: Event) => {
-      if (closing || (event instanceof KeyboardEvent && (event.repeat || event.ctrlKey || event.metaKey || event.altKey))) return;
+      if (closing.current || (event instanceof KeyboardEvent && (event.repeat || event.ctrlKey || event.metaKey || event.altKey))) return;
       event.preventDefault();
       event.stopPropagation();
       finish(true);
     };
-    const start = performance.now();
-    let shown = 0;
-    let full = 0;
-    const tick = (now: number) => {
-      const s = now - start;
-      const state = status.get();
-      const here = state === "on" || state === "off";
-      const got = here ? 1 : 0.06 + loaded.get() * 0.88;
-      const n = Math.floor(Math.min(got, s / SHORTEST) * TUBES.length + 0.001);
-      if (n > shown) light((shown = n));
-      if (n >= TUBES.length && !full) full = now;
-      // a breath once the whole name is lit
-      if ((full && now - full > 420) || s > LONGEST) return finish();
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
     window.addEventListener("keydown", skip, true);
     window.addEventListener("pointerdown", skip, true);
     return () => {
-      cancelAnimationFrame(raf);
-      clearTimeout(timer);
-      release();
+      clearTimeout(timer.current);
+      release.current();
       window.removeEventListener("keydown", skip, true);
       window.removeEventListener("pointerdown", skip, true);
     };
-  }, [muted]);
+  }, [finish]);
+
   return (
-    <div ref={root} className="em-intro sign-in" data-leaving={leaving || undefined} role="status" aria-label="Elliot Moreau">
-      <svg viewBox={`0 0 ${SIGN.w} ${SIGN.h}`} aria-hidden style={{ width: `${SHARE * 100}vw` }}>
-        {TUBES.map((d, i) => (
-          <g key={i} data-on={i < lit || undefined}>
-            <path d={d} />
-            <path d={d} />
-            <path d={d} />
-          </g>
-        ))}
-      </svg>
-      <span>{t.system.intro.skip}</span>
-      <span>{t.system.intro.skipTouch}</span>
+    <div ref={root} className="em-intro arrival" data-leaving={leaving || undefined} role="status">
+      <span className="sr-only">
+        {lang === "fr" ? "Chargement de la pièce." : "Loading the room."} {t.system.intro.skip}
+      </span>
+      <Unroll onOpen={finish} slowest={LONGEST} />
     </div>
   );
 }
