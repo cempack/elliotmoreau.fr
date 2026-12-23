@@ -226,12 +226,16 @@ export function putBack(slug: string, cover: Element | null, place: () => Elemen
   lid.style.transform = open;
   const h: Held = (held = { slug, root, book, ready: false, here: true, watch: 0 });
   const since = performance.now();
+  let [was, still] = ["", 0];
   const go = () => {
     if (held !== h) return done();
     const r = place()?.getBoundingClientRect();
     const there = !!r && r.width > 8 && seen(r);
-    // (the shelf's covers lie on the books once the camera is still)
-    if (!there && performance.now() - since < 700) return void requestAnimationFrame(go);
+    // (the camera may still be moving, or the browser putting the list's scroll back)
+    const now = there ? `${Math.round(r.x)} ${Math.round(r.y)}` : "";
+    still = now && now === was ? still + 1 : 0;
+    was = now;
+    if (still < 3 && performance.now() - since < 700) return void requestAnimationFrame(go);
     root.querySelector(".hand-dim")!.animate({ opacity: [1, 0] }, { duration: 460, easing: "ease-in", fill: "both" });
     lid.animate({ transform: [open, "rotateY(0deg)"] }, { duration: 340, easing: "cubic-bezier(0.4, 0, 0.3, 1)", fill: "both" });
     // (nowhere to be seen: it is put down below the edge of the window)

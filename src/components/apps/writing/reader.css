@@ -4,7 +4,8 @@
 .tome {
   --pad: max(22px, env(safe-area-inset-left), env(safe-area-inset-right));
   --bar: 58px;
-  --measure: 34em;
+  /* (not in ems: title, text and foot have different sizes and one edge) */
+  --measure: 612px;
   /* red letters in the text */
   --rubric: #a02d19;
   --paper:
@@ -397,7 +398,6 @@ html:has(.tome[data-under]:not(.hand *)) [data-os-menubar]:not(:focus-within, [d
 @media (min-width: 1024px) and (min-height: 560px) {
   .tome {
     --pad: 48px;
-    --measure: 32em;
     --side: clamp(290px, 27vw, 372px);
     display: grid;
     grid-template-columns: var(--side) minmax(0, 1fr);

@@ -40,8 +40,6 @@ export function Library({ catalog }: { catalog: GhostPost[] | null }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [over, setOver] = useState<string | null>(null);
-  /** back from a book: everything is where it was, so nothing makes an entrance */
-  const [back] = useState(() => !!justClosed());
   const posts = catalog?.length ? catalog : data.posts;
   const out = data.posts.slice(0, HOLDS);
   /** the blog didn't answer, so nobody can say what is on it */
@@ -102,9 +100,14 @@ export function Library({ catalog }: { catalog: GhostPost[] | null }) {
   useLayoutEffect(() => {
     const from = justClosed();
     if (!from) return letGo();
+    // everything is where it was, so nothing makes an entrance (only known here: the book closes after this first renders)
+    root.current?.setAttribute("data-back", "");
     const { list } = last;
     last.slug = "";
-    if (list) requestAnimationFrame(() => window.scrollTo({ top: list, behavior: "instant" }));
+    // (now, and once more after the router, which may leave a long article's scroll behind)
+    const there = () => window.scrollTo({ top: list, behavior: "instant" });
+    there();
+    requestAnimationFrame(there);
     // on the shelf if it's in sight there, else beside its title in the list
     const i = list > 40 ? null : slotOf(data.posts, from);
     const row = Array.from(root.current?.querySelectorAll<HTMLElement>("ol a") ?? []).find((a) => a.dataset.post === from);
@@ -179,7 +182,7 @@ export function Library({ catalog }: { catalog: GhostPost[] | null }) {
 
   return (
     <AppWindow app="writing" bare>
-      <div ref={root} className="lib" data-real={r ? "" : undefined} data-back={back || undefined}>
+      <div ref={root} className="lib" data-real={r ? "" : undefined}>
         {out.map((p, i) => (
           <Link key={p.slug} data-slot={i} className="lib-book" href={href(p)} aria-hidden tabIndex={-1} onClick={open(p)} {...point(p)}>
             <Book post={p} band={i ? undefined : SAID[lang].newest} />
