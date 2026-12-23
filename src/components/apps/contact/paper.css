@@ -411,7 +411,7 @@ body:has(.room-layer) .os-win.os-win[data-app="contact"]:has(.tw) {
 .tw-said .tw-stamp {
   float: right;
   width: 92px;
-  margin: 6px 0 12px 76px;
+  margin: 6px 0 22px 172px;
 }
 .tw-said p {
   text-wrap: pretty;
@@ -424,10 +424,11 @@ body:has(.room-layer) .os-win.os-win[data-app="contact"]:has(.tw) {
   padding: 22px 0 4px;
 }
 .tw-mark {
+  /* beside the stamp, never over it: Poupie has to stay in full view */
   position: absolute;
-  top: 34px;
-  left: -66px;
-  width: 150px !important;
+  top: 12px;
+  right: calc(100% + 14px);
+  width: 146px !important;
   overflow: visible;
   color: #1c3f8f;
   opacity: 0.88;
@@ -667,7 +668,8 @@ body:has(.tw[data-typing]) .os-win[data-app="contact"] .os-bare-tools {
     clear: both;
   }
   .tw-said .tw-mark {
-    top: 6px;
+    top: 4px;
+    width: 124px !important;
   }
 }
 @media (max-width: 359px) {

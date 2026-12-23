@@ -35,7 +35,7 @@ import { loadProjector } from "./model";
 import { beamFragment, beamVertex, clothFragment, dustFragment, dustVertex, flatVertex, poolFragment, slideFragment, slideVertex } from "./shaders";
 import { cast, PER_ROW, Sheet, type Cast, type Slide } from "./slides";
 
-type Theatre = { perch: Perch | null; dim(c: Color | null): void };
+type Theatre = { perch: Perch | null; dim(c: Color | null): void; gather(stage: "canvas"): () => void };
 
 /** seconds: the canvas coming down, a slide on its way to the machine, the lens finding its focus */
 const DOWN = 0.75;
@@ -51,7 +51,7 @@ const spent = (c: Cast) => {
   c.lie?.dispose();
 };
 
-type Laid = { slide: Slide; x: number; z: number; /** 0 to 1: pointed at; out of its place, in the machine */ near: number; out: number };
+type Laid = { slide: Slide; x: number; z: number; /** 0 to 1: pointed at; out of its place, in the machine */ near: number; out: number; /** its picture is there, and how far it has lit up */ here: boolean; lit: number };
 
 /**
  * The slide projector: the room goes dark, a canvas comes down in front of
@@ -104,6 +104,8 @@ export class Projector implements Fixture {
   private change = -1;
   private ready: { name: string; cast: Cast } | null = null;
   private showing = "";
+  /** ends the wait for the chosen picture */
+  private late = () => {};
   private focus = 1;
   /** seconds since the crystals on the canvas began to grow, or -1 */
   private grown = -1;
@@ -167,6 +169,8 @@ export class Projector implements Fixture {
     panel.position.set(PANEL.x, PANEL.y, PANEL.z);
     this.tray.position.set(TRAY.x, 0, TRAY.z);
     this.table.add(panel, this.tray);
+    // (not before its model is there: a lit panel on its own floats in the room)
+    this.table.visible = false;
     this.all.add(this.hung, this.beam, this.dust, pool, this.table);
 
     new TextureLoader().load("/desk/poupie-run.png", (t) => {
@@ -175,7 +179,11 @@ export class Projector implements Fixture {
       u.uDog.value = t;
     });
     void loadProjector().then(({ still, tray, light }) => {
-      const map = new TextureLoader().load(light, () => this.wake());
+      const map = new TextureLoader().load(light, () => {
+        this.table.visible = true;
+        u.uUp.value = 0;
+        this.wake();
+      });
       map.colorSpace = SRGBColorSpace;
       map.anisotropy = 4;
       const m = new MeshBasicMaterial({ map });
@@ -202,8 +210,12 @@ export class Projector implements Fixture {
     }
     const { side, at } = rows(slides.length);
     this.side = side;
-    this.laid = slides.map((slide, i) => ({ slide, x: at[i][0], z: at[i][1], near: 0, out: 0 }));
-    this.sheet = new Sheet(slides, () => this.wake());
+    this.laid = slides.map((slide, i) => ({ slide, x: at[i][0], z: at[i][1], near: 0, out: 0, here: false, lit: 0 }));
+    const { laid } = this;
+    this.sheet = new Sheet(slides, (came) => {
+      for (const i of came) laid[i].here = true;
+      this.wake();
+    });
     const down = Math.max(1, Math.ceil(slides.length / PER_ROW));
     const g = new BoxGeometry(1, 0.045, 1);
     g.setAttribute("aCell", new InstancedBufferAttribute(Float32Array.from(slides.flatMap((_, i) => [(i % PER_ROW) / PER_ROW, Math.floor(i / PER_ROW) / down, 1 / PER_ROW, 1 / down])), 4));
@@ -227,6 +239,7 @@ export class Projector implements Fixture {
       this.all.visible = true;
       this.room.dim(this.mean);
     } else {
+      this.late();
       this.chosen = this.near = -1;
       this.change = -1;
       this.room.dim(null);
@@ -241,10 +254,13 @@ export class Projector implements Fixture {
     this.chosen = i;
     this.change = 0;
     this.ready = null;
+    this.late();
+    this.late = this.room.gather("canvas");
     const w = this.host.small ? 1080 : 1200;
     void this.picture(i, w).then((c) => {
       if (this.chosen !== i || !this.up) return;
       this.ready = { name, cast: c };
+      this.late();
       this.wake();
       // the ones next to it, so that they are there when asked for
       for (const by of [1, -1]) void this.picture((i + by + this.laid.length) % this.laid.length, w);
@@ -338,7 +354,7 @@ export class Projector implements Fixture {
     this.hung.position.y = CLOTH.y + (1 - down) * 2.4;
     this.hung.visible = down > 0.01;
 
-    u.uUp.value = ease(u.uUp.value, +this.up, this.up ? 5 : 9);
+    u.uUp.value = ease(u.uUp.value, +(this.up && this.table.visible), this.up ? 5 : 9);
     for (const m of this.lit) m.color.setScalar(u.uUp.value * 1.25);
     this.panel.color.setRGB(1.9, 1.68, 1.4).multiplyScalar(u.uUp.value * 0.62);
 
@@ -387,13 +403,14 @@ export class Projector implements Fixture {
         l.near = ease(l.near, +(i === this.near && !chosen), 16);
         l.out = calm ? +chosen : c01(l.out + ((chosen ? 1 : -1) * dt) / FLIGHT);
         const o = smooth(l.out);
+        if (l.here) l.lit = calm ? 1 : c01(l.lit + dt / 0.7);
         const lie = Math.sin(i * 12.9898) * 0.05;
         at.set(l.x + (TRAY.x + 0.098 - l.x) * o, PANEL.y + 0.004 + l.near * 0.03 + 0.2 * 4 * o * (1 - o) + 0.12 * o, l.z + (TRAY.z - l.z) * o);
         q.setFromEuler(new Euler(l.near * 0.22 + o * 0.2, lie * (1 - o), -o * 1.45));
         const w = this.side * (1 + 0.16 * l.near) * (1 - o) + 0.05 * o;
         // (in the tray there is one of its kind already)
         s.setMatrixAt(i, m.compose(at, q, size.setScalar(l.out >= 1 ? 0.0001 : w)));
-        glow.setX(i, (1.15 + 0.5 * l.near) * (1 - 0.55 * o));
+        glow.setX(i, (1.15 + 0.5 * l.near) * (1 - 0.55 * o) * (0.42 + 0.58 * smooth(l.lit)));
       });
       s.instanceMatrix.needsUpdate = true;
       glow.needsUpdate = true;

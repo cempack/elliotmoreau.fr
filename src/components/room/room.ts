@@ -1,3 +1,4 @@
+import { Gather, type Stage } from "./gather";
 import {
   AgXToneMapping,
   BoxGeometry,
@@ -624,6 +625,14 @@ export class Room {
     this.fixtures.set(name, f);
     this.stale = true;
     return f;
+  }
+  /** something is late: dust gathers where it will be, until the function returned is called (gather.ts) */
+  gather(stage: Stage) {
+    return this.fix("gather", (h) => new Gather(h)).wait(stage);
+  }
+  /** builds the shaders of what was put in the room since, away from the pictures being drawn */
+  prepare() {
+    return this.gl.compileAsync(this.scene, this.camera);
   }
   /**
    * An app says where the camera stands while it's open, in a window of this

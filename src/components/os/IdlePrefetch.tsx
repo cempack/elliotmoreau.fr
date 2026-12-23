@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/client";
 import { opened } from "@/components/room/stage";
+import { warm } from "@/components/room/warm";
 import { APPS, appForPath } from "./apps";
 
 /** what this visit already warmed: a navigation never starts the queue over */
@@ -20,7 +21,8 @@ const CHUNKS: [string, () => Promise<unknown>][] = [
  * show every app at once, which used to pull
  * every route's code into the first seconds of a visit). Instead, a beat
  * after the page has loaded, while the main thread is idle, every other
- * app is warmed up, one per idle slot, then the code of Search, so opening
+ * app is warmed up, one per idle slot, then what each puts in the room
+ * (room/warm.ts) and the code of Search, so opening
  * any of them is instant. The queue runs once per visit, whatever the navigations.
  * Skipped under Data Saver and on 2G/3G.
  */
@@ -35,12 +37,25 @@ export function IdlePrefetch() {
     warmed.add(`app:${here}`);
   }, [here]);
 
+  // on its way to a link: that app first, whatever the queue is at
+  useEffect(() => {
+    const soon = (e: Event) => {
+      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (a && a.origin === window.location.origin) void warm(appForPath(a.pathname).id);
+    };
+    for (const k of ["pointerover", "focusin", "touchstart"]) document.addEventListener(k, soon, { passive: true });
+    return () => {
+      for (const k of ["pointerover", "focusin", "touchstart"]) document.removeEventListener(k, soon);
+    };
+  }, []);
+
   useEffect(() => {
     // Data Saver or a slow link: nothing is warmed, an app loads when opened
     const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
     if (conn?.saveData || /(^|-)(2g|3g)$/.test(conn?.effectiveType ?? "")) return;
     const queue: [string, () => unknown][] = [
       ...APPS.map((a): [string, () => unknown] => [`app:${path(a.path)}`, () => router.prefetch(path(a.path))]),
+      ...APPS.map((a): [string, () => unknown] => [`room:${a.id}`, () => warm(a.id)]),
       ...CHUNKS.map(([k, load]): [string, () => unknown] => [`chunk:${k}`, () => load().catch(() => warmed.delete(`chunk:${k}`))]),
     ].filter(([k]) => !warmed.has(k));
     let handle = 0;

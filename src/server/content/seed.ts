@@ -17,8 +17,8 @@ const STATUS: Status = {
 };
 
 const LIVE: LiveOverrides = {
-  // the repo Projects featured before this was editable
-  featuredRepo: "omarchy-dos-moos-theme",
+  // the slide Projects opens on
+  featuredRepo: "Jeu-du-Dragon",
   hiddenRepos: [],
   showSpotify: true,
 };

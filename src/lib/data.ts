@@ -1,4 +1,5 @@
 import "server-only";
+import { ranking } from "./ranking";
 import { sampleAllowed } from "./deploy";
 import { cache } from "react";
 import { getLatestPosts, type GhostPost } from "./ghost";
@@ -76,7 +77,7 @@ export const getSiteData = cache(async (): Promise<SiteData> => {
   const [a, as] = pick(activity, FIXTURE_ACTIVITY, null);
   const [h, hs] = pick(pushes, FIXTURE_PUSHES, null);
   // the admin panel's notes and order ride on each repo (only the visible ones reach the page)
-  const rankOf = new Map(projects.order.map((n, i) => [n, i]));
+  const rankOf = ranking(projects.order);
   const noted = (list: RepoInfo[]) =>
     list.map((x) => {
       const k = x.name.toLowerCase();

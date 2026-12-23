@@ -112,6 +112,8 @@ export function Groove(sources: Sources) {
       dead = true;
     };
   }, [song, pick, front]);
+  const late = !!song && (!ready || !art);
+  useEffect(() => (room && late ? room.gather("rug") : undefined), [room, late]);
   useEffect(() => {
     if (!art) return;
     const c = coat(hueOf(art.canvas), phase);

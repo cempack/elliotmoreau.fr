@@ -340,7 +340,7 @@ describe("status, now and live", () => {
   test("setLive merges, clears and validates", () => {
     c.setLive({ hiddenRepos: ["dotfiles", "Dotfiles", "scratch"], showSpotify: false });
     assert.deepEqual(c.getLive().hiddenRepos, ["dotfiles", "scratch"]);
-    assert.equal(c.getLive().featuredRepo, "omarchy-dos-moos-theme");
+    assert.equal(c.getLive().featuredRepo, "Jeu-du-Dragon");
     c.setLive({ featuredRepo: "", pinnedPost: "hello-world" });
     assert.equal(c.getLive().featuredRepo, undefined);
     assert.equal(c.getLive().pinnedPost, "hello-world");

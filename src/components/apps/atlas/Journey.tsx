@@ -119,18 +119,22 @@ export function Journey() {
     };
   }, [room]);
   useEffect(() => {
-    if (!land) return;
+    if (!room) return;
+    const here = room.gather("rug");
+    if (!land) return here;
     let dead = false;
     land.whenThere((leg, here) => setTrip({ leg, here }));
     void loadRelief(place, false).then((d) => {
       if (dead) return;
       setTrip({ leg: -1, here: false });
+      here();
       land.become(d, place, stops);
     });
     return () => {
+      here();
       dead = true;
     };
-  }, [land, place, stops]);
+  }, [room, land, place, stops]);
   useEffect(() => {
     // home is home: the sky's own colour, and Toulouse in the window
     const c = place.home ? null : coat(hue(place.id), phase);

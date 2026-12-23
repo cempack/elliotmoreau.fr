@@ -72,15 +72,18 @@ export function Slideshow() {
     if (!room || !some) return;
     let gone = false;
     room.bare(true);
+    const here = room.gather("canvas");
     void import("./projector/Projector").then(({ Projector }) => {
       if (gone) return;
       const it = room.fix("projector", (h) => new Projector(h, room));
       it.show(true);
       machine.current = it;
       setRunning(true);
+      here();
     });
     return () => {
       gone = true;
+      here();
       machine.current?.show(false);
       machine.current = null;
       room.bare(false);

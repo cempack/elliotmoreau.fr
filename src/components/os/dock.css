@@ -97,6 +97,23 @@
 .shelf-link[data-pressed] .shelf-icon {
   translate: 0 3px;
 }
+.shelf-bound {
+  display: contents;
+}
+.shelf-bound[data-going] .shelf-icon {
+  animation: shelf-going 0.62s cubic-bezier(0.3, 0, 0.7, 1) 0.45s infinite alternate;
+}
+@keyframes shelf-going {
+  to {
+    translate: 0 -8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shelf-bound[data-going] .shelf-icon {
+    animation: none;
+    opacity: 0.6;
+  }
+}
 .shelf-name {
   font: 650 13px/1.1 var(--font-show);
   white-space: nowrap;
@@ -160,6 +177,16 @@
   }
   .shelf-name {
     font-size: 12px;
+  }
+}
+/* the longest names side by side, on the narrowest phones */
+@media (max-width: 389px) {
+  .shelf-name {
+    font-stretch: 84%;
+  }
+  .shelf-link[aria-current="page"] .shelf-name {
+    padding-inline: 5px;
+    margin-inline: -5px;
   }
 }
 @media (max-height: 500px) {

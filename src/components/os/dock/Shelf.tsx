@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/client";
@@ -30,6 +30,16 @@ function Standing({ app, name }: { app: DeskApp; name: string }) {
       </span>
       <span className="shelf-name">{name}</span>
     </>
+  );
+}
+
+/** the same inside a link: it keeps hopping while its app is still on its way */
+function Bound(p: { app: DeskApp; name: string }) {
+  const { pending } = useLinkStatus();
+  return (
+    <span className="shelf-bound" data-going={pending || undefined}>
+      <Standing {...p} />
+    </span>
   );
 }
 
@@ -158,7 +168,7 @@ export function Shelf() {
               onClick={(e) => launch(e, app.id)}
               {...pressHandlers}
             >
-              <Standing app={app.id as DeskApp} name={names[app.id as keyof typeof names]} />
+              <Bound app={app.id as DeskApp} name={names[app.id as keyof typeof names]} />
             </Link>
           </li>
         ))}

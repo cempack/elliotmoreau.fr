@@ -18,6 +18,7 @@ import { Screen } from "./listen/Screen";
 import { Intro } from "./Intro";
 import { ContextMenu } from "./context/ContextMenu";
 import { Beacon } from "./Beacon";
+import { Arrivals } from "./Arrivals";
 import { IdlePrefetch } from "./IdlePrefetch";
 import { Suspense } from "react";
 import { usePathname } from "next/navigation";
@@ -45,6 +46,7 @@ export function OSShell({ data, children }: { data: SiteData; children: React.Re
           <PaletteProvider>
             <SmoothScroll />
             <IdlePrefetch />
+            <Arrivals />
             <Beacon />
             <ContentSync />
             {/* useSearchParams: kept out of the static render's way */}

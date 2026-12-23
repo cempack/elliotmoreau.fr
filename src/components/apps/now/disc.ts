@@ -58,6 +58,8 @@ export class Disc implements Fixture {
       uTurn: { value: 0 },
       uLay: { value: new Matrix3().set(l[0], l[1], l[2], l[3], l[4], l[5], 0, 0, 1) },
       uSheen: { value: 1 },
+      /** its cover: nothing yet, then printed from the middle out */
+      uArt: { value: 0 },
     };
     const m = new MeshStandardMaterial({ roughness: 0.5, metalness: 0, lightMap: host.light, lightMapIntensity: 0, side: DoubleSide });
     dress(m, host.shared, host.file.groups.length, { mapped: true });
@@ -82,7 +84,7 @@ export class Disc implements Fixture {
             vec2 mid = vec2(${RUG.x}, ${RUG.z}); vLightMapUv = (uLay*vec3(mid + clamp(w.xz - mid, -half_, half_), 1.)).xy; }`
         );
       s.fragmentShader = s.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform float uDisc, uPlayed, uTurn, uSheen; uniform sampler2D uWool, uCover; varying vec2 vAt; varying vec2 vWool; float isVinyl;")
+        .replace("#include <common>", "#include <common>\nuniform float uDisc, uPlayed, uTurn, uSheen, uArt; uniform sampler2D uWool, uCover; varying vec2 vAt; varying vec2 vWool; float isVinyl;")
         .replace(
           "#include <color_fragment>",
           `#include <color_fragment>
@@ -93,6 +95,7 @@ export class Disc implements Fixture {
           vec3 wool = texture2D(uWool, vWool).rgb;
           float label = 1. - smoothstep(.418, .424, r);
           vec3 art = texture2D(uCover, .5 + vec2(on.x, -on.y)/.42*.5).rgb;
+          art = mix(vec3(.9, .82, .66), art, smoothstep(0., .12, uArt*.56 - r));
           // the gaps between the songs, and how far the needle has come
           float gap = 0.; for (int i = 0; i < 4; i++) gap = max(gap, 1. - smoothstep(.0, .006, abs(r - (.52 + .125*float(i)))));
           float fine = sin(r*620.)*(1. - smoothstep(.0, .012, fwidth(r)*3.));
@@ -183,6 +186,9 @@ export class Disc implements Fixture {
     if (!this.up && this.k < 0.35) this.spin *= Math.exp(-14 * dt);
     this.spin = (this.spin - this.speed * dt) % (Math.PI * 2);
     this.landed += dt;
+    const art = this.u.uArt.value;
+    const printing = !!this.cover && art < 1 && this.k > 0.4;
+    if (printing) this.u.uArt.value = calm ? 1 : c01(art + dt / 0.8);
     let tilt = 0;
     let lift = 0;
     if (this.flip < 1) {
@@ -217,7 +223,7 @@ export class Disc implements Fixture {
         squash: this.flip < 1 ? 1.07 : 1 - 0.14 * Math.exp(-this.landed * 12) * Math.cos(this.landed * 20),
       };
     } else if (!this.up && this.dog.perch === this.mine) this.dog.perch = null;
-    const moves = changing || this.flip < 1 || this.landed < 0.6 || (!calm && (this.goal > 0 || Math.abs(this.speed) > 0.01));
+    const moves = changing || printing || this.flip < 1 || this.landed < 0.6 || (!calm && (this.goal > 0 || Math.abs(this.speed) > 0.01));
     // (while it only turns, slowly, the shadows can be a picture or two behind: they draw the whole room again)
     if (changing || this.flip < 1 || this.landed < 0.6 || (moves && ++this.beat % 3 === 0)) this.host.gl.shadowMap.needsUpdate = true;
     const drew = moves || this.live;
