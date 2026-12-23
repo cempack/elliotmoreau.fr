@@ -94,7 +94,6 @@ export class Village implements Fixture {
       return [...r.at].sort((a, b) => Math.abs(a - 52) - Math.abs(b - 52)).map((i) => ({ i, j: r.j, step: r.step }));
     });
     const rug = wool(this.host);
-    lots = [...lots].sort((a, b) => +!LANDMARKS[a.name.toLowerCase()] - +!LANDMARKS[b.name.toLowerCase()]);
     this.plots = lots.slice(0, spots.length).map(({ name }, n) => {
       const s = spots[n];
       const [i0, j0] = [Math.round(s.i - PLOT / 2), Math.round(s.j - PLOT / 2)];

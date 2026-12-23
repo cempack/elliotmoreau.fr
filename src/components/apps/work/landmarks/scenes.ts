@@ -1,29 +1,8 @@
-import type { Object3D } from "three";
 import { Cubes, CUBE } from "@/components/room/cubes";
-
-/**
- * What each project looks like as a building: its own shape, its own
- * colours, and one small thing that moves. Written from what the project
- * is, so the city reads without a word.
- */
-
-/** a part that moves about its own middle (in cubes) */
-export type Moving = { cubes: Cubes; at: [number, number, number]; move: (o: Object3D, t: number) => void };
-export type Landmark = { still: Cubes; moving: Moving[] };
-
-const noise = (n: number) => {
-  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-  return s - Math.floor(s);
-};
-const TAU = Math.PI * 2;
-/** stones or boards that aren't all the same */
-const mottled = (inks: string[], w = 3, h = 2) => (x: number, y: number, z: number) => {
-  const row = Math.floor(y / h);
-  return inks[Math.floor(noise(Math.floor((x + z + (row % 2) * Math.ceil(w / 2)) / w) * 7.3 + row * 31.7) * inks.length)];
-};
+import { mottled, noise, TAU, type Landmark, type Moving } from "./kit";
 
 /** Dos Moos: the dark hills of its wallpaper cut out of paper, with the mist that keeps drifting over them. */
-function moor(): Landmark {
+export function moor(): Landmark {
   const still = new Cubes().box(-13, 0, -11, 27, 2, 23, (x, y, z) => (x === -13 || x === 13 || z === -11 || z === 11 ? "#1c2224" : "#283133"));
   const ridges: [number, number, string, string, number, number][] = [
     [-9, 17, "#33423e", "#3d4f49", 0.9, 0.34],
@@ -46,12 +25,12 @@ function moor(): Landmark {
   while (still.has(3, foot, 8)) foot++;
   still.box(0, foot - 2, 5, 8, 6, 5, "#f8ebe3").box(3, foot - 2, 10, 2, 4, 1, "#6b3a2c").box(6, foot, 9, 1, 2, 1, "#ffc56a", 1).box(1, foot, 9, 1, 2, 1, "#ffc56a", 1);
   for (let j = 0; j < 4; j++) still.box(-1, foot + 4 + j, 4 + j, 10, 1, 7 - j * 2, j % 2 ? "#a3402f" : "#b84a36");
-  const moon = new Cubes().ball(0, 0, 0, 3.6, "#f4e7b8", 0.55, [1, 1, 0.4]);
+  const moon = new Cubes().ball(0, 0, 0, 2.9, "#f4e7b8", 0.55, [1, 1, 0.4]);
   const mist = (w: number) => new Cubes().box(-w, 0, 0, w * 2, 1, 1, "#e4ece6").box(-w + 3, 1, 0, w * 2 - 7, 1, 1, "#f3f7f4");
   return {
     still,
     moving: [
-      { cubes: moon, at: [-7, 24, -9], move: (o, t) => void (o.position.y += Math.sin(t * 0.5) * 0.5 * CUBE) },
+      { cubes: moon, at: [-8, 20, -9], move: (o, t) => void (o.position.y += Math.sin(t * 0.5) * 0.5 * CUBE) },
       { cubes: mist(7), at: [0, 9, -1], move: (o, t) => void (o.position.x += Math.sin(t * 0.35) * 6 * CUBE) },
       { cubes: mist(5), at: [0, 14, -6], move: (o, t) => void (o.position.x -= Math.sin(t * 0.27 + 1) * 7 * CUBE) },
     ],
@@ -59,7 +38,7 @@ function moor(): Landmark {
 }
 
 /** Jeu du Dragon: its castle tower, its coins, and the legend itself wound round the top. */
-function dragon(): Landmark {
+export function dragon(): Landmark {
   const stone = mottled(["#8b8794", "#7d7988", "#99959f", "#726e7d"], 4, 3);
   const still = new Cubes().drum(0, 0, 0, 12, 2, (x, y, z) => (noise(x * 3 + z * 17) < 0.3 ? "#4d8a48" : "#5f9f52"));
   still.drum(0, 2, 0, 6.4, 20, stone).drum(0, 22, 0, 7.6, 3, stone);
@@ -117,7 +96,7 @@ function dragon(): Landmark {
 const LANDS = [[-100, 48, 25, 17], [-88, 34, 12, 9], [-108, 62, 28, 9], [-42, 72, 13, 9], [-60, -8, 15, 15], [-66, -32, 7, 18], [16, 8, 17, 14], [24, -18, 11, 16], [2, 24, 17, 9], [15, 50, 16, 9], [22, 64, 10, 7], [60, 58, 34, 13], [100, 60, 34, 11], [88, 40, 26, 13], [78, 20, 8, 12], [106, 18, 8, 10], [134, -25, 16, 10], [46, 24, 9, 9]];
 
 /** Stratus: the globe it draws, and the planes it follows round it. */
-function stratus(): Landmark {
+export function stratus(): Landmark {
   const still = new Cubes().drum(0, 0, 0, 9, 2, "#22314f").drum(0, 2, 0, 7, 1, "#2f4470").drum(0, 3, 0, 2, 6, "#c9d3e2");
   for (let a = 0; a < 12; a++) still.set(Math.cos((a / 12) * TAU) * 8.2, 2, Math.sin((a / 12) * TAU) * 8.2, a % 2 ? "#ffd36b" : "#ff6f59", 1);
   const R = 11.4;
@@ -154,7 +133,7 @@ function stratus(): Landmark {
 }
 
 /** Hearth: a fire that crackles, for a mix of quiet sounds. */
-function hearth(): Landmark {
+export function hearth(): Landmark {
   const stone = mottled(["#a59687", "#b5a797", "#938476", "#c2b5a4", "#867869"], 4, 3);
   const still = new Cubes().box(-13, 0, -7, 27, 2, 17, mottled(["#6f625a", "#7d7067", "#655950"], 5, 2));
   still.box(-10, 2, -6, 21, 15, 10, stone);
@@ -196,10 +175,3 @@ function hearth(): Landmark {
   });
   return { still, moving: [flick([0, 4, 0], 8, 2.8, 0), flick([-3, 4, 1], 5, 1.7, 2), flick([4, 4, 1], 6, 1.7, 4), puff(0), puff(0.33), puff(0.66)] };
 }
-
-export const LANDMARKS: Record<string, () => Landmark> = {
-  "omarchy-dos-moos-theme": moor,
-  "jeu-du-dragon": dragon,
-  "2026_1584_stratus": stratus,
-  hearth,
-};
