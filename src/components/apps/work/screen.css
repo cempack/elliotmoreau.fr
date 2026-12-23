@@ -122,6 +122,9 @@
     grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
     gap: 20px 18px;
   }
+}
+/* with room for them all, the languages stand beside it */
+@container prog (width >= 850px) {
   .disks > footer {
     flex-wrap: nowrap;
     padding: 6px 18px 8px;
@@ -259,6 +262,10 @@
   align-items: center;
   gap: 10px;
   padding: 11px 14px 13px;
+}
+/* a city of one building has nowhere to step to */
+.city > footer > [data-main]:last-child {
+  grid-column: 1 / -1;
 }
 .city-about {
   grid-column: 1 / -1;

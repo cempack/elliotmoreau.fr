@@ -687,7 +687,7 @@
   .os-term-cmdlink,
   .os-term-link {
     padding: 11px 6px;
-    margin-inline: -6px;
+    margin: -11px -6px;
   }
   .os-term-cmds .os-term-cmdlink,
   .os-term-help .os-term-cmdlink,
@@ -695,6 +695,7 @@
   .os-term-ls .os-term-cmdlink,
   .os-term-posts .os-term-link {
     display: block;
+    margin-block: 0;
     padding-block: 9px;
   }
   .os-term-cmds dd,

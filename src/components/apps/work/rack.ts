@@ -70,8 +70,8 @@ type Print = {
  * the screen's (`k` in a millimetre, `ox` and `oy` where its corner falls
  * between two of them), or the pixel font would blur.
  */
-type Grain = { k: number; ox: number; oy: number; ratio: number };
-function print({ k, ox, oy, ratio }: Grain, draw: (p: Print) => void) {
+type Grain = { k: number; ox: number; oy: number; ratio: number; /** points in one of the font's own */ n: number };
+function print({ k, ox, oy, ratio, n: size }: Grain, draw: (p: Print) => void) {
   const c = document.createElement("canvas");
   c.width = Math.ceil(WIDE * 1000 * k + 1);
   c.height = Math.ceil(HIGH * 1000 * k + 1);
@@ -89,9 +89,9 @@ function print({ k, ox, oy, ratio }: Grain, draw: (p: Print) => void) {
       g.fillStyle = fill;
       g.fillRect(Math.round(ox + x * k), Math.round(oy + y * k), Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
     },
-    // 11 to the em: as big as stays whole and fits; only the longest names go smaller than that
+    // 11 to the em, whole; only the longest names go smaller than the others
     pixel(text, x, y, wide, fill) {
-      let n = Math.max(1, Math.round((k * 8.6) / 11));
+      let n = size;
       const least = 1.25 * ratio;
       const font = () => (g.font = `500 ${11 * n}px EmPixel, monospace`);
       for (font(); n > least && g.measureText(text).width > wide * k; font()) n = Math.max(least, n - (n > 2 ? 1 : 0.25));
@@ -154,7 +154,7 @@ export class Rack implements Fixture {
   private readonly lamp: Mesh<PlaneGeometry, MeshBasicMaterial>;
   private rest: Card | null = null;
   private cards: Cards = { taken: "", more: "" };
-  private grain: Grain = { k: 5.34, ox: 0, oy: 0, ratio: 2 };
+  private grain: Grain = { k: 5.34, ox: 0, oy: 0, ratio: 2, n: 4 };
   private readonly slot = new Vector3();
   private readonly flat = new Quaternion();
   private furniture: Group | null = null;
@@ -266,9 +266,15 @@ export class Rack implements Fixture {
     const far = distance(H, f);
     const ratio = this.h.gl.getPixelRatio();
     const spots = this.spots(W, H);
+    // one size for the titles, that four in five of them fit
+    const g = document.createElement("canvas").getContext("2d")!;
+    g.font = "500 11px EmPixel, monospace";
+    const long = this.pieces.map((p) => g.measureText(p.disk.title).width).sort((a, b) => a - b);
+    const k = (f.ppm / 1000) * ratio;
+    const n = Math.max(1, Math.ceil(1.5 * ratio), Math.min(Math.round((k * 8.6) / 11), Math.floor((70 * k) / (long[Math.floor(long.length * 0.8)] ?? 1))));
     const of = (z: number, s?: { x: number; y: number }): Grain => {
       const part = (v = 0) => (v * ratio) % 1;
-      return { k: ((f.ppm * far) / (far - z) / 1000) * ratio, ox: part(s?.x), oy: part(s?.y), ratio };
+      return { k: ((f.ppm * far) / (far - z) / 1000) * ratio, ox: part(s?.x), oy: part(s?.y), ratio, n };
     };
     this.grain = of(0);
     const again = (c: Card, g: Grain) => {

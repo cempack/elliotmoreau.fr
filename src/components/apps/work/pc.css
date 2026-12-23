@@ -551,7 +551,8 @@ html[data-sky="night"] .os-win[data-app="work"] {
   .pc-case {
     flex-direction: row;
     max-width: none;
-    bottom: calc(var(--dock-h) - 4px);
+    /* clear of the handle the shelf is pulled up by */
+    bottom: calc(var(--dock-h) + 9px);
     padding: 7px 0 7px 8px;
   }
   .pc-case::before {
@@ -665,6 +666,13 @@ html[data-sky="night"] .os-win[data-app="work"] {
       inset 0 0 12px rgb(2 8 6 / 0.85);
   }
   /* no room behind: the whole machine stands clear of the shelf */
+  .pc[data-upright]::before {
+    /* the photo behind is of the same computer: it steps back */
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: rgb(20 9 6 / 0.74);
+  }
   .pc[data-upright] {
     --g-h: min(100svh - 160px - var(--dock-h), (100vw - 160px) / 1.34);
     --g-y: 72px;

@@ -104,7 +104,7 @@ const en = {
     ],
     projects: {
       title: "Projects",
-      empty: "No public repositories yet.",
+      empty: "The projects couldn’t load just now.",
       all: "or walk through them: {cmd}",
     },
     posts: {
@@ -326,7 +326,7 @@ const fr: typeof en = {
     ],
     projects: {
       title: "Projets",
-      empty: "Aucun dépôt public pour l’instant.",
+      empty: "Les projets n’ont pas pu se charger.",
       all: "ou en vous y promenant : {cmd}",
     },
     posts: {
