@@ -26,9 +26,9 @@ export function Prints() {
   const name = song ? `${song.title} ${song.artist}` : track ? `${track.title} ${track.artist}` : "Elliot";
   const greeting = lang === "fr" ? "Cher Elliot," : "Dear Elliot,";
 
-  // the newest posts, covers out; where one is still to come, a book in brown paper (nothing, when the blog didn't answer)
+  // the newest posts, covers out; where one is still to come, a book in brown paper
   const { newest, first, next } = SAID[lang];
-  const offline = data.sources.posts === "none";
+  const silent = data.sources.posts === "none";
   useRoomEffect(
     (r) => {
       let dead = false;
@@ -40,7 +40,7 @@ export function Prints() {
         return sweep([]);
       }
       const out = posts.slice(0, HOLDS);
-      const row = standing(offline ? 0 : Math.min(HOLDS, out.length + 1));
+      const row = standing(Math.min(HOLDS, out.length + 1));
       const books = row.map((b, i) => ({ ...b, cloth: out[i] ? clothOf(out[i]) : "#9c7446" }));
       r.shelve(books);
       sweep(books);
@@ -49,7 +49,7 @@ export function Prints() {
           const p = out[i];
           const c = await (p
             ? draw.cover({ title: p.title, cloth: clothOf(p), art: printOf(p), band: i ? undefined : newest })
-            : draw.parcel(out.length ? next : first));
+            : draw.parcel(out.length || silent ? next : first));
           if (!dead) r.show(`cover${i}`, printed(c));
         })
       );
@@ -57,7 +57,7 @@ export function Prints() {
         dead = true;
       };
     },
-    [posts, offline, newest, first, next]
+    [posts, silent, newest, first, next]
   );
   const on = song?.url;
   useRoomEffect((r) => {

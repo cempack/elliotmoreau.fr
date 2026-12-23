@@ -181,17 +181,11 @@ body:has(.lib, .tome) .room-photo {
 .lib-card .reserve {
   padding-top: 18px;
 }
+.lib-card .reserve[data-alone] {
+  padding-top: 6px;
+}
 .lib-card ol + .reserve {
   border-top: 2px solid var(--k-red);
-}
-.lib-off {
-  display: grid;
-  justify-items: start;
-  gap: 14px;
-}
-.lib-off p {
-  font-size: 17px;
-  line-height: 1.5;
 }
 .lib-card > footer {
   display: flex;
@@ -375,13 +369,13 @@ html[data-sky="night"] .lib {
   }
   /* (the way out is on this corner) */
   .lib-card > header,
-  .reserve[data-first] h3 {
+  .reserve[data-alone] h3 {
     padding-right: 56px;
   }
   .lib-card > footer {
     margin-top: 2px;
   }
-  .lib-card .reserve[data-first] {
+  .lib-card .reserve[data-alone] {
     padding-top: 0;
   }
 }

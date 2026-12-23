@@ -11,7 +11,7 @@ import { useContextMenu, useCopy } from "@/components/os/context/ContextMenu";
 import { room, useRoom, useRoomEffect } from "@/components/room/stage";
 import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
-import { Bookmark, Out } from "@/components/Out";
+import { Bookmark } from "@/components/Out";
 import { Book, Parcel } from "./Book";
 import { letGo, putBack, takeDown } from "./hand";
 import { HOLDS, SAID, boxOf, onPhoto, slotOf } from "./shelf";
@@ -44,9 +44,10 @@ export function Library({ catalog }: { catalog: GhostPost[] | null }) {
   const [back] = useState(() => !!justClosed());
   const posts = catalog?.length ? catalog : data.posts;
   const out = data.posts.slice(0, HOLDS);
-  const offline = !posts.length && data.sources.posts === "none";
+  /** the blog didn't answer, so nobody can say what is on it */
+  const silent = data.sources.posts === "none";
   /** how many things stand on the shelf: the posts, and a parcel for the one to come */
-  const n = offline ? 0 : Math.min(HOLDS, out.length + 1);
+  const n = Math.min(HOLDS, out.length + 1);
   const href = (p: GhostPost) => path(`/blog/${encodeURIComponent(p.slug)}`);
   const q = query.trim().toLowerCase();
   const shown = q ? posts.filter((p) => [p.title, p.excerpt, p.plaintext, ...p.tags.map((x) => x.name)].join(" ").toLowerCase().includes(q)) : posts;
@@ -143,7 +144,13 @@ export function Library({ catalog }: { catalog: GhostPost[] | null }) {
     onFocus: () => setOver(p.slug),
     onBlur: () => setOver(null),
   });
-  const reserve = () => root.current?.querySelector<HTMLElement>(".reserve input")?.focus();
+  // the parcel leans out, and the slip is ready to be filled in
+  const reserve = () => {
+    r?.pull(out.length);
+    window.setTimeout(() => r?.pull(null), 420);
+    blip("tap");
+    root.current?.querySelector<HTMLElement>(".reserve input")?.focus();
+  };
 
   useContextMenu(root, ({ link }) => {
     const slug = link?.pathname.match(/\/blog\/([^/]+)\/?$/)?.[1];
@@ -180,7 +187,7 @@ export function Library({ catalog }: { catalog: GhostPost[] | null }) {
         ))}
         {n > out.length && (
           <button type="button" data-slot={out.length} className="lib-book" aria-hidden tabIndex={-1} onClick={reserve}>
-            <Parcel label={out.length ? SAID[lang].next : SAID[lang].first} />
+            <Parcel label={out.length || silent ? SAID[lang].next : SAID[lang].first} />
           </button>
         )}
         <section className="lib-card" aria-label={w.list} data-lenis-prevent>
@@ -217,17 +224,7 @@ export function Library({ catalog }: { catalog: GhostPost[] | null }) {
               {!shown.length && <li className="lib-none">{w.noMatch}</li>}
             </ol>
           )}
-          {offline ? (
-            <div className="lib-off">
-              <h2>{w.offlineTitle}</h2>
-              <p>{w.offlineBody}</p>
-              <a href={BLOG_URL} target="_blank" rel="noopener" className="k-key" data-tone="green">
-                {w.visitBlog} <Out />
-              </a>
-            </div>
-          ) : (
-            <Slip first={!posts.length} />
-          )}
+          <Slip alone={posts.length ? undefined : silent ? "bare" : "first"} />
           <footer>
             <a href={BLOG_URL} target="_blank" rel="noopener" className="k-link" aria-label={w.openBlog}>
               blog.elliotmoreau.fr

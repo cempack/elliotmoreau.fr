@@ -4,7 +4,6 @@
 const en = {
   /* the list */
   title: "Blog",
-  lede: "Notes on code, design, travel and music. Each one reads right here.",
   earlier: "Earlier",
   all: "All posts",
   /* list */
@@ -34,7 +33,6 @@ const en = {
   allPosts: "All posts",
   sampleBody: "Sample text · blog not connected",
   /* write back (end of a post) */
-  writeBackTitle: "Thoughts on this?",
   writeBackBody: "Send me a letter from Mail. I read every one, and answer most.",
   writeBackCta: "Write back",
   writeBackSubject: "Re: {title}",
@@ -49,7 +47,6 @@ const en = {
   older: "Older",
   newer: "Newer",
   more: "Keep reading",
-  back: "Back to {folder}",
   /* newsletter (end of the list and of a post) */
   memberTitle: "Get the next post by email",
   memberBody: "A few times a year. Unsubscribe in one click.",
@@ -60,6 +57,9 @@ const en = {
   slipStamp: "Reserved",
   slipFirst: "Reserve the first copy",
   slipFirstBody: "The first post isn’t out yet. Leave your email here and it comes to you when it is.",
+  /** the blog didn't answer: true whether it has posts or not */
+  slipBare: "Soon, on this shelf",
+  slipBareBody: "Each post is a book, and stands here with its cover out. Leave your email here and the next one comes to you.",
   slipFirstDone: "Volume one will land in your inbox when it’s out.",
   /* newsletter form */
   newsLabel: "Email address",
@@ -75,7 +75,6 @@ const en = {
   blog: "Blog",
   openBlog: "Open blog.elliotmoreau.fr in a new tab",
   /* states */
-  noneTitle: "Read it first",
   /** the title on the blank book, while the shelf is empty */
   firstBook: "Volume one",
   noneBody: "Leave your email and the first post comes to you when it’s out.",
@@ -85,13 +84,10 @@ const en = {
   /* dates */
   months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
   dateLong: "{d} {m} {y}",
-  /* the sky over each post: the planets it names (in pixel capitals) */
-  planets: ["Venus", "Mars", "Jupiter", "Saturn"],
 };
 
 const fr: typeof en = {
   title: "Blog",
-  lede: "Des notes sur le code, le design, les voyages et la musique. Chacune se lit ici.",
   earlier: "Plus anciens",
   all: "Tous les articles",
   list: "Articles",
@@ -118,7 +114,6 @@ const fr: typeof en = {
   allPosts: "Tous les articles",
   sampleBody: "Texte d’exemple · blog non connecté",
   /* write back (end of a post) */
-  writeBackTitle: "Un avis là-dessus ?",
   writeBackBody: "Écrivez-moi depuis Mail. Je lis chaque lettre et réponds à presque toutes.",
   writeBackCta: "Répondre",
   writeBackSubject: "Re : {title}",
@@ -133,7 +128,6 @@ const fr: typeof en = {
   older: "Plus ancien",
   newer: "Plus récent",
   more: "À lire aussi",
-  back: "Retour à {folder}",
   memberTitle: "Le prochain article par e‑mail",
   memberBody: "Quelques fois par an. Désinscription en un clic.",
   memberRss: "Plutôt un flux ? RSS",
@@ -142,6 +136,8 @@ const fr: typeof en = {
   slipStamp: "Réservé",
   slipFirst: "Réservez le premier exemplaire",
   slipFirstBody: "Le premier article n’est pas encore sorti. Laissez votre e‑mail, il viendra à vous.",
+  slipBare: "Bientôt sur l’étagère",
+  slipBareBody: "Chaque article est un livre, posé ici de face. Laissez votre e‑mail et le prochain viendra à vous.",
   slipFirstDone: "Le premier tome arrivera dans votre boîte dès sa parution.",
   newsLabel: "Adresse e‑mail",
   newsPlaceholder: "vous@exemple.fr",
@@ -155,7 +151,6 @@ const fr: typeof en = {
   rss: "Flux RSS",
   blog: "Blog",
   openBlog: "Ouvrir blog.elliotmoreau.fr dans un nouvel onglet",
-  noneTitle: "En avant-première",
   firstBook: "Premier tome",
   noneBody: "Laissez votre e-mail et le premier article viendra à vous dès sa sortie.",
   offlineTitle: "Le blog ne répond pas",
@@ -163,7 +158,6 @@ const fr: typeof en = {
   visitBlog: "Ouvrir le blog",
   months: ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
   dateLong: "{d} {m} {y}",
-  planets: ["Vénus", "Mars", "Jupiter", "Saturne"],
 };
 
 const writing = { en, fr };

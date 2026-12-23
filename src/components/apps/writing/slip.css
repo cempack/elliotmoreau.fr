@@ -84,29 +84,29 @@
   }
 }
 /* before the first post it is the whole card */
-.reserve[data-first] h3 {
+.reserve[data-alone] h3 {
   font: normal 32px/1.1 EmPixel, monospace;
   font-variant-ligatures: none;
   text-wrap: balance;
 }
-.reserve[data-first] p {
+.reserve[data-alone] p {
   margin-top: 12px;
   font-size: 17px;
   line-height: 1.5;
 }
-.reserve[data-first] .reserve-row {
+.reserve[data-alone] .reserve-row {
   margin-top: 18px;
 }
 @media (max-height: 559px) {
-  .reserve[data-first] h3 {
+  .reserve[data-alone] h3 {
     font-size: 21px;
   }
-  .reserve[data-first] p {
+  .reserve[data-alone] p {
     margin-top: 6px;
     font-size: 15px;
     line-height: 1.4;
   }
-  .reserve[data-first] .reserve-row {
+  .reserve[data-alone] .reserve-row {
     margin-top: 6px;
   }
 }

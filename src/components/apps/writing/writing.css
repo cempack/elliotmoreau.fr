@@ -1,8 +1,7 @@
 /* ─────────────────────────── emOS · Writing ───────────────────────────
-   One column, read top to bottom: the newest post leads with its sky, the
-   earlier ones follow as plain rows, the newsletter closes the page. A
-   post opens in full at /writing/<slug> (.app-writing-article, below).
-   Accent: the window's own (--os-win-accent, ember). */
+   What the classic desktop's window still uses: a post read in full, the
+   newsletter, and the empty shelf. The room has its own files (library.css,
+   reader.css, prose.css). Accent: the window's own (--os-win-accent). */
 
 .app-writing {
   --app-writing-pad: clamp(1.25rem, 5cqi, 3.5rem);
@@ -14,208 +13,6 @@
 }
 
 /* ───────────────────────────── the list ───────────────────────────── */
-
-.app-writing-home {
-  width: 100%;
-  max-width: 44rem;
-  margin: 0 auto;
-  padding: clamp(1.25rem, 4cqi, 2.75rem) 1.25rem 3rem;
-}
-.app-writing-intro {
-  margin-bottom: 1.75rem;
-}
-.app-writing-h1 {
-  color: var(--color-label);
-  font-family: var(--font-display);
-  font-size: var(--text-title-1);
-  font-weight: 650;
-  line-height: var(--text-title-1--line-height);
-  letter-spacing: var(--text-title-1--letter-spacing);
-}
-.app-writing-lede {
-  max-width: 34em;
-  margin-top: 0.5rem;
-  color: var(--color-label-2);
-  font-size: var(--text-body);
-  line-height: 1.5;
-  text-wrap: pretty;
-}
-
-/* the newest post, as one big link */
-.app-writing-lead {
-  position: relative;
-  display: block;
-  overflow: hidden;
-  border-radius: 16px;
-  background: color-mix(in oklab, var(--color-ink-950) 40%, transparent);
-  transition: background-color 0.2s;
-}
-/* the rim over the sky too, not only round the words */
-.app-writing-lead::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 1px var(--hairline);
-  pointer-events: none;
-}
-@media (hover: hover) {
-  .app-writing-lead:hover {
-    background: color-mix(in oklab, var(--color-ink-950) 25%, rgba(255, 255, 255, 0.03));
-  }
-}
-.app-writing-lead:focus-visible {
-  outline-offset: 3px;
-}
-.app-writing-lead-plate {
-  display: block;
-}
-.app-writing-lead-plate .app-writing-plate {
-  aspect-ratio: 2 / 1;
-  margin: 0;
-  border-radius: 0;
-}
-.app-writing-lead-text {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 0.25rem clamp(1.125rem, 4cqi, 1.75rem) clamp(1.25rem, 4cqi, 1.75rem);
-}
-.app-writing-when {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.375rem 0.625rem;
-  color: var(--color-label-3);
-  font-size: var(--text-footnote);
-  line-height: 1.3;
-}
-.app-writing-when-tag {
-  padding: 0.1875rem 0.5625rem;
-  border-radius: 999px;
-  color: color-mix(in oklab, var(--os-win-accent) 75%, var(--color-label));
-  font-weight: 600;
-  background: color-mix(in oklab, var(--os-win-accent) 14%, transparent);
-}
-.app-writing-lead-title {
-  margin-top: 0.75rem;
-  color: var(--color-label);
-  font-family: var(--font-display);
-  font-size: clamp(1.75rem, 5.5cqi, 2.75rem);
-  font-weight: 660;
-  line-height: 1.05;
-  letter-spacing: -0.035em;
-  text-wrap: balance;
-}
-.app-writing-lead-dek {
-  margin-top: 0.75rem;
-  color: var(--color-label-2);
-  font-size: var(--text-body);
-  line-height: 1.5;
-  text-wrap: pretty;
-}
-.app-writing-lead-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.625rem;
-  height: 2.75rem;
-  margin-top: 1.25rem;
-  padding: 0 1.125rem 0 1.375rem;
-  border-radius: var(--radius-control);
-  color: var(--color-ink-950);
-  font-size: 0.9375rem;
-  font-weight: 650;
-  background: var(--color-signal);
-}
-.app-writing-lead-arrow {
-  display: inline-block;
-  transition: transform 0.3s var(--ease-out-quint);
-}
-@media (hover: hover) and (pointer: fine) {
-  .app-writing-lead:hover .app-writing-lead-arrow {
-    transform: translateX(3px);
-  }
-}
-
-/* the earlier posts: title, a line, when */
-.app-writing-earlier {
-  margin-top: 2.5rem;
-}
-.app-writing-sec {
-  margin-bottom: 0.25rem;
-  color: var(--color-label-2);
-  font-size: var(--text-footnote);
-  font-weight: 600;
-}
-.app-writing-index {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.app-writing-index > li + li {
-  border-top: 1px solid var(--hairline);
-}
-.app-writing-entry {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-content: start;
-  gap: 0.3125rem 1rem;
-  margin: 0 -0.75rem;
-  padding: 1rem 0.75rem;
-  border-radius: 12px;
-  transition: background-color 0.2s;
-}
-@media (hover: hover) {
-  .app-writing-entry:hover {
-    background: rgba(255, 255, 255, 0.04);
-  }
-}
-.app-writing-entry:active {
-  background: rgba(255, 255, 255, 0.06);
-}
-/* the post's sky, small: 30×22 cells */
-.app-writing-entry-sky {
-  grid-row: 1 / span 3;
-  align-self: start;
-  width: 90px;
-  height: 66px;
-  margin-top: 0.125rem;
-  border-radius: 8px;
-  background: #05060f;
-  box-shadow: inset 0 0 0 1px var(--hairline);
-  image-rendering: pixelated;
-}
-@media (max-width: 479px) {
-  .app-writing-entry-sky {
-    width: 60px;
-    height: 44px;
-    border-radius: 6px;
-  }
-}
-.app-writing-entry > :not(.app-writing-entry-sky) {
-  grid-column: 2;
-}
-.app-writing-entry-title {
-  color: var(--color-label);
-  font-size: var(--text-headline);
-  font-weight: 620;
-  line-height: 1.3;
-  letter-spacing: -0.012em;
-  text-wrap: balance;
-}
-.app-writing-entry-dek {
-  display: -webkit-box;
-  overflow: hidden;
-  color: var(--color-label-2);
-  font-size: var(--text-callout);
-  line-height: 1.45;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-.app-writing-entry-when {
-  color: var(--color-label-3);
-  font-size: var(--text-footnote);
-}
 
 /* the newsletter, once, at the end */
 .app-writing-letters {
@@ -251,54 +48,6 @@
 }
 .app-writing-letters-rss:hover {
   color: var(--color-label);
-}
-
-.app-writing-sentinel {
-  display: block;
-  height: 0;
-  pointer-events: none;
-}
-
-.app-writing-dot {
-  display: inline-block;
-  flex: none;
-  width: 3px;
-  height: 3px;
-  border-radius: 999px;
-  background: currentColor;
-  opacity: 0.55;
-}
-
-/* ── toolbar: the blog, one click away ── */
-.app-writing-tool {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  height: 1.875rem;
-  padding: 0 0.75rem 0 0.875rem;
-  border-radius: var(--radius-control);
-  color: var(--color-label-2);
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  white-space: nowrap;
-  background: rgba(255, 255, 255, 0.06);
-  box-shadow: inset 0 0 0 1px var(--hairline);
-  transition:
-    color 0.2s,
-    background-color 0.2s;
-}
-.app-writing-tool:hover {
-  color: var(--color-label);
-  background: rgba(255, 255, 255, 0.1);
-}
-.app-writing-tool-glyph {
-  color: var(--os-win-accent);
-  transition: transform 0.25s var(--ease-out-quint);
-}
-@media (hover: hover) and (pointer: fine) {
-  .app-writing-tool:hover .app-writing-tool-glyph {
-    transform: translate(1px, -1px);
-  }
 }
 
 /* ── newsletter form ── */
@@ -376,54 +125,9 @@
 
 /* ── a post's sky, title and newsletter card ── */
 
-.app-writing-navbar {
-  display: none;
-}
-
 /* the plate: the post's dome, Saint-Sernin's quarter under the sky it went
    out under. Drag it to spin it (a finger spins it side to side and leaves
    up and down to the page); hold it to name the stars */
-.app-writing-plate {
-  position: relative;
-  aspect-ratio: 2 / 1;
-  overflow: hidden;
-  border-radius: var(--radius-card) var(--radius-card) 0 0;
-  cursor: var(--cursor-grab, grab);
-  touch-action: pan-y;
-  user-select: none;
-  -webkit-touch-callout: none;
-  /* the frame is clipped a hair inside the canvas edge (whole cells) */
-}
-.app-writing-plate[data-drag] {
-  cursor: var(--cursor-grabbing, grabbing);
-}
-.app-writing-plate-canvas {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  max-width: none;
-  translate: -50% 0;
-  image-rendering: pixelated;
-  /* the first sky of a visit arrives with its catalogue */
-  opacity: 0;
-  transition: opacity 0.4s var(--ease-out-quint);
-}
-.app-writing-plate-canvas[data-on] {
-  opacity: 1;
-}
-.app-writing-plate-img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0;
-  mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
-  transition: opacity 0.5s var(--ease-out-quint);
-}
-.app-writing-plate-img[data-loaded] {
-  opacity: 1;
-}
 .app-writing-meta {
   display: flex;
   flex-wrap: wrap;
@@ -476,59 +180,6 @@
   font-size: var(--text-callout);
   font-weight: 600;
   line-height: 1.3;
-}
-.app-writing-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.625rem;
-  height: 2.75rem;
-  padding: 0 1.125rem 0 1.375rem;
-  border-radius: var(--radius-control);
-  color: var(--color-ink-950);
-  font-size: 0.9375rem;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  background: var(--color-signal);
-  transition: background-color 0.2s;
-}
-.app-writing-cta:hover {
-  background: color-mix(in oklab, var(--color-signal) 88%, var(--color-label));
-}
-.app-writing-cta-arrow {
-  display: inline-block;
-  transition: transform 0.3s var(--ease-out-quint);
-}
-@media (hover: hover) and (pointer: fine) {
-  .app-writing-cta:hover .app-writing-cta-arrow {
-    transform: translate(2px, -2px);
-  }
-}
-.app-writing-member-art {
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 12px;
-  color: var(--os-win-accent);
-  background: color-mix(in oklab, var(--os-win-accent) 12%, color-mix(in srgb, var(--color-ink-950) 40%, transparent));
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--os-win-accent) 28%, transparent);
-}
-.app-writing-member-title {
-  margin-top: 0.25rem;
-  font-size: var(--text-title-3);
-  font-weight: 650;
-  line-height: var(--text-title-3--line-height);
-  letter-spacing: var(--text-title-3--letter-spacing);
-  text-wrap: balance;
-}
-.app-writing-member-body {
-  max-width: 36em;
-  margin-top: 0.375rem;
-  color: var(--color-label-2);
-  font-size: var(--text-callout);
-  line-height: var(--text-callout--line-height);
-  text-wrap: pretty;
 }
 
 /* ── states ── */
@@ -602,107 +253,7 @@
   .app-writing-news-btn {
     height: 2.75rem;
   }
-  .app-writing-navbar {
-    position: sticky;
-    top: var(--os-win-sticky-top);
-    z-index: 5;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    height: 3.75rem;
-    margin: 0 -1rem -3.75rem;
-    padding: 0 1rem;
-    pointer-events: none;
-  }
-  /* scroll edge: once the copy passes under it, the bar gets a material */
-  .app-writing-navbar::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: color-mix(in srgb, var(--color-ink-900) 95%, transparent);
-    box-shadow: inset 0 -1px 0 var(--hairline);
-    opacity: 0;
-    transition: opacity 0.2s;
-  }
-  .app-writing-navbar[data-stuck]::before {
-    opacity: 1;
-  }
-  .app-writing-back,
-  .app-writing-navbtn {
-    position: relative;
-    isolation: isolate;
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    height: 2.75rem;
-    border-radius: 999px;
-    color: var(--color-label);
-    /* legible on its own fill; the blur (when the compositor draws it) is a bonus */
-    background: color-mix(in srgb, var(--color-ink-900) 78%, transparent);
-    box-shadow:
-      inset 0 1px 0 var(--glass-rim),
-      inset 0 0 0 1px var(--hairline),
-      0 8px 20px -10px rgba(0, 0, 0, 0.6);
-    pointer-events: auto;
-    -webkit-tap-highlight-color: transparent;
-    transition: background-color 0.2s;
-  }
-  .app-writing-back::before,
-  .app-writing-navbtn::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    backdrop-filter: blur(14px) saturate(1.7);
-  }
-  .app-writing-navbar[data-stuck] :is(.app-writing-back, .app-writing-navbtn) {
-    background: rgba(255, 255, 255, 0.07);
-    box-shadow:
-      inset 0 1px 0 var(--glass-rim),
-      inset 0 0 0 1px var(--hairline);
-  }
-  .app-writing-back {
-    gap: 0.5rem;
-    max-width: 62%;
-    padding: 0 1rem 0 0.875rem;
-    font-size: var(--text-callout);
-    font-weight: 600;
-  }
   /* the title takes the bar: back folds to its chevron (iOS 26) */
-  .app-writing-navbar[data-titled] .app-writing-back {
-    justify-content: center;
-    width: 2.75rem;
-    padding: 0;
-  }
-  .app-writing-navbar[data-titled] .app-writing-back-label {
-    display: none;
-  }
-  .app-writing-back svg {
-    flex: none;
-    color: var(--os-win-accent);
-  }
-  .app-writing-back-label {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .app-writing-navbtn {
-    justify-content: center;
-    width: 2.75rem;
-  }
-  .app-writing-back:active,
-  .app-writing-navbtn:active {
-    background: color-mix(in srgb, var(--color-ink-900) 92%, transparent);
-  }
-  .app-writing-plate {
-    aspect-ratio: 1.3 / 1;
-    margin: 0 -1rem;
-    border-radius: 0;
-  }
   .app-writing-title {
     max-width: none;
     font-size: clamp(2.125rem, 9.6cqi, 2.75rem);
@@ -712,37 +263,6 @@
   .app-writing-dek {
     margin-top: 1rem;
   }
-
-  /* toolbar: an icon button beside the close button */
-  .app-writing-tool {
-    display: grid;
-    place-items: center;
-    width: 2.75rem;
-    height: 2.75rem;
-    padding: 0;
-    background: none;
-    box-shadow: none;
-  }
-  .app-writing-tool::before {
-    content: "";
-    grid-area: 1 / 1;
-    width: 1.875rem;
-    height: 1.875rem;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.08);
-    box-shadow: inset 0 0 0 1px var(--hairline);
-  }
-  .app-writing-tool-glyph {
-    grid-area: 1 / 1;
-  }
-  .app-writing-tool-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
 }
 
 /* touch: generous targets */
@@ -751,43 +271,6 @@
     content: "";
     position: absolute;
     inset: -0.625rem -0.375rem;
-  }
-}
-
-/* reduced motion: nothing slides */
-@media (prefers-reduced-motion: reduce) {
-  .app-writing-tool-glyph,
-  .app-writing-cta-arrow,
-  .app-writing-lead-arrow {
-    transition: none;
-  }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .app-writing-back,
-  .app-writing-navbtn {
-    background: var(--color-ink-800);
-  }
-  .app-writing-back::before,
-  .app-writing-navbtn::before {
-    backdrop-filter: none;
-  }
-  .app-writing-navbar::before {
-    background: var(--color-ink-900);
-  }
-}
-@media (prefers-contrast: more) {
-  .app-writing-back,
-  .app-writing-navbtn {
-    background: var(--color-ink-900);
-    box-shadow: inset 0 0 0 1px var(--hairline);
-  }
-  .app-writing-back::before,
-  .app-writing-navbtn::before {
-    backdrop-filter: none;
-  }
-  .app-writing-navbar::before {
-    background: var(--color-ink-950);
   }
 }
 
@@ -801,35 +284,6 @@
   margin: 0 auto;
   padding: clamp(1rem, 3cqi, 1.75rem) var(--app-writing-pad) 3.5rem;
   container-type: inline-size;
-}
-@media (min-width: 768px) {
-  .app-writing-article-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 0.875rem;
-  }
-  .app-writing-article-bar :is(.app-writing-back, .app-writing-navbtn) {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    height: 2.25rem;
-    padding: 0 0.875rem 0 0.625rem;
-    border-radius: var(--radius-control);
-    color: var(--color-label-2);
-    font-size: var(--text-footnote);
-    font-weight: 500;
-    transition:
-      color 0.2s,
-      background-color 0.2s;
-  }
-  .app-writing-article-bar .app-writing-navbtn {
-    padding: 0 0.625rem;
-  }
-  .app-writing-article-bar :is(.app-writing-back, .app-writing-navbtn):hover {
-    color: var(--color-label);
-    background: rgba(255, 255, 255, 0.06);
-  }
 }
 .app-writing-article-head {
   position: relative;
@@ -1090,28 +544,7 @@
 }
 
 /* write back: the one action at the end of a post */
-.app-writing-writeback {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 1rem 1.125rem;
-  max-width: var(--app-writing-measure);
-  margin-top: 3.5rem;
-  padding: 1.25rem;
-  border-radius: var(--radius-card);
-  background:
-    radial-gradient(90% 140% at 0% 0%, color-mix(in oklab, var(--color-signal) 14%, transparent), transparent 70%),
-    rgba(255, 255, 255, 0.025);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-signal) 22%, var(--hairline));
-}
-.app-writing-writeback .app-writing-member-art {
-  color: var(--color-signal);
-  background: color-mix(in oklab, var(--color-signal) 12%, color-mix(in srgb, var(--color-ink-950) 40%, transparent));
-}
 @media (max-width: 560px) {
-  .app-writing-writeback {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
   .app-writing-writeback-cta {
     grid-column: 1 / -1;
     justify-content: center;
@@ -1175,107 +608,6 @@
 
 .app-writing-body {
   position: relative;
-}
-/* narrow windows: a band of the post's world, stuck under the bar (phones:
-   behind its buttons). The rail takes no room; the band shows once stuck */
-.app-writing-skyrail {
-  position: sticky;
-  top: var(--os-win-sticky-top, 0px);
-  z-index: 4;
-  height: 0;
-  margin: 0 calc(-1 * var(--app-writing-pad));
-  pointer-events: none;
-}
-.app-writing-sky {
-  opacity: 0;
-  transition: opacity 0.3s var(--ease-out-quint);
-}
-.app-writing-sky[data-on] {
-  opacity: 1;
-}
-.app-writing-sky-frame {
-  position: relative;
-  height: 4rem;
-  overflow: hidden;
-  background: var(--color-ink-950);
-}
-.app-writing-sky-canvas {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  max-width: none;
-  translate: -50% 0;
-  image-rendering: pixelated;
-}
-.app-writing-sky-left {
-  display: none;
-}
-/* the band is the bar's material while it shows */
-.app-writing-article[data-sky] .app-writing-navbar::before {
-  opacity: 0;
-}
-@media (max-width: 767px) {
-  .app-writing-skyrail {
-    margin: 0 -1rem;
-  }
-  .app-writing-sky-frame {
-    height: 5rem;
-  }
-}
-/* wide windows: a small window onto it in the margin beside the text,
-   riding down with the reader, the minutes left and its clock under it */
-@container (min-width: 56rem) {
-  .app-writing-skyrail {
-    position: absolute;
-    top: 0.25rem;
-    right: 0;
-    bottom: 0;
-    width: 13rem;
-    height: auto;
-    margin: 0;
-  }
-  .app-writing-sky {
-    position: sticky;
-    top: calc(var(--os-win-sticky-top, 0px) + 1.75rem);
-    opacity: 1;
-    transition: none;
-  }
-  .app-writing-sky-frame {
-    height: auto;
-    aspect-ratio: 5 / 4;
-    border-radius: 0.75rem;
-    box-shadow:
-      inset 0 0 0 1px var(--hairline),
-      0 14px 32px -20px rgba(0, 0, 0, 0.8);
-  }
-  /* the hairline sits over the pixels */
-  .app-writing-sky-frame::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    box-shadow: inset 0 0 0 1px var(--hairline);
-  }
-  .app-writing-sky-left {
-    display: flex;
-    justify-content: space-between;
-    gap: 0.5rem;
-    min-height: 1em;
-    margin: 0.75rem 0 0;
-    color: var(--color-label-3);
-    font: 500 0.75rem/1 var(--font-mono);
-    letter-spacing: 0.02em;
-  }
-}
-/* it rises into place as the last lines scroll by */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .app-writing-writeback {
-      animation: app-writing-rise linear both;
-      animation-timeline: view();
-      animation-range: entry 10% entry 90%;
-    }
-}
 }
 @keyframes app-writing-rise {
   from {

@@ -45,34 +45,6 @@ body .os-win .os-win-sub { color: var(--color-label-3); }
     --os-win-gap: 1rem;
   }
 }
-.studio-query {
-  width: 100%;
-  height: 42px;
-  border: 1px solid var(--rule);
-  border-radius: 6px;
-  padding: 0 13px;
-  font: 500 14px var(--font-sans);
-  background: var(--night);
-  color: var(--cream);
-}
-.studio-query::placeholder {
-  color: var(--quiet);
-}
-.studio-query:focus-visible {
-  outline: 2px solid var(--accent);
-}
-/* Projects: a scrollable library, a model on a drafting grid and a fixed spec sheet. */
-.os-win .app-writing-sec {
-  color: var(--accent);
-  font: 600 11px/1.5 var(--font-mono);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-}
-.os-win .app-work-row-thumb {
-  border-radius: 4px;
-  background: var(--color-ink-800);
-  box-shadow: none;
-}
 .os-win .app-contact-btn--primary {
   background: var(--accent);
   border-radius: 5px;
@@ -81,41 +53,6 @@ body .os-win .os-win-sub { color: var(--color-label-3); }
 }
 .os-win .app-contact-btn--primary:hover {
   background: var(--cream);
-}
-/* A project showroom with filters and a browsable catalog below. */
-.studio-drag {
-  position:absolute;bottom:3%;left:0;right:0;
-  text-align:center;pointer-events:none;color:var(--quiet);
-  font:500 11px var(--font-mono);
-}
-/* Journal: the cover opens along its spine. */
-body .os-win .app-writing-home {padding:0;max-width:none;}
-.writing-library {display:grid;grid-template-columns:minmax(295px,32%) 1fr;min-height:var(--os-win-view-h)}
-.writing-archive {background:var(--panel); padding:28px; border-right:1px solid var(--rule);}
-.writing-archive .app-writing-h1 {font-size:clamp(28px,2.6vw,42px);letter-spacing:-.04em}
-.writing-archive .app-writing-intro {display:grid;gap:14px;margin-bottom:20px}
-.writing-contents {list-style:none;padding:0;margin-inline:-10px}
-.writing-contents li {display:flex;border-top:1px solid var(--rule);align-items:center;}
-.writing-contents li:has([aria-pressed=true]) {background:var(--rule);border-radius:7px;border-color:transparent}
-.writing-archive .app-writing-entry {display:flex;flex-direction:column;gap:7px;text-align:left;flex:1;padding:16px 12px;margin:0;}
-.writing-contents time {font:500 11px var(--font-mono);color:var(--accent);}
-.writing-contents .app-writing-entry span {font:580 16px/1.35 var(--font-sans);color:var(--cream)}
-.writing-direct {padding:11px;color:var(--quiet)}
-.writing-feature {min-width:0;padding:24px clamp(22px,5vw,84px);}
-.writing-feature .app-writing-lead {margin:0 auto;max-width:760px;background:none;border:0}
-.writing-feature .app-writing-lead::after {display:none}
-.writing-feature .app-writing-lead-plate .app-writing-plate {height:clamp(240px,36vh,430px);aspect-ratio:auto;background:none}
-.writing-feature .app-writing-lead-text {padding:18px 0 0;}
-.writing-feature .app-writing-lead-title {font:600 clamp(32px,3vw,54px)/1.07 var(--font-display);letter-spacing:-.044em;}
-.writing-feature .app-writing-lead-dek {font-size:16px;max-width:60ch;}
-.writing-feature .app-writing-lead-cta {margin-top:20px;}
-.os-win .app-writing-home > :last-child:not(.writing-library){margin:30px}
-@media(max-width:899px){
-  .writing-library {display:flex;flex-direction:column-reverse;min-height:0;}
-  .writing-archive {padding:20px;background:none;}
-  .writing-feature {padding:16px 20px 24px;border-bottom:1px solid var(--rule);}
-  .writing-feature:empty {display:none;}
-  .writing-feature .app-writing-lead-plate .app-writing-plate {height:clamp(180px,27vh,350px)}
 }
 .os-win .app-writing-prose {
   font-family: Georgia, serif;
@@ -159,22 +96,12 @@ body .os-win .app-writing-home {padding:0;max-width:none;}
   letter-spacing: -0.04em;
 }
 @media (max-width: 767px) {
-  .os-win .app-writing-intro .studio-query {
-    max-width: none;
-  }
-  .os-win .app-writing-lead-plate .app-writing-plate {
-    margin: 0;
-  }
   .os-win .app-contact-views {
     padding-top: 16px;
   }
   .os-win .app-contact-tw {
     background: var(--night);
   }
-}
-
-.os-win .app-writing-lead-plate {
-  background: var(--night);
 }
 body .app-admin-panel .app-admin-section {
   margin-inline: auto;
