@@ -1,55 +1,51 @@
-/* ───────── coming in: Poupie unrolls the rug on the painted floor (Gate.tsx) ───────── */
-.arrival {
-  --w: min(60vw, 87svh);
-  display: grid;
-  place-items: center;
-  /* the floor's own colour at that hour, seen from above */
-  background: #4a80b3;
+/* ───────── coming in, while the room arrives (intro/Opening.tsx) ───────── */
+.opening {
+  /* the dark room of the hour, until the light comes in (scripts/room/opening/dust.js) */
+  background: #080b14;
   overflow: hidden;
-  animation: boot-failsafe 1ms 14s forwards;
+  touch-action: none;
 }
-html:is([data-sky="dusk"], [data-sky="dawn"]) .arrival {
-  background: #a94a40;
+html:is([data-sky="dusk"], [data-sky="dawn"]) .opening {
+  background: #0e0911;
 }
-html[data-sky="night"] .arrival {
-  background: #303873;
+html[data-sky="night"] .opening {
+  background: #05060f;
 }
-/* the rug lies on the floor as someone left it (scripts/room/room.py) */
-.arrival .unroll {
-  rotate: -1.72deg;
+/* drawing: the photo of the room shows through once this lets go */
+html .opening[data-on] {
+  background: none;
 }
-/* and the hour's light on the wool */
-.arrival :is(.unroll-rug, .unroll-roll) {
-  filter: brightness(0.86);
+.opening canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
-html:not([data-sky="day"]) .arrival :is(.unroll-rug, .unroll-roll) {
-  filter: brightness(0.82) saturate(1.35);
+.opening[data-leaving] {
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.28s linear;
 }
-@media (max-aspect-ratio: 1 / 1) {
-  .arrival {
-    --w: 84vw;
-  }
+/* no script, no drawing: the room's photo is there */
+html:not([data-intro-up]) .opening:not([data-on]) {
+  display: none;
 }
-html[data-intro-up="first"]:not([data-intro="done"]) :is(.room-layer, .room-home) {
+html[data-intro-up="first"]:not([data-intro="done"]) .room-home {
   visibility: hidden;
 }
-.arrival[data-leaving] {
-  pointer-events: none;
-  animation: arrival-out 0.24s linear both;
+html[data-intro-up="first"]:not([data-intro="done"], [data-intro-bar]) :is(.beam, .shelf) {
+  visibility: hidden;
 }
-@keyframes arrival-out {
-  to {
+/* a long wait: the bar and the Dock come out over it */
+html[data-intro-bar] .opening {
+  z-index: 40;
+}
+html[data-intro-bar] :is(.beam, .shelf) {
+  animation: opening-bar 0.6s var(--ease-out-quint) backwards;
+}
+@keyframes opening-bar {
+  from {
     opacity: 0;
   }
-}
-@keyframes boot-failsafe {
-  to {
-    visibility: hidden;
-  }
-}
-
-html[data-intro-up="first"]:not([data-intro="done"]) :is(.beam, .shelf) {
-  visibility: hidden;
 }
 /* and the live weather holds off too (the arrival lands on the bare wallpaper, pixel for
    pixel): its own fade-in starts over once the gate clears (wallpaper.css) */

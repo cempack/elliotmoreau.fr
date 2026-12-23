@@ -8,7 +8,7 @@ import { useSky } from "../os/sky";
 import { pinnedMs, sunScrub } from "../os/wallpaper/sunClock";
 import { publishSky } from "../os/wallpaper/publish";
 import type { Clear, Place, Room } from "./room";
-import { loaded, room, share, status, useRoom } from "./stage";
+import { hold, holding, loaded, room, share, status, useRoom } from "./stage";
 import { Prints } from "./Prints";
 import { Idle } from "./Idle";
 import "./room.css";
@@ -64,6 +64,10 @@ function clearFor(place: Place): Clear {
 }
 /** sharpness, best first; a machine that can't keep up steps down */
 const RATIOS = [2, 1.6, 1.25, 1];
+/** how the download divides, in weight: the room, its layers of light, then the pictures */
+const [BIN, LIGHT] = [0.72, 0.11];
+/** no longer than this for the last things the room wears, in ms */
+const LAST = 12000;
 /** the folder of this build's files (next.config.ts) */
 const BASE = process.env.ROOM_FILES ?? "/room/";
 
@@ -137,19 +141,24 @@ export function RoomLayer() {
       if (!able()) return status.set("off");
       try {
         const small = Math.min(window.innerWidth, window.innerHeight) < 700 || (navigator.hardwareConcurrency ?? 8) < 4;
-        const [{ Room }, { loadRoom }, { loadLayer }] = await Promise.all([import("./room"), import("./load"), import("./surface")]);
-        const file = await loadRoom(`${BASE}room.bin`, (p) => loaded.set(p * 0.45));
+        const [{ Room }, { loadRoom }, { loadLayer, loadTiny, ahead, refine }] = await Promise.all([import("./room"), import("./load"), import("./surface")]);
+        // Poupie as she is at this hour comes with the room
+        const [now, then] = document.documentElement.dataset.sky === "night" ? ["nap", "dog"] : ["dog", "nap"];
+        const [file, poupie] = await Promise.all([loadRoom(`${BASE}room.bin`, (p) => loaded.set(p * BIN)), loadRoom(`${BASE}${now}.bin`), loadTiny(`${BASE}tiny.bin`)]);
+        file.parts.push(...poupie.parts);
         let n = 0;
         const layers = await Promise.all(
           file.groups.map(async (g) => {
-            const t = await loadLayer(`${BASE}l-${g}${small ? "-s" : ""}.webp`);
-            loaded.set(0.45 + (0.15 * ++n) / file.groups.length);
+            const t = await loadLayer(`${BASE}l-${g}-s.webp`);
+            loaded.set(BIN + (LIGHT * ++n) / file.groups.length);
             return t;
           })
         );
         if (dead) return;
         const it = (made = new Room(cv, file, layers, { base: BASE, small, calm: calm() }));
         it.go(placeRef.current, true);
+        // the globe's map (world/print.ts) comes with the rest, not after it
+        ahead(`${BASE}t-world.webp`);
 
         const best = Math.min(window.devicePixelRatio || 1, small ? 1.6 : 2);
         let step = Math.max(0, RATIOS.findIndex((v) => v <= best));
@@ -159,7 +168,7 @@ export function RoomLayer() {
         };
         fit();
         it.light(Date.now());
-        await it.ready((p) => loaded.set(0.6 + p * 0.4), () => dead);
+        await it.ready((p) => loaded.set(BIN + LIGHT + p * (1 - BIN - LIGHT)), () => dead);
         if (dead) return;
 
         let timer = 0;
@@ -181,18 +190,40 @@ export function RoomLayer() {
 
         let last = performance.now();
         let shown = 0;
+        const since = last;
+        // the room takes the photo's place once it wears everything, and has been drawn like that
+        const settled = (now: number) => {
+          if (status.get() === "on" || now - since < 250 || (holding() && now - since < LAST)) return;
+          if (!shown++) return void (it.stale = true);
+          if (shown < (calm() ? 2 : 4)) return;
+          status.set("on");
+          document.documentElement.dataset.room = "";
+          // the rest at leisure: the full-size pictures, and Poupie's other self
+          window.setTimeout(() => {
+            void refine(it.gl, () => dead, () => void (it.stale = true));
+            // (big screens see the light's own grain; phones have what they need)
+            if (!small)
+              Promise.all(file.groups.map((g) => loadLayer(`${BASE}l-${g}.webp`))).then(
+                (sharp) => dead || it.sharpen(sharp),
+                () => {}
+              );
+            loadRoom(`${BASE}${then}.bin`).then(
+              (more) => dead || it.add(more),
+              () => {}
+            );
+          }, 1200);
+        };
         const pace = keepUp();
         const loop = (now: number) => {
           raf = requestAnimationFrame(loop);
           if (document.hidden) return void (last = now);
+          settled(now);
+          // ready and still covered by the opening: leave the machine to it
+          if (status.get() === "on" && document.documentElement.dataset.introUp) return void (last = now);
           if (calm() && !it.stale) return;
           const gap = now - last;
           last = now;
           const drew = it.frame(now, Math.min(0.05, gap / 1000));
-          if (drew && ++shown === (calm() ? 1 : 3)) {
-            status.set("on");
-            document.documentElement.dataset.room = "";
-          }
           it.after?.();
           if (calm() || forced() === "on") return;
           const to = pace(drew && it.busy, gap, step);
@@ -209,6 +240,8 @@ export function RoomLayer() {
         cv.addEventListener("webglcontextlost", lost);
         off.push(() => cv.removeEventListener("webglcontextlost", lost));
         it.onFloor = wear;
+        // (for scripts/room/opening/map.mjs, which measures it)
+        if (sessionStorage.getItem("em-still")) Object.assign(window, { emRoom: it });
         room.set(it);
         raf = requestAnimationFrame(loop);
       } catch (e) {
@@ -242,12 +275,14 @@ export function RoomLayer() {
       painter?.paint(sunScrub.get() ?? base());
       if (painter) r.outside(painter.texture);
     };
-    import("./outside").then(({ Outside }) => {
-      if (dead) return;
-      painter = r.view ?? new Outside();
-      r.setPainter(painter);
-      paint();
-    });
+    void hold(
+      import("./outside").then(({ Outside }) => {
+        if (dead) return;
+        painter = r.view ?? new Outside();
+        r.setPainter(painter);
+        paint();
+      })
+    );
     const un = sunScrub.subscribe(() => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {

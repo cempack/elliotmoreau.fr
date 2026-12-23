@@ -13,6 +13,29 @@ import type { Clear, Room } from "./room";
 export const status = store<"wait" | "on" | "off">("wait");
 export const room = store<Room | null>(null);
 export const loaded = store(0);
+/**
+ * What the room still wears once it runs (today's posts, the sleeve on the
+ * record, the map on the globe): the opening ends when these are on too, so
+ * that nothing appears by itself afterwards.
+ */
+let holds = 0;
+export const holding = () => holds > 0;
+export function hold<T>(p: Promise<T>): Promise<T> {
+  holds++;
+  const free = () => void holds--;
+  p.then(free, free);
+  return p;
+}
+/** once the visitor sees the room (or its photo, for good) */
+export const opened = () =>
+  new Promise<void>((f) => {
+    if (status.get() !== "wait") return f();
+    const un = status.subscribe(() => {
+      if (status.get() === "wait") return;
+      un();
+      f();
+    });
+  });
 /** the letter being written in Mail: the typewriter in the room types it too */
 export const draft = store({ subject: "", body: "" });
 

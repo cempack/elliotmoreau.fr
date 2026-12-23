@@ -1,3 +1,5 @@
+import { tinyOf } from "@/components/room/surface";
+import { opened } from "@/components/room/stage";
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, Matrix3, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, Texture, Vector3, type IUniform } from "three";
 import type { Host } from "@/components/room/fixture";
 import { dress } from "@/components/room/surface";
@@ -113,11 +115,12 @@ vec3 sheet(vec2 uv){
 }
 `;
 
-const picture = async (h: Host, name: string) => {
+const picture = async (h: Host, name: string, first?: string | null) => {
   const im = new Image();
   im.decoding = "async";
-  im.src = `${BASE}${name}`;
+  im.src = first ?? `${BASE}${name}`;
   await im.decode();
+  if (first) URL.revokeObjectURL(first);
   const t = new Texture(im);
   t.colorSpace = NoColorSpace;
   t.flipY = false;
@@ -151,7 +154,21 @@ export class Print {
     this.wall.lightMapIntensity = 0;
   }
   static async load(h: Host) {
-    return new Print(h, await picture(h, "t-world.webp"), await picture(h, "t-ground.webp"));
+    // the relief is a whisper from across the room: small first, whole once the room is open
+    const whole = "t-ground.webp";
+    const first = tinyOf("t-ground");
+    const [world, ground] = await Promise.all([picture(h, "t-world.webp"), picture(h, whole, first)]);
+    if (first)
+      void opened()
+        .then(() => picture(h, whole))
+        .then((t) => {
+          ground.dispose();
+          ground.image = t.image;
+          t.dispose();
+          ground.needsUpdate = true;
+        })
+        .catch(() => {});
+    return new Print(h, world, ground);
   }
   private make(h: Host, name: string, flat: boolean, roughness: number, more: Record<string, IUniform>) {
     const m = new MeshStandardMaterial({ roughness, metalness: 0 });

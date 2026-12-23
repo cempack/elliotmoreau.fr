@@ -62,7 +62,7 @@ export function DesktopScene() {
   }, []);
 
   /* ── when the boot clears (first visit this session, or a Restart), the
-     Desktop comes in after the menu bar and the Dock (Gate.tsx): the
+     Desktop comes in after the menu bar and the Dock (intro/Opening.tsx): the
      widgets and the caption rise into place one by one, then the icons
      settle down onto the wallpaper, the way a home screen arrives ── */
   useEffect(() => {
@@ -72,7 +72,7 @@ export function DesktopScene() {
     const play = (e: Event) => {
       const scene = sceneRef.current;
       if (!scene) return;
-      // the gate says when its cover lifts (Gate.tsx)
+      // the gate says when its cover lifts (intro/Opening.tsx)
       const base = (e as CustomEvent<{ delay?: number }>).detail?.delay ?? 0;
       const ease = "linear(0, 0.157 4.6%, 0.452 11%, 0.703 18.2%, 0.86 25.2%, 0.946 32.3%, 0.985 40%, 0.998 50%, 1)";
       const desk = Array.from(scene.querySelectorAll<HTMLElement>(".app-home-widget, .app-home-caption")).filter(

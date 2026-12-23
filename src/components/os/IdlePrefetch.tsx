@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/client";
+import { opened } from "@/components/room/stage";
 import { APPS, appForPath } from "./apps";
 
 /** what this visit already warmed: a navigation never starts the queue over */
@@ -61,7 +62,8 @@ export function IdlePrefetch() {
       handle = idle(next);
     };
     // a beat after load, so the first interactions keep the network to themselves
-    const start = () => (timer = window.setTimeout(() => (handle = idle(next)), 1200));
+    // and the room its own
+    const start = () => void opened().then(() => dead || (timer = window.setTimeout(() => (handle = idle(next)), 1200)));
     if (document.readyState === "complete") start();
     else window.addEventListener("load", start, { once: true });
     return () => {
