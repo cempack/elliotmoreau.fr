@@ -63,23 +63,6 @@ body .os-win .os-win-sub { color: var(--color-label-3); }
 .os-win .app-writing-article-head .app-writing-title {
   line-height: 1.04;
 }
-/* Now widgets */
-.os-win .app-now {
-  padding: clamp(16px, 2.3vw, 36px);
-}
-.os-win .app-now-w-card {
-  background: var(--panel);
-  border-radius: 8px;
-  box-shadow: inset 0 0 0 1px var(--rule);
-}
-.os-win .app-now-w-head {
-  border-bottom: 1px solid var(--rule);
-  background: var(--panel);
-}
-.os-win .app-now-w-title {
-  color: var(--cream);
-}
-.os-win .now-activity .app-now-hintrow {margin-top:0;}
 /* Mail */
 .os-win .app-contact-views {
   padding-top: 1.5rem;

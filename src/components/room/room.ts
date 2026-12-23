@@ -94,7 +94,7 @@ export const SPOTS = {
   neon: [1.0, 2.08, 0.02, 2.9, 2.36, 0.12],
   window: [-0.98, 0.95, 0, 0.28, 2.4, 0],
   // the bare wall over the turntable, for the note (NOTE in now/places.ts)
-  wall: [-2.99, 1.1, 1.6, -2.99, 1.4, 2.0],
+  wall: [-2.99, 1.088, 1.515, -2.99, 1.392, 2.035],
 } as const;
 export type Spot = keyof typeof SPOTS;
 
@@ -777,6 +777,8 @@ export class Room {
 
   /** how far the visitor is at the bookcase, where the evening is lifted enough to see into the shelves */
   private browsing = 0;
+  /** and how far at the turntable: by day only what bounces off the wood gets there, so the window's own light is helped along */
+  private tuned = 0;
   private relight() {
     const { file, hour: h, weights } = this;
     const up = smooth(this.wake);
@@ -785,6 +787,7 @@ export class Room {
       if (g === "sky" || g === "flat" || g === "sun") {
         w.copy(h.weight[g]).multiplyScalar(up);
         if (g === "flat") w.addScaledVector(DUSK, this.browsing * h.evening * up);
+        if (g === "sky") w.addScaledVector(h.weight.sky, this.tuned * (1 - h.evening) * 3 * up);
       } else w.setScalar(this.lampOn[g as Lamp] * LAMP_LEVEL[g as Lamp] * (g === "neon" ? 1 : up));
     });
     const day = h.weight.flat.clone().multiplyScalar(0.5).addScaledVector(h.weight.sky, 0.32).multiplyScalar(up);
@@ -795,7 +798,7 @@ export class Room {
     this.glow.lampglow.uniforms.uOn.value = this.lampOn.shelf * up;
     this.pane.uniforms.uGain.value = h.view * up;
     this.crt.uniforms.uDay.value = h.weight.flat.x;
-    this.exposure = 1.9 + (h.exposure - 1.9) * up;
+    this.exposure = (1.9 + (h.exposure - 1.9) * up) * (1 + 0.24 * this.tuned * (1 - h.evening));
     const mean = up * (0.16 * h.weight.sky.y + 0.3 * h.weight.flat.y + 0.03 * h.weight.sun.y + 0.12 * this.lampOn.lantern + 0.04 * (this.lampOn.shelf + this.lampOn.desk)) + 0.02 * this.lampOn.neon;
     this.shared.uMeanLight.value = mean;
     this.machine?.bright(1.72 - 0.54 * h.evening);
@@ -838,7 +841,7 @@ export class Room {
   }
   /** true while the arm moves; a record that only turns asks for half as many pictures */
   private deck(dt: number) {
-    this.drop = Math.min(1, this.drop + dt / 1.6);
+    this.drop = Math.min(1, this.drop + dt / 1.25);
     const on = this.groove != null && this.drop >= 1;
     const to = on ? ARM_IN + ARM_OVER * this.groove! : 0;
     const was = this.arm;
@@ -1041,6 +1044,12 @@ export class Room {
     if (this.browsing !== browsing) {
       const v = toward(this.browsing, browsing, 4, dt);
       this.browsing = calm || Math.abs(browsing - v) < 0.004 ? browsing : v;
+      changed = true;
+    }
+    const tuned = this.at === "now" ? 1 : 0;
+    if (this.tuned !== tuned) {
+      const v = toward(this.tuned, tuned, 4, dt);
+      this.tuned = calm || Math.abs(tuned - v) < 0.004 ? tuned : v;
       changed = true;
     }
     if (this.wake < 1 && !this.fault) {

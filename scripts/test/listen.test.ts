@@ -26,6 +26,31 @@ test("the take that was played is the one looked for", () => {
   assert.equal(rate({ title: "Air", artist: "Air" }, v("Weather today", "News")), 0);
 });
 
+test("somebody else's channel, somebody else's song and the wrong take are not it", () => {
+  const sexy = { title: "Sexy Boy", artist: "Air", durationMs: 298_000 };
+  assert.equal(rate(sexy, v("Sexy Boy", "Airbourne", 298)), 0);
+  assert.ok(rate(sexy, v("Air - Sexy Boy (Official Video)", "AirVEVO", 240)) >= 30);
+  // a whole concert, or an hour of it, isn't the song
+  assert.equal(rate(sexy, v("Air - Sexy Boy (Official Video)", "Air", 3600)), 0);
+  // the take from the stage was played: the one from the studio isn't it, however well it fits
+  const stage = { title: "Alive - Live at Bercy", artist: "Daft Punk", durationMs: 300_000 };
+  assert.equal(rate(stage, v("Alive", "Daft Punk - Topic", 300)), 0);
+  assert.ok(rate(stage, v("Alive (Live at Bercy)", "Daft Punk - Topic", 300)) >= 30);
+  const remix = { title: "Midnight City - Eric Prydz Private Remix", artist: "M83, Eric Prydz", durationMs: 400_000 };
+  assert.equal(rate(remix, v("Midnight City", "M83 - Topic", 400)), 0);
+  assert.ok(rate(remix, v("Midnight City (Eric Prydz Private Remix)", "M83 - Topic", 401)) >= 30);
+});
+
+test("French titles, two artists and a label's upload are found; without lengths the words decide", () => {
+  assert.ok(rate({ title: "Balance ton quoi", artist: "Angèle" }, v("Angèle - Balance Ton Quoi [CLIP OFFICIEL]", "Angèle VEVO")) >= 30);
+  assert.ok(rate({ title: "Alors On Danse - Radio Edit", artist: "Stromae", durationMs: 206_000 }, v("Stromae - Alors On Danse (Official Video)", "StromaeVEVO", 211)) >= 30);
+  assert.ok(rate({ title: "Fuel to Fire", artist: "Agnes Obel" }, v("Agnes Obel - Fuel To Fire (Official Audio)", "[PIAS]")) >= 30);
+  assert.ok(rate({ title: "Midnight", artist: "The Strokes" }, v("Midnight (Official Video)", "strokesVEVO")) >= 30);
+  // a fan's upload with the right words is still a fan's upload
+  assert.equal(rate({ title: "Balance ton quoi", artist: "Angèle" }, v("Angèle - Balance ton quoi (paroles)", "Paroles FR")), 0);
+  assert.deepEqual(best({ title: "Balance ton quoi", artist: "Angèle" }, []), []);
+});
+
 test("titles lose what a video leaves out, but never everything", () => {
   assert.equal(core("Heroes - 2017 Remaster"), "heroes");
   assert.equal(core("(I Can't Get No) Satisfaction - Mono Version"), "i cant get no satisfaction");

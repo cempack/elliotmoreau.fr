@@ -4,7 +4,7 @@
  *  SEED ONLY. The /now content lives in the database and is edited from the
  *  admin panel (Now); this file fills an empty database on first boot, and
  *  stands in if the database can't be opened. The site never reads it
- *  directly: use useNowContent() on the client, getNowContent() on the
+ *  directly: use useSiteData().now on the client, getNowContent() on the
  *  server. Nothing here is fetched: the live parts of /now (music, pushes,
  *  posts, the Toulouse clock and sky) come from the APIs.
  *

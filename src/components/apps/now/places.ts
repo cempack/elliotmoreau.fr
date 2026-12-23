@@ -7,9 +7,10 @@
  * Three ways to stand in front of the hi-fi:
  * - row: a wide window. The records lean beside the turntable, the
  *   television is on the speaker behind them.
- * - near: a phone on its side. Closer; the television stands on the cabinet.
- * - stack: held upright. The records stand on a ledge over the turntable, so
- *   that the picture is as tall as the screen.
+ * - near: a phone on its side. Closer; the television comes to stand on the
+ *   cabinet when someone listens.
+ * - stack: held upright. The television stands on a ledge over the turntable,
+ *   and the records lean on it until someone listens.
  *
  * Metres, in the room's own axes: the wall is at x = -3 and the visitor looks
  * towards it, so z runs from right to left on the screen.
@@ -25,7 +26,9 @@ export const TV_W = TV.left + TV.w + TV.right;
 export const TV_H = TV.top + 1 + TV.bottom;
 /** how high its knob is */
 export const TV_KNOB = 0.94;
-const PICTURE = 208;
+const PICTURE = 206;
+/** the corner of the close key, from the right edge: nothing of ours goes under it */
+const KEY = 64;
 
 /** the receiver's front plate, and how the model splits it: display on the left, keys on the right */
 const AMP = { x: -2.523, z0: 1.443, z1: 2.077, foot: 0.642, y0: 0.022, y1: 0.14, high: 0.15 };
@@ -45,11 +48,19 @@ export type Plan = {
   tall: number;
   /** the top of the ledge over the turntable, if there is one */
   ledge: number | null;
-  /** the sleeves on it are this many times larger than life, where there's wall to spare */
-  big: number;
+  /** how the records on it lean on the television: the front one's size and place, and how far the others look out from behind it */
+  fan: { size: number; z: number; left: number; right: [number, number, number]; /** put away beside the television */ filed: number };
+  /** the television is always there; otherwise it comes when it's needed */
+  rests: boolean;
   /** the television's foot, square to the camera so that its hole is a true rectangle on the screen */
-  tv: { at: V3; pitch: number; size: number };
+  tv: { at: V3; pitch: number; size: number; /** how deep it is, of what it could be */ deep: number };
 };
+
+const FAN: Plan["fan"] = { size: 1, z: 0, left: 0, right: [0, 0, 0], filed: 0 };
+/** where the television stands on the ledge: leaning back to face the camera, its top just clears the wall */
+const TELE_X = -2.8;
+/** the ledge's front edge */
+export const LEDGE_X = -2.66;
 
 const pitchOf = (s: Plan["shot"]) => Math.atan2(s.eye[1] - s.look[1], s.eye[0] - s.look[0]);
 
@@ -98,36 +109,39 @@ function row(W: number, H: number): Plan {
   const look: V3 = [-2.5, 0.912, 1.38];
   // at least the cabinet's width
   const fov = Math.max(33, (2 * Math.atan((H / 2) * (0.8 / ((W / 2) * 1.85)))) / D2R);
-  const p: Plan = { kind: "row", W, H, shot: { eye, look, fov, lean: 0 }, tall: 1.4, ledge: null, big: 1, tv: { at: [-2.76, 0.962, 1.265], pitch: 0, size: 0.268 } };
+  const p: Plan = { kind: "row", W, H, shot: { eye, look, fov, lean: 0 }, tall: 1.4, ledge: null, fan: FAN, rests: true, tv: { at: [-2.76, 0.962, 1.265], pitch: 0, size: 0.268, deep: 1 } };
   return screen(p);
 }
 
 /** the television faces the camera, with a picture that is never too small */
-function screen(p: Plan): Plan {
+function screen(p: Plan, picture = PICTURE): Plan {
   const pitch = pitchOf(p.shot);
   const f = p.H / 2 / Math.tan((p.shot.fov * D2R) / 2);
-  const size = Math.max(p.tv.size, (PICTURE * seen(p, [p.tv.at[0], p.tv.at[1] + 0.15, p.tv.at[2]]).far) / f);
+  const size = Math.max(p.tv.size, (picture * seen(p, [p.tv.at[0], p.tv.at[1] + 0.15, p.tv.at[2]]).far) / f);
   return { ...p, tv: { ...p.tv, pitch, size } };
 }
 
 function near(W: number, H: number, free: Free): Plan {
   const tall = 1.5;
   const eyeAt = -0.72;
-  const base = { kind: "near" as const, W, H, tall, ledge: null, big: 1 };
+  const base = { kind: "near" as const, W, H, tall, ledge: null, fan: FAN, rests: false };
   // the receiver and the television side by side, and all of it between the bars
-  const across = Math.min((W - free.side * 2) / 1.33, (H - free.top - 58) / 0.44);
+  const across = Math.min((W - free.side * 2) / 1.33, (H - free.top - 66) / 0.44);
   const far = Math.hypot(1.8, 0.27);
   const fov = (2 * Math.atan(H / 2 / (across * far))) / D2R;
-  const make = (y: number, z: number): Plan => ({ ...base, shot: { eye: [eyeAt, y + 0.27, z], look: [AMP.x, y, z], fov, lean: 0 }, tv: { at: [-2.47, TOP, 1.18], pitch: 0, size: 0.2 } });
+  const make = (y: number, z: number): Plan => ({ ...base, shot: { eye: [eyeAt, y + 0.27, z], look: [AMP.x, y, z], fov, lean: 0 }, tv: { at: [-2.47, TOP, 1.18], pitch: 0, size: 0.2, deep: 1 } });
   const z = solve(0, 3, (v) => amp(make(0.8, v)).x - free.side - 8);
-  // the television's foot, the lowest thing here, just over the Dock
+  // the television right under the bar, or under the close key where it reaches that far: what's left below is for the paper
+  const right = amp(make(0.8, z));
+  const wide = tv(screen(make(0.8, z))).shell;
+  const top = right.x + right.w + 14 + wide.w > W - KEY ? free.top + 58 : free.top + 8;
+  const foot = Math.min(top + wide.h, H - free.bottom - 2);
   const y = solve(0, 2, (v) => {
     const t = tv(screen(make(v, z))).shell;
-    return t.y + t.h - (H - free.bottom - 2);
+    return t.y + t.h - foot;
   });
   const p = screen(make(y, z));
   const edge = amp(p);
-  // right of the receiver, with room for the record behind it
   p.tv.at[2] = solve(0, 1.6, (v) => edge.x + edge.w + 14 - tv(p, v).shell.x);
   return p;
 }
@@ -136,10 +150,12 @@ function stack(W: number, H: number, free: Free): Plan {
   const tall = 1.75;
   const strip = 54;
   const far = 1.86;
-  // the receiver as wide as the screen, unless the picture would then be too tall
-  let big = 0.34;
+  // the receiver as wide as the screen, unless the television would then be out of it
   const widest = Math.min(W - 18 - free.side * 2, 640);
   let wide = widest;
+  // the picture as large as the screen's width lets it, clear of the close key
+  const most = Math.max(PICTURE, Math.min(340, (W - 12 - KEY) / TV_W));
+  let picture = most;
   // a short screen has no room for both: there the television comes to stand in front of the turntable
   let ahead = false;
   for (let i = 0; ; i++) {
@@ -147,37 +163,45 @@ function stack(W: number, H: number, free: Free): Plan {
     const make = (y: number): Plan => {
       const rise = 0.42;
       const fov = (2 * Math.atan(H / 2 / ((wide / (AMP.z1 - AMP.z0)) * Math.hypot(far, rise)))) / D2R;
-      return { kind: "stack", W, H, tall, ledge: 1.1, big: 1, shot: { eye: [AMP.x + far, y + rise, 1.76], look: [AMP.x, y, 1.76], fov, lean: 0 }, tv: { at: [-2.86, 1.1, 1.76], pitch: 0, size: big } };
+      return { kind: "stack", W, H, tall, ledge: 1.1, fan: FAN, rests: !ahead, shot: { eye: [AMP.x + far, y + rise, 1.76], look: [AMP.x, y, 1.76], fov, lean: 0 }, tv: { at: [TELE_X, 1.1, 1.76], pitch: 0, size: 0.2, deep: 0.7 } };
     };
     const y = solve(0.2, 2, (v) => amp(make(v)).y + amp(make(v)).h - foot);
-    const p = screen(make(y));
+    const p = screen(make(y), ahead ? PICTURE : picture);
     // the ledge: high enough to see the record turn under it, low enough for the television under the bar
     const arm = seen(p, [-2.86, 0.925 + AMP.high * (tall - 1), 1.6]).y;
-    const top = (ledge: number) => tv({ ...p, tv: { ...p.tv, at: [-2.86, ledge, 1.76] } }).shell.y;
-    const highest = solve(0.9, 2.4, (v) => free.top + 6 - top(v));
-    const lowest = solve(0.9, 2.4, (v) => seen(p, [-2.8, v - 0.022, 1.76]).y * -1 + arm - 8);
-    if (!ahead && highest < lowest && i < 40) {
-      if (big > 0.2) big -= 0.02;
+    const on = (ledge: number): Plan => ({ ...p, ledge, tv: { ...p.tv, at: [TELE_X, ledge, 1.76] } });
+    const highest = solve(0.9, 2.4, (v) => free.top + 2 - tv(on(v)).shell.y);
+    const lowest = solve(0.9, 2.4, (v) => arm + 10 - seen(p, [LEDGE_X, v - 0.022, 1.76]).y);
+    if (!ahead && highest < lowest && i < 60) {
+      if (picture > PICTURE) picture = Math.max(PICTURE, picture - 12);
       else wide *= 0.97;
-      if (wide < widest * 0.88) [ahead, wide] = [true, widest];
+      if (wide < widest * 0.84) [ahead, wide] = [true, widest];
       continue;
     }
+    const at = ahead ? lowest : Math.min(highest, Math.max(lowest, 1.12));
+    const put = fan({ ...on(at), tv: ahead ? p.tv : on(at).tv }, free);
     if (ahead) {
-      p.ledge = Math.min(lowest, solve(0.8, 2, (v) => free.top + 4 - sleeveBox({ ...p, ledge: v }, 0, 0).y));
       const stand = (y: number): V3 => [-2.5, y, 1.76];
-      p.tv = screen({ ...p, tv: { ...p.tv, at: stand(1), size: 0.2 } }).tv;
-      p.tv.at = stand(solve(0.6, 2, (v) => free.top + 6 - tv({ ...p, tv: { ...p.tv, at: stand(v) } }).shell.y));
-      p.tv.at[2] = solve(1, 3, (v) => amp(p).x - tv(p, v).shell.x);
-      return p;
+      put.tv = screen({ ...put, tv: { ...put.tv, at: stand(1), size: 0.2, deep: 1 } }).tv;
+      put.tv.at = stand(solve(0.6, 2, (v) => free.top + 6 - tv({ ...put, tv: { ...put.tv, at: stand(v) } }).shell.y));
     }
-    const ledge = Math.min(highest, Math.max(lowest, 1.12));
-    p.ledge = ledge;
-    const life = sleeveBox(p, 0, 0);
-    p.big = Math.max(1, Math.min(1.24, (life.y + life.h - free.top - 8) / life.h));
-    p.tv.at = [-2.86, ledge, 1.76];
-    p.tv.at[2] = solve(1, 3, (v) => amp(p).x - tv(p, v).shell.x);
-    return p;
+    // in the middle where there's room, and to the left of the close key
+    const shell = tv(put).shell;
+    const x = Math.max(free.side + 8, Math.min((W - shell.w) / 2, W - KEY - 12 - shell.w));
+    put.tv.at[2] = solve(1, 3, (v) => x - tv(put, v).shell.x);
+    put.fan.filed = put.tv.at[2] - (TV_W * put.tv.size) / 2;
+    return put;
   }
+}
+
+/** the records in front of the television: all that shows of them is inside the screen */
+function fan(p: Plan, free: Free): Plan {
+  const x = LEDGE_X - 0.055;
+  const per = seen(p, [x, p.ledge!, 0]).x - seen(p, [x, p.ledge!, 1]).x;
+  const foot = seen(p, [x, p.ledge!, 1.76]).y;
+  const front = Math.min((p.W - 20 - free.side * 2) / 1.9, p.rests ? tv(p).shell.h * 0.8 : (foot - free.top) * 0.93);
+  const middle = 1.76 + (front * 0.235) / per;
+  return { ...p, fan: { size: front / per / SLEEVE, z: middle, left: (front * 0.22) / per, right: [0.36, 0.55, 0.69].map((k) => (front * k) / per) as [number, number, number], filed: 0 } };
 }
 
 /** the television on the screen: its picture, and the case around it */
@@ -199,24 +223,32 @@ const ease = (k: number) => k * k * (3 - 2 * k);
  */
 export function sleeveAt(p: Plan, d: number, watching: number): Place {
   if (p.ledge != null) {
-    // on the ledge: the front one faces you, the others look out from behind it
-    const side = Math.sign(d);
+    // the front one faces you, the others look out from behind it, turned a little towards it
+    const { size, z, left, right, filed } = p.fan;
     const a = Math.min(Math.abs(d), 1);
-    const more = Math.max(Math.abs(d) - 1, 0);
     const k = ease(a);
-    const arc = Math.sin(a * Math.PI) * (d < 0 ? 0.05 : 0.02);
-    const open = 0.07 - side * (k * 0.172 + Math.min(more, 3) * 0.052) * p.big;
-    const aside = p.tv.at[2] - (TV_W * p.tv.size) / 2;
-    const z = mix(1.76 + open, Math.min(aside, 1.62) - 0.022 - d * 0.012, watching);
-    return { at: [mix(-2.88 - k * 0.012 - more * 0.007 + arc, -2.945, watching), p.ledge + 0.001, z], turn: mix(-side * k * 0.22, 0, watching), lean: 0.12, size: mix(p.big, 1, watching) * (1 - Math.min(1, Math.max(0, Math.abs(d) - 3.1) / 0.8)) };
+    const n = Math.min(Math.max(d, 0), 3);
+    const out = d < 0 ? -left * k : n < 1 ? right[0] * k : n < 2 ? mix(right[0], right[1], n - 1) : mix(right[1], right[2], n - 2);
+    const swing = Math.sin(a * Math.PI) * 0.035 * (Math.abs(d) < 1 ? 1 : 0);
+    const x = LEDGE_X - 0.055 - Math.min(Math.abs(d), 3.4) * 0.012 - k * 0.012 + swing;
+    const w = p.rests ? watching : 0;
+    // put away beside the television, their backs out, the one in front a little forward
+    const slot = Math.min(Math.max(d, -1), 4.4);
+    return {
+      at: [mix(x, -2.82 + 0.02 * (1 - a), w), p.ledge + 0.001, mix(z - out, filed - 0.03 - slot * 0.011, w)],
+      turn: mix(d < 0 ? k * 0.12 : -k * 0.3, -1.5, w),
+      lean: mix(0.1, 0.03, w),
+      size: size * (1 - Math.min(1, Math.max(0, d - mix(3.1, 3.6, w)) / 0.7)) * (1 - Math.min(1, Math.max(0, -d - 1.05) / 0.6)),
+    };
   }
   // leaning on each other along the cabinet; one that has been passed tips forward and drops out of sight
-  const shift = p.kind === "near" ? watching * 0.4 : 0;
   const back = Math.min(Math.max(d, 0), 3.4);
   const gone = Math.max(0, -d);
+  // on a phone the last one ends inside the screen
+  const step = p.kind === "near" ? 0.088 : 0.13;
   return {
-    at: [-2.532 - 0.018 * back + gone * 0.07, TOP + 0.001 - gone * gone * 0.62, 1.235 - 0.13 * back - shift],
-    turn: 0.06,
+    at: [-2.532 - 0.018 * back + gone * 0.07, TOP + 0.001 - gone * gone * 0.62, 1.235 - step * back],
+    turn: 0.06 - 0.05 * Math.min(back, 1),
     lean: 0.145 - gone * 1.5,
     size: gone > 0.97 || d > 3.6 ? 0 : 1,
   };
@@ -234,7 +266,7 @@ export function sleeveBox(p: Plan, d: number, watching: number): Box {
 }
 
 /** the sheet taped to the wall (Room.pin) */
-export const NOTE: [number, number, number, number, number, number] = [-2.99, 1.1, 1.6, -2.99, 1.4, 2.0];
+export const NOTE: [number, number, number, number, number, number] = [-2.99, 1.088, 1.515, -2.99, 1.392, 2.035];
 
 export type Spots = { amp: Box; tv: Box; shell: Box; note: Box; ledge: number };
 export function spots(p: Plan): Spots {

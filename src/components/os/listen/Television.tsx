@@ -8,7 +8,7 @@ import { Out } from "@/components/Out";
 import { useSound } from "@/lib/sound";
 import { cover, inSight, seat, stop, toggle } from "./player";
 import { tvSeat, type TvSeat } from "./tvSeat";
-import { useListening } from "./useListening";
+import { useListening, useOffline } from "./useListening";
 
 const SIDE = "em-tv-side";
 
@@ -28,6 +28,7 @@ export function Television() {
   const { blip } = useSound();
   const { song, state, hint, by } = useListening();
   const on = !!song;
+  const offline = useOffline();
   const place = useSyncExternalStore(tvSeat.subscribe, tvSeat.get, () => null);
   const root = useRef<HTMLElement>(null);
   const screen = useRef<HTMLDivElement>(null);
@@ -118,7 +119,15 @@ export function Television() {
   };
 
   const quiet = hint === "missing" || state === "blocked";
-  const line = hint === "tap" ? l.tap : hint === "elliot" ? l.elliot : by === "clip" ? l.clip : l.source;
+  const line =
+    hint === "tap" ? l.tap
+    : hint === "slow" ? l.slow
+    : hint === "stall" ? l.stall
+    : hint === "elliot" ? l.elliot
+    : hint === "gone" ? l.gone
+    : hint === "soon" ? l.soon
+    : by === "clip" ? l.clip
+    : l.source;
   const box = inPlace && {
     left: inPlace.shell.x,
     top: inPlace.shell.y,
@@ -155,16 +164,16 @@ export function Television() {
     >
       <div className="tv-case" aria-hidden />
       <div ref={screen} className="tv-screen">
-        <div className="tv-card">
-          {state === "blocked" ? (
-            <p>
-              {l.blocked}{" "}
-              <a href={song?.url} target="_blank" rel="noopener noreferrer">
+        <div className="tv-card" data-out={quiet || undefined}>
+          {quiet ? (
+            <div className="tv-out" role="status">
+              <p>{state === "blocked" ? (offline ? l.offline : l.blocked) : l.missing}</p>
+              <a className="k-key" href={song?.url} target="_blank" rel="noopener noreferrer">
                 {t.shell.player.openSpotify} <Out />
               </a>
-            </p>
+            </div>
           ) : (
-            <p>{hint === "missing" ? l.missing : by === "clip" && state !== "waiting" ? l.clip : l.looking}</p>
+            <p>{by === "clip" ? l.clipOnly : l.looking}</p>
           )}
         </div>
         <div ref={seat} className="tv-seat" hidden={quiet} />
@@ -187,7 +196,7 @@ export function Television() {
         />
         {corner && (
           <>
-            <button type="button" className="k-key" data-tone="dark" aria-label={state === "playing" ? l.pause : l.resume} onClick={toggle}>
+            <button type="button" className="k-key" data-tone="dark" aria-label={state === "playing" ? l.pause : state === "blocked" ? l.retry : l.resume} disabled={hint === "missing"} onClick={toggle}>
               <svg viewBox="0 0 12 12" width="14" height="14" shapeRendering="crispEdges" fill="currentColor" aria-hidden>
                 {state === "playing" ? <path d="M2 1h3v10H2zM7 1h3v10H7z" /> : <path d="M2 0h2v1h2v1h2v1h2v2h1v2h-1v2H8v1H6v1H4v1H2z" />}
               </svg>

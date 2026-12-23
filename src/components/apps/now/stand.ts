@@ -26,8 +26,8 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Fixture, Host } from "@/components/room/fixture";
 import { dress } from "@/components/room/surface";
-import { drawSleeve, type Record } from "./sleeves";
-import { SLEEVE, TV, TV_H, TV_KNOB, TV_W, sleeveAt, type Plan } from "./places";
+import { WORDS, drawSleeve, type Record } from "./sleeves";
+import { LEDGE_X, SLEEVE, TV, TV_H, TV_KNOB, TV_W, sleeveAt, type Plan } from "./places";
 
 /**
  * What Now brings into the room: the records in real sleeves, the ledge they
@@ -44,12 +44,17 @@ const CREAM: Rgb = [0.8, 0.7, 0.52];
 const SHELL: Rgb = [0.5, 0.115, 0.04];
 const DARK: Rgb = [0.012, 0.01, 0.011];
 const BRASS: Rgb = [0.72, 0.46, 0.14];
+const WALL: Rgb = [0.62, 0.47, 0.37];
 const CARD: Rgb = [0.74, 0.66, 0.52];
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const c01 = (v: number) => Math.min(1, Math.max(0, v));
 
-type Sleeve = { group: Group; front: MeshStandardMaterial; holds: number | null };
+/** a sleeve is card, folded: this thick with its record in it */
+const THICK = 0.0095;
+
+type Sleeve = { group: Group; front: MeshStandardMaterial; title: Mesh<BufferGeometry, MeshStandardMaterial>; holds: number | null };
+type Prints = { art: Texture; words: Texture | null };
 
 export class Stand implements Fixture {
   private plan: Plan | null = null;
@@ -69,11 +74,15 @@ export class Stand implements Fixture {
   private readonly made: { dispose(): void }[] = [];
 
   private songs: Record[] = [];
-  private readonly prints = new Map<string, Texture>();
+  private readonly prints = new Map<string, Prints>();
   private readonly coming = new Set<string>();
   private readonly blank: Texture;
   private goal = 0;
   private at = 0;
+  /** in records a second */
+  private speed = 0;
+  /** a finger has hold of them */
+  private held = false;
   /** the television has come out: 0 to 1 */
   private watch = 0;
   private watching = false;
@@ -92,19 +101,24 @@ export class Stand implements Fixture {
     this.glow = this.keep(halo());
     this.blank = this.keep(plainCard());
 
-    const body = this.keep(this.painted([[new RoundedBoxGeometry(SLEEVE, SLEEVE, 0.0062, 2, 0.0016).translate(0, SLEEVE / 2, 0), CARD, 0.8]]));
+    const body = this.keep(this.painted([[new RoundedBoxGeometry(SLEEVE, SLEEVE, THICK, 2, 0.0022).translate(0, SLEEVE / 2, 0), CARD, 0.8]]));
     const face = this.keep(this.lit_(bowed()));
     const disc = this.keep(this.painted([[new CylinderGeometry(0.15, 0.15, 0.0016, 56).rotateX(Math.PI / 2).translate(0.006, SLEEVE / 2 + 0.016, 0), [0.016, 0.014, 0.015], 0.24]]));
+    const title = this.keep(this.lit_(bowed(WORDS)));
     const under = this.keep(new PlaneGeometry(1, 1));
     for (let k = 0; k < POOL; k++) {
       const front = this.keep(dress(new MeshStandardMaterial({ map: this.blank, roughness: 0.5, metalness: 0 }), host.shared, host.file.groups.length, { mapped: false, print: true }) as MeshStandardMaterial);
       const group = new Group();
       const back = new Mesh(under, this.shade);
-      back.scale.set(SLEEVE + 0.09, SLEEVE + 0.08, 1);
-      back.position.set(0.012, SLEEVE / 2 - 0.018, -0.0075);
+      // the light comes from above and from the left
+      back.scale.set(SLEEVE + 0.1, SLEEVE + 0.07, 1);
+      back.position.set(0.022, SLEEVE / 2 - 0.018, -THICK / 2 - 0.0008);
       back.renderOrder = 1;
-      group.add(new Mesh(body, this.paintwork), new Mesh(disc, this.paintwork), new Mesh(face, front), back);
-      this.sleeves.push({ group, front, holds: null });
+      const ink = this.keep(dress(new MeshStandardMaterial({ map: this.blank, roughness: 0.5, metalness: 0, transparent: true, depthWrite: false }), host.shared, host.file.groups.length, { mapped: false, print: true }) as MeshStandardMaterial);
+      const words = new Mesh<BufferGeometry, MeshStandardMaterial>(title, ink);
+      words.renderOrder = 2;
+      group.add(new Mesh(body, this.paintwork), new Mesh(disc, this.paintwork), new Mesh(face, front), back, words);
+      this.sleeves.push({ group, front, title: words, holds: null });
       this.root.add(group);
     }
 
@@ -118,19 +132,18 @@ export class Stand implements Fixture {
     this.rowShade.renderOrder = 1;
     this.root.add(this.rowShade);
 
-    // an oak ledge, two pins under it
+    // an oak ledge, and the wall behind it: from this close a picture hanging there would only be a corner of it
     const oak = (host.part("room").find((m) => (m.material as Material).name === "walnut" && !m.geometry.hasAttribute("uv1"))?.material as Material) ?? this.paintwork;
-    const plank = this.keep(this.lit_(planed(new RoundedBoxGeometry(0.152, 0.022, 1.2, 2, 0.003)), 1.25));
-    const rail = this.keep(this.lit_(planed(new RoundedBoxGeometry(0.008, 0.02, 1.2, 2, 0.002)), 1.1));
+    const deep = LEDGE_X + 2.998;
+    const plank = this.keep(this.lit_(planed(new RoundedBoxGeometry(deep, 0.022, 1.6, 2, 0.003)), 1.25));
     const p = new Mesh(plank, oak);
-    p.position.set(-2.922, -0.011, 1.76);
-    const lip = new Mesh(rail, oak);
-    lip.position.set(-2.844, -0.006, 1.76);
+    p.position.set(LEDGE_X - deep / 2, -0.011, 1.76);
+    const wall = new Mesh(this.keep(this.painted([[new PlaneGeometry(1.6, 1.3).rotateY(Math.PI / 2).translate(-2.94, 0.65, 1.76), WALL, 0.95]])), this.paintwork);
     const cast = new Mesh(under, this.shade);
     cast.rotation.y = Math.PI / 2;
-    cast.scale.set(1.3, 0.16, 1);
-    cast.position.set(-2.994, -0.055, 1.752);
-    this.ledge.add(p, lip, cast);
+    cast.scale.set(1.9, 0.24, 1);
+    cast.position.set(-2.994, -0.075, 1.752);
+    this.ledge.add(p, wall, cast);
     this.root.add(this.ledge);
 
     const flat = this.keep(this.painted([[new CylinderGeometry(0.171, 0.171, 0.003, 64), [0.016, 0.014, 0.015], 0.24]]));
@@ -145,7 +158,7 @@ export class Stand implements Fixture {
     }
     this.root.traverse((o) => {
       const m = o as Mesh;
-      if (!m.isMesh || m.material === this.shade || m.material === this.glow) return;
+      if (!m.isMesh || m.material === this.shade || m.material === this.glow || (m.material as Material).transparent) return;
       m.castShadow = m.receiveShadow = true;
     });
     this.root.visible = false;
@@ -231,7 +244,11 @@ export class Stand implements Fixture {
     const light = new Mesh(this.keep(new PlaneGeometry(TV.w + 1.1, 2.1)), this.glow);
     light.position.set((hole.l + hole.r) / 2, (hole.b + hole.t) / 2, 0.02);
     light.renderOrder = 6;
-    return [set, light];
+    // the glass, with the window somewhere in it
+    const glass = new Mesh(this.keep(new PlaneGeometry(TV.w, 1)), this.keep(sheen()));
+    glass.position.set((hole.l + hole.r) / 2, (hole.b + hole.t) / 2, -0.02);
+    glass.renderOrder = 5;
+    return [set, light, glass];
   }
 
   /* ── what the page asks ── */
@@ -255,17 +272,20 @@ export class Stand implements Fixture {
     const kept = new Set(songs.map((s) => s.key));
     for (const [k, t] of this.prints)
       if (!kept.has(k)) {
-        t.dispose();
+        t.art.dispose();
+        t.words?.dispose();
         this.prints.delete(k);
       }
     this.fetch();
     this.dirty = true;
     this.host.redraw();
   }
-  /** record `n` to the front; `held`: it follows a hand, there and then */
-  front(n: number, held = false) {
+  /** record `n` to the front; `held`: it follows a hand, there and then; `speed`: how fast that hand let go, in records a second */
+  front(n: number, held = false, speed?: number) {
     this.goal = n;
-    if (held || this.host.calm) this.at = n;
+    this.held = held;
+    if (speed != null) this.speed = speed;
+    if (held || this.host.calm) [this.at, this.speed] = [n, 0];
     this.dirty = true;
     if (!held) this.fetch();
     this.host.redraw();
@@ -282,9 +302,9 @@ export class Stand implements Fixture {
     this.lit = on ? 1 : 0;
     this.host.redraw();
   }
-  /** nothing stands in the way of the page's own player any more */
-  get still() {
-    return this.watch === (this.watching ? 1 : 0) && this.at === this.goal;
+  /** the television is where the page's own player goes, with nothing in front of it */
+  get clear() {
+    return this.watch > 0.9 && (this.plan?.rests || this.watch === 1);
   }
 
   /** the front record goes on the turntable, and the one that was there goes home */
@@ -292,8 +312,8 @@ export class Stand implements Fixture {
     if (this.host.calm || !this.plan) return;
     const next = this.prints.get(this.songs[this.goal]?.key ?? "");
     const last = from ? this.prints.get(from) : null;
-    this.wear(this.flying[0].label, next ?? this.blank);
-    this.wear(this.flying[1].label, last ?? this.blank);
+    this.wear(this.flying[0].label, next?.art ?? this.blank);
+    this.wear(this.flying[1].label, last?.art ?? this.blank);
     this.flying[1].group.userData.on = !!from;
     this.flight = 0;
     this.host.redraw();
@@ -307,6 +327,11 @@ export class Stand implements Fixture {
   private wear(m: MeshStandardMaterial, t: Texture) {
     if (m.map !== t) m.map = t;
   }
+  private print(s: Sleeve, p: Prints | undefined) {
+    this.wear(s.front, p?.art ?? this.blank);
+    s.title.userData.on = !!p?.words;
+    if (p?.words) this.wear(s.title.material, p.words);
+  }
   /** the pictures of the sleeves in sight, one after the other */
   private fetch() {
     const px = this.host.small ? 384 : 512;
@@ -318,13 +343,18 @@ export class Stand implements Fixture {
         const c = await drawSleeve(s, px).catch(() => null);
         this.coming.delete(s.key);
         if (!c || this.gone) continue;
-        const t = new CanvasTexture(c);
-        t.colorSpace = SRGBColorSpace;
-        t.anisotropy = this.host.small ? 4 : 8;
-        t.magFilter = LinearFilter;
+        const made = (c: HTMLCanvasElement) => {
+          const t = new CanvasTexture(c);
+          t.colorSpace = SRGBColorSpace;
+          t.anisotropy = this.host.small ? 4 : 8;
+          t.magFilter = LinearFilter;
+          this.host.gl.initTexture(t);
+          return t;
+        };
+        const t = { art: made(c.art), words: c.words && made(c.words) };
         this.prints.set(s.key, t);
-        this.host.gl.initTexture(t);
-        for (const q of this.sleeves) if (q.holds != null && this.songs[q.holds]?.key === s.key) this.wear(q.front, t);
+        for (const q of this.sleeves) if (q.holds != null && this.songs[q.holds]?.key === s.key) this.print(q, t);
+        this.dirty = true;
         this.host.redraw();
       }
     })();
@@ -337,8 +367,14 @@ export class Stand implements Fixture {
     if (!this.root.visible || !this.plan) return false;
     let moved = false;
     if (this.at !== this.goal) {
-      const gap = this.goal - this.at;
-      this.at = Math.abs(gap) < 0.002 ? this.goal : this.at + gap * (1 - Math.exp(-8.5 * dt));
+      // a spring that never overshoots by itself, but carries on from the hand that let go
+      const w = 11.5;
+      const off = this.at - this.goal;
+      const pull = this.speed + w * off;
+      const e = Math.exp(-w * dt);
+      const next = (off + pull * dt) * e;
+      this.speed = (this.speed - pull * w * dt) * e;
+      this.at = Math.abs(next) < 0.002 && Math.abs(this.speed) < 0.05 ? this.goal : this.goal + next;
       this.dirty = moved = true;
     }
     const to = this.watching ? 1 : 0;
@@ -354,13 +390,13 @@ export class Stand implements Fixture {
     }
     if (this.dirty) {
       this.arrange(this.plan);
-      if (this.at === this.goal && this.watch === to) {
+      if (this.at === this.goal && this.watch === to && !this.held) {
         this.dirty = false;
         this.settle();
       }
     }
     if (this.flight < 1 || this.flying[0].group.visible) {
-      this.flight = Math.min(1, this.flight + dt / 1.6);
+      this.flight = Math.min(1, this.flight + dt / 1.25);
       this.carry(this.plan);
       moved = true;
     }
@@ -380,38 +416,43 @@ export class Stand implements Fixture {
       const song = this.songs[n];
       if (s.holds !== n) {
         s.holds = n;
-        if (song) this.wear(s.front, this.prints.get(song.key) ?? this.blank);
+        if (song) this.print(s, this.prints.get(song.key));
       }
       const d = n - this.at;
       const q = sleeveAt(p, d, w);
       s.group.visible = !!song && q.size > 0.02 && d <= AHEAD;
       if (!s.group.visible) return;
       pose(s.group, q.at, q.turn + (p.ledge == null ? 0 : ((n * 5) % 3) * 0.008), q.lean + (((n * 5) % 3) - 1) * 0.008);
+      // only the one in front says what it is
+      const reads = c01(1 - Math.abs(d) * 2.6) * (p.rests && p.ledge != null ? 1 - w : 1);
+      s.title.visible = !!s.title.userData.on && reads > 0.01;
+      s.title.material.opacity = reads;
       s.group.scale.setScalar(q.size);
     });
     // as long as the row is, and gone where they stand on the ledge
     const left = Math.min(3, Math.max(0, this.songs.length - 1 - this.at));
-    this.rowShade.visible = p.ledge == null && this.songs.length > 0;
+    this.rowShade.visible = this.songs.length > 0;
     if (this.rowShade.visible) {
       const a = sleeveAt(p, 0, w).at[2] + SLEEVE / 2 + 0.05;
       const b = sleeveAt(p, left, w).at[2] - SLEEVE / 2 - 0.05;
-      this.rowShade.position.set(-2.56, 0.6435, (a + b) / 2);
-      this.rowShade.scale.set(a - b, 0.17, 1);
+      if (p.ledge == null) this.rowShade.position.set(-2.56, 0.6435, (a + b) / 2);
+      else this.rowShade.position.set(LEDGE_X - 0.075 - 0.08 * w, p.ledge + 0.0012, (a + b) / 2);
+      this.rowShade.scale.set(a - b, p.ledge == null ? 0.17 : 0.17 + 0.12 * w, 1);
     }
     const { at, pitch, size } = p.tv;
     // where it can't stay, it comes in from the side
-    const away = p.kind === "row" ? 0 : (1 - w) * (p.kind === "stack" ? 0.95 : -1.1);
+    const away = p.rests ? 0 : (1 - w) * (p.kind === "stack" ? 0.95 : -1.1);
     this.tele.visible = this.teleShade.visible = Math.abs(away) < 0.94;
     pose(this.tele, [at[0], at[1] + 0.004, at[2] + away], 0, pitch);
-    this.tele.scale.setScalar(size);
+    this.tele.scale.set(size, size, size * p.tv.deep);
     const s = this.teleShade;
-    if (p.kind === "stack") {
+    if (p.kind === "stack" && p.rests) {
       s.rotation.set(0, Math.PI / 2, 0);
-      s.position.set(-2.993, at[1] + TV_H * size * 0.47, at[2] + away - 0.02);
+      s.position.set(-2.936, at[1] + TV_H * size * 0.47, at[2] + away - 0.02);
       s.scale.set(TV_W * size + 0.2, TV_H * size + 0.16, 1);
     } else {
       s.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
-      s.position.set(at[0] - TV.deep * size * 0.45, at[1] + 0.0015, at[2] + away - 0.01);
+      s.position.set(at[0] - TV.deep * p.tv.deep * size * 0.45, at[1] + 0.0015, at[2] + away - 0.01);
       s.scale.set(TV_W * size + 0.1, TV.deep * size + 0.12, 1);
     }
   }
@@ -450,7 +491,10 @@ export class Stand implements Fixture {
     this.gone = true;
     this.root.removeFromParent();
     this.made.forEach((x) => x.dispose());
-    this.prints.forEach((t) => t.dispose());
+    this.prints.forEach((t) => {
+      t.art.dispose();
+      t.words?.dispose();
+    });
   }
 }
 
@@ -466,12 +510,12 @@ function lightOf(g: BufferGeometry) {
   return out;
 }
 /** card holding a record is never flat: it swells a little in the middle */
-function bowed() {
-  const g = new PlaneGeometry(SLEEVE - 0.0012, SLEEVE - 0.0012, 12, 12).translate(0, SLEEVE / 2, 0);
+function bowed(share = 1) {
+  const g = new PlaneGeometry(SLEEVE - 0.0012, (SLEEVE - 0.0012) * share, 12, 12).translate(0, SLEEVE * (1 - share / 2) - (share < 1 ? 0.0006 : 0), 0);
   const p = g.getAttribute("position");
   for (let i = 0; i < p.count; i++) {
     const [u, v] = [(p.getX(i) / SLEEVE) * 2, (p.getY(i) / SLEEVE) * 2 - 1];
-    p.setZ(i, 0.0033 + 0.0022 * (1 - u * u) * (1 - v * v));
+    p.setZ(i, THICK / 2 + (share < 1 ? 0.0005 : 0.0002) + 0.0022 * (1 - u * u) * (1 - v * v));
   }
   g.computeVertexNormals();
   return g;
@@ -507,7 +551,7 @@ const shadow = () =>
     transparent: true,
     depthWrite: false,
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-    fragmentShader: "varying vec2 vUv; void main(){ vec2 q = min(vUv, 1. - vUv)*2.; float a = smoothstep(0., .34, q.x)*smoothstep(0., .34, q.y); gl_FragColor = vec4(.05, .015, .02, .62*a*a); }",
+    fragmentShader: "varying vec2 vUv; void main(){ vec2 q = min(vUv, 1. - vUv)*2.; float a = smoothstep(0., .34, q.x)*smoothstep(0., .34, q.y); gl_FragColor = vec4(.05, .03, .014, .74*a*a); }",
   });
 const halo = () =>
   new ShaderMaterial({
@@ -517,6 +561,15 @@ const halo = () =>
     uniforms: { uOn: { value: 0 } },
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }",
     fragmentShader: "varying vec2 vUv; uniform float uOn; void main(){ float d = length((vUv - .5)*2.); float a = pow(max(1. - d, 0.), 1.6); gl_FragColor = vec4(vec3(.55, .72, .8)*a*.05*uOn, 1.); }",
+  });
+const sheen = () =>
+  new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }",
+    fragmentShader: `varying vec2 vUv; void main(){ vec2 p = vUv - .5; float d = length(p*vec2(1.1, 1.2));
+      float a = smoothstep(.02, .5, p.y*.9 - p.x*.45)*(1. - smoothstep(.42, .66, d))*.5 + .22*(1. - smoothstep(.1, .75, d)); gl_FragColor = vec4(vec3(.8, .92, 1.)*a*.055, 1.); }`,
   });
 function plainCard() {
   const c = document.createElement("canvas");

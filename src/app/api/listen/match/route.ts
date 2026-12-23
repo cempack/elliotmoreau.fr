@@ -11,6 +11,7 @@ export async function GET(req: NextRequest) {
     const picks = await match(song);
     return NextResponse.json({ picks }, { headers: { "Cache-Control": `public, max-age=${picks.length ? 3600 : 300}` } });
   } catch {
-    return NextResponse.json({ picks: [] }, { headers: { "Cache-Control": "no-store" } });
+    // nobody could be asked: that isn't a no
+    return NextResponse.json({ picks: [] }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 }

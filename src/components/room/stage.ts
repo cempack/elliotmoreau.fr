@@ -12,7 +12,6 @@ import type { Clear, Room } from "./room";
  */
 export const status = store<"wait" | "on" | "off">("wait");
 export const room = store<Room | null>(null);
-if (typeof window !== "undefined") (window as unknown as { __room: unknown }).__room = room; // DEBUG
 export const loaded = store(0);
 /** the letter being written in Mail: the typewriter in the room types it too */
 export const draft = store({ subject: "", body: "" });

@@ -36,6 +36,36 @@
     left: 24px;
   }
 }
+/* on a phone held upright it takes as little of the page as YouTube allows: keys below, what it says above */
+@media (max-width: 600px) and (min-height: 520px) {
+  .tv[data-corner] {
+    --pw: 200px;
+    --px: 9px;
+    --py: 29px;
+    width: calc(var(--pw) + 18px);
+    height: calc(var(--ph) + 81px);
+  }
+  .tv.tv[data-corner] .tv-line {
+    top: 5px;
+    bottom: auto;
+    height: 20px;
+  }
+  .tv.tv[data-corner] .tv-side {
+    left: var(--px);
+    right: var(--px);
+    top: calc(var(--py) + var(--ph) + 7px);
+    height: 44px;
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .tv.tv[data-corner] .tv-side .k-key {
+    flex: 1;
+    width: auto;
+    height: 38px;
+    min-height: 0;
+  }
+}
 .tv-case {
   position: absolute;
   inset: 0;
@@ -80,10 +110,9 @@
   height: 100%;
   border: 0;
 }
-/* Spotify's frame is a strip, across the middle of the screen */
+/* Spotify's frame is a strip, at the foot of the screen */
 .tv[data-by="clip"] .tv-seat {
-  display: grid;
-  align-content: center;
+  inset: auto 0 0;
 }
 .tv[data-by="clip"] .tv-seat iframe {
   height: 152px;
@@ -93,24 +122,62 @@
   position: absolute;
   inset: 0;
   display: grid;
-  align-content: end;
+  --bars: 62%;
+  grid-template-rows: var(--bars) minmax(0, 1fr);
   background:
-    linear-gradient(transparent 62%, #0c1413 62%),
+    linear-gradient(transparent var(--bars), #0c1413 var(--bars)),
     linear-gradient(90deg, #e9dfc4 0 14.3%, #d9a94e 0 28.6%, #6d9c9a 0 42.9%, #4f7f5c 0 57.2%, #a9576a 0 71.5%, #c23a24 0 85.8%, #1f5288 0);
 }
+.tv-card[data-out] {
+  --bars: 22%;
+}
 .tv-card p {
-  height: 38%;
-  display: grid;
-  align-content: center;
-  padding: 0 12px;
   color: #f4ead2;
   font: 700 14px/1.35 var(--font-type), monospace;
   text-align: center;
+  text-wrap: balance;
 }
-.tv-card a {
-  color: #ffd691;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.tv-card > * {
+  grid-row: 2;
+}
+.tv-card > p {
+  align-self: center;
+  padding: 0 12px;
+}
+.tv-out {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 0 12px;
+}
+.tv-out .k-key {
+  font-size: 14px;
+}
+.tv[data-by="clip"] .tv-card {
+  --bars: 0px;
+}
+.tv[data-by="clip"] .tv-card > p {
+  align-self: start;
+  padding: 8px 8px 0;
+  font-size: 13px;
+  line-height: 1.2;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* switched on: a line, then the picture (the bars only; the player itself is never touched) */
+  .tv:not([hidden]) .tv-card {
+    animation: tv-on 0.24s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  }
+}
+@keyframes tv-on {
+  from {
+    transform: scale(0.2, 0.012);
+    opacity: 0.4;
+  }
+  45% {
+    transform: scale(1, 0.012);
+    opacity: 1;
+  }
 }
 .tv-line {
   position: absolute;
