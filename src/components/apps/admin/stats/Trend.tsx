@@ -176,14 +176,3 @@ export function Trend({ points, metric, f, s }: { points: Point[]; metric: Metri
     </div>
   );
 }
-
-/** a figure's shape over the period: a small line, no axis */
-export function Spark({ values, on, w = 96, h = 26 }: { values: number[]; on?: boolean; w?: number; h?: number }) {
-  const max = Math.max(...values, 0) || 1;
-  const d = values.map((v, i) => `${i ? "L" : "M"}${((i / Math.max(1, values.length - 1)) * (w - 4) + 2).toFixed(1)} ${(h - 3 - (v / max) * (h - 6)).toFixed(1)}`).join("");
-  return (
-    <svg className="st-spark" width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden data-on={on || undefined}>
-      <path d={d} />
-    </svg>
-  );
-}

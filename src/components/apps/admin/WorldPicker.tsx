@@ -12,11 +12,13 @@ import { isLand } from "@/components/apps/atlas/land";
 
 type View = { west: number; north: number; spanLon: number; spanLat: number };
 
-const SEA: [number, number, number] = [217, 232, 234];
-const SEA_GRID: [number, number, number] = [196, 215, 218];
-const LAND: [number, number, number] = [169, 188, 174];
-const LAND_HI: [number, number, number] = [190, 206, 194];
-const MARK = { home: "#a8431f", been: "#17694f", want: "#8a6410", pin: "#a3241a" };
+// the world at night, under the same sky as the river
+const SEA: [number, number, number] = [16, 23, 66];
+const SEA_GRID: [number, number, number] = [28, 37, 89];
+const LAND: [number, number, number] = [58, 74, 146];
+const LAND_HI: [number, number, number] = [91, 108, 184];
+/** home is lit, been is white, still to go is a white ring, the pin being placed is the dawn's pink */
+const MARK = { home: "#ffcf7d", been: "#fffaf8", want: "#101742", pin: "#ff9d8a" };
 
 const WORLD: View = { west: -180, north: 90, spanLon: 360, spanLat: 180 };
 const round = (n: number) => Math.round(n * 100) / 100;
@@ -62,7 +64,6 @@ function paint(canvas: HTMLCanvasElement, view: View, places: readonly PlaceRow[
     if (dx > 360) dx -= 360;
     return { x: (dx / view.spanLon) * W, y: ((view.north - lat) / view.spanLat) * H };
   };
-  // round pins with a white edge: seen at a glance, whatever they stand on
   const dot = (lat: number, lon: number, r: number, color: string) => {
     const { x, y } = toXY(lat, lon);
     if (x < -r || y < -r || x > W + r || y > H + r) return;
@@ -70,8 +71,8 @@ function paint(canvas: HTMLCanvasElement, view: View, places: readonly PlaceRow[
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fillStyle = color;
     ctx.fill();
-    ctx.lineWidth = r / 3;
-    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = r / 2.5;
+    ctx.strokeStyle = color === MARK.want ? MARK.been : "#101742";
     ctx.stroke();
   };
   for (const p of places)

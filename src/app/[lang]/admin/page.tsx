@@ -12,8 +12,8 @@ export const metadata: Metadata = {
   alternates: { canonical: null, languages: {} },
 };
 
-// the browser's own bars take the admin's green (admin.css, --glass)
-export const viewport: Viewport = { themeColor: "#17453c", colorScheme: "light", viewportFit: "cover" };
+// the browser's own bars take the night over the river (admin.css, --night-sky)
+export const viewport: Viewport = { themeColor: "#0a0f2e", colorScheme: "light", viewportFit: "cover" };
 
 export default async function AdminPage({ params }: PageProps<"/[lang]/admin">) {
   const { lang } = await params;

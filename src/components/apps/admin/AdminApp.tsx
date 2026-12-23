@@ -70,8 +70,9 @@ export function AdminApp() {
   if (!state)
     return (
       <Screen>
-        <h1>{a.lock.locked}</h1>
-        <p role="status">{failed ? a.lock.errors.unavailable : a.common.loading}</p>
+        <p role="status" className={failed ? undefined : "sr-only"}>
+          {failed ? a.lock.errors.unavailable : a.common.loading}
+        </p>
         {failed && (
           <Btn
             kind="primary"

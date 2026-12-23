@@ -153,7 +153,6 @@ export function ProjectsPane({ data, onSaved }: { data: Overview; onSaved: () =>
   return (
     <Page
       title={p.title}
-      lede={p.lede}
       actions={
         repos && repos.length > 1 ? (
           <Btn
@@ -233,7 +232,6 @@ export function ProjectsPane({ data, onSaved }: { data: Overview; onSaved: () =>
                           <div className="adm-grid">
                             <Text
                               label={p.titleLabel}
-                              hint={p.titleHint}
                               value={note?.title ?? ""}
                               placeholder={r.name}
                               onChange={(v) => setNote(r, { title: v })}
@@ -250,7 +248,6 @@ export function ProjectsPane({ data, onSaved }: { data: Overview; onSaved: () =>
                           </div>
                           <Pair
                             label={p.sentence}
-                            hint={p.sentenceHint}
                             rows={2}
                             value={note?.plain}
                             onChange={(v: L10n) => setNote(r, { plain: v })}

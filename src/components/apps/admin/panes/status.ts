@@ -22,6 +22,29 @@ export function zones(): string[] {
   }
 }
 
+/** the same, in a few words, for the admin's own eyes: "Online until 18:30" */
+export function shortStatus(status: Status, s: { online: string; backAt: string; backOn: string; awayUntil: string; open: string }, lang: "en" | "fr", at: Date) {
+  const wh = status.workHours;
+  const est = readEstimate(at, status);
+  const locale = lang === "fr" ? "fr-FR" : "en-GB";
+  switch (est.state) {
+    case "desk":
+      return fill(s.online, { time: est.end });
+    case "later":
+      return est.readAt ? fill(s.backAt, { time: clock(est.readAt, wh.tz, lang) }) : "";
+    case "next":
+      return est.readAt
+        ? fill(s.backOn, { day: new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: wh.tz }).format(est.readAt), time: clock(est.readAt, wh.tz, lang) })
+        : "";
+    case "away":
+      return est.awayUntil
+        ? fill(s.awayUntil, { date: new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${est.awayUntil}T12:00:00Z`)) })
+        : s.open;
+    default:
+      return s.open;
+  }
+}
+
 /** What Mail tells a visitor right now, for this status: "Back at 09:00 today. Replies within 3 days." */
 export function visitorLine(status: Status, s: StatusStrings, lang: "en" | "fr", at = new Date()) {
   const wh = status.workHours;

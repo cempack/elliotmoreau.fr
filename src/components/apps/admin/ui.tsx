@@ -5,12 +5,16 @@ import type { L10n } from "@/lib/content";
 import { useI18n } from "@/i18n/client";
 import { Picker } from "@/components/Picker";
 import { Chevron } from "@/components/Out";
+import { Icon } from "./icons";
+import { River } from "./sky/River";
+import { steady } from "./sky/toulouse";
+import { useNow } from "./sky/useNow";
 
 /**
  * The admin's parts. Three rules make a screen readable at a glance:
- * what's raised is pressed (keys), what's sunk is typed in (fields), what's
- * flat is read. Plain controlled inputs; errors arrive from the server by
- * field name.
+ * indigo is pressed (filled, outlined or underlined), white is typed in or
+ * picked, and everything else is read. Plain controlled inputs; errors
+ * arrive from the server by field name.
  */
 
 export const fill = (s: string, vars: Record<string, string | number>) =>
@@ -36,37 +40,49 @@ export function useAgo() {
 
 /* ───────────── a section's page ───────────── */
 
+/** the river as it is right now, across the top of every page that has no hour of its own */
+function NowRiver() {
+  return <River from={steady(useNow())} tall="strip" />;
+}
+
 export function Page({
   title,
   lede,
   back,
   actions,
-  wide,
+  sky,
   children,
 }: {
-  title: string;
+  /** left out where the picture above carries it */
+  title?: string;
   lede?: string;
   /** the way back to the list, on screens where the list and the item take turns */
-  back?: { label: string; onClick: () => void; always?: boolean };
+  back?: { label: string; onClick: () => void };
   actions?: React.ReactNode;
-  wide?: boolean;
+  /** what's across the top instead of the river as it is now */
+  sky?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <div className="adm-page" data-wide={wide || undefined}>
-      <header className="adm-head" data-back={back ? (back.always ? "always" : "narrow") : undefined}>
-        {back && (
-          <button type="button" className="adm-key adm-back" onClick={back.onClick} aria-label={back.label}>
-            <Chevron back />
-            <span>{back.label}</span>
-          </button>
+    <div className="adm-page" data-back={back ? "" : undefined}>
+      {sky ?? <NowRiver />}
+      {back && (
+        <button type="button" className="adm-back" onClick={back.onClick}>
+          <Icon of="back" />
+          {back.label}
+        </button>
+      )}
+      <div className="adm-main">
+        {title && (
+          <header className="adm-head">
+            <h1 className="adm-title">{title}</h1>
+            {actions && <div className="adm-head-actions">{actions}</div>}
+          </header>
         )}
-        <h1 className="adm-title">{title}</h1>
-        {actions && <div className="adm-head-actions">{actions}</div>}
-      </header>
-      <div className="adm-body">
-        {lede && <p className="adm-lede">{lede}</p>}
-        {children}
+        <div className="adm-body">
+          {lede && <p className="adm-lede">{lede}</p>}
+          {children}
+        </div>
       </div>
     </div>
   );

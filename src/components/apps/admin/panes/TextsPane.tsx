@@ -124,7 +124,7 @@ export function TextsPane() {
     });
 
   return (
-    <Page title={x.title} lede={x.lede}>
+    <Page title={x.title}>
       <div className="adm-tools">
         <Text
           label={x.search}

@@ -1,0 +1,124 @@
+"use client";
+
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { paint, type Painting } from "./paint";
+
+/* ── one painter for the page, and the last few paintings kept ── */
+
+let worker: Worker | null | undefined;
+let seq = 0;
+const asked = new Map<number, (px: Uint32Array<ArrayBuffer> | null) => void>();
+
+function painter() {
+  if (worker !== undefined) return worker;
+  try {
+    worker = new Worker(new URL("./paint.worker.ts", import.meta.url), { type: "module" });
+    worker.addEventListener("message", (e: MessageEvent<{ id: number; px: Uint32Array<ArrayBuffer> }>) => {
+      asked.get(e.data.id)?.(e.data.px);
+      asked.delete(e.data.id);
+    });
+    worker.addEventListener("error", () => {
+      worker = null;
+      for (const done of asked.values()) done(null);
+      asked.clear();
+    });
+  } catch {
+    worker = null;
+  }
+  return worker;
+}
+
+const KEEP = 8;
+const kept = new Map<string, Uint32Array<ArrayBuffer>>();
+const keyOf = (p: Painting) => [p.W, p.H, p.from, p.to].join();
+
+function order(p: Painting): Promise<Uint32Array<ArrayBuffer>> {
+  const keep = (px: Uint32Array<ArrayBuffer>) => {
+    kept.set(keyOf(p), px);
+    for (const k of kept.keys()) {
+      if (kept.size <= KEEP) break;
+      kept.delete(k);
+    }
+    return px;
+  };
+  const w = painter();
+  if (!w) return Promise.resolve().then(() => keep(paint(p)));
+  return new Promise((resolve) => {
+    const id = ++seq;
+    asked.set(id, (px) => resolve(keep(px ?? paint(p))));
+    w.postMessage({ id, ...p });
+  });
+}
+
+const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+/**
+ * The river across the top of a page: at one instant (`from` alone), or
+ * over a stretch of time, a column for each moment. Two CSS pixels to a
+ * painted one, on whole screen pixels so they stay sharp. What's laid
+ * over it is told the size it has to fit.
+ */
+export function River({
+  from,
+  to = from,
+  tall,
+  label,
+  children,
+}: {
+  from: number;
+  to?: number;
+  /** how much of the page it takes: a strip, a letter's sky, the whole day, or the sign-in's */
+  tall: "strip" | "letter" | "day" | "door";
+  /** what it shows, for whoever can't see it */
+  label?: string;
+  children?: (size: { w: number; h: number }) => React.ReactNode;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+
+  useBeforePaint(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => {
+      const { width, height } = el.getBoundingClientRect();
+      if (width) setSize((s) => (s?.w === width && s.h === height ? s : { w: width, h: height }));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useBeforePaint(() => {
+    const cv = canvas.current;
+    if (!cv || !size) return;
+    const dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+    const cell = Math.round((size.w > 2000 ? 3 : 2) * dpr) / dpr;
+    const p = { W: Math.ceil(size.w / cell), H: Math.ceil(cv.parentElement!.clientHeight / cell), from, to };
+    const show = (px: Uint32Array<ArrayBuffer>) => {
+      cv.width = p.W;
+      cv.height = p.H;
+      cv.style.width = `${p.W * cell}px`;
+      cv.style.height = `${p.H * cell}px`;
+      cv.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(px.buffer), p.W, p.H), 0, 0);
+      cv.dataset.painted = "";
+    };
+    const ready = kept.get(keyOf(p));
+    if (ready) return show(ready);
+    let gone = false;
+    order(p).then((px) => !gone && show(px));
+    return () => {
+      gone = true;
+    };
+  }, [size, from, to]);
+
+  return (
+    <div ref={box} className="adm-river" data-tall={tall}>
+      <div className="adm-river-view" role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+        <canvas ref={canvas} />
+      </div>
+      {size && children?.(size)}
+    </div>
+  );
+}

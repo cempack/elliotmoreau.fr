@@ -5,6 +5,10 @@ import { browserSupportsWebAuthn, startAuthentication, startRegistration } from 
 import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
 import { auth, type AuthState } from "./api";
+import { Day } from "./sky/Day";
+import { River } from "./sky/River";
+import { steady } from "./sky/toulouse";
+import { useNow } from "./sky/useNow";
 import { Btn, fill } from "./ui";
 
 type View = "locked" | "setup" | "recovery";
@@ -23,16 +27,18 @@ function ceremonyError(err: unknown): string {
   return "failed";
 }
 
-/** Whatever is asked before the admin opens, on a card over a photo of the room (not the live one: this has to open at once). */
+/** Whatever is asked before the admin opens, under the river's day: the date and the time are already there. */
 export function Screen({ children }: { children: React.ReactNode }) {
+  const now = useNow();
   return (
-    <div className="adm-lock">
+    <main className="adm-lock">
+      <Day now={now} />
       <div className="adm-door">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/desk/admin-system.png" alt="" width={72} height={72} />
+        <img src="/desk/admin-system.png" alt="" width={66} height={66} />
         {children}
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -113,7 +119,6 @@ export function Lock({
     }
   };
 
-  const title = view === "setup" ? l.setupTitle : view === "recovery" ? l.recoveryTitle : l.locked;
   const to = (v: View) => {
     setView(v);
     setError("");
@@ -126,12 +131,11 @@ export function Lock({
 
   return (
     <Screen>
-      <h1>{title}</h1>
       {!supported ? (
         <p>{l.errors.unsupported}</p>
       ) : view === "locked" ? (
         <>
-          <p>{note ?? l.lede}</p>
+          {note && <p>{note}</p>}
           <Btn kind="primary" onClick={unlock} disabled={busy} autoFocus>
             {busy ? l.waiting : l.unlock}
           </Btn>
@@ -208,6 +212,7 @@ export function Lock({
 export function Codes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
   const { t } = useI18n();
   const l = t.admin.lock;
+  const now = useNow();
   const [copied, setCopied] = useState(false);
   const text = codes.join("\n");
   const download = () => {
@@ -218,7 +223,8 @@ export function Codes({ codes, onDone }: { codes: string[]; onDone: () => void }
     URL.revokeObjectURL(a.href);
   };
   return (
-    <div className="adm-codes">
+    <main className="adm-codes">
+      <River from={steady(now)} tall="strip" />
       <div>
         <h1 className="adm-title">{l.codesTitle}</h1>
         <p>{l.codesLede}</p>
@@ -246,6 +252,6 @@ export function Codes({ codes, onDone }: { codes: string[]; onDone: () => void }
           </Btn>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

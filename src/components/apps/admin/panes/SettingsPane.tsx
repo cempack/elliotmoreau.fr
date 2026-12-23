@@ -61,7 +61,7 @@ export function SettingsPane({ data, onSaved }: { data: Overview; onSaved: () =>
 
   return (
     <Page title={st.title}>
-      <Group title={s.hours} hint={st.hoursHint}>
+      <Group title={s.hours}>
         <div className="adm-grid">
           <Text label={s.start} type="time" value={wh.start} onChange={(v) => setWh({ start: v })} error={save.fieldError("workHours.start")} />
           <Text label={s.end} type="time" value={wh.end} onChange={(v) => setWh({ end: v })} error={save.fieldError("workHours.end")} />

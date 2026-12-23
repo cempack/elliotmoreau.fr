@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Chevron } from "@/components/Out";
 import { rememberLocale, switchLocaleHref, useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
 import { rpc, type Overview } from "./api";
@@ -47,8 +48,9 @@ function Art({ of, size }: { of: View; size: number }) {
 
 /**
  * The admin, signed in: the sections, and the one that's open.
- * Wide: the sections stand on the left. Narrow: four tabs at the thumb,
- * the last one a page with everything, as icons.
+ * Wide: the sections stand in a line over the river, and stay at the top
+ * once it has scrolled away. Narrow: four tabs at the thumb, the last one
+ * a page with everything.
  */
 export function Desk({ onLock }: { onLock: () => void }) {
   const { t, lang, other, path } = useI18n();
@@ -61,6 +63,15 @@ export function Desk({ onLock }: { onLock: () => void }) {
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState("");
   const main = useRef<HTMLElement>(null);
+  /** the river has scrolled out from under the sections: they need a ground of their own */
+  const [stuck, setStuck] = useState(false);
+  const mark = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!mark.current) return;
+    const io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting));
+    io.observe(mark.current);
+    return () => io.disconnect();
+  }, []);
 
   const refresh = useCallback(
     () =>
@@ -120,41 +131,40 @@ export function Desk({ onLock }: { onLock: () => void }) {
 
   return (
     <div className="adm" data-pane={pane} data-item={id ? "" : undefined}>
-      <nav className="adm-rail" aria-label={a.nav.label}>
-        <p className="adm-mark" aria-hidden>
-          emOS
-        </p>
-        {GROUPS.map((g) => (
-          <ul key={g[0]}>
-            {g.map((p) => (
-              <li key={p}>
-                <button type="button" className="adm-nav" aria-current={p === pane ? "page" : undefined} onClick={() => open(p)}>
-                  <Art of={p} size={34} />
-                  <span>{a.nav[p]}</span>
-                  {badge(p)}
-                </button>
-              </li>
-            ))}
-          </ul>
-        ))}
-        <div className="adm-rail-foot">{away}</div>
+      <i ref={mark} className="adm-nav-mark" aria-hidden />
+      <nav className="adm-nav" data-stuck={stuck || undefined} aria-label={a.nav.label}>
+        <ul>
+          {GROUPS.flat().map((p) => (
+            <li key={p}>
+              <button type="button" aria-current={p === pane ? "page" : undefined} onClick={() => open(p)}>
+                <Art of={p} size={28} />
+                {a.nav[p]}
+                {badge(p)}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="adm-nav-away">{away}</div>
       </nav>
 
       <section className="adm-sheet" ref={main} tabIndex={-1} aria-label={name}>
         {pane === "menu" ? (
           <Page title={a.desk.all}>
-            <ul className="adm-menu">
-              {GROUPS.flat().map((p) => (
-                <li key={p}>
-                  <button type="button" onClick={() => open(p)}>
-                    <Art of={p} size={66} />
-                    <span>{a.nav[p]}</span>
-                    {badge(p)}
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <div className="adm-menu-foot">{away}</div>
+            {GROUPS.map((g) => (
+              <ul key={g[0]} className="adm-menu">
+                {g.map((p) => (
+                  <li key={p}>
+                    <button type="button" onClick={() => open(p)}>
+                      <Art of={p} size={44} />
+                      <span>{a.nav[p]}</span>
+                      {badge(p)}
+                      <Chevron />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ))}
+            <div className="adm-menu-away">{away}</div>
           </Page>
         ) : !data ? (
           <Page title={a.nav[pane]}>
@@ -184,7 +194,7 @@ export function Desk({ onLock }: { onLock: () => void }) {
             onClick={() => open(p)}
           >
             <span className="adm-tab-art">
-              <Art of={p} size={36} />
+              <Art of={p} size={33} />
               {badge(p)}
             </span>
             {p === "menu" ? a.desk.all : a.nav[p]}

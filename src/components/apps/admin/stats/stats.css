@@ -1,20 +1,19 @@
-/* ───────────── Stats (StatsPane.tsx) and Today's glance (Glance.tsx) ─────────────
-   One ink for data, the computer's green, 7:1 on the paper. The period
-   before is a gray at 4:1. Text never wears the data's colour; a
-   mark beside it carries the identity. */
+/* ───────────── Stats (StatsPane.tsx) ─────────────
+   One ink for data, the indigo of what's pressed; the period before is a
+   dotted plum. Text never wears the data's colour; a mark beside it
+   carries the identity. */
 
-.st,
-.st-glance {
-  --st-ink: #17694f;
-  --st-prev: #857d82;
-  /* the paper's own tone, for the rings that keep dots apart from lines */
-  --st-ring: var(--panel);
+.st {
+  --st-ink: var(--press);
+  --st-prev: var(--edge);
+  /* the page's own ground, for the rings that keep dots apart from lines */
+  --st-ring: var(--ground);
 }
 .st {
   container: st / inline-size;
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 40px;
 }
 /* refetching keeps the last picture, dimmed: no skeleton, no jump */
 .st[data-stale] :is(.st-main, .st-row) {
@@ -32,8 +31,18 @@
   max-width: 480px;
 }
 .st-bar-live {
+  display: flex;
+  align-items: center;
+  gap: 9px;
   margin-left: auto;
   color: var(--quiet);
+}
+/* a boat on the water for whoever is here; an empty one is only its shadow */
+.st-bar-live .adm-boat {
+  position: static;
+}
+.st-bar-live .adm-boat[data-empty] {
+  opacity: 0.45;
 }
 .st-chips {
   display: flex;
@@ -48,10 +57,10 @@
   max-width: min(22rem, 100%);
   min-height: 34px;
   padding: 0 10px;
-  border-radius: 6px;
-  background: var(--glass);
-  color: var(--glass-ink);
-  font-size: 14px;
+  border-radius: var(--round);
+  background: var(--press);
+  color: #fff;
+  font-size: 15px;
 }
 .st-chip-val {
   overflow: hidden;
@@ -80,64 +89,45 @@
   gap: 10px;
 }
 .st-kpis {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
-}
-.st-kpi {
-  position: relative;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  min-width: 0;
-  padding: 11px 13px 13px;
-  border-radius: 8px;
-  background: var(--key);
-  box-shadow:
-    inset 0 0 0 1px var(--key-edge),
-    0 1px 2px #211c221a;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-inline: -14px;
+}
+/* a figure: pressed, it's the one the chart draws */
+.st-kpi {
+  display: grid;
+  justify-items: start;
+  min-width: 158px;
+  padding: 10px 14px 12px;
+  border-radius: var(--round);
   text-align: left;
 }
 @media (hover: hover) {
   .st-kpi:not([aria-selected="true"]):hover {
-    background: var(--night);
+    background: var(--shade);
   }
 }
 .st-kpi[aria-selected="true"] {
-  background: var(--glass);
-  box-shadow: none;
-  color: var(--glass-ink);
+  background: var(--paper);
 }
-/* one of five: the dot says which one is drawn, and that the others can be */
-.st-kpi-pick {
-  position: absolute;
-  right: 12px;
-  bottom: 13px;
-  width: 16px;
-  height: 16px;
-  border: 1.5px solid var(--field-edge);
-  border-radius: 50%;
-  background: #fff;
+.st-kpi:not([aria-selected="true"]) .st-kpi-label {
+  color: var(--press);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
 }
-.st-kpi[aria-selected="true"] .st-kpi-pick {
-  border: 5px solid var(--gold);
-  background: var(--glass);
-}
-.st-kpi-label {
-  font-size: 14px;
-  font-weight: 550;
-}
+
 .st-kpi-value {
-  font-size: 27px;
-  font-weight: 700;
+  font-size: 36px;
+  font-weight: 600;
   line-height: 1.2;
   letter-spacing: -0.02em;
 }
 .st-kpi-delta {
   min-height: 1.4em;
   color: var(--quiet);
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.4;
 }
 .st-kpi-delta > span {
@@ -149,28 +139,6 @@
 }
 .st-kpi-delta[data-good="0"] > span {
   color: var(--danger);
-}
-.st-kpi[aria-selected="true"] .st-kpi-delta,
-.st-kpi[aria-selected="true"] .st-kpi-delta > span {
-  color: #dce7e2;
-}
-.st-kpis-note {
-  color: var(--quiet);
-  font-size: 13.5px;
-}
-.st-spark {
-  max-width: 100%;
-  margin-top: 4px;
-}
-.st-spark path {
-  fill: none;
-  stroke: var(--st-ink);
-  stroke-width: 1.6;
-  stroke-linejoin: round;
-}
-.st-spark[data-on] path {
-  stroke: var(--gold);
-  stroke-width: 2;
 }
 .st-main-chart {
   display: flex;
@@ -188,7 +156,7 @@
   display: flex;
   gap: 16px;
   color: var(--quiet);
-  font-size: 13.5px;
+  font-size: 15px;
 }
 .st-key {
   display: inline-block;
@@ -203,7 +171,7 @@
 }
 .st-trend-plot {
   position: relative;
-  border-radius: 6px;
+  border-radius: var(--round);
   outline: none;
   touch-action: pan-y;
 }
@@ -214,12 +182,12 @@
   display: block;
 }
 .st-grid {
-  stroke: #211c221f;
+  stroke: var(--line);
   shape-rendering: crispEdges;
 }
 .st-tick {
   fill: var(--quiet);
-  font: 400 12px/1 var(--font-sans);
+  font: 400 14px/1 var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
 .st-line {
@@ -234,6 +202,7 @@
 .st-line[data-series="prev"] {
   stroke: var(--st-prev);
   stroke-width: 1.5;
+  stroke-dasharray: 1 4.5;
 }
 .st-wash-top,
 .st-wash-bottom {
@@ -252,7 +221,7 @@
   fill: var(--st-prev);
 }
 .st-cross {
-  stroke: #211c2266;
+  stroke: var(--edge);
   shape-rendering: crispEdges;
 }
 
@@ -264,20 +233,20 @@
   flex-direction: column;
   gap: 2px;
   padding: 7px 11px;
-  border-radius: 7px;
-  background: var(--glass-deep);
-  color: var(--glass-ink);
-  font-size: 13.5px;
+  border-radius: var(--round);
+  background: var(--night-sky);
+  color: #fff;
+  font-size: 15px;
   line-height: 1.4;
   white-space: nowrap;
   pointer-events: none;
   transform: translate(-50%, 0);
 }
 .st-tip .st-key[data-series="cur"] {
-  background: var(--gold);
+  background: var(--dusk);
 }
 .st-tip .st-key[data-series="prev"] {
-  background: #b9ab9b;
+  background: #b9a3bb;
 }
 .st-tip[data-side="left"] {
   transform: translate(calc(-100% - 12px), 0);
@@ -303,9 +272,7 @@
 .st-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 28px 44px;
-  padding-top: 26px;
-  border-top: 1px solid var(--rule);
+  gap: 40px 56px;
 }
 .st-row-map {
   grid-template-columns: minmax(0, 2.1fr) minmax(15rem, 1fr);
@@ -326,25 +293,25 @@
   position: relative;
   width: 100%;
   min-height: 8rem;
-  border-radius: 8px;
-  background: #d9e8ea;
+  border-radius: var(--round);
+  background: #101742;
 }
 .st-map-land {
   position: absolute;
   inset: 0;
-  color: #a9bcae;
+  color: #3a4a92;
 }
 .st-map-dots {
   position: absolute;
   inset: 0;
 }
 .st-map-dot {
-  fill: var(--st-ink);
-  stroke: #fff;
+  fill: var(--dusk);
+  stroke: #101742;
   stroke-width: 1.5;
 }
 .st-map-dots g[data-on] .st-map-dot {
-  fill: #a8431f;
+  fill: #fff;
 }
 .st-map-hit {
   fill: transparent;
@@ -363,7 +330,7 @@
   gap: 10px;
   padding: 7px 0;
   border-top: 1px solid var(--rule);
-  font-size: 14px;
+  font-size: 15px;
 }
 .st-feed li:first-child {
   border-top: 0;
@@ -371,7 +338,7 @@
 .st-feed-when,
 .st-feed-meta {
   color: var(--quiet);
-  font-size: 13.5px;
+  font-size: 15px;
 }
 .st-feed-path,
 .st-feed-meta {
@@ -390,15 +357,15 @@
   border-collapse: separate;
   border-spacing: 0 3px;
   margin: -3px 0;
-  font-size: 14.5px;
+  font-size: 16px;
 }
 .st-rank tr {
   position: relative;
-  --wash: #17694f2b;
+  --wash: #2f2b8f26;
   background: linear-gradient(90deg, var(--wash) var(--w), transparent var(--w));
 }
 .st-rank tr[data-on] {
-  --wash: #17694f66;
+  --wash: var(--paper);
 }
 .st-rank th {
   width: 100%;
@@ -490,12 +457,12 @@
 .st-week-day,
 .st-week-foot {
   color: var(--quiet);
-  font-size: 13px;
+  font-size: 14px;
 }
 .st-week-cell {
   aspect-ratio: 1;
   border-radius: 2px;
-  background: #211c2212;
+  background: var(--shade);
 }
 .st-week-cell[data-step="1"] {
   background: color-mix(in srgb, var(--st-ink) 24%, var(--st-ring));
@@ -517,7 +484,7 @@
 }
 .st-week-hour {
   color: var(--quiet);
-  font: 400 12px/1.2 var(--font-sans);
+  font: 400 14px/1.2 var(--font-sans);
   white-space: nowrap;
 }
 .st-week-foot {
@@ -545,59 +512,13 @@
   padding-top: 18px;
   border-top: 1px solid var(--rule);
   color: var(--quiet);
-  font-size: 13.5px;
+  font-size: 15px;
 }
 .st-foot p {
   max-width: 80ch;
 }
 .st-foot span + span {
   margin-left: 12px;
-}
-
-/* ── Today's glance: the last seven days, as bars ── */
-.st-glance-value {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 8px;
-}
-.st-glance-value strong {
-  font: 700 34px/1.2 var(--font-sans);
-  letter-spacing: -0.02em;
-}
-.st-glance-value span {
-  margin-left: auto;
-  color: var(--quiet);
-  font-size: 14px;
-}
-.st-glance-week {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
-  height: 132px;
-  margin-top: 10px;
-  color: var(--quiet);
-  font-size: 13px;
-  text-align: center;
-}
-.st-glance-week li {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  min-height: 0;
-}
-.st-glance-week i {
-  flex: none;
-  /* what the count above and the day below leave */
-  height: calc(2px + (100% - 44px) * var(--v));
-  background: #a9bcae;
-}
-.st-glance-week li:last-child {
-  color: var(--cream);
-  font-weight: 650;
-}
-.st-glance-week li:last-child i {
-  background: var(--st-ink);
 }
 
 @media (pointer: coarse) {
@@ -615,28 +536,12 @@
 }
 @container st (max-width: 760px) {
   .st-kpis {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 6px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px;
   }
   .st-kpi {
-    grid-column: span 2;
-    padding: 9px 9px 12px;
-  }
-  .st-kpi-pick {
-    right: 9px;
-    bottom: 11px;
-  }
-  .st-kpi:nth-child(-n + 2) {
-    grid-column: span 3;
-  }
-  .st-kpi:nth-child(n + 3) .st-kpi-value {
-    font-size: 20px;
-  }
-  .st-kpi:nth-child(n + 3) .st-kpi-label {
-    font-size: 13px;
-  }
-  .st-kpi:nth-child(n + 3) .st-spark {
-    display: none;
+    min-width: 0;
   }
   .st-bar-live {
     margin-left: 0;
@@ -657,16 +562,14 @@
   .st-kpi {
     border: 1px solid ButtonText;
   }
-  .st-line[data-series="cur"],
-  .st-spark path {
+  .st-line[data-series="cur"] {
     stroke: Highlight;
   }
   .st-line[data-series="prev"] {
     stroke: GrayText;
   }
   .st-map-dot,
-  .st-week-cell:not([data-step="0"]),
-  .st-glance-week i {
+  .st-week-cell:not([data-step="0"]) {
     fill: Highlight;
     background: Highlight;
     forced-color-adjust: none;

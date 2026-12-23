@@ -1,18 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Chevron } from "@/components/Out";
+import { flushSync } from "react-dom";
 import { useI18n } from "@/i18n/client";
 import { useToast } from "@/components/Toasts";
 import { useSound } from "@/lib/sound";
 import { rpc, type MailHealth, type Overview, type Thread, type ThreadStatus } from "../api";
+import { Icon } from "../icons";
 import { go } from "../route";
+import { River } from "../sky/River";
+import { steady, toulouse, TZ } from "../sky/toulouse";
+import { useNow } from "../sky/useNow";
 import { useReason } from "../useSave";
 import { Btn, Empty, Notice, Page, Segmented, Waiting, Warning, fill, useAgo } from "../ui";
 import { SenderDetails } from "./SenderDetails";
 
 type Box = "inbox" | "archived" | "spam";
-const boxOf = (s: ThreadStatus): Box => (s === "archived" || s === "spam" ? s : "inbox");
 
 /** replies being written, by letter: they outlive a look elsewhere, and a reload */
 const DRAFT = "em-admin-reply:";
@@ -30,25 +33,33 @@ const writeDraft = (id: string, text: string) => {
   } catch {}
 };
 
-/** a letter in a list: who, about what, when, and whether it's new or answered */
+/** when a letter came, as short as it can be said: 08:49, Sunday, 17 Dec */
+function useWhen() {
+  const { lang } = useI18n();
+  const locale = lang === "fr" ? "fr-FR" : "en-GB";
+  const said = (ms: number, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { ...o, timeZone: TZ }).format(ms);
+  return (iso: string) => {
+    const at = Date.parse(iso);
+    const now = Date.now();
+    if (toulouse(at).day === toulouse(now).day) return toulouse(at).time;
+    return said(at, now - at < 6 * 86_400_000 ? { weekday: "long" } : { day: "numeric", month: "short" });
+  };
+}
+
+/** a letter in a list: who, about what, and when (or that it's answered); a new one is bold */
 export function LetterRow({ letter: x, on, onOpen }: { letter: Thread; on?: boolean; onOpen: () => void }) {
   const { t } = useI18n();
   const m = t.admin.mail;
-  const ago = useAgo();
+  const when = useWhen();
   return (
     <li className="adm-item" data-on={on || undefined}>
-      <button type="button" className="adm-row" onClick={onOpen} aria-current={on ? "true" : undefined}>
-        <span className="adm-row-main">
-          <span className="adm-row-title" data-new={x.adminUnread ? "" : undefined}>
-            {x.name || x.email}
-          </span>
-          <span className="adm-row-sub">{x.subject || m.noSubject}</span>
+      <button type="button" className="adm-row adm-letter-row" data-new={x.adminUnread ? "" : undefined} onClick={onOpen} aria-current={on ? "true" : undefined}>
+        <span className="adm-letter-who">
+          {x.adminUnread ? <span className="sr-only">{m.new} </span> : null}
+          {x.name || x.email}
         </span>
-        <span className="adm-row-side">
-          <time dateTime={x.lastAt}>{ago(x.lastAt)}</time>
-          {x.adminUnread ? <span className="adm-tag" data-tone="new">{m.new}</span> : x.status === "answered" ? <span className="adm-tag">{m.answered}</span> : null}
-        </span>
-        <Chevron />
+        <span className="adm-letter-about">{x.subject || m.noSubject}</span>
+        <time dateTime={x.lastAt}>{x.status === "answered" ? m.answered : when(x.lastAt)}</time>
       </button>
     </li>
   );
@@ -121,6 +132,8 @@ export function MailPane({ data, id, onChanged }: { data: Overview; id?: string;
   }, [id, fetchOpen]);
 
   const letter = id && open?.id === id ? open : null;
+  // the sky over the page is the one the letter was written under
+  const sent = letter?.createdAt ?? threads?.find((x) => x.id === id)?.createdAt;
   const unwell = !!health.lastError || !health.smtp || !health.imap;
   const q = query.trim().toLowerCase();
   const shown = threads?.filter((x) => !q || [x.name, x.email, x.subject].some((v) => v.toLowerCase().includes(q)));
@@ -168,8 +181,8 @@ export function MailPane({ data, id, onChanged }: { data: Overview; id?: string;
   return (
     <Page
       title={m.title}
-      wide
-      back={id ? { label: m.back, onClick: () => go({ pane: "mail" }) } : undefined}
+      sky={id && sent ? <River from={steady(Date.parse(sent))} tall="letter" /> : undefined}
+      back={id ? { label: m.title, onClick: () => go({ pane: "mail" }) } : undefined}
     >
       {trouble && <Notice tone="bad">{trouble}</Notice>}
       <div className="adm-split" data-item={id ? "" : undefined}>
@@ -261,22 +274,8 @@ export function MailPane({ data, id, onChanged }: { data: Overview; id?: string;
               key={letter.id}
               letter={letter}
               canSend={health.smtp}
-              actions={
-                boxOf(letter.status) !== "inbox" ? (
-                  <Btn onClick={() => move("open")} disabled={busy === "move"}>
-                    {letter.status === "spam" ? m.notSpam : m.unarchive}
-                  </Btn>
-                ) : (
-                  <>
-                    <Btn onClick={() => move("archived")} disabled={busy === "move"}>
-                      {m.archive}
-                    </Btn>
-                    <Btn kind="danger" onClick={() => move("spam")} disabled={busy === "move"}>
-                      {m.markSpam}
-                    </Btn>
-                  </>
-                )
-              }
+              busy={busy === "move"}
+              onMove={move}
               onSent={async () => {
                 setUndo(null);
                 await fetchOpen(letter.id);
@@ -297,13 +296,14 @@ export function MailPane({ data, id, onChanged }: { data: Overview; id?: string;
 function Letter({
   letter,
   canSend,
-  actions,
+  busy,
+  onMove,
   onSent,
 }: {
   letter: Thread;
   canSend: boolean;
-  /** archive, spam, or back: beside the letter they move */
-  actions: React.ReactNode;
+  busy: boolean;
+  onMove: (to: ThreadStatus) => void;
   onSent: () => Promise<unknown>;
 }) {
   const { t, lang } = useI18n();
@@ -312,25 +312,39 @@ function Letter({
   const { notify } = useToast();
   const { blip } = useSound();
   const [reply, setReplyState] = useState(() => readDraft(letter.id));
+  /** narrow: the reply opens under the letter when it's asked for (or was already begun) */
+  const [writing, setWriting] = useState(() => !!readDraft(letter.id));
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const field = useRef<HTMLTextAreaElement>(null);
   const setReply = (v: string) => {
     setReplyState(v);
     writeDraft(letter.id, v);
   };
-  const date = new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const now = useNow();
+  const locale = lang === "fr" ? "fr-FR" : "en-GB";
+  const date = (iso: string) => {
+    const at = Date.parse(iso);
+    const today = toulouse(at).day === toulouse(now).day;
+    return new Intl.DateTimeFormat(locale, { ...(today ? {} : { weekday: "long", day: "numeric", month: "long" }), hour: "2-digit", minute: "2-digit", timeZone: TZ }).format(at);
+  };
+  const first = letter.name.split(" ")[0] || letter.email;
+  const from = letter.messages?.find((x) => x.direction === "in" && x.sender)?.sender;
+  const city = from?.city ?? from?.network?.city;
+  const kept = letter.status === "open" || letter.status === "answered";
+  const canReply = letter.status !== "spam";
 
-  const mailto = Object.entries({ subject: letter.subject ? `Re: ${letter.subject}` : "", body: reply })
+  const mailto = `mailto:${letter.email}?${Object.entries({ subject: letter.subject ? `Re: ${letter.subject}` : "", body: reply })
     .filter(([, v]) => v)
     .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
-    .join("&");
+    .join("&")}`;
 
+  const write = () => {
+    // in the same tap, or the phone's keyboard won't open
+    flushSync(() => setWriting(true));
+    field.current?.focus({ preventScroll: true });
+    field.current?.closest("form")?.scrollIntoView({ block: "center" });
+  };
   const send = async () => {
     if (!reply.trim() || sending) return;
     setSending(true);
@@ -346,28 +360,30 @@ function Letter({
     setReply("");
     await onSent();
     setSending(false);
+    setWriting(false);
   };
 
   return (
-    <article className="adm-letter">
+    <article className="adm-letter" data-writing={writing || undefined}>
       <header>
-        <div>
-          <h2 className="adm-letter-subject">{letter.subject || m.noSubject}</h2>
-          <p className="adm-letter-from">
-            {letter.name && <strong>{letter.name}</strong>}
-            <a href={`mailto:${letter.email}`}>{letter.email}</a>
-            <span>{letter.lang === "fr" ? m.inFrench : m.inEnglish}</span>
-          </p>
-        </div>
-        <div className="adm-keys">{actions}</div>
+        <h2 className="adm-letter-subject">{letter.subject || m.noSubject}</h2>
+        <p className="adm-letter-from">
+          <strong>{letter.name || letter.email}</strong>
+          {city && <>, {city}</>}
+          {letter.name && (
+            <>
+              {" "}
+              <a href={`mailto:${letter.email}`}>{letter.email}</a>
+            </>
+          )}
+        </p>
       </header>
       <ol className="adm-messages">
-        {letter.messages?.map((x) => (
+        {letter.messages?.map((x, i) => (
           <li key={x.id} data-dir={x.direction}>
             <p className="adm-message-meta">
-              <strong>{x.direction === "out" ? m.you : letter.name || letter.email}</strong>{" "}
-              <time dateTime={x.createdAt}>{date.format(new Date(x.createdAt))}</time>{" "}
-              {x.source === "site" ? m.viaSite : x.source === "imap" ? m.viaMail : m.viaAdmin}
+              {i > 0 && <strong>{x.direction === "out" ? m.you : first} </strong>}
+              <time dateTime={x.createdAt}>{date(x.createdAt)}</time>
             </p>
             <p className="adm-message-body" lang={letter.lang}>
               {x.body}
@@ -378,20 +394,12 @@ function Letter({
         ))}
       </ol>
       {/* nothing can leave from here: no box to write in, the mail app instead (with whatever was already written) */}
-      {letter.status !== "spam" && !canSend && (
-        <Notice
-          tone="warn"
-          title={m.noSmtp}
-          action={
-            <a className="adm-key" data-kind="primary" href={`mailto:${letter.email}?${mailto}`}>
-              {m.useMailApp}
-            </a>
-          }
-        >
+      {canReply && !canSend && (
+        <Notice tone="warn" title={m.noSmtp}>
           {m.noSmtpReply}
         </Notice>
       )}
-      {letter.status !== "spam" && canSend && (
+      {canReply && canSend && (
         <form
           className="adm-reply"
           onSubmit={(e) => {
@@ -399,13 +407,11 @@ function Letter({
             send();
           }}
         >
-          <label className="adm-label" htmlFor="admin-reply">
-            {fill(m.replyTo, { name: letter.name || letter.email })}
-          </label>
+          <label htmlFor="admin-reply">{fill(m.replyTo, { name: first })}</label>
           <textarea
+            ref={field}
             id="admin-reply"
             className="adm-input adm-area"
-            style={{ "--rows": 5 } as React.CSSProperties}
             rows={5}
             lang={letter.lang}
             value={reply}
@@ -427,6 +433,35 @@ function Letter({
           </Btn>
         </form>
       )}
+      {/* narrow: a bar at the thumb, in the tabs' place */}
+      <div className="adm-acts">
+        {canReply &&
+          (canSend ? (
+            <Btn kind="primary" className="adm-acts-reply" onClick={write}>
+              {fill(m.replyTo, { name: first })}
+            </Btn>
+          ) : (
+            <a className="adm-key" data-kind="primary" href={mailto}>
+              {m.useMailApp}
+            </a>
+          ))}
+        {kept ? (
+          <>
+            <Btn onClick={() => onMove("archived")} disabled={busy}>
+              <Icon of="archive" />
+              <span>{m.archive}</span>
+            </Btn>
+            <Btn onClick={() => onMove("spam")} disabled={busy}>
+              <Icon of="prohibit" />
+              <span>{m.markSpam}</span>
+            </Btn>
+          </>
+        ) : (
+          <Btn onClick={() => onMove("open")} disabled={busy}>
+            {letter.status === "spam" ? m.notSpam : m.unarchive}
+          </Btn>
+        )}
+      </div>
     </article>
   );
 }

@@ -78,7 +78,6 @@ export function TravelsPane({ data, id, onSaved }: { data: Overview; id?: string
   return (
     <Page
       title={tr.title}
-      wide
       back={editing ? { label: tr.title, onClick: () => go({ pane: "places" }) } : undefined}
     >
       {trouble && <Notice tone="bad">{trouble}</Notice>}
@@ -103,16 +102,13 @@ export function TravelsPane({ data, id, onSaved }: { data: Overview; id?: string
           <ol className="adm-list" aria-label={tr.title}>
             {listed.map((p, i) => {
               const main = (
-                <>
-                  <span className="adm-dot" data-kind={p.home ? "home" : p.status} aria-hidden />
-                  <span className="adm-row-main">
-                    <span className="adm-row-title">{loc(p.name, lang)}</span>
-                    <span className="adm-row-sub">
-                      {tag(p)}
-                      {p.visited ? `, ${p.visited}` : ""}
-                    </span>
+                <span className="adm-row-main">
+                  <span className="adm-row-title">{loc(p.name, lang)}</span>
+                  <span className="adm-row-sub">
+                    {tag(p)}
+                    {p.visited ? `, ${p.visited}` : ""}
                   </span>
-                </>
+                </span>
               );
               return (
                 <li key={p.id} className="adm-item" data-on={p.id === id || undefined}>
@@ -190,7 +186,7 @@ function Editor({ places, saved, onSaved }: { places: PlaceRow[]; saved: PlaceRo
       <h2 className="adm-editor-title">{isNew ? name || tr.newTitle : name}</h2>
       {trouble && <Notice tone="bad">{trouble}</Notice>}
       {isNew && (
-        <Field label={tr.lookup} hint={tr.lookupHint}>
+        <Field label={tr.lookup}>
           {(id, d) => (
             <CountrySearch
               id={id}
@@ -247,7 +243,7 @@ function Editor({ places, saved, onSaved }: { places: PlaceRow[]; saved: PlaceRo
         </div>
       </Group>
 
-      <Group title={tr.position} hint={tr.mapHint}>
+      <Group title={tr.position}>
         <WorldPicker places={places} value={{ lat: draft.lat, lon: draft.lon }} selected={draft.id} onChange={set} label={tr.position} />
         <div className="adm-grid">
           <Text label={tr.lat} type="number" step="0.01" min={-90} max={90} value={String(draft.lat)} onChange={(v) => number(v, "lat")} error={save.fieldError("lat")} />

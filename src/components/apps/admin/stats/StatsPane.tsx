@@ -8,7 +8,7 @@ import { Notice, Page, Segmented, Waiting, fill } from "../ui";
 import { useReason } from "../useSave";
 import { METRICS, formats, pointsOf, sourceName, upIsGood, valueOf, type Metric } from "./data";
 import { Live, Ranked, WeekGrid } from "./Parts";
-import { Spark, Trend } from "./Trend";
+import { Trend } from "./Trend";
 import { WorldMap } from "./WorldMap";
 
 const RANGES: StatsRange[] = [1, 7, 30, 90, 365];
@@ -160,7 +160,7 @@ export function StatsPane() {
   const techDim: Record<typeof techTab, StatsDim> = { devices: "device", browsers: "browser", systems: "os", languages: "lang" };
 
   return (
-    <Page title={s.title} wide>
+    <Page title={s.title}>
       <div className="st" data-stale={stale || undefined}>
         <div className="st-bar">
           <Segmented
@@ -189,7 +189,8 @@ export function StatsPane() {
           )}
           {stats && (
             <p className="st-bar-live" aria-live="polite">
-              {stats.live ? (stats.live === 1 ? s.liveOne : fill(s.liveCount, { n: stats.live })) : s.liveNone}
+              <i className="adm-boat" data-empty={stats.live ? undefined : ""} aria-hidden />
+              {stats.live === 1 ? s.liveOne : fill(s.liveCount, { n: stats.live })}
             </p>
           )}
         </div>
@@ -209,7 +210,11 @@ export function StatsPane() {
                     <button key={m} type="button" role="tab" aria-selected={metric === m} className="st-kpi" onClick={() => setMetric(m)} title={s.metricHints[m]}>
                       <span className="st-kpi-label">{metricName[m]}</span>
                       <span className="st-kpi-value">{f.metric(m, valueOf(stats.totals, m))}</span>
-                      <span className="st-kpi-delta" data-dir={dl?.dir} data-good={dl?.good === undefined ? undefined : dl.good ? "1" : "0"}>
+                      <span
+                        className="st-kpi-delta"
+                        title={stats.previous.visits > 0 ? s.vsPrevious[String(stats.range) as keyof typeof s.vsPrevious] : undefined}
+                        data-dir={dl?.dir} data-good={dl?.good === undefined ? undefined : dl.good ? "1" : "0"}
+                      >
                         {dl ? (
                           <>
                             {dl.dir !== "flat" && <span aria-hidden>{dl.dir === "up" ? "↑" : "↓"}</span>}
@@ -219,13 +224,10 @@ export function StatsPane() {
                           " "
                         )}
                       </span>
-                      <Spark values={points.filter((p) => !p.future).map((p) => valueOf(p.cur, m))} on={metric === m} />
-                      <span className="st-kpi-pick" aria-hidden />
                     </button>
                   );
                 })}
               </div>
-              {stats.previous.visits > 0 && <p className="st-kpis-note">{s.vsPrevious[String(stats.range) as keyof typeof s.vsPrevious]}</p>}
               <div className="st-main-chart" role="tabpanel">
                 <h2 className="adm-h2">{chartTitle}</h2>
                 {empty ? (
@@ -240,10 +242,7 @@ export function StatsPane() {
               <>
                 <div className="st-row st-row-map">
                   <section className="st-part" aria-labelledby="st-map-t">
-                    <header className="st-head">
-                      <h2 id="st-map-t" className="adm-h2">{s.map}</h2>
-                      <p className="adm-hint">{s.mapHint}</p>
-                    </header>
+                    <h2 id="st-map-t" className="adm-h2">{s.map}</h2>
                     {stats.countries.length ? (
                       <>
                         <WorldMap
@@ -325,7 +324,6 @@ export function StatsPane() {
                     <section className="st-part" aria-labelledby="st-when-t">
                       <header className="st-head">
                         <h2 id="st-when-t" className="adm-h2">{s.when}</h2>
-                        <p className="adm-hint">{s.whenHint}</p>
                       </header>
                       <WeekGrid week={stats.week} fmt={f.count} s={s} />
                     </section>
@@ -335,7 +333,6 @@ export function StatsPane() {
             )}
 
             <footer className="st-foot">
-              <p>{s.lede}</p>
               <p>{optedOut ? `${s.notCountedHere} ${s.notCounted}` : s.notCounted}</p>
               <p>
                 {stats.since && <span>{fill(s.since, { date: longDate.format(new Date(`${stats.since}T12:00:00Z`)) })}</span>}
