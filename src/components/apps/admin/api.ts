@@ -31,13 +31,36 @@ async function post<T>(url: string, body: unknown): Promise<Res<T>> {
 }
 
 export const auth = <T = object>(op: string, args: Record<string, unknown> = {}) => post<T>("/api/admin/auth", { op, ...args });
-export const rpc = <T = object>(op: string, args: Record<string, unknown> = {}) => post<T>("/api/admin/rpc", { op, ...args });
+
+/** answers asked for before the screen that shows them: each serves the next call like it, once, while fresh */
+const early = new Map<string, { at: number; answer: Promise<unknown> }>();
+const FRESH = 10_000;
+
+export function rpc<T = object>(op: string, args: Record<string, unknown> = {}): Promise<Res<T>> {
+  const key = JSON.stringify([op, args]);
+  const kept = early.get(key);
+  early.delete(key);
+  if (kept && Date.now() - kept.at < FRESH) return kept.answer as Promise<Res<T>>;
+  return post<T>("/api/admin/rpc", { op, ...args });
+}
+
+/** ask now for what a screen is about to call */
+export function ahead(op: string, args: Record<string, unknown> = {}) {
+  const key = JSON.stringify([op, args]);
+  const answer = post("/api/admin/rpc", { op, ...args });
+  early.set(key, { at: Date.now(), answer });
+  // a refusal is no use to anyone: the screen asks again itself
+  return answer.then((r) => {
+    if (!r.ok && early.get(key)?.answer === answer) early.delete(key);
+  });
+}
 
 export type AuthState = { signedIn: boolean; setup: boolean; setupReady: boolean };
 
-export type Passkey = { id: string; name: string; createdAt: string; lastUsedAt?: string; synced: boolean };
-export type SessionRow = { id: string; createdAt: string; lastSeenAt: string; device: string; current: boolean; passkey?: string };
-export type AuditRow = { id: number; at: string; action: string; ok: boolean; detail: string };
+export type Passkey = { id: string; name: string; createdAt: string; lastUsedAt?: string; synced: boolean; current: boolean };
+export type SessionRow = { id: string; createdAt: string; lastSeenAt: string; device: string; current: boolean; passkeyId?: string };
+/** who can get in (rpc "access.list"), and the sign-ins turned down lately */
+export type Access = { passkeys: Passkey[]; sessions: SessionRow[]; refused: { count: number; last?: string } };
 export type MailHealth = { smtp: boolean; imap: boolean; lastSync?: string; lastError?: string };
 
 export type ThreadStatus = "open" | "answered" | "archived" | "spam";
@@ -141,6 +164,7 @@ export type Overview = {
   system: {
     passkeys: Passkey[];
     sessions: SessionRow[];
+    refused: Access["refused"];
     recoveryLeft: number;
     session: { createdAt: string; expiresAt: number; hardExpiresAt: number };
     integrations: {

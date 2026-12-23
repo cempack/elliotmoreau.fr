@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Chevron } from "@/components/Out";
 import { useI18n } from "@/i18n/client";
-import { loc, type Status } from "@/lib/content";
+import { dateIn, loc, type Status } from "@/lib/content";
 import { rpc, type Overview, type Stats, type Thread } from "../api";
 import { Icon } from "../icons";
 import { go } from "../route";
@@ -12,7 +12,7 @@ import { Ponds } from "../sky/Tide";
 import { steady, toulouse } from "../sky/toulouse";
 import { useNow } from "../sky/useNow";
 import { useDraft, useReason, useSave } from "../useSave";
-import { Btn, Page, SaveBar, Select, Text, Waiting } from "../ui";
+import { Page, SaveBar, Segmented, Select, Text, Waiting } from "../ui";
 import { LetterRow } from "./MailPane";
 import { shortStatus, zones } from "./status";
 
@@ -131,52 +131,90 @@ function Week({ days, now }: { days: Stats["days"]; now: number }) {
         key: day,
         value: visitors,
         said: count.format(visitors),
-        when: i === days.length - 1 ? t.admin.nav.overview : weekday.format(new Date(`${day}T12:00:00Z`)),
+        when: i === days.length - 1 ? t.admin.stats.shortRanges["1"] : weekday.format(new Date(`${day}T12:00:00Z`)),
       }))}
     />
   );
 }
 
-/** home or away: what visitors are told, and the switch */
+/** the Sunday that ends the week of `day` (YYYY-MM-DD): when a weekend in the countryside is over */
+const sunday = (day: string) => {
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + ((7 - d.getUTCDay()) % 7));
+  return d.toISOString().slice(0, 10);
+};
+
+/** in Toulouse, in the countryside or travelling: what visitors are told, and the switch */
 function Where({ data, now, onSaved }: { data: Overview; now: number; onSaved: () => Promise<unknown> }) {
   const { t, lang } = useI18n();
   const o = t.admin.overview;
   const s = t.admin.status;
-  const saved = data.status.away ?? null;
+  const today = dateIn(data.status.workHours.tz, new Date(now));
+  // once its last day is over, visitors read "in Toulouse" again, and so does the switch
+  const kept = data.status.away ?? null;
+  const saved = kept?.to && kept.to < today ? null : kept;
   const { draft: away, setDraft, dirty, revert, commit } = useDraft<Status["away"] | null>(saved);
   const save = useSave(onSaved);
   const places = data.places.filter((p) => !p.home);
+  const at = !away ? "home" : away.countryside ? "countryside" : "away";
   const choice = away ? (away.placeId ?? OTHER) : "";
   const tzOptions = useMemo(() => zones().map((z) => ({ value: z, label: z.replace(/_/g, " ") })), []);
   const setAway = (patch: Partial<NonNullable<Status["away"]>>) => setDraft((a) => ({ ...(a ?? {}), ...patch }));
   // a dated trip from Places can put Elliot away on its own
-  const trip = !away && data.away ? (data.away.place ? loc(data.away.place.name, lang) : (data.away.city ?? "")) : "";
-  const gone = !!away || !!trip;
+  const trip = !saved && !away && data.away ? (data.away.place ? loc(data.away.place.name, lang) : (data.away.city ?? "")) : "";
 
   return (
     <section className="adm-where" aria-labelledby="adm-where">
-      <div className="adm-where-now">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`/desk/${gone ? "globe" : "house"}.png`} alt="" width={66} height={66} />
-        <div>
-          <h2 id="adm-where" className="adm-h2">
-            {trip || (away ? o.away : o.home)}
-          </h2>
-          <p aria-live="polite">{shortStatus({ ...data.status, away: away ?? (trip ? data.away : null) }, o, lang, new Date(now))}</p>
+      <h2 id="adm-where" className="sr-only">
+        {o.visitorsSee}
+      </h2>
+      {trip ? (
+        <div className="adm-where-now">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/desk/globe.png" alt="" width={66} height={66} />
+          <p className="adm-h2">{trip}</p>
         </div>
-      </div>
+      ) : (
+        <Segmented
+          label={o.visitorsSee}
+          value={at}
+          onChange={(v) =>
+            setDraft(
+              v === "home"
+                ? null
+                : v === "countryside"
+                  ? saved?.countryside
+                    ? saved
+                    : { countryside: true, to: sunday(today) }
+                  : saved && !saved.countryside
+                    ? saved
+                    : { placeId: places[0]?.id, city: places[0] ? undefined : "" },
+            )
+          }
+          options={[
+            { value: "home", label: o.home, art: "/desk/house.png" },
+            { value: "countryside", label: o.countryside, art: "/desk/admin-countryside.png" },
+            { value: "away", label: o.away, art: "/desk/globe.png" },
+          ]}
+        />
+      )}
+      <p className="adm-where-said" aria-live="polite">
+        {at === "countryside" ? o.countrysideSaid : shortStatus({ ...data.status, away: away ?? (trip ? data.away : null) }, o, lang, new Date(now))}
+      </p>
       {away && (
         <div className="adm-where-form">
-          <Select
-            label={s.place}
-            value={choice}
-            onChange={(v) =>
-              v === OTHER ? setAway({ placeId: undefined, city: away.city ?? "" }) : setAway({ placeId: v, city: undefined, tz: undefined })
-            }
-            options={[...places.map((p) => ({ value: p.id, label: loc(p.name, lang) })), { value: OTHER, label: s.otherCity }]}
-            error={save.fieldError("away.placeId")}
-          />
-          {choice === OTHER && (
+          {at === "away" && (
+            <Select
+              label={s.place}
+              value={choice}
+              onChange={(v) =>
+                v === OTHER ? setAway({ placeId: undefined, city: away.city ?? "" }) : setAway({ placeId: v, city: undefined, tz: undefined })
+              }
+              options={[...places.map((p) => ({ value: p.id, label: loc(p.name, lang) })), { value: OTHER, label: s.otherCity }]}
+              error={save.fieldError("away.placeId")}
+            />
+          )}
+          {at === "away" && choice === OTHER && (
             <>
               <Text label={s.city} value={away.city ?? ""} onChange={(v) => setAway({ city: v })} error={save.fieldError("away.city")} />
               <Select
@@ -190,9 +228,6 @@ function Where({ data, now, onSaved }: { data: Overview; now: number; onSaved: (
           )}
           <Text label={o.until} type="date" value={away.to ?? ""} onChange={(v) => setAway({ to: v || undefined })} error={save.fieldError("away.to")} />
         </div>
-      )}
-      {!trip && (
-        <Btn onClick={() => setDraft(away ? null : (saved ?? { placeId: places[0]?.id, city: places[0] ? undefined : "" }))}>{away ? o.goHome : o.goAway}</Btn>
       )}
       <ul className="adm-do">
         <li>

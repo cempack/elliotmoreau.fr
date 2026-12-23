@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { drawWater, levelAt } from "./water";
+import { drawWater, levelAt, swell } from "./water";
 
 /** a moment of the period: how much, and how both are said */
 export type Moment = { key: string; value: number; when: string; said: string };
@@ -46,16 +46,16 @@ export function Tide({
   const n = moments.length;
   const values = moments.map((m) => m.value);
   const peak = values.indexOf(Math.max(...values));
-  const most = values[peak] || 1;
+  const height = swell(values, (w - 2 * inset) / n);
   const x = (i: number) => Math.max(14, Math.min(w - 14, inset + ((i + 0.5) / n) * (w - 2 * inset)));
-  const y = (v: number) => h * (LOW - (LOW - HIGH) * (v / most));
+  const y = (i: number) => h * (LOW - (LOW - HIGH) * height(i));
   const known = values.join();
 
   useEffect(() => {
     const cv = canvas.current;
     if (!cv) return;
     const vs = known.split(",").map(Number);
-    const max = Math.max(...vs) || 1;
+    const high = swell(vs, (w - 2 * inset) / vs.length);
     const dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
     const cell = Math.round((w > 2000 ? 3 : 2) * dpr) / dpr;
     const W = Math.ceil(w / cell);
@@ -66,7 +66,7 @@ export function Tide({
       cv,
       W,
       H,
-      (c) => H * (LOW - (LOW - HIGH) * (levelAt(vs, (((c + 0.5) * cell - inset) / (w - 2 * inset)) * vs.length - 0.5) / max)),
+      (c) => H * (LOW - (LOW - HIGH) * high((((c + 0.5) * cell - inset) / (w - 2 * inset)) * vs.length - 0.5)),
       (c) => light(Math.floor((c / W) * 96) / 96),
     );
   }, [known, w, h, light, inset]);
@@ -76,6 +76,8 @@ export function Tide({
     const r = el.getBoundingClientRect();
     setAt(Math.max(0, Math.min(last, Math.floor(((clientX - r.left - inset) / (r.width - 2 * inset)) * n))));
   };
+  // at rest its label is under it, in the water, clear of the waves beside it; under a finger it's over it
+  const under = at === null && h - y(here) > 46;
   const side = (i: number) => (x(i) < 90 ? "start" : x(i) > w - 90 ? "end" : undefined);
   return (
     <div
@@ -96,15 +98,15 @@ export function Tide({
       }}
     >
       <canvas ref={canvas} aria-hidden />
-      {values[peak] > 0 && Math.abs(x(peak) - x(here)) > 150 && (
-        <span className="adm-mark" data-side={side(peak)} style={{ left: x(peak), top: y(values[peak]) - 12 }}>
+      {values[peak] > 0 && (under ? peak !== here : Math.abs(x(peak) - x(here)) > 150) && (
+        <span className="adm-mark" data-side={side(peak)} style={{ left: x(peak), top: y(peak) - 12 }}>
           <b>{moments[peak].said}</b> <span>{moments[peak].when}</span>
         </span>
       )}
       {values[here] !== undefined && (
-        <span className="adm-sail" style={{ transform: `translate(${Math.round(x(here))}px, ${Math.round(y(values[here]))}px)` }}>
+        <span className="adm-sail" style={{ transform: `translate(${Math.round(x(here))}px, ${Math.round(y(here))}px)` }}>
           <i className="adm-boat" />
-          <span className="adm-mark" data-side={side(here)}>
+          <span className="adm-mark" data-side={side(here)} data-under={under || undefined}>
             <b>{moments[here].said}</b> <span>{moments[here].when}</span>
           </span>
         </span>

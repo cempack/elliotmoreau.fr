@@ -37,7 +37,9 @@ export function useElliotsDay(playing: boolean): { day: Day; sentence: string } 
   const v = { time: day.time, start: day.start };
   const sentence =
     day.phase === "away"
-      ? day.away?.time
+      ? day.away?.countryside
+        ? fill(d.countryside, v)
+        : day.away?.time
         ? fill(d.away, { ...v, city: day.away.city, local: day.away.time })
         : fill(d.awayNoTime, { ...v, city: day.away?.city ?? "" })
       : day.phase === "desk"

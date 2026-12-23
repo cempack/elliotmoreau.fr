@@ -1,5 +1,6 @@
 import "server-only";
 import { LOCALES } from "@/i18n/config";
+import { env } from "./env";
 
 /**
  * Render every page ahead of its visitors. Marking the pages stale (at
@@ -10,9 +11,11 @@ import { LOCALES } from "@/i18n/config";
  * the admin panel and the newest posts, in both languages. A page load and
  * the prefetches behind it then find everything rendered.
  *
- * Asked again while a pass runs, it runs once more after it (an edit
- * landing mid-pass is picked up). Production only: development renders
- * every request anyway.
+ * Asked again while a pass runs (an edit landing mid-pass), it marks the
+ * pages stale once more after it and runs again: a page whose render began
+ * before that edit and ended after it was filed as fresh with the old
+ * content, and would have kept it for five minutes. Production only:
+ * development renders every request anyway.
  */
 
 const ROUTES = ["", "/work", "/blog", "/atlas", "/now", "/contact", "/admin"];
@@ -58,8 +61,25 @@ async function pass() {
     running = false;
     if (again) {
       again = false;
-      warmPages(0);
+      if (!(await markStale())) warmPages(0);
     }
+  }
+}
+
+/** revalidateContent() through our own route, since it only works inside a request; it asks for the next pass itself */
+async function markStale() {
+  const secret = env.internalSecret;
+  if (!secret) return false;
+  try {
+    const res = await fetch(`http://127.0.0.1:${process.env.PORT || "3000"}/api/internal/revalidate`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${secret}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(20_000),
+    });
+    return res.ok;
+  } catch {
+    return false;
   }
 }
 

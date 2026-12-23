@@ -1,12 +1,14 @@
 import {
   audit,
   listAudit,
+  refusedSignIns,
   listPasskeys,
   listSessions,
   recoveryLeft,
   regenerateRecovery,
   renamePasskey,
   requireAdmin,
+  revokeOtherSessions,
   revokePasskey,
   revokeSession,
   type AdminCtx,
@@ -46,7 +48,6 @@ import {
 } from "@/server/mail";
 import { syncOnce } from "@/server/mail/sync";
 import { json } from "@/server/mail/http";
-import { db } from "@/server/db";
 import { env, imapReady, smtpReady, turnstileReady } from "@/server/env";
 import { getRepos } from "@/lib/github";
 import { databaseKept, isLive } from "@/lib/deploy";
@@ -72,6 +73,12 @@ function write(action: string, detail: string, ctx: AdminCtx, fn: () => void) {
   return { saved: true };
 }
 
+const access = (ctx: AdminCtx) => ({
+  passkeys: listPasskeys(ctx.session.passkeyId),
+  sessions: listSessions(ctx.session.idHash),
+  refused: refusedSignIns(),
+});
+
 function overview(ctx: AdminCtx) {
   const content = getSiteContent();
   const inbox = listThreads({ status: "inbox" });
@@ -83,8 +90,7 @@ function overview(ctx: AdminCtx) {
       addresses: mailAddresses(),
     },
     system: {
-      passkeys: listPasskeys(),
-      sessions: listSessions(ctx.session.idHash),
+      ...access(ctx),
       recoveryLeft: recoveryLeft(),
       session: { createdAt: ctx.session.createdAt, expiresAt: ctx.session.expiresAt, hardExpiresAt: ctx.session.hardExpiresAt },
       integrations: {
@@ -115,7 +121,7 @@ const OPS: Record<string, Handler> = {
   /** quick away from the terminal or the Status pane: a place id or a free city */
   "away.set": (ctx) => {
     const away = ctx.body.away as Status["away"];
-    const detail = away ? (away.placeId ?? away.city ?? "?") + (away.to ? ` until ${away.to}` : "") : "home";
+    const detail = away ? (away.countryside ? "countryside" : (away.placeId ?? away.city ?? "?")) + (away.to ? ` until ${away.to}` : "") : "home";
     return write("status.away", detail, ctx, () => setStatus({ away }));
   },
 
@@ -232,36 +238,35 @@ const OPS: Record<string, Handler> = {
   },
 
   /* ── system ── */
+  /** who can get in: the devices signed in now, and the keys that open the admin */
+  "access.list": (ctx) => access(ctx),
   "passkey.rename": (ctx) => {
     const ok = renamePasskey(str(ctx.body.id), str(ctx.body.name));
     if (ok) audit("passkey.rename", true, str(ctx.body.name), ctx.ip);
-    return ok ? { saved: true, passkeys: listPasskeys() } : { error: "invalid" };
+    return ok ? { saved: true, ...access(ctx) } : { error: "invalid" };
   },
   "passkey.revoke": (ctx) => {
     const id = str(ctx.body.id);
     const name = listPasskeys().find((p) => p.id === id)?.name ?? id;
-    const res = revokePasskey(id);
+    const res = revokePasskey(id, ctx.session.passkeyId);
     audit("passkey.revoke", res === "ok", res === "ok" ? name : `${name}: ${res}`, ctx.ip);
-    return res === "ok" ? { saved: true, passkeys: listPasskeys() } : { error: res === "last" ? "last" : "notfound" };
+    return res === "ok" ? { saved: true, ...access(ctx) } : { error: res };
   },
   "session.revoke": (ctx) => {
-    const n = revokeSession(str(ctx.body.id));
-    audit("session.revoke", n > 0, str(ctx.body.id), ctx.ip);
-    return { saved: n > 0, sessions: listSessions(ctx.session.idHash) };
+    const device = revokeSession(str(ctx.body.id));
+    if (device) audit("session.revoke", true, device, ctx.ip);
+    return { saved: device !== null, ...access(ctx) };
   },
   "session.revokeOthers": (ctx) => {
-    const n = db().prepare(`DELETE FROM admin_sessions WHERE id_hash != ?`).run(ctx.session.idHash).changes;
-    audit("session.revoke", true, `${n} other sessions`, ctx.ip);
-    return { saved: true, sessions: listSessions(ctx.session.idHash) };
+    const n = revokeOtherSessions(ctx.session);
+    if (n) audit("session.revokeOthers", true, String(n), ctx.ip);
+    return { saved: true, ...access(ctx) };
   },
   "recovery.regenerate": (ctx) => {
     const codes = regenerateRecovery();
     audit("recovery.regenerate", true, "", ctx.ip);
     return { codes };
   },
-  "audit.list": (ctx) => ({
-    entries: listAudit(100, typeof ctx.body.before === "number" ? ctx.body.before : undefined),
-  }),
   "site.refresh": (ctx) => {
     revalidateContent();
     audit("site.refresh", true, "", ctx.ip);

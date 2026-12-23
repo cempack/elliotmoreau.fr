@@ -52,7 +52,7 @@ function Art({ of, size }: { of: View; size: number }) {
  * once it has scrolled away. Narrow: four tabs at the thumb, the last one
  * a page with everything.
  */
-export function Desk({ onLock }: { onLock: () => void }) {
+export function Desk({ first, onLock }: { first: Overview | null; onLock: () => void }) {
   const { t, lang, other, path } = useI18n();
   const a = t.admin;
   const { pane, id } = useRoute();
@@ -60,7 +60,7 @@ export function Desk({ onLock }: { onLock: () => void }) {
   const pathname = usePathname();
   const reason = useReason();
   const { blip } = useSound();
-  const [data, setData] = useState<Overview | null>(null);
+  const [data, setData] = useState<Overview | null>(first);
   const [error, setError] = useState("");
   const main = useRef<HTMLElement>(null);
   /** the river has scrolled out from under the sections: they need a ground of their own */
@@ -83,8 +83,11 @@ export function Desk({ onLock }: { onLock: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the words only change with the page's language
     [lang],
   );
+  // (it comes with what it needs, unless that failed)
+  const came = useRef(first);
   useEffect(() => {
-    refresh();
+    if (came.current) came.current = null;
+    else refresh();
   }, [refresh]);
 
   // a new section starts at its top, and a screen reader hears its name

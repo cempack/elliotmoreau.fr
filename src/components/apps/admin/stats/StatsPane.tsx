@@ -164,7 +164,7 @@ export function StatsPane() {
       <River from={now} tall="tide">
         {({ w, h }) => (
           <>
-            {moments.length > 0 && <Tide w={w} h={h} inset={w < 1024 ? 20 : 36} moments={moments} last={last} light={light} label={`${metricName[metric]}, ${s.ranges[String(range) as keyof typeof s.ranges]}`} describedBy={id} />}
+            {moments.length > 0 && <Tide w={w} h={h} inset={w < 1024 ? 30 : 44} moments={moments} last={last} light={light} label={`${metricName[metric]}, ${s.ranges[String(range) as keyof typeof s.ranges]}`} describedBy={id} />}
             <h1 className="sr-only">{s.title}</h1>
             {stats && (
               <p className="st-figure" title={s.metricHints[metric]}>

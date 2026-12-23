@@ -72,8 +72,13 @@ export type WorkHours = {
   tz: string;
 };
 
-/** Travelling: a place from the Atlas or a free city, optionally dated. */
-export type Away = { placeId?: string; city?: string; tz?: string; from?: string; to?: string };
+/**
+ * Not in Toulouse, optionally dated: travelling (a place from the Atlas or a
+ * free city), or at home in the countryside, which never says where: with
+ * `countryside` there is no place, city or zone, here or in anything sent
+ * to a visitor.
+ */
+export type Away = { countryside?: true; placeId?: string; city?: string; tz?: string; from?: string; to?: string };
 
 export type Status = {
   /** set by hand; null when home (trips with dates count on their own) */
@@ -104,6 +109,7 @@ const within = (day: string, from?: string, to?: string) => (!from || from <= da
 export function resolveAway(status: Status, places: readonly PlaceRow[], day: string): CurrentAway | null {
   const a = status.away;
   if (a && within(day, a.from, a.to)) {
+    if (a.countryside) return { countryside: true, ...(a.from && { from: a.from }), ...(a.to && { to: a.to }) };
     const place = a.placeId ? places.find((p) => p.id === a.placeId) : undefined;
     return place ? { ...a, place } : { ...a };
   }

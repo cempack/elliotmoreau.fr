@@ -184,6 +184,11 @@ export function validateAway(input: unknown): Away | null {
   if (input == null) return null;
   const o = obj(input, "away");
   const away: Away = {};
+  const [from, to] = dates(o.from, o.to, "away.from", "away.to");
+  if (from) away.from = from;
+  if (to) away.to = to;
+  // whatever else came with it is dropped, not stored: the countryside has no address
+  if (o.countryside === true) return { countryside: true, ...away };
   const placeId = optText(o.placeId, "away.placeId", 48);
   const city = optText(o.city, "away.city", 80);
   if (placeId && !SLUG.test(placeId)) fail("away.placeId", "Unknown place.");
@@ -191,9 +196,6 @@ export function validateAway(input: unknown): Away | null {
   if (placeId) away.placeId = placeId;
   if (city) away.city = city;
   if (o.tz != null && o.tz !== "") away.tz = timeZone(o.tz, "away.tz");
-  const [from, to] = dates(o.from, o.to, "away.from", "away.to");
-  if (from) away.from = from;
-  if (to) away.to = to;
   return away;
 }
 

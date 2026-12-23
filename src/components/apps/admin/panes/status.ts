@@ -10,6 +10,8 @@ type StatusStrings = {
   previewNext: string;
   previewAway: string;
   previewAwayOpen: string;
+  previewCountryside: string;
+  previewCountrysideOpen: string;
   replyBy: string;
 };
 
@@ -60,7 +62,9 @@ export function visitorLine(status: Status, s: StatusStrings, lang: "en" | "fr",
         : est.state === "next" && est.readAt
           ? fill(s.previewNext, { day: fmtDay(est.readAt), time: clock(est.readAt, wh.tz, lang) })
           : est.state === "away" && est.awayUntil
-            ? fill(s.previewAway, { date: fmtDate(est.awayUntil) })
-            : s.previewAwayOpen;
+            ? fill(est.countryside ? s.previewCountryside : s.previewAway, { date: fmtDate(est.awayUntil) })
+            : est.countryside
+              ? s.previewCountrysideOpen
+              : s.previewAwayOpen;
   return { line: `${line} ${fill(s.replyBy, { n: status.replyDays })}`, est };
 }

@@ -43,10 +43,13 @@
 .st-controls {
   position: absolute;
   z-index: 2;
-  top: 92px;
+  /* one row under the sections, clear of the dome */
+  top: 84px;
   right: var(--adm-pad);
-  display: grid;
-  justify-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  max-width: calc(100% - 420px);
   gap: 8px;
 }
 /* over the picture */
@@ -66,8 +69,9 @@
     background: #ffffff2e;
   }
 }
+/* (as far in as the first and the last moments: the inset in StatsPane) */
 .st-scale {
-  margin-inline: var(--adm-pad);
+  margin-inline: 44px;
 }
 .st-scale[data-narrow] {
   display: none;
@@ -76,6 +80,9 @@
   white-space: nowrap;
 }
 @media (max-width: 1023px) {
+  .st-scale {
+    margin-inline: 30px;
+  }
   .st-figure {
     top: calc(var(--safe-top) + 18px);
     font-size: 19px;
@@ -88,7 +95,9 @@
   }
   .st-controls {
     position: static;
-    justify-items: stretch;
+    display: grid;
+    justify-content: stretch;
+    max-width: none;
     padding: 14px var(--adm-pad) 0;
   }
 }
@@ -281,8 +290,9 @@
 }
 .st-rank tr {
   position: relative;
-  --wash: #bcd0ea;
-  background: linear-gradient(90deg, var(--wash) var(--w), transparent var(--w));
+  /* the river's own water, up to a line of foam */
+  --wash: #a3cbc6;
+  background: linear-gradient(90deg, var(--wash) calc(var(--w) - 2px), #fff 0 var(--w), transparent 0);
 }
 .st-rank tr[data-on] {
   --wash: var(--paper);

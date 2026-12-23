@@ -24,13 +24,23 @@ export type WhenStrings = {
   later: string;
   next: string;
   away: string;
+  countryside: string;
+  countrysideOpen: string;
   awayOpen: string;
   local: string;
   tomorrow: string;
   onDay: string;
 };
 /** t.contact.box */
-export type BoxStrings = { label: string; labelAway: string; labelAwayOpen: string; range: string; inBox: string };
+export type BoxStrings = {
+  /** where a place's name goes, for the countryside */
+  countryside: string;
+  label: string;
+  labelAway: string;
+  labelAwayOpen: string;
+  range: string;
+  inBox: string;
+};
 
 const WD3 = ["LUN", "MAR", "MER", "JEU", "VEN", "SAM", "DIM"];
 const WD2 = ["LU", "MA", "ME", "JE", "VE", "SA", "DI"];
@@ -141,7 +151,7 @@ export function leveeView(now: Date, status: MailStatus, away: CurrentAway | nul
   const slip =
     away && (est.state === "away" || est.state === "awayOpen")
       ? {
-          place: toCaps(away.place?.name.fr ?? away.place?.name.en ?? away.city ?? ""),
+          place: away.countryside ? "LA CAMPAGNE" : toCaps(away.place?.name.fr ?? away.place?.name.en ?? away.city ?? ""),
           until: est.awayUntil ? `JUSQU'AU ${ddmm(est.awayUntil)}` : null,
         }
       : null;
@@ -166,9 +176,9 @@ export function readSentence(est: Estimate, { lang, tz, mine, w }: { lang: strin
     case "next":
       return fill(w.next, { day, time: at(est.readAt!) });
     case "away":
-      return fill(w.away, { date: longDay(est.awayUntil ?? "", loc), day, time: at(est.readAt!) });
+      return fill(est.countryside ? w.countryside : w.away, { date: longDay(est.awayUntil ?? "", loc), day, time: at(est.readAt!) });
     default:
-      return w.awayOpen;
+      return est.countryside ? w.countrysideOpen : w.awayOpen;
   }
 }
 
@@ -194,7 +204,7 @@ export function boxLabel(
   { lang, b, away, hours }: { lang: "en" | "fr"; b: BoxStrings; away: CurrentAway | null; hours: Pick<MailStatus["workHours"], "days" | "start" | "end"> }
 ) {
   const loc = lang === "fr" ? "fr-FR" : "en-GB";
-  const place = away?.place?.name[lang] ?? away?.place?.name.en ?? away?.city;
+  const place = away?.countryside ? b.countryside : (away?.place?.name[lang] ?? away?.place?.name.en ?? away?.city);
   if (place && view?.est.state === "away") return fill(b.labelAway, { place, date: longDay(view.est.awayUntil ?? "", loc) });
   if (place && view?.est.state === "awayOpen") return fill(b.labelAwayOpen, { place });
   return fill(b.label, { days: daysLong(hours.days, lang, b), start: pad(hours.start), end: pad(hours.end) });

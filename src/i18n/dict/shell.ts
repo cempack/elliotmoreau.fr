@@ -31,6 +31,8 @@ const en = {
     readDay: "on {day} at {time}",
     readLater: "when they’re back",
     awayChip: "Away",
+    countryside: "In the countryside, {time} in Toulouse.",
+    countrysideChip: "In the countryside",
   },
   menu: {
     mark: "emOS: about this site",
@@ -229,6 +231,7 @@ const en = {
       home: "I’m home, in Toulouse",
       away: "I’m away in {city}",
       awayTime: "I’m away in {city}, {time} there",
+      countryside: "I’m in the countryside",
       reply: "My next look at the mail",
     },
   },
@@ -313,6 +316,8 @@ const fr: typeof en = {
     readDay: "{day} à {time}",
     readLater: "à son retour",
     awayChip: "En voyage",
+    countryside: "À la campagne, {time} à Toulouse.",
+    countrysideChip: "À la campagne",
   },
   menu: {
     mark: "emOS : à propos de ce site",
@@ -506,6 +511,7 @@ const fr: typeof en = {
       home: "Je suis à la maison, à Toulouse",
       away: "Je suis en voyage à {city}",
       awayTime: "Je suis en voyage à {city}, {time} là-bas",
+      countryside: "Je suis à la campagne",
       reply: "Mon prochain passage au courrier",
     },
   },

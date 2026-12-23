@@ -113,7 +113,7 @@ export function useSearchAnswers() {
         const away = data.away;
         const city = away ? (away.place ? loc(away.place.name, lang) : (away.city ?? "")) : "";
         const tz = tzForAway(away);
-        const title = !away ? a.home : tz ? fill(a.awayTime, { city, time: clockIn(tz, now) }) : fill(a.away, { city });
+        const title = !away ? a.home : away.countryside ? a.countryside : tz ? fill(a.awayTime, { city, time: clockIn(tz, now) }) : fill(a.away, { city });
         out.push(card("where", title, elliot?.sentence, sp.go, () => router.push(`${path("/atlas")}${away?.placeId ? `#${away.placeId}` : ""}`, { transitionTypes: ["app-open"] } as never)));
       }
 

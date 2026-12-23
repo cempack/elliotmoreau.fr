@@ -56,7 +56,8 @@ export function Lock({
   state: AuthState;
   /** why it's locked, when it isn't the usual reason */
   note?: string;
-  onUnlocked: () => void;
+  /** opens the admin: the button waits for it */
+  onUnlocked: () => Promise<void>;
   onCodes: (codes: string[]) => void;
 }) {
   const { t } = useI18n();
@@ -91,7 +92,7 @@ export function Lock({
       if (!res.ok) return say(res.error, res.retryIn);
       // the lock giving: a key turning, the bolt drawn back
       blip("unlock");
-      onUnlocked();
+      await onUnlocked();
     } finally {
       setBusy(false);
     }
@@ -113,7 +114,7 @@ export function Lock({
       if (!res.ok) return say(res.error, res.retryIn);
       blip("success");
       if (res.recoveryCodes?.length) onCodes(res.recoveryCodes);
-      else onUnlocked();
+      else await onUnlocked();
     } finally {
       setBusy(false);
     }

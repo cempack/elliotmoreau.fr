@@ -20,6 +20,36 @@ export function levelAt(values: number[], at: number) {
   return values[i] + (values[i + 1] - values[i]) * (t * t * (3 - 2 * t));
 }
 
+/**
+ * The height (0 to 1) of a period's water. Where the moments are too close
+ * together to be read apart (a month on a phone), the water between them
+ * evens out into swells, and the highest keeps its height, as a wave wide
+ * enough to see. `gap` is how many pixels lie from one moment to the next.
+ */
+export function swell(values: number[], gap: number): (at: number) => number {
+  const most = Math.max(...values) || 1;
+  if (gap >= 24) return (at) => levelAt(values, at) / most;
+  const peak = values.indexOf(most);
+  const spread = 13 / gap;
+  const reach = 30 / gap;
+  const round = 0.12;
+  return (at) => {
+    let sum = 0;
+    let weight = 0;
+    for (let i = Math.max(0, Math.floor(at - 3 * spread)); i <= Math.min(values.length - 1, Math.ceil(at + 3 * spread)); i++) {
+      const g = Math.exp(-((i - at) ** 2) / (2 * spread * spread));
+      sum += g * values[i];
+      weight += g;
+    }
+    const even = weight ? sum / weight / most : 0;
+    const off = Math.abs(at - peak) / reach;
+    const wave = off < 1 ? Math.cos((off * Math.PI) / 2) ** 2 : 0;
+    // the higher of the two, with the crease where they meet rounded off
+    const near = Math.max(0, round - Math.abs(even - wave)) / round;
+    return Math.min(1, Math.max(even, wave) + (near * near * round) / 4);
+  };
+}
+
 /** Draws it: `surface` is the row the water starts at for each column, `light` the hour each column is lit at. */
 export function drawWater(cv: HTMLCanvasElement, W: number, H: number, surface: (x: number) => number, light: (x: number) => number) {
   cv.width = W;

@@ -94,6 +94,74 @@ const models: Record<string, [yaw: number, build: (block: Block, disc: Disc) => 
       block(0, 4, 4.8, 1.9, 4, 0.5, "black");
     },
   ],
+  // what can be signed in: a computer, a phone, a tablet
+  laptop: [
+    -0.34,
+    (block) => {
+      block(0, 0, 3, 25, 1.8, 15, "shell");
+      block(0, 1.8, 2.4, 21, 0.5, 8, "black");
+      block(0, 1.8, 8.4, 7, 0.4, 2.8, "paper");
+      block(0, 1.6, -4.4, 25, 17.6, 1.6, "shell");
+      block(0, 3, -3.5, 22.4, 14.8, 0.5, "black");
+      block(0, 4, -3.1, 20.4, 12.8, 0.4, "blue");
+      block(-3.4, 8, -2.8, 9.6, 6.4, 0.4, "paper");
+      block(4.8, 5.6, -2.6, 7.4, 5.4, 0.4, "gold");
+    },
+  ],
+  phone: [
+    -0.4,
+    (block, disc) => {
+      block(0, 0, 0, 13.6, 24, 2.6, "black");
+      block(0, 2.6, 1.4, 11.6, 19, 0.6, "blue");
+      for (const [i, m] of (["red", "gold", "paper", "green", "paper", "red"] as const).entries())
+        block(-2.7 + (i % 2) * 5.4, 15.6 - Math.floor(i / 2) * 5, 1.9, 3.6, 3.4, 0.5, m);
+      block(0, 22.4, 1.4, 4, 0.7, 0.5, "shell");
+      block(0, 1, 1.4, 4, 0.8, 0.5, "shell");
+      disc(4.6, 22.6, 1.4, 0.5, 0.4, "shell");
+    },
+  ],
+  tablet: [
+    -0.34,
+    (block) => {
+      block(0, 1, 0, 24, 18, 2.2, "black");
+      block(0, 2.8, 1.2, 21, 14.4, 0.5, "blue");
+      block(-5, 9.4, 1.6, 8, 5.8, 0.4, "gold");
+      block(5, 9.4, 1.6, 8, 5.8, 0.4, "paper");
+      block(0, 4.6, 1.6, 18, 3, 0.4, "red");
+      block(0, 0, -2, 16, 1.6, 6, "shell");
+    },
+  ],
+  // home in the countryside: a cottage under its tree, on a hill
+  countryside: [
+    -0.4,
+    (block, disc) => {
+      disc(0, 0, 0, 13.4, 2, "green");
+      disc(0, 2, -0.6, 11, 1.4, "green");
+      block(3, 3, 0, 12, 7, 9, "paper");
+      for (let i = 0; i < 6; i++) block(3, 10 + i, 0, 14, 1, 11 - i * 1.9, "red");
+      block(6.4, 11.4, -1.6, 2.2, 6.4, 2.2, "shell");
+      block(1, 3, 4.6, 2.8, 4.8, 0.5, "blue");
+      block(6, 5, 4.6, 2.8, 2.8, 0.5, "gold");
+      block(-8, 3, -1, 2, 6.4, 2, "shell");
+      for (const [y, w] of [[8, 7.4], [10.2, 9.6], [13.4, 8.4], [16.2, 5.4]]) block(-8, y, -1, w, 3, w, "green");
+      for (const x of [-9.6, -6.4, -3.2]) block(x, 2.8, 7, 0.9, 3, 0.9, "paper");
+      block(-6.4, 4.2, 7, 8, 0.9, 0.6, "paper");
+    },
+  ],
+  // a door key: what a passkey is
+  key: [
+    0.3,
+    (block, disc) => {
+      for (let i = 0; i < 28; i++) {
+        const a = (i / 28) * Math.PI * 2;
+        block(-6 + 5.2 * Math.cos(a), 11 + 5.2 * Math.sin(a), 0, 2.7, 2.7, 2.6, "gold");
+      }
+      block(5.4, 11, 0, 14, 2.7, 2.6, "gold");
+      block(10.8, 6.6, 0, 2.4, 4.8, 2.4, "gold");
+      block(6.8, 7.6, 0, 2.4, 3.8, 2.4, "gold");
+      disc(-0.4, 12.3, 0, 2, 3.2, "shell", "x");
+    },
+  ],
 };
 
 async function print(name: string) {

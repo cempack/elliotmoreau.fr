@@ -5,7 +5,7 @@
  */
 
 export type WorkHours = { start: string; end: string; days: number[]; tz: string };
-export type Away = { placeId?: string; city?: string; tz?: string; from?: string; to?: string };
+export type Away = { countryside?: true; placeId?: string; city?: string; tz?: string; from?: string; to?: string };
 export type MailStatus = { away: Away | null; workHours: WorkHours; replyDays: number };
 
 /** the defaults the content module seeds (status.workHours, status.replyDays) */
@@ -70,6 +70,8 @@ const isoDay = (x: { y: number; mo: number; d: number }) => `${x.y}-${String(x.m
 export type Estimate = {
   /** at his desk now / later today / a later day / away until a date / away, no end date */
   state: "desk" | "later" | "next" | "away" | "awayOpen";
+  /** away, and that is at home in the countryside */
+  countryside?: true;
   /** when it's likely read (now, when at his desk); null when away with no end date */
   readAt: Date | null;
   /** readAt plus the usual reply time */
@@ -114,7 +116,7 @@ export function readEstimate(now: Date, s: MailStatus): Estimate {
     const b = Math.min(h * 60 + 60, endMin);
     return b > a ? (b - a) / 60 : 0;
   });
-  const base = { cells, nowHour: p.h + p.mi / 60, start: wh.start, end: wh.end };
+  const base = { cells, nowHour: p.h + p.mi / 60, start: wh.start, end: wh.end, ...(awayActive && away?.countryside && { countryside: true as const }) };
   const reply = (at: Date) => new Date(at.getTime() + Math.max(1, s.replyDays || 3) * 86_400_000);
 
   if (awayActive && awayEnd == null) return { ...base, state: "awayOpen", readAt: null, replyBy: null, dayOffset: 0 };

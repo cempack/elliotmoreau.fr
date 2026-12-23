@@ -20,8 +20,8 @@ export type Day = {
   time: string;
   /** "09:00": when the desk opens next (today or the next working day) */
   start: string;
-  /** travelling: where, and the time there */
-  away?: { city: string; time?: string };
+  /** travelling: where, and the time there; or in the countryside, which is all that's said */
+  away?: { city: string; time?: string; countryside?: true };
 };
 
 const SLEEP = 23.5 * 60; // 23:30
@@ -69,7 +69,9 @@ export function elliotsDay(
       level: 0.6,
       charging: false,
       bolt: false,
-      away: { city: opts.awayName ?? opts.away.city ?? "", time: awayTz ? clockIn(awayTz, at) : undefined },
+      away: opts.away.countryside
+        ? { city: "", countryside: true }
+        : { city: opts.awayName ?? opts.away.city ?? "", time: awayTz ? clockIn(awayTz, at) : undefined },
     };
   }
 

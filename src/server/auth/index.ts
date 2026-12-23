@@ -113,14 +113,20 @@ export function audit(action: string, ok = true, detail = "", ipHash = "") {
   }
 }
 
+/** sign-ins, recovery codes and setup tokens turned down in the last 30 days */
+export function refusedSignIns(): { count: number; last?: string } {
+  const row = db()
+    .prepare(`SELECT COUNT(*) AS count, MAX(at) AS last FROM admin_audit WHERE ok = 0 AND action IN ('signin', 'recovery.denied', 'setup.denied') AND at >= ?`)
+    .get(new Date(Date.now() - 30 * 24 * 60 * MIN).toISOString()) as { count: number; last: string | null };
+  return { count: row.count, ...(row.last && { last: row.last }) };
+}
+
 export type AuditRow = { id: number; at: string; action: string; ok: boolean; detail: string };
 
-export function listAudit(limit = 100, before?: number): AuditRow[] {
+export function listAudit(limit = 100): AuditRow[] {
   const rows = db()
-    .prepare(
-      `SELECT id, at, action, ok, detail FROM admin_audit WHERE (? IS NULL OR id < ?) ORDER BY id DESC LIMIT ?`
-    )
-    .all(before ?? null, before ?? null, Math.min(Math.max(limit, 1), 500)) as {
+    .prepare(`SELECT id, at, action, ok, detail FROM admin_audit ORDER BY id DESC LIMIT ?`)
+    .all(Math.min(Math.max(limit, 1), 500)) as {
     id: number;
     at: string;
     action: string;
@@ -282,6 +288,24 @@ async function startSession(req: Request, passkeyId: string | null) {
   await setCookie(token, SESSION_IDLE);
 }
 
+const cookieHash = async () => {
+  const token = (await cookies()).get(cookieName())?.value;
+  return token && /^[A-Za-z0-9_-]{43}$/.test(token) ? sha256(token) : null;
+};
+
+/**
+ * Whether this request's session still stands, without counting as use of
+ * it: an open page asks every few seconds, so that it locks when its device
+ * is signed out from another one.
+ */
+export async function sessionStands(): Promise<boolean> {
+  const idHash = await cookieHash();
+  const now = Date.now();
+  return Boolean(
+    idHash && db().prepare(`SELECT 1 FROM admin_sessions WHERE id_hash = ? AND expires_at >= ? AND hard_expires_at >= ?`).get(idHash, now, now)
+  );
+}
+
 /**
  * The signed-in session for this request, or null. Slides the 12-hour
  * window forward (at most every five minutes, never past the 7-day cap).
@@ -314,17 +338,16 @@ export async function currentSession(): Promise<Session | null> {
   return { idHash, passkeyId: row.passkey_id, createdAt: row.created_at, expiresAt, hardExpiresAt: row.hard_expires_at };
 }
 
-export type SessionRow = { id: string; createdAt: string; lastSeenAt: string; device: string; current: boolean; passkey?: string };
+export type SessionRow = { id: string; createdAt: string; lastSeenAt: string; device: string; current: boolean; passkeyId?: string };
 
 export function listSessions(current?: string): SessionRow[] {
   const now = Date.now();
   const rows = db()
     .prepare(
-      `SELECT s.id_hash, s.created_at, s.last_seen_at, s.ua, p.name AS passkey
-       FROM admin_sessions s LEFT JOIN admin_passkeys p ON p.id = s.passkey_id
-       WHERE s.expires_at >= ? AND s.hard_expires_at >= ? ORDER BY s.last_seen_at DESC`
+      `SELECT id_hash, created_at, last_seen_at, ua, passkey_id FROM admin_sessions
+       WHERE expires_at >= ? AND hard_expires_at >= ? ORDER BY id_hash = ? DESC, last_seen_at DESC`
     )
-    .all(now, now) as { id_hash: string; created_at: string; last_seen_at: string; ua: string; passkey: string | null }[];
+    .all(now, now, current ?? "") as { id_hash: string; created_at: string; last_seen_at: string; ua: string; passkey_id: string | null }[];
   return rows.map((r) => ({
     // a short public id: enough to revoke, useless as a cookie
     id: r.id_hash.slice(0, 16),
@@ -332,20 +355,27 @@ export function listSessions(current?: string): SessionRow[] {
     lastSeenAt: r.last_seen_at,
     device: deviceName(r.ua),
     current: r.id_hash === current,
-    ...(r.passkey ? { passkey: r.passkey } : {}),
+    ...(r.passkey_id ? { passkeyId: r.passkey_id } : {}),
   }));
 }
 
-export function revokeSession(shortId: string) {
-  if (!/^[a-f0-9]{16}$/.test(shortId)) return 0;
-  return db().prepare(`DELETE FROM admin_sessions WHERE substr(id_hash, 1, 16) = ?`).run(shortId).changes;
+/** signs a device out; its name, or null when there was nothing to sign out */
+export function revokeSession(shortId: string): string | null {
+  if (!/^[a-f0-9]{16}$/.test(shortId)) return null;
+  const row = db().prepare(`DELETE FROM admin_sessions WHERE substr(id_hash, 1, 16) = ? RETURNING ua`).get(shortId) as { ua: string } | undefined;
+  return row ? deviceName(row.ua) : null;
+}
+
+export function revokeOtherSessions(current: Session) {
+  return db().prepare(`DELETE FROM admin_sessions WHERE id_hash != ?`).run(current.idHash).changes;
 }
 
 /* ───────────────────────────── passkeys ───────────────────────────── */
 
-export type PasskeyRow = { id: string; name: string; createdAt: string; lastUsedAt?: string; synced: boolean };
+/** `current`: the one this session was opened with */
+export type PasskeyRow = { id: string; name: string; createdAt: string; lastUsedAt?: string; synced: boolean; current: boolean };
 
-export function listPasskeys(): PasskeyRow[] {
+export function listPasskeys(current: string | null = null): PasskeyRow[] {
   const rows = db()
     .prepare(`SELECT id, name, created_at, last_used_at, backed_up FROM admin_passkeys ORDER BY created_at`)
     .all() as { id: string; name: string; created_at: string; last_used_at: string | null; backed_up: number }[];
@@ -355,6 +385,7 @@ export function listPasskeys(): PasskeyRow[] {
     createdAt: r.created_at,
     ...(r.last_used_at ? { lastUsedAt: r.last_used_at } : {}),
     synced: r.backed_up === 1,
+    current: r.id === current,
   }));
 }
 
@@ -364,11 +395,16 @@ export function renamePasskey(id: string, name: string) {
   return db().prepare(`UPDATE admin_passkeys SET name = ? WHERE id = ?`).run(clean, id).changes > 0;
 }
 
-/** never removes the last passkey (that would lock everyone out, Elliot included) */
-export function revokePasskey(id: string): "ok" | "last" | "notfound" {
+/**
+ * Removes a passkey and signs out what it had opened. Never the last one,
+ * nor the one this session was opened with: what stays is a key that is
+ * known to work from where Elliot is, so nobody can lock themselves out.
+ */
+export function revokePasskey(id: string, current: string | null): "ok" | "last" | "current" | "notfound" {
   return tx((d) => {
     if (!d.prepare(`SELECT 1 FROM admin_passkeys WHERE id = ?`).get(id)) return "notfound";
     if (passkeyCount(d) <= 1) return "last";
+    if (id === current) return "current";
     d.prepare(`DELETE FROM admin_passkeys WHERE id = ?`).run(id);
     d.prepare(`DELETE FROM admin_sessions WHERE passkey_id = ?`).run(id);
     return "ok";
