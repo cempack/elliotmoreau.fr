@@ -15,30 +15,44 @@ const FLEET = 3;
 type Box = { l: number; r: number; t: number; b: number };
 const meet = (a: Box, b: Box, gap = 0) => a.l < b.r + gap && b.l < a.r + gap && a.t < b.b + gap && b.t < a.b + gap;
 
-/** where the river starts, down the picture: under the bridge, wherever this size puts it */
-function waterline(w: number, h: number) {
-  const { Lf } = cityFrame(Math.ceil(w / 2), Math.ceil(h / 2));
-  return Math.round((Lf / Math.ceil(h / 2)) * h);
+/** the bridge's deck and the water under it, down the picture, wherever this size puts them */
+function levels(w: number, h: number) {
+  const H = Math.ceil(h / 2);
+  const { deck, Lf } = cityFrame(Math.ceil(w / 2), H);
+  return { deck: Math.round((deck / H) * h), water: Math.round((Lf / H) * h) };
 }
 
+type Tag = { letter: Arrival; box: Box; stem: number; side: "start" | "end"; more: number };
+
 /**
- * A tag for each letter, beside its hour: to the right of it or to the
- * left, on the lowest row where it covers neither another tag nor another
- * letter's stem. With no room left it joins the nearest one.
+ * A flag for each letter, planted on the bridge at its hour: it flies to
+ * the right of its pole or to the left, on the lowest row where it covers
+ * neither another flag, another letter's pole nor the line of the present
+ * hour. With no room left it joins the nearest one.
  */
-function hang(letters: Arrival[], w: number, water: number, narrow: boolean, taken: Box[]) {
+function hang(letters: Arrival[], w: number, deck: number, narrow: boolean, line: number, taken: Box[]) {
   const height = narrow ? 40 : 44;
-  const rows = [1, 2, 3].map((k) => water - (narrow ? 30 : 44) - k * height - (k - 1) * 12);
-  const all = [...letters].sort((a, b) => a.at - b.at).map((letter) => ({ letter, stem: (toulouse(letter.at).hour / 24) * w }));
-  const tags: { letter: Arrival; box: Box; stem: number; more: number }[] = [];
+  const rows = [1, 2, 3].map((k) => deck - 20 - k * height - (k - 1) * 10);
+  const all = [...letters].sort((a, b) => a.at - b.at).map((letter) => ({ letter, stem: Math.round((toulouse(letter.at).hour / 24) * w) }));
+  const tags: Tag[] = [];
   for (const { letter, stem } of all) {
     const said = narrow ? letter.name.split(" ")[0] : letter.name;
     const width = Math.min(w - 24, 62 + said.length * 9 + (narrow ? 0 : 50));
-    const boxes = rows.flatMap((t) => [stem - 1, stem + 1 - width].filter((l) => l >= 6 && l + width <= w - 6).map((l) => ({ l: Math.round(l), r: Math.round(l) + width, t, b: t + height })));
-    const clear = (b: Box) => !tags.some((x) => meet(b, x.box, 8)) && !taken.some((x) => meet(b, x, 4));
-    // a stem runs from its tag to the water, so a tag keeps off all the others
-    const free = boxes.find((b) => clear(b) && !all.some((o) => o.stem !== stem && o.stem > b.l - 6 && o.stem < b.r + 6)) ?? boxes.find((b) => clear(b) && b.t < Math.min(...tags.map((x) => x.box.t), Infinity));
-    if (free) tags.push({ letter, box: free, stem, more: 0 });
+    const places = rows.flatMap((t) =>
+      (["start", "end"] as const)
+        .map((side) => ({ side, box: { l: side === "start" ? stem - 1 : stem + 1 - width, r: side === "start" ? stem - 1 + width : stem + 1, t, b: t + height } }))
+        .filter(({ box }) => box.l >= 6 && box.r <= w - 6),
+    );
+    const clear = ({ box }: { box: Box }) => !tags.some((x) => meet(box, x.box, 8)) && !taken.some((x) => meet(box, x, 4));
+    // a pole runs from its flag down to the bridge: no flag hangs across another's pole
+    const across = (x: number, b: Box) => x > b.l - 6 && x < b.r + 6;
+    const offPoles = ({ box }: { box: Box }) =>
+      !tags.some((o) => (across(o.stem, box) && box.b > o.box.t) || (across(stem, o.box) && o.box.b > box.t)) &&
+      !all.some((o) => o.letter.at > letter.at && o.stem !== stem && across(o.stem, box));
+    const offLine = ({ box }: { box: Box }) => box.r < line - 4 || box.l > line + 4;
+    const open = places.filter(clear);
+    const free = open.find((p) => offPoles(p) && offLine(p)) ?? open.find(offPoles) ?? open.find(({ box }) => box.t < Math.min(...tags.map((x) => x.box.t), Infinity));
+    if (free) tags.push({ letter, ...free, stem, more: 0 });
     else {
       const near = tags.at(-1);
       if (near) near.more++;
@@ -92,11 +106,11 @@ export function Day({
           const clock: Box = under
             ? { l: flip ? x - 70 : x, r: flip ? x : x + 70, t: line.top, b: line.top + 26 }
             : { l: flip ? x - 136 : x, r: flip ? x : x + 136, t: 84, b: 134 };
-          const water = waterline(w, h);
-          const tags = hang(letters, w, water, narrow, [clock]);
+          const { deck, water } = levels(w, h);
+          const tags = hang(letters, w, deck, narrow, x, [clock]);
           // as many hours to a mooring as it takes for two boats abreast
           const span = [1, 2, 3, 4].find((k) => (k / 24) * w >= (narrow ? 44 : 56)) ?? 6;
-          const room = narrow ? 52 : 84;
+          const room = narrow ? 38 : 62;
           const boat = narrow ? { w: 13, h: 11 } : { w: 26, h: 22 };
           const moorings = Array.from({ length: Math.ceil(24 / span) }, (_, k) => {
             const n = (arrivals ?? []).slice(k * span, (k + 1) * span).reduce((a, b) => a + b, 0);
@@ -106,7 +120,7 @@ export function Day({
           })
             .filter((m) => m.n > 0)
             .reduce<{ k: number; n: number; x: number }[]>((all, m) => {
-              // a fleet takes room, its number too: whoever is that close sails with it
+              // a fleet takes room: whoever is that close sails with it
               const before = all.at(-1);
               if (before && Math.max(before.n, m.n) > FLEET && m.x - before.x < room) all[all.length - 1] = { k: before.k, n: before.n + m.n, x: (before.x * before.n + m.x * m.n) / (before.n + m.n) };
               else all.push(m);
@@ -119,13 +133,8 @@ export function Day({
               </h1>
               {moorings.map(({ k, n, x }) =>
                 n > FLEET ? (
-                  <span
-                    key={k}
-                    className="adm-fleet"
-                    // its number stays on this side of the line
-                    data-before={(line.x > x - 30 && line.x < x + room) || undefined}
-                    style={{ left: Math.round(line.x > x - 30 && line.x < x + room ? line.x - 5 : Math.max(boat.w + 14, x)), top: water + 4 }}
-                  >
+                  // wholly on this side of the line
+                  <span key={k} className="adm-fleet" style={{ left: Math.round(Math.max(room / 2, line.x > x - room / 2 ? Math.min(x, line.x - room / 2) : x)), top: water - (narrow ? 4 : 6) }}>
                     <i className="adm-boat" />
                     <b>{n}</b>
                   </span>
@@ -144,7 +153,7 @@ export function Day({
                 ),
               )}
               {tags.map((g) => (
-                <i key={g.letter.id} className="adm-stem" style={{ left: Math.round(g.stem), top: g.box.b, height: Math.max(0, water - g.box.b + 4) }} />
+                <i key={g.letter.id} className="adm-stem" style={{ left: g.stem - 1, top: g.box.t, height: deck - g.box.t + 2 }} />
               ))}
               <div className="adm-line" data-under={under || undefined} data-flip={flip || undefined} style={{ left: Math.round(line.x), top: under ? line.top : undefined }}>
                 <time dateTime={time}>{time}</time>
@@ -154,7 +163,8 @@ export function Day({
                   key={g.letter.id}
                   type="button"
                   className="adm-hung"
-                  style={{ left: g.box.l, top: g.box.t, maxWidth: w - 24 }}
+                  data-side={g.side}
+                  style={{ ...(g.side === "start" ? { left: g.box.l } : { right: w - g.box.r }), top: g.box.t, maxWidth: w - 24 }}
                   onClick={g.letter.onOpen}
                   aria-label={say(d.letterAt, { name: g.letter.name, time: toulouse(g.letter.at).time })}
                 >

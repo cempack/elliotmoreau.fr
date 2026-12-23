@@ -55,7 +55,7 @@ export function LetterRow({ letter: x, on, onOpen }: { letter: Thread; on?: bool
   return (
     <li className="adm-item" data-on={on || undefined}>
       <button type="button" className="adm-row adm-letter-row" data-new={x.adminUnread ? "" : undefined} onClick={onOpen} aria-current={on ? "true" : undefined}>
-        <Stamp at={Date.parse(x.createdAt)} />
+        <Stamp at={Date.parse(x.lastAt)} />
         <span className="adm-letter-who">
           {x.adminUnread ? <span className="sr-only">{m.new} </span> : null}
           {x.name || x.email}
@@ -135,7 +135,7 @@ export function MailPane({ data, id, onChanged }: { data: Overview; id?: string;
 
   const letter = id && open?.id === id ? open : null;
   // the sky over the page is the one the letter was written under
-  const sent = letter?.createdAt ?? threads?.find((x) => x.id === id)?.createdAt;
+  const sent = (letter?.messages?.[0] ?? letter ?? threads?.find((x) => x.id === id))?.createdAt;
   const unwell = !!health.lastError || !health.smtp || !health.imap;
   const q = query.trim().toLowerCase();
   const shown = threads?.filter((x) => !q || [x.name, x.email, x.subject].some((v) => v.toLowerCase().includes(q)));
@@ -398,23 +398,24 @@ function Letter({
           </div>
           <h2 className="adm-letter-subject">{letter.subject || m.noSubject}</h2>
           <p className="adm-letter-from">
-            <strong>{letter.name || letter.email}</strong>
-            {city && <>, {city}</>}
-            {letter.name && (
-              <>
-                {" "}
-                <a href={`mailto:${letter.email}`}>{letter.email}</a>
-              </>
-            )}
+            <span>
+              <strong>{letter.name || letter.email}</strong>
+              {city && <>, {city}</>}
+            </span>{" "}
+            {letter.messages?.[0] && <time dateTime={letter.messages[0].createdAt}>{date(letter.messages[0].createdAt)}</time>}{" "}
+            {letter.name && <a href={`mailto:${letter.email}`}>{letter.email}</a>}
           </p>
         </header>
         <ol className="adm-messages">
           {letter.messages?.map((x, i) => (
             <li key={x.id} data-dir={x.direction}>
-              <p className="adm-message-meta">
-                {i > 0 && <strong>{x.direction === "out" ? m.you : first} </strong>}
-                <time dateTime={x.createdAt}>{date(x.createdAt)}</time>
-              </p>
+              {/* the first one's hour stands with its sender */}
+              {i > 0 && (
+                <p className="adm-message-meta">
+                  <strong>{x.direction === "out" ? m.you : first} </strong>
+                  <time dateTime={x.createdAt}>{date(x.createdAt)}</time>
+                </p>
+              )}
               <p className="adm-message-body" lang={letter.lang}>
                 {x.body}
               </p>

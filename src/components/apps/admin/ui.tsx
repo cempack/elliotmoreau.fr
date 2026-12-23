@@ -405,14 +405,17 @@ export function Segmented<T extends string>({
   label: string;
   value: T;
   onChange: (v: T) => void;
-  options: readonly { value: T; label: string; short?: string }[];
+  /** `art`: a picture over the name */
+  options: readonly { value: T; label: string; short?: string; art?: string }[];
 }) {
   const name = useId();
   return (
-    <div className="adm-seg" role="radiogroup" aria-label={label}>
+    <div className="adm-seg" role="radiogroup" aria-label={label} data-art={options.some((o) => o.art) || undefined}>
       {options.map((o) => (
         <label key={o.value} data-on={o.value === value || undefined}>
           <input type="radio" name={name} value={o.value} checked={o.value === value} onChange={() => onChange(o.value)} />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {o.art && <img src={o.art} alt="" width={66} height={66} />}
           {o.short ? (
             <>
               <span className="adm-seg-long">{o.label}</span>
