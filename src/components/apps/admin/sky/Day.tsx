@@ -107,7 +107,9 @@ export function Day({
             ? { l: flip ? x - 70 : x, r: flip ? x : x + 70, t: line.top, b: line.top + 26 }
             : { l: flip ? x - 136 : x, r: flip ? x : x + 136, t: 84, b: 134 };
           const { deck, water } = levels(w, h);
-          const tags = hang(letters, w, deck, narrow, x, [clock]);
+          // (about 24px a letter, from the page's margin)
+          const title: Box = { l: 0, r: narrow ? 0 : 36 + Math.max(weekday.length, date.length) * 24, t: 80, b: 172 };
+          const tags = hang(letters, w, deck, narrow, x, [clock, title]);
           // as many hours to a mooring as it takes for two boats abreast
           const span = [1, 2, 3, 4].find((k) => (k / 24) * w >= (narrow ? 44 : 56)) ?? 6;
           const room = narrow ? 38 : 62;

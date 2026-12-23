@@ -550,7 +550,8 @@ html:has(.adm-lock) {
   top: 0;
   left: 0;
   width: 1px;
-  height: 90px;
+  /* what's written over the river starts 12px under the sections: past this, it would meet them */
+  height: 8px;
   pointer-events: none;
 }
 .adm-badge {
@@ -570,9 +571,9 @@ html:has(.adm-lock) {
     padding-inline: calc(var(--adm-pad) - 12px);
     color: #fff;
     --focus: #fff;
+    transition: background-color 0.12s;
   }
   .adm-nav[data-stuck] {
-    height: 60px;
     background: var(--night-sky);
   }
   .adm-nav :is(ul, .adm-nav-away) {
@@ -601,7 +602,8 @@ html:has(.adm-lock) {
 .adm-nav .adm-art {
   display: none;
 }
-@media (min-width: 1320px) {
+/* (French needs 1,336px for the names with their pictures) */
+@media (min-width: 1400px) {
   .adm-nav .adm-art {
     display: block;
     margin: 0 7px 0 -4px;
