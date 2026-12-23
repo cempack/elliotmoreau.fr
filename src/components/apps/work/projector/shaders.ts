@@ -1,0 +1,105 @@
+/** What light does in a dark room: the picture on the canvas, the beam it comes in, the glow it leaves. */
+
+const POINT = "varying vec2 vUv; varying vec3 vAt; void main(){ vUv = uv; vec4 w = modelMatrix*vec4(position,1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }";
+export const flatVertex = POINT;
+
+/** the canvas: linen, and the picture on it as sharp as the lens is set. Poupie can walk through the beam. */
+export const clothFragment = `
+uniform sampler2D uPic, uDog; uniform vec2 uSize, uCloth; uniform vec3 uRoom; uniform float uOn, uBlur, uTime; uniform vec3 uWalk;
+varying vec2 vUv;
+float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
+void main(){
+  vec2 at = (vUv - .5)*uCloth;
+  vec2 thread = abs(fract(at*vec2(210., 190.)) - .5);
+  // (from further away than that the threads can't be told apart, and would only shimmer)
+  float weave = 1. + (min(thread.x, thread.y)*2. - .5)*.12*(1. - smoothstep(.12, .4, fwidth(at.x)*210.));
+  float hem = smoothstep(0., .012, min(uCloth.x*.5 - abs(at.x), uCloth.y*.5 - abs(at.y)));
+  vec3 c = uRoom*weave*(.72 + .28*hem);
+  // the slide's window has round corners, and its edge is as soft as the picture
+  vec2 q = abs(at) - uSize*.5 + .035;
+  float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .035;
+  float soft = .003 + uBlur*.012;
+  float in_ = 1. - smoothstep(-soft, soft, d);
+  if (in_ > 0. && uOn > 0.) {
+    vec2 p = at/uSize + .5;
+    vec3 pic = textureLod(uPic, p, 0.).rgb;
+    if (uBlur > .01) {
+      // out of focus every point is a small disc
+      pic = vec3(0.);
+      float r = uBlur*.011;
+      for (int i = 0; i < 14; i++) { float a = float(i)*2.399963; float k = sqrt((float(i) + .5)/14.); pic += textureLod(uPic, p + vec2(cos(a), sin(a)*uSize.x/uSize.y)*r*k, uBlur*2.6).rgb; }
+      pic /= 14.;
+    } else pic = texture2D(uPic, p).rgb;
+    if (uWalk.z != 0.) {
+      vec2 s = vec2((at.x - uWalk.x)*uWalk.z/.96 + .5, (at.y + uSize.y*.5 - .02)/.72);
+      if (s.x > 0. && s.x < 1. && s.y > 0. && s.y < 1.) pic *= 1. - .93*step(.5, texture2D(uDog, vec2((s.x + uWalk.y)/4., s.y)).a);
+    }
+    // a lamp behind glass: a little brighter in the middle, never quite steady
+    vec2 v = vUv - .5;
+    pic = pow(pic, vec3(1.22))*1.75;
+    c += (pic + .004)*in_*uOn*(1.12 - .42*dot(v, v))*(.985 + .015*sin(uTime*31.)*sin(uTime*17.3))*weave;
+  }
+  gl_FragColor = vec4(c, 1.);
+}`;
+
+/**
+ * The beam, a pyramid with its tip in the lens: for every point of the window
+ * the part of the line of sight inside it is walked, picking up the colours of
+ * the picture on their way to the canvas, and the dust.
+ */
+export const beamVertex = "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }";
+export const beamFragment = (steps: number) => `
+uniform sampler2D uPic; uniform vec3 uEye; uniform float uOn, uTime, uDeep; varying vec3 vP;
+float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
+void main(){
+  vec3 rd = vP - uEye; float a = 0., b = 1e3;
+  // the four sides, the tip and the canvas, one plane each
+  vec4 o = vec4(uEye.z - uEye.x, uEye.z + uEye.x, uEye.z - uEye.y, uEye.z + uEye.y);
+  vec4 g = vec4(rd.z - rd.x, rd.z + rd.x, rd.z - rd.y, rd.z + rd.y);
+  for (int i = 0; i < 4; i++) { float t = -o[i]/g[i]; if (g[i] > 0.) a = max(a, t); else b = min(b, t); }
+  float t0 = (.004 - uEye.z)/rd.z, t1 = (.995 - uEye.z)/rd.z;
+  a = max(a, min(t0, t1)); b = min(b, max(t0, t1));
+  if (b <= a) discard;
+  float far = length(rd*vec3(1.45, .8, uDeep))*(b - a);
+  float j = hash(gl_FragCoord.xy + fract(uTime)*7.);
+  vec3 sum = vec3(0.);
+  for (int i = 0; i < ${steps}; i++) {
+    vec3 p = uEye + rd*mix(a, b, (float(i) + j)/${steps}.);
+    vec2 q = p.xy/p.z;
+    vec2 edge = smoothstep(1., .93, abs(q));
+    // slow smoke
+    vec3 w = p*vec3(p.z, p.z, 3.)*2.2 + vec3(uTime*.05, -uTime*.035, uTime*.08);
+    float smoke = .72 + .28*sin(w.x*3.1 + sin(w.z*2.3))*sin(w.y*3.7 + sin(w.x*1.9 + w.z));
+    sum += (textureLod(uPic, q*.5 + .5, 4.6).rgb + .05)*edge.x*edge.y*smoke/(.09 + p.z*(.5 + p.z*1.4));
+  }
+  gl_FragColor = vec4(sum/${steps}.*far*uOn*1.7, 1.);
+}`;
+
+/** what the canvas gives back to the floor in front of it */
+export const poolFragment = `
+uniform sampler2D uPic; uniform float uOn; varying vec2 vUv;
+void main(){
+  vec3 c = textureLod(uPic, vec2(vUv.x*.7 + .15, .12 + .5*(1. - vUv.y)), 6.2).rgb;
+  vec2 v = vec2((vUv.x - .5)*2., 1. - vUv.y);
+  gl_FragColor = vec4(c*uOn*.2*pow(max(0., 1. - v.x*v.x), 1.5)*exp(-v.y*2.6)*smoothstep(0., .05, vUv.y), 1.);
+}`;
+
+/** specks of dust, only there while they cross the beam */
+export const dustVertex = `
+attribute vec3 aSeed; uniform float uTime, uPx; varying float vK;
+void main(){
+  float z = .07 + .9*fract(aSeed.z + uTime*.004*(aSeed.x - .5));
+  vec2 q = fract(aSeed.xy + vec2(uTime*.006, uTime*.009)*(aSeed.zx - .4))*2.2 - 1.1;
+  vK = smoothstep(1., .86, abs(q.x))*smoothstep(1., .86, abs(q.y))*(.35 + .65*pow(.5 + .5*sin(uTime*(.5 + aSeed.y) + aSeed.x*40.), 3.))/(.35 + z);
+  vec4 v = modelViewMatrix*vec4(q*z, z, 1.);
+  gl_Position = projectionMatrix*v; gl_PointSize = uPx*(.55 + aSeed.y)/ -v.z;
+}`;
+export const dustFragment = "uniform float uOn; varying float vK; void main(){ float d = length(gl_PointCoord - .5)*2.; gl_FragColor = vec4(vec3(1.,.93,.84)*vK*uOn*max(0., 1. - d)*.9, 1.); }";
+
+/** the slides on the light table: `aCell` says which picture, `aGlow` how much of the light gets through */
+export const slideVertex = `
+attribute vec4 aCell; attribute float aGlow; varying vec2 vUv; varying float vGlow, vTop;
+void main(){ vTop = step(.5, normal.y); vGlow = aGlow; vUv = aCell.xy + vec2(uv.x, 1. - uv.y)*aCell.zw; gl_Position = projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }`;
+export const slideFragment = `
+uniform sampler2D uSheet; uniform float uOn; varying vec2 vUv; varying float vGlow, vTop;
+void main(){ vec3 c = texture2D(uSheet, vUv).rgb; gl_FragColor = vec4(mix(vec3(.3,.25,.19), c, vTop)*vGlow*uOn, 1.); }`;

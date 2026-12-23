@@ -49,13 +49,13 @@ const PLACE: Record<AppId, Place> = { home: "home", work: "work", writing: "blog
 function clearFor(place: Place): Clear {
   const wide = window.innerWidth >= 1024 && window.innerHeight >= 560;
   // the rug has the whole window (room/rug.ts)
-  if (place === "work" || place === "now" || place === "atlas") {
+  if (place === "now" || place === "atlas") {
     // on a short phone it moves up, clear of the words
     const { innerWidth: w, innerHeight: h } = window;
     return [0, 0, 1, w / h < 1.15 ? 1 - Math.max(0, 0.9 * (800 - h)) / h : 1];
   }
-  // Mail's sheet is where the machine says it is
-  if (place === "contact") return [0, 0, 1, 1];
+  // Mail's sheet and the projector's canvas are where their machines say they are
+  if (place === "contact" || place === "work") return [0, 0, 1, 1];
   if (place === "blog" && wide) return [0, 0, 0.96, 1];
   if (place === "blog") return [0, 0.06, 1, 0.4];
   // the Dock covers the foot of the picture

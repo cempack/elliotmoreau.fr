@@ -1,0 +1,415 @@
+import {
+  AdditiveBlending,
+  BackSide,
+  BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  CylinderGeometry,
+  Group,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  NearestFilter,
+  PlaneGeometry,
+  Points,
+  Quaternion,
+  ShaderMaterial,
+  SRGBColorSpace,
+  Texture,
+  TextureLoader,
+  Vector2,
+  Vector3,
+  Euler,
+} from "three";
+import { c01, smooth } from "@/components/room/ease";
+import type { Fixture, Host } from "@/components/room/fixture";
+import type { Perch } from "@/components/room/room";
+import { HOME, TOP } from "@/components/room/rug";
+import { CLOTH, fitted, LENS, PANEL, rows, TALL, TRAY, upright, WIDE } from "./layout";
+import { loadProjector } from "./model";
+import { beamFragment, beamVertex, clothFragment, dustFragment, dustVertex, flatVertex, poolFragment, slideFragment, slideVertex } from "./shaders";
+import { cast, PER_ROW, Sheet, type Cast, type Slide } from "./slides";
+
+type Theatre = { perch: Perch | null; dim(c: Color | null): void };
+
+/** seconds: the canvas coming down, a slide on its way to the machine, the lens finding its focus */
+const DOWN = 0.75;
+const FLIGHT = 0.42;
+const FOCUS = 0.55;
+const SLOT = (Math.PI * 2) / 44;
+const HOP = 0.62;
+
+type Laid = { slide: Slide; x: number; z: number; /** 0 to 1: pointed at; out of its place, in the machine */ near: number; out: number };
+
+/**
+ * The slide projector: the room goes dark, a canvas comes down in front of
+ * the window, and the chosen project is thrown on it. The others lie on a
+ * light table next to the machine, one slide each.
+ */
+export class Projector implements Fixture {
+  private readonly all = new Group();
+  private readonly hung = new Group();
+  private readonly u = {
+    uPic: { value: new Texture() as Texture },
+    uOn: { value: 0 },
+    uTime: { value: 0 },
+    uSize: { value: new Vector2(2.6, 1.6) },
+    uBlur: { value: 0 },
+    uRoom: { value: new Color(0.0065, 0.0075, 0.017) },
+    uCloth: { value: new Vector2(CLOTH.w, CLOTH.h) },
+    uDog: { value: null as Texture | null },
+    uWalk: { value: new Vector3(0, 0, 0) },
+    uEye: { value: new Vector3() },
+    uDeep: { value: 3 },
+    uPx: { value: 9 },
+    /** the machine and the light table: they come up out of the dark */
+    uUp: { value: 0 },
+  };
+  private readonly beam: Mesh;
+  private readonly dust: Points;
+  /** the machine, the light table and what they stand on */
+  private readonly table = new Group();
+  private readonly tray = new Group();
+  private readonly lit: MeshBasicMaterial[] = [];
+  private readonly panel: MeshBasicMaterial;
+  private slides: InstancedMesh | null = null;
+  private sheet: Sheet | null = null;
+  private laid: Laid[] = [];
+  private side = 0.1;
+  private readonly casts = new Map<string, Promise<Cast>>();
+  private readonly order: string[] = [];
+  private up = false;
+  private t = 0;
+  private lamp = 0;
+  private chosen = -1;
+  private near = -1;
+  /** the slide being changed: seconds since it was asked for, or -1 */
+  private change = -1;
+  private ready: { name: string; cast: Cast } | null = null;
+  private showing = "";
+  private focus = 1;
+  private step = 0;
+  private walk = -1;
+  private readonly mean = new Color(0.2, 0.2, 0.3);
+  private live = true;
+  private hop = 1;
+  private readonly from = new Vector3(HOME.x, HOME.y, HOME.z);
+  private readonly to = this.from.clone();
+  private readonly paws = this.from.clone();
+  private turned = -0.2;
+  private mine: Perch | null = null;
+
+  constructor(
+    private readonly host: Host,
+    private readonly room: Theatre
+  ) {
+    const { u } = this;
+    this.all.visible = false;
+    host.scene.add(this.all);
+
+    // the canvas on its two brass rods and its cords
+    const cloth = new Mesh(new PlaneGeometry(CLOTH.w, CLOTH.h), new ShaderMaterial({ uniforms: u, vertexShader: flatVertex, fragmentShader: clothFragment }));
+    const back = new Mesh(new PlaneGeometry(CLOTH.w, CLOTH.h), new MeshBasicMaterial({ color: 0x05060d, side: BackSide }));
+    const brass = new MeshStandardMaterial({ color: 0xc99544, metalness: 1, roughness: 0.28, emissive: 0x2a1c0a, emissiveIntensity: 0.25 });
+    const rod = new CylinderGeometry(0.015, 0.015, CLOTH.w + 0.16, 14).rotateZ(Math.PI / 2);
+    const cord = new CylinderGeometry(0.0028, 0.0028, 2, 5);
+    this.hung.add(cloth, back);
+    for (const s of [1, -1]) {
+      const r = new Mesh(rod, brass);
+      r.position.set(0, s * (CLOTH.h / 2 + 0.008), 0.004);
+      const c = new Mesh(cord, new MeshBasicMaterial({ color: 0x0a0a10 }));
+      c.position.set(s * CLOTH.w * 0.42, CLOTH.h / 2 + 1, 0);
+      this.hung.add(r, c);
+    }
+    this.hung.position.set(CLOTH.x, CLOTH.y, CLOTH.z);
+
+    // the beam: a pyramid from the lens to the picture, in measures of its own (see `aim`); it stops just short of the canvas, or that would hide it
+    const steps = host.small ? 9 : 16;
+    const glow = { transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: u } as const;
+    const v = new Float32Array([0, 0, 0, -1, -1, 1, 1, -1, 1, 1, 1, 1, -1, 1, 1].map((v) => v * 0.985));
+    const g = new BufferGeometry().setAttribute("position", new BufferAttribute(v, 3)).setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 1, 1, 3, 2, 1, 4, 3]);
+    this.beam = new Mesh(g, new ShaderMaterial({ ...glow, vertexShader: beamVertex, fragmentShader: beamFragment(steps), side: BackSide }));
+    this.beam.renderOrder = 8;
+    const n = host.small ? 90 : 220;
+    const seeds = Float32Array.from({ length: n * 3 }, () => Math.random());
+    const d = new BufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array(n * 3), 3)).setAttribute("aSeed", new BufferAttribute(seeds, 3));
+    this.dust = new Points(d, new ShaderMaterial({ ...glow, vertexShader: dustVertex, fragmentShader: dustFragment }));
+    this.dust.renderOrder = 9;
+    for (const o of [this.beam, this.dust]) {
+      o.frustumCulled = false;
+      o.matrixAutoUpdate = false;
+    }
+    const pool = new Mesh(new PlaneGeometry(4.4, 2.6).rotateX(-Math.PI / 2), new ShaderMaterial({ ...glow, vertexShader: flatVertex, fragmentShader: poolFragment }));
+    pool.position.set(CLOTH.x, 0.017, CLOTH.z + 1.32);
+    pool.renderOrder = 2;
+
+    this.panel = new MeshBasicMaterial({ color: 0x000000 });
+    const panel = new Mesh(new PlaneGeometry(PANEL.w, PANEL.d).rotateX(-Math.PI / 2), this.panel);
+    panel.position.set(PANEL.x, PANEL.y, PANEL.z);
+    this.tray.position.set(TRAY.x, 0, TRAY.z);
+    this.table.add(panel, this.tray);
+    this.all.add(this.hung, this.beam, this.dust, pool, this.table);
+
+    new TextureLoader().load("/desk/poupie-run.png", (t) => {
+      t.magFilter = t.minFilter = NearestFilter;
+      t.generateMipmaps = false;
+      u.uDog.value = t;
+    });
+    void loadProjector().then(({ still, tray, light }) => {
+      const map = new TextureLoader().load(light, () => this.wake());
+      map.colorSpace = SRGBColorSpace;
+      map.anisotropy = 4;
+      const m = new MeshBasicMaterial({ map });
+      this.lit.push(m);
+      tray.translate(-TRAY.x, 0, -TRAY.z);
+      this.table.add(new Mesh(still, m));
+      this.tray.add(new Mesh(tray, m));
+      this.wake();
+    });
+  }
+
+  private wake() {
+    this.live = true;
+    this.host.redraw();
+  }
+
+  /** one slide for every project, however many there are */
+  fill(slides: Slide[]) {
+    if (this.laid.length === slides.length && slides.every((s, i) => s.name === this.laid[i].slide.name && s.src === this.laid[i].slide.src && s.title === this.laid[i].slide.title)) return;
+    this.sheet?.dispose();
+    if (this.slides) {
+      this.slides.removeFromParent();
+      this.slides.dispose();
+    }
+    const { side, at } = rows(slides.length);
+    this.side = side;
+    this.laid = slides.map((slide, i) => ({ slide, x: at[i][0], z: at[i][1], near: 0, out: 0 }));
+    this.sheet = new Sheet(slides, () => this.wake());
+    const down = Math.max(1, Math.ceil(slides.length / PER_ROW));
+    const g = new BoxGeometry(1, 0.045, 1);
+    g.setAttribute("aCell", new InstancedBufferAttribute(Float32Array.from(slides.flatMap((_, i) => [(i % PER_ROW) / PER_ROW, Math.floor(i / PER_ROW) / down, 1 / PER_ROW, 1 / down])), 4));
+    g.setAttribute("aGlow", new InstancedBufferAttribute(new Float32Array(slides.length).fill(1), 1));
+    const m = new ShaderMaterial({ uniforms: { uSheet: { value: this.sheet.texture }, uOn: this.u.uUp }, vertexShader: slideVertex, fragmentShader: slideFragment });
+    this.slides = new InstancedMesh(g, m, slides.length);
+    this.slides.frustumCulled = false;
+    this.table.add(this.slides);
+    this.chosen = -1;
+    this.showing = "";
+    this.wake();
+  }
+
+  show(on: boolean) {
+    if (on === this.up) return;
+    this.up = on;
+    this.t = this.host.calm ? 9 : 0;
+    this.settle();
+    this.leap(on ? new Vector3(this.place.x, TOP, this.place.z) : new Vector3(HOME.x, HOME.y, HOME.z));
+    if (on) {
+      this.all.visible = true;
+      this.room.dim(this.mean);
+    } else {
+      this.chosen = this.near = -1;
+      this.change = -1;
+      this.room.dim(null);
+    }
+    this.wake();
+  }
+
+  /** this one goes into the machine */
+  choose(name: string) {
+    const i = this.laid.findIndex((l) => l.slide.name === name);
+    if (i < 0 || i === this.chosen) return;
+    this.chosen = i;
+    this.change = 0;
+    this.ready = null;
+    const w = this.host.small ? 1080 : 1200;
+    void this.picture(i, w).then((c) => {
+      if (this.chosen !== i || !this.up) return;
+      this.ready = { name, cast: c };
+      this.wake();
+      // the ones next to it, so that they are there when asked for
+      for (const by of [1, -1]) void this.picture((i + by + this.laid.length) % this.laid.length, w);
+    });
+    this.wake();
+  }
+  private picture(i: number, w: number) {
+    const { slide } = this.laid[i];
+    const key = `${slide.name} ${slide.src ?? ""}`;
+    let c = this.casts.get(key);
+    if (!c) {
+      this.casts.set(key, (c = cast(slide, w)));
+      this.order.push(key);
+      // a phone hasn't the room for all of them
+      while (this.order.length > 6) {
+        const old = this.order.findIndex((k) => !k.startsWith(`${this.showing} `) && k !== key);
+        const [gone] = this.order.splice(old, 1);
+        void this.casts.get(gone)?.then((x) => x.texture !== this.u.uPic.value && x.texture.dispose());
+        this.casts.delete(gone);
+      }
+    }
+    return c;
+  }
+  hover(name: string) {
+    const i = this.laid.findIndex((l) => l.slide.name === name);
+    if (i === this.near) return;
+    this.near = i;
+    this.wake();
+  }
+  /** Poupie walks through the beam */
+  shadow() {
+    if (this.walk >= 0 || this.host.calm) return;
+    this.walk = 0;
+    this.wake();
+  }
+
+  /** the box round a project's slide, for `room.rect` */
+  box(name: string): readonly number[] | null {
+    const l = this.laid.find((q) => q.slide.name === name);
+    if (!l) return null;
+    const s = this.side / 2;
+    const { x, z } = this.table.position;
+    return [x + l.x - s, PANEL.y, z + l.z - s, x + l.x + s, PANEL.y + 0.004, z + l.z + s];
+  }
+  /** the box round the canvas */
+  readonly canvas = [CLOTH.x - CLOTH.w / 2, CLOTH.y - CLOTH.h / 2, CLOTH.z, CLOTH.x + CLOTH.w / 2, CLOTH.y + CLOTH.h / 2, CLOTH.z] as const;
+
+  /** the table and Poupie stand where this window has room for them */
+  private place: { x: number; z: number; turn: number } = WIDE.dog;
+  private settle() {
+    const { table, dog } = upright(this.host.camera.aspect) ? TALL : WIDE;
+    if (this.table.position.x === table[0]) return;
+    this.table.position.set(table[0], 0, table[1]);
+    this.place = dog;
+    if (this.up) this.leap(new Vector3(dog.x, TOP, dog.z));
+  }
+  private leap(to: Vector3) {
+    this.from.copy(this.paws);
+    this.to.copy(to);
+    this.hop = this.host.calm ? 1 : 0;
+    if (this.host.calm) this.paws.copy(to);
+  }
+
+  /** the pyramid's tip in the lens, its foot on the picture */
+  private aim() {
+    const { x: w, y: h } = this.u.uSize.value;
+    const tip = new Vector3(...LENS).add(this.table.position);
+    const foot = new Vector3(this.hung.position.x, this.hung.position.y, CLOTH.z);
+    const m = new Matrix4().makeBasis(new Vector3(w / 2, 0, 0), new Vector3(0, h / 2, 0), foot.clone().sub(tip)).setPosition(tip);
+    for (const o of [this.beam, this.dust]) {
+      o.matrix.copy(m);
+      o.matrixWorldNeedsUpdate = true;
+    }
+    this.u.uDeep.value = foot.distanceTo(tip);
+    this.u.uEye.value.copy(this.host.camera.position).applyMatrix4(m.clone().invert());
+  }
+
+  frame(now: number, dt: number) {
+    if (!this.all.visible) return false;
+    const { calm } = this.host;
+    const { u } = this;
+    this.t += dt;
+    this.settle();
+    u.uTime.value = calm ? 0 : (now / 1000) % 1000;
+    const ease = (v: number, to: number, rate: number) => (calm || Math.abs(to - v) < 0.002 ? to : v + (to - v) * (1 - Math.exp(-rate * dt)));
+
+    // the canvas unrolls down to its place, a little too far, and settles
+    const k = calm ? 1 : c01((this.t - (this.up ? 0.12 : 0)) / DOWN);
+    const down = this.up ? (k >= 1 ? 1 : 1 - Math.exp(-6 * k) * Math.cos(8 * k) * (1 - k)) : 1 - smooth(k);
+    this.hung.position.y = CLOTH.y + (1 - down) * 2.4;
+    this.hung.visible = down > 0.01;
+
+    u.uUp.value = ease(u.uUp.value, +this.up, this.up ? 5 : 9);
+    for (const m of this.lit) m.color.setScalar(u.uUp.value * 1.25);
+    this.panel.color.setRGB(1.9, 1.68, 1.4).multiplyScalar(u.uUp.value * 0.62);
+
+    // a change of slide: the picture goes, the tray turns by one, the next comes up and is brought into focus
+    if (this.change >= 0) this.change += dt;
+    const settled = this.up && (calm || this.t > DOWN);
+    const landed = calm || this.change > FLIGHT;
+    if (this.change >= 0 && settled && landed && this.ready) {
+      const { name, cast: c } = this.ready;
+      this.ready = null;
+      this.change = -1;
+      this.showing = name;
+      u.uPic.value = c.texture;
+      const f = fitted(c.aspect);
+      u.uSize.value.set(f.w, f.h);
+      this.focus = calm ? 0 : 1;
+      this.lamp = calm ? 1 : 0;
+      this.mean.setRGB(...c.mean);
+      this.room.dim(this.mean);
+      if (!calm) this.step = 1;
+    }
+    const dark = this.change >= 0 || !this.showing || !this.up;
+    this.lamp = calm ? +!dark : dark ? Math.max(0, this.lamp - dt / 0.09) : Math.min(1, this.lamp + dt / 0.13);
+    u.uOn.value = this.lamp;
+    if (this.focus > 0 && !dark) this.focus = Math.max(0, this.focus - dt / FOCUS);
+    // past the point, and back
+    const f = this.focus;
+    u.uBlur.value = Math.abs(f > 0 ? 3 * f * f * Math.cos((1 - f) * 5.2) : 0);
+    if (this.step > 0) this.step = Math.max(0, this.step - dt / 0.22);
+    this.tray.rotation.y = smooth(1 - this.step) * SLOT;
+
+    // the slides: the chosen one leaves its place for the machine
+    const s = this.slides;
+    if (s) {
+      const glow = s.geometry.getAttribute("aGlow") as InstancedBufferAttribute;
+      const [m, q, at, size] = [new Matrix4(), new Quaternion(), new Vector3(), new Vector3()];
+      this.laid.forEach((l, i) => {
+        const chosen = i === this.chosen;
+        l.near = ease(l.near, +(i === this.near && !chosen), 16);
+        l.out = calm ? +chosen : c01(l.out + ((chosen ? 1 : -1) * dt) / FLIGHT);
+        const o = smooth(l.out);
+        const lie = Math.sin(i * 12.9898) * 0.05;
+        at.set(l.x + (TRAY.x + 0.098 - l.x) * o, PANEL.y + 0.004 + l.near * 0.03 + 0.2 * 4 * o * (1 - o) + 0.12 * o, l.z + (TRAY.z - l.z) * o);
+        q.setFromEuler(new Euler(l.near * 0.22 + o * 0.2, lie * (1 - o), -o * 1.45));
+        const w = this.side * (1 + 0.16 * l.near) * (1 - o) + 0.05 * o;
+        // (in the tray there is one of its kind already)
+        s.setMatrixAt(i, m.compose(at, q, size.setScalar(l.out >= 1 ? 0.0001 : w)));
+        glow.setX(i, (1.15 + 0.5 * l.near) * (1 - 0.55 * o));
+      });
+      s.instanceMatrix.needsUpdate = true;
+      glow.needsUpdate = true;
+    }
+
+    // Poupie's shadow on the picture, as large as she likes
+    if (this.walk >= 0) {
+      this.walk += dt / 3.4;
+      const w = u.uSize.value.x / 2 + 0.6;
+      // (she runs from right to left, so the drawing is turned round)
+      u.uWalk.value.set(w - this.walk * 2 * w, Math.floor((this.walk * 3.4) / 0.085) % 4, this.walk < 1 ? -1 : 0);
+      if (this.walk >= 1) this.walk = -1;
+    }
+
+    if (this.hop < 1) {
+      this.hop = Math.min(1, this.hop + dt / HOP);
+      this.paws.lerpVectors(this.from, this.to, smooth(this.hop));
+      this.paws.y += 0.36 * 4 * this.hop * (1 - this.hop);
+    }
+    this.turned = ease(this.turned, this.up ? this.place.turn : -0.2, 7);
+    if (this.up || this.room.perch === this.mine) this.room.perch = this.mine = { x: this.paws.x, y: this.paws.y, z: this.paws.z, turn: this.turned, squash: 1 + 0.08 * Math.sin(this.hop * Math.PI) };
+
+    this.aim();
+    this.beam.visible = this.dust.visible = this.lamp > 0 && down > 0.6;
+    if (!this.up && k >= 1 && u.uUp.value < 0.004 && this.hop >= 1) {
+      this.all.visible = false;
+      this.showing = "";
+      if (this.room.perch === this.mine) this.room.perch = null;
+      this.live = true;
+    }
+    const moves = this.live || (!calm && (this.up || this.all.visible));
+    this.live = false;
+    return moves;
+  }
+
+  dispose() {
+    this.all.removeFromParent();
+    this.sheet?.dispose();
+    for (const c of this.casts.values()) void c.then((x) => x.texture.dispose());
+    this.all.traverse((o) => (o as Mesh).geometry?.dispose());
+  }
+}

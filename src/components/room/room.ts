@@ -100,6 +100,9 @@ export const SPOTS = {
 } as const;
 export type Spot = keyof typeof SPOTS;
 
+/** the lights out, for a film: a little blue from the window, and the shelves' and the desk's lamps turned low */
+const DARK = { sky: new Vector3(0.028, 0.042, 0.1), flat: new Vector3(0.03, 0.036, 0.075), paint: new Color(0.075, 0.1, 0.36), exposure: 1.8 };
+const LOW: Record<Lamp, number> = { lantern: 0, shelf: 0.34, desk: 0.42, neon: 0 };
 const DUSK = new Vector3(0.36, 0.31, 0.25);
 const LAMPS: Lamp[] = ["lantern", "shelf", "desk", "neon"];
 const LAMP_LEVEL: Record<Lamp, number> = { lantern: 0.62, shelf: 1.1, desk: 0.95, neon: 1.1 };
@@ -434,6 +437,7 @@ export class Room {
       if (p.mat.startsWith("cover")) this.evenLight(p.geometry);
       if (/^lp\d$/.test(p.mat)) this.sameLight(p.geometry);
       parent(p.node).add(mesh);
+      if (/^(dog|doghead|tail|collar|ear[LR])$/.test(p.node) && !this.coat.includes(m as MeshStandardMaterial)) this.coat.push(m as MeshStandardMaterial);
       const list = this.parts.get(p.node) ?? [];
       list.push(mesh);
       this.parts.set(p.node, list);
@@ -831,6 +835,7 @@ export class Room {
     return l === "neon" ? 0.6 + 0.4 * this.hour.evening : this.hour.evening;
   }
   private goal(l: Lamp) {
+    if (this.dimmed) return LOW[l];
     if (this.fault) return l === "neon" ? this.lampOn.neon : 0;
     const h = this.hand[l];
     return h == null ? this.auto(l) : h ? 1 : 0;
@@ -849,10 +854,24 @@ export class Room {
     this.wearing = !!c;
     this.stale = true;
   }
+  /** the lights go out; what's shown in the dark lends the room its colour, `c`. null: back to the hour */
+  dim(c: Color | null) {
+    this.dimmed = !!c;
+    if (c) this.film.copy(c);
+    this.stale = true;
+  }
+  private dimmed = false;
+  /** what Poupie is made of */
+  private readonly coat: MeshStandardMaterial[] = [];
+  private dark = 0;
+  private readonly film = new Color();
+  /** the colour on the room so far: one picture's runs into the next */
+  private readonly cast = new Color(0, 0, 0);
   private relight() {
     const { file, hour: h, weights, paint } = this;
+    const out = smooth(this.dark);
     const up = smooth(this.wake);
-    paint.copy(h.paint).lerp(this.worked, smooth(this.worn));
+    paint.copy(h.paint).lerp(this.worked, smooth(this.worn)).lerp(DARK.paint, out);
     for (const m of this.painted) m.color.copy(paint).multiplyScalar(COAT[m.name] ?? 1);
     // painted walls throw their colour back at everything else
     const lum = 0.3 * paint.r + 0.55 * paint.g + 0.15 * paint.b;
@@ -863,19 +882,27 @@ export class Room {
         w.copy(h.weight[g]).multiplyScalar(up);
         if (g === "flat") w.addScaledVector(DUSK, this.browsing * h.evening * up);
         if (g === "sky") w.addScaledVector(h.weight.sky, this.tuned * (1 - h.evening) * 3 * up);
-        cast(w, 0.24);
+        w.lerp(g === "sun" ? new Vector3() : DARK[g], out);
+        if (g === "flat") w.add(new Vector3(this.cast.r, this.cast.g, this.cast.b).multiplyScalar(0.3 * out));
+        cast(w, 0.24 * (1 - out));
       } else w.setScalar(this.lampOn[g as Lamp] * LAMP_LEVEL[g as Lamp] * (g === "neon" ? 1 : up));
     });
-    const day = h.weight.flat.clone().multiplyScalar(0.5).addScaledVector(h.weight.sky, 0.32).multiplyScalar(up);
-    this.sun.color.copy(h.direct).multiplyScalar(up * (1 - 0.62 * smooth(this.veil)));
+    const day = h.weight.flat.clone().multiplyScalar(0.5).addScaledVector(h.weight.sky, 0.32).multiplyScalar(up * (1 - 0.86 * out));
+    this.sun.color.copy(h.direct).multiplyScalar(up * (1 - 0.62 * smooth(this.veil)) * (1 - out));
     for (const m of Object.values(this.glow)) m.uniforms.uDay.value.copy(day);
     this.glow.neon.uniforms.uOn.value = this.lampOn.neon;
     this.glow.lantern.uniforms.uOn.value = this.lampOn.lantern * up;
     this.glow.lampglow.uniforms.uOn.value = this.lampOn.shelf * up;
-    this.pane.uniforms.uGain.value = h.view * up;
-    this.crt.uniforms.uDay.value = h.weight.flat.x;
+    this.pane.uniforms.uGain.value = h.view * up * (1 - 0.9 * out);
+    this.crt.uniforms.uDay.value = h.weight.flat.x * (1 - out);
+    // the lamp and the name on the wall would hang right in the picture: the one goes up, the other out of sight
+    for (const m of this.parts.get("lantern") ?? []) m.position.y = out * 1.1;
+    for (const [n, list] of this.parts) if (n.startsWith("neon")) for (const m of list) m.visible = out < 0.6;
+    // and Poupie sits in the light of the film
+    for (const m of this.coat) m.color.setScalar(1 + 1.9 * out);
     this.exposure = (1.9 + (h.exposure - 1.9) * up) * (1 + 0.24 * this.tuned * (1 - h.evening));
-    const mean = up * (0.16 * h.weight.sky.y + 0.3 * h.weight.flat.y + 0.03 * h.weight.sun.y + 0.12 * this.lampOn.lantern + 0.04 * (this.lampOn.shelf + this.lampOn.desk)) + 0.02 * this.lampOn.neon;
+    this.exposure += (DARK.exposure - this.exposure) * out;
+    const mean = up * (1 - 0.8 * out) * (0.16 * h.weight.sky.y + 0.3 * h.weight.flat.y + 0.03 * h.weight.sun.y + 0.12 * this.lampOn.lantern + 0.04 * (this.lampOn.shelf + this.lampOn.desk)) + 0.02 * this.lampOn.neon;
     this.shared.uMeanLight.value = mean;
     this.machine?.bright(2.5 - 1.32 * h.evening);
     this.mixDue = true;
@@ -1149,6 +1176,17 @@ export class Room {
     if (this.tuned !== tuned) {
       const v = toward(this.tuned, tuned, 4, dt);
       this.tuned = calm || Math.abs(tuned - v) < 0.004 ? tuned : v;
+      changed = true;
+    }
+    if (this.dark !== +this.dimmed) {
+      const to = +this.dimmed;
+      this.dark = calm ? to : this.dark + Math.sign(to - this.dark) * Math.min(Math.abs(to - this.dark), dt / 0.75);
+      changed = true;
+    }
+    if (this.dimmed && !this.cast.equals(this.film)) {
+      const { cast: w, film: to } = this;
+      w.lerp(to, calm ? 1 : 1 - Math.exp(-6 * dt));
+      if (Math.abs(w.r - to.r) + Math.abs(w.g - to.g) + Math.abs(w.b - to.b) < 0.004) w.copy(to);
       changed = true;
     }
     if (this.veil !== +this.bared) {
