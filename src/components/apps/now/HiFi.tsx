@@ -178,9 +178,8 @@ export function HiFi(sources: Sources) {
   const ready = !!stage && (!r || there);
   const tvAt = useMemo(() => {
     if (!stage) return null;
-    const real = !!r || (stage.plan.kind === "row" && stage.tv.h > 204.5);
-    return { hole: stage.tv, shell: stage.shell, real };
-  }, [stage, r]);
+    return { hole: stage.tv, shell: stage.shell, real: stage.real };
+  }, [stage]);
   useEffect(() => {
     if (SCREEN !== "tv") return;
     tvSeat.set(stage && tvAt && (!r || clear) ? tvAt : "wait");

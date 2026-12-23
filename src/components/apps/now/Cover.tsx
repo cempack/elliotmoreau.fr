@@ -16,7 +16,6 @@ const THEMES = [
   { top: "#1d150d", bottom: "#4b3421", a: "#e0bd6e", b: "#ebe9e1" },
   { top: "#11131f", bottom: "#2c3352", a: "#aea3c8", b: "#89b4a8" },
 ] as const;
-type Theme = (typeof THEMES)[number];
 
 const MOTIFS = ["sun", "rings", "peaks", "bars"] as const;
 

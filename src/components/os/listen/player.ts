@@ -161,8 +161,10 @@ function heard(h: Heard) {
     if (now.state !== "playing" && !began) set({ state: "waiting" });
   } else if (h === "tap" || h === "slow") {
     if (now.hint !== "elliot" && now.hint !== "gone") set({ state: "waiting", hint: h });
-  } else if (h === "blocked") set({ state: "blocked", hint: null });
-  else if (h === "ended") {
+  } else if (h === "blocked") {
+    // Spotify's player, the last resort, didn't come either: what's left to say is that the song wasn't found
+    set(now.by === "clip" && SCREEN === "tv" ? { state: "waiting", hint: "missing" } : { state: "blocked", hint: null });
+  } else if (h === "ended") {
     if (now.along) {
       soon = performance.now();
       set({ state: "waiting", hint: "soon" });

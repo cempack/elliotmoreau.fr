@@ -63,9 +63,11 @@ body:has(.room-layer) .os-win.os-win[data-bare][data-app="now"]:not([data-app="a
 .hifi-sleeve canvas {
   display: block;
   width: 100%;
+  height: 100%;
 }
 .hifi-sleeve canvas + canvas {
   position: absolute;
+  height: auto;
   inset: 0 0 auto;
   opacity: 0;
   transition: opacity 0.16s;
@@ -107,7 +109,6 @@ html[data-sky="night"] .hifi-sleeve canvas {
   display: flex;
   align-items: center;
   gap: 10px;
-  white-space: nowrap;
 }
 .hifi-says {
   color: color-mix(in srgb, var(--k-phosphor) 74%, #0d1c1b);
@@ -117,6 +118,7 @@ html[data-sky="night"] .hifi-sleeve canvas {
 }
 :is(.hifi-says, .hifi-by) > span:first-child {
   min-width: 0;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }

@@ -78,7 +78,7 @@ const fr: typeof en = {
     why: {
       tap: "Touchez la télé",
       slow: "Pub, ou touchez la télé",
-      stall: "Chargement, ou une pub",
+      stall: "Pub ou chargement",
       missing: "Pas entier sur YouTube",
       elliot: "J’ai mis en pause",
       soon: "La suite arrive",

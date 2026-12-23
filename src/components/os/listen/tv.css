@@ -92,8 +92,8 @@
   position: absolute;
   inset: 0;
   display: grid;
-  align-content: end;
   --bars: 62%;
+  grid-template-rows: var(--bars) minmax(0, 1fr);
   background:
     linear-gradient(transparent var(--bars), #0c1413 var(--bars)),
     linear-gradient(90deg, #e9dfc4 0 14.3%, #d9a94e 0 28.6%, #6d9c9a 0 42.9%, #4f7f5c 0 57.2%, #a9576a 0 71.5%, #c23a24 0 85.8%, #1f5288 0);
@@ -107,14 +107,14 @@
   text-align: center;
   text-wrap: balance;
 }
+.tv-card > * {
+  grid-row: 2;
+}
 .tv-card > p {
-  min-height: 38%;
-  display: grid;
-  align-content: center;
+  align-self: center;
   padding: 0 12px;
 }
 .tv-out {
-  height: 78%;
   display: grid;
   align-content: center;
   justify-items: center;
@@ -125,12 +125,11 @@
   font-size: 14px;
 }
 .tv[data-by="clip"] .tv-card {
-  --bars: 0%;
-  align-content: start;
+  --bars: 0px;
 }
 .tv[data-by="clip"] .tv-card > p {
-  min-height: 0;
-  padding: 5px 8px;
+  align-self: start;
+  padding: 8px 8px 0;
   font-size: 13px;
   line-height: 1.2;
 }
