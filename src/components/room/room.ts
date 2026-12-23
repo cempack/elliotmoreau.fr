@@ -418,6 +418,8 @@ export class Room {
         }
         materials.set(key, m);
       }
+      // the coat hooks: bare, and only ever seen by very wide windows
+      if (p.node === "hooks") continue;
       const mesh = new Mesh(p.geometry, m);
       mesh.name = `${p.node}/${p.mat}`;
       const lit = !["glass", "view", "neon", "lantern", "lampglow"].includes(p.mat);
@@ -1233,6 +1235,11 @@ export class Room {
     this.drawn = now;
     this.draw();
     if (changed || this.stale || this.travel < 1) this.toned = false;
+    if (this.travel < 1 && this.wake >= 1 && !calm && now - this.asking > 90) {
+      // on the way there the picture is of anything but floor: the paint tells, as dark as the floor last was
+      this.asking = now;
+      this.onFloor?.(this.paint.clone().multiply(this.shade));
+    }
     if (!this.toned && this.travel >= 1 && this.wake >= 1 && (calm || now - this.asking > 140)) {
       this.asking = now;
       this.toned = !changed;
@@ -1245,12 +1252,19 @@ export class Room {
   }
   private toned = false;
   private asking = 0;
+  /** how much of its paint's light the floor gives back */
+  private shade = new Color(0.4, 0.4, 0.4);
   /** told the colour of the picture where the page writes on it and where the Dock stands, as it was just drawn */
   onFloor: ((c: Color) => void) | null = null;
   private tone() {
     if (!this.onFloor) return;
     // in front of the bookcase there are things all over: its own paint says it better
-    if (this.at === "blog") return this.onFloor(this.paint.clone().multiplyScalar(0.62));
+    // (a warm light takes the blue out of a warm wall)
+    if (this.at === "blog") {
+      const c = this.paint.clone().multiplyScalar(0.62);
+      if (c.r > c.b) c.setRGB(c.r, c.g * 0.92, c.b * 0.7);
+      return this.onFloor(c);
+    }
     const gl = this.gl.getContext();
     const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight];
     const tall = w / h < 1.15;
@@ -1268,7 +1282,11 @@ export class Room {
     all.sort((a, b) => a[0] + 2 * a[1] + a[2] - b[0] - 2 * b[1] - b[2]);
     const mid = all.slice(Math.floor(all.length * 0.22), Math.ceil(all.length * 0.5));
     const c = [0, 1, 2].map((k) => mid.reduce((s, p) => s + p[k], 0) / mid.length / 255);
-    if (c[0] + c[1] + c[2] > 0.004) this.onFloor(new Color().setRGB(c[0], c[1], c[2], "srgb"));
+    if (c[0] + c[1] + c[2] <= 0.004) return;
+    const floor = new Color().setRGB(c[0], c[1], c[2], "srgb");
+    const of = (k: "r" | "g" | "b") => Math.min(0.9, floor[k] / Math.max(0.02, this.paint[k]));
+    this.shade.setRGB(of("r"), of("g"), of("b"));
+    this.onFloor(floor);
   }
   private pass(m: ShaderMaterial, to: WebGLRenderTarget | null) {
     this.quad.material = m;

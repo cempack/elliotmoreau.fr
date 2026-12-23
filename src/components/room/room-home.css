@@ -102,15 +102,22 @@
 @media (max-aspect-ratio: 115 / 100) {
   .room-home[data-live] .room-stops {
     position: absolute;
-    left: 0;
-    right: 0;
-    bottom: calc(var(--dock-h) + 2px);
+    left: 6px;
+    top: calc(var(--safe-top) + 6px);
     display: flex;
-    justify-content: center;
+    padding-inline: 6px;
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--paint) 88%, transparent);
+  }
+  @media (min-width: 600px) {
+    .room-home[data-live] .room-stops {
+      left: 16px;
+      top: calc(var(--safe-top) + 14px);
+    }
   }
   .room-stops button {
-    width: 34px;
-    height: 36px;
+    width: 32px;
+    height: 46px;
     display: grid;
     place-items: center;
     background: none;
