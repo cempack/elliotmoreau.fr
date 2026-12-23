@@ -56,7 +56,7 @@ export type Shelved = { x: number; size: number; cloth: string };
 
 /** where you stand for each app */
 const SHOTS: Record<Place, Shot> = {
-  home: { eye: [0.1, 1.66, 7.5], look: [0.02, 1.33, 0], fov: 37, lean: 1 },
+  home: { eye: [0.1, 1.72, 7.9], look: [0.02, 0.84, 0], fov: 38, lean: 1 },
   work: { eye: [1.99, 1.17, 1.5], look: [2.08, 1.08, 0.3], fov: 36, lean: 0.25, gain: 1.1 },
   blog: { eye: [-2.04, 1.62, 1.75], look: [-2.04, 1.56, 0.2], fov: 42, lean: 0.12, gain: 1.3 },
   now: { eye: [-0.7, 1.19, 1.38], look: [-2.5, 0.912, 1.38], fov: 33, lean: 0.12, gain: 2.1 },
@@ -136,6 +136,9 @@ const ARM_OVER = 0.38;
 /** Poupie naps a little further up the rug than where the model has them, clear of the Dock */
 const NAP = -0.3;
 
+/** where Poupie is when something else than the nap decides: their paws, which way they face, how squashed they are */
+export type Perch = { x: number; y: number; z: number; turn: number; squash: number };
+
 export class Room {
   readonly gl: WebGLRenderer;
   readonly scene = new Scene();
@@ -152,6 +155,13 @@ export class Room {
   private readonly sun = new DirectionalLight(0xffffff, 1);
   private readonly parts = new Map<string, Mesh[]>();
   private readonly joints = new Map<string, Joint>();
+  /** walls and ceiling, then the floor: what the hour, or what's going on in the room, paints */
+  private readonly painted: MeshStandardMaterial[] = [];
+  /** the colour on them now, and the one something in the room asked for */
+  readonly paint = new Color();
+  private readonly asked = new Color();
+  private worn = 0;
+  private wearing = false;
   private readonly glow: Record<"neon" | "lantern" | "lampglow", ShaderMaterial>;
   private readonly pane: ShaderMaterial;
   private readonly crt: ShaderMaterial;
@@ -395,6 +405,7 @@ export class Room {
       else if (p.mat === "neon" || p.mat === "lantern" || p.mat === "lampglow") m = this.glow[p.mat];
       else {
         m = materials.get(key) ?? surface(file, p.mat, o.base, p.mapped, this.mix, this.shared, aniso, o.small);
+        if (!materials.has(key) && (p.mat === "wallpaint" || p.mat === "floorpaint")) this.painted.push(m as MeshStandardMaterial);
         materials.set(key, m);
       }
       const mesh = new Mesh(p.geometry, m);
@@ -509,7 +520,16 @@ export class Room {
     return was;
   }
   outside(t: Texture) {
-    this.pane.uniforms.uTex.value = t;
+    this.scenery = t;
+    this.visit(this.abroad);
+  }
+  private scenery: Texture | null = null;
+  private abroad: Texture | null = null;
+  /** another country in the window for as long as it takes; null: Toulouse */
+  visit(t: Texture | null) {
+    this.abroad = t;
+    const view = t ?? this.scenery;
+    if (view) this.pane.uniforms.uTex.value = view;
     this.stale = true;
   }
 
@@ -533,7 +553,11 @@ export class Room {
   /** the old computer's glass: its middle, and which way it faces */
   readonly tube = { at: new Vector3(2.1, 1.1, 0.62), out: new Vector3(0, 0, 1) };
   /** the page has moved off the glass: it shows its own picture again */
-  bared = false;
+  private bared = false;
+  bare(on: boolean) {
+    this.bared = on;
+    this.stale = true;
+  }
   private measureTube(g: BufferGeometry) {
     const p = g.getAttribute("position");
     const n = g.getAttribute("normal");
@@ -631,8 +655,6 @@ export class Room {
     this.travel = this.o.calm ? 1 : 0;
   }
   private leaning = 0.4;
-  /** how much of the tags is there */
-  private hung = 1;
   /** 0 in the dark with only the sign on, 1 once the hour's light is in */
   private wake = 1;
   /**
@@ -653,6 +675,9 @@ export class Room {
     this.lampOn.neon = 1;
     this.off.set(0, 0);
     this.relight();
+  }
+  get calm() {
+    return this.o.calm;
   }
   get moving() {
     return this.travel < 1;
@@ -719,7 +744,7 @@ export class Room {
     this.view = o;
   }
 
-  /** warm light on what the pointer is over, and its tag swings */
+  /** warm light on what the pointer is over */
   private hot: Spot | null = null;
   hover(s: Spot | null) {
     if (s === this.hot) return;
@@ -728,15 +753,9 @@ export class Room {
       const b = SPOTS[s];
       this.shared.uHotMin.value.set(b[0], b[1], b[2]);
       this.shared.uHotMax.value.set(b[3], b[4], b[5]);
-      this.nudge(s);
     }
     this.stale = true;
   }
-  nudge(s: Spot, force = 2.6) {
-    const t = this.tags.get(s);
-    if (t) t.speed += force;
-  }
-  private readonly tags = new Map<Spot, { at: number; speed: number }>((["blog", "work", "contact", "now", "atlas"] as const).map((s) => [s, { at: 0, speed: 0 }]));
 
   point(x: number, y: number) {
     this.pointer.set(x, y);
@@ -779,15 +798,27 @@ export class Room {
   private browsing = 0;
   /** and how far at the turntable: by day only what bounces off the wood gets there, so the window's own light is helped along */
   private tuned = 0;
+  /** what goes on in the room paints it in a colour of its own; null gives it back to the sky */
+  dye(c: Color | null) {
+    this.wearing = !!c;
+    if (c) this.asked.copy(c);
+    this.stale = true;
+  }
   private relight() {
-    const { file, hour: h, weights } = this;
+    const { file, hour: h, weights, paint } = this;
     const up = smooth(this.wake);
+    paint.copy(h.paint).lerp(this.asked, smooth(this.worn));
+    for (const m of this.painted) m.color.copy(paint).multiplyScalar(m.name === "floorpaint" ? 0.9 : 1);
+    // painted walls throw their colour back at everything else
+    const lum = 0.3 * paint.r + 0.55 * paint.g + 0.15 * paint.b;
+    const cast = (w: Vector3, k: number) => w.set(w.x * (1 + (paint.r / lum - 1) * k), w.y * (1 + (paint.g / lum - 1) * k), w.z * (1 + (paint.b / lum - 1) * k));
     file.groups.forEach((g, i) => {
       const w = weights[i];
       if (g === "sky" || g === "flat" || g === "sun") {
         w.copy(h.weight[g]).multiplyScalar(up);
         if (g === "flat") w.addScaledVector(DUSK, this.browsing * h.evening * up);
         if (g === "sky") w.addScaledVector(h.weight.sky, this.tuned * (1 - h.evening) * 3 * up);
+        cast(w, 0.24);
       } else w.setScalar(this.lampOn[g as Lamp] * LAMP_LEVEL[g as Lamp] * (g === "neon" ? 1 : up));
     });
     const day = h.weight.flat.clone().multiplyScalar(0.5).addScaledVector(h.weight.sky, 0.32).multiplyScalar(up);
@@ -929,8 +960,13 @@ export class Room {
   }
 
   /** asleep at night, unless someone says hello */
+  perch: Perch | null = null;
+  /** how dark it is out, 0 to 1 */
+  get evening() {
+    return this.hour?.evening ?? 0;
+  }
   private get tired() {
-    return this.hour.elevation < -8 && this.upUntil <= 0;
+    return !this.perch && this.hour.elevation < -8 && this.upUntil <= 0;
   }
   private poupie(now: number, dt: number) {
     const j = (n: string) => this.joints.get(n);
@@ -953,6 +989,17 @@ export class Room {
       g.position.set(x * (1 - g.scale.x) + dx, 0.012 * (1 - g.scale.y), z * (1 - g.scale.z) + dz);
     };
     place(this.awake, up, 0.1, 2.5, by, 1);
+    const on = this.perch;
+    this.awake.rotation.y = on ? on.turn : 0;
+    if (on) {
+      const e = body.pivot.elements;
+      const g = this.awake;
+      const k = Math.max(0.01, up) * on.squash;
+      g.scale.set(2 - k < 1.3 ? 2 - k : 1.3, k, 2 - k < 1.3 ? 2 - k : 1.3);
+      const p = new Vector3(e[12], 0.012, e[14]).multiply(g.scale).applyEuler(g.rotation);
+      g.position.set(on.x - p.x, on.y - p.y, on.z - p.z);
+      g.updateMatrixWorld();
+    }
     place(this.curled, down, 0.78, 2.62, by * 0.34, 1 + Math.sin(now * 0.0014) * 0.018, NAP);
     if (was !== this.pose || this.by !== by) {
       this.gl.shadowMap.needsUpdate = true;
@@ -961,7 +1008,8 @@ export class Room {
     if (!this.awake.visible) return;
     // look where the visitor points, or at the visitor
     const at = new Vector3().setFromMatrixPosition(head.pivot);
-    at.x += by;
+    if (on) at.applyMatrix4(this.awake.matrixWorld);
+    else at.x += by;
     const see = new Vector3(this.pointer.x, this.pointer.y, 0.6).unproject(this.camera);
     see.sub(this.camera.position).normalize().multiplyScalar(at.distanceTo(this.camera.position) * 0.55).add(this.camera.position);
     // a paper plane is worth more than a pointer
@@ -969,7 +1017,7 @@ export class Room {
       see.copy(this.machine.planeAt);
       this.wag = Math.max(this.wag, 0.8);
     }
-    const d = see.sub(at).applyMatrix4(new Matrix4().extractRotation(head.pivot).invert()).normalize();
+    const d = see.sub(at).applyMatrix4(new Matrix4().extractRotation(on ? this.awake.matrixWorld.clone().multiply(head.pivot) : head.pivot).invert()).normalize();
     const yaw = Math.max(-1, Math.min(1, Math.atan2(d.x, d.z)));
     const pitch = Math.max(-0.1, Math.min(0.12, -Math.asin(d.y)));
     this.gaze.x = toward(this.gaze.x, yaw, 5, dt);
@@ -1052,6 +1100,11 @@ export class Room {
       this.tuned = calm || Math.abs(tuned - v) < 0.004 ? tuned : v;
       changed = true;
     }
+    if (this.worn !== +this.wearing) {
+      const to = +this.wearing;
+      this.worn = calm ? to : this.worn + Math.sign(to - this.worn) * Math.min(Math.abs(to - this.worn), dt / 0.9);
+      changed = true;
+    }
     if (this.wake < 1 && !this.fault) {
       this.wake = Math.min(1, this.wake + dt / 2.7);
       changed = true;
@@ -1132,33 +1185,14 @@ export class Room {
     const heat = this.shared.uHot;
     heat.value = settle(heat.value, this.hot ? 1 : 0, 10);
 
-    // Poupie, the tags and the globe never quite keep still: half as many pictures do for them
-    let ambient = this.at === "home";
-    if (!calm && (this.at === "home" || this.travel < 1 || this.tagged !== this.at)) {
+    // Poupie and the globe never quite keep still: half as many pictures do for them
+    let ambient = this.at === "home" || !!this.perch;
+    if (!calm && (ambient || this.travel < 1 || this.tagged !== this.at)) {
       // (coming straight to an app, there is no way there during which they would go)
       this.tagged = this.at;
       this.poupie(now, dt);
-      // the tags hang from their strings and catch the draught from the window
-      let n = 0;
-      // once an app is open the tags have done their job, and stay away while the camera moves about in it
-      this.hung = this.at === "home" ? (this.travel < 1 ? k : 1) : Math.min(this.hung, 1 - Math.min(1, k * 2));
-      for (const [s, t] of this.tags) {
-        const wind = Math.sin(now * 0.0011 + n * 1.7) * Math.sin(now * 0.00043 + n) * 0.35;
-        t.speed += (-46 * t.at - 1.9 * t.speed + wind) * Math.min(dt, 0.033);
-        t.at += t.speed * Math.min(dt, 0.033);
-        const j = this.joints.get(`tag${s}`);
-        j?.turn.setFromEuler(new Euler(t.at * 0.25, t.at * 0.6, t.at));
-        j?.scale.setScalar(Math.max(0.001, this.hung));
-        j?.apply();
-        n++;
-      }
-    } else if (calm && this.stale) {
+    } else if (calm && (this.stale || this.perch)) {
       this.poupie(0, 10);
-      for (const s of this.tags.keys()) {
-        const j = this.joints.get(`tag${s}`);
-        j?.scale.setScalar(this.at === "home" ? 1 : 0.001);
-        j?.apply();
-      }
     }
     if (this.deck(calm ? 10 : dt) && this.at === "now") moved = true;
     else if (this.spinning && this.at === "now") ambient = !calm;

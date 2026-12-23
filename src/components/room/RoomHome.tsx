@@ -19,7 +19,7 @@ import "./room-home.css";
  * `/`: the room itself. Its objects are real links and buttons laid over
  * the picture and moved with it, so they work with a mouse, a finger, a
  * keyboard or a screen reader, and open in a new tab like any link.
- * Hovering one warms its light, swings its luggage tag and reads the tag.
+ * Hovering one warms its light and says its name.
  */
 type Door = { spot: Extract<Spot, "work" | "blog" | "contact" | "now" | "atlas">; app: AppId };
 const DOORS: Door[] = [
@@ -95,13 +95,6 @@ export function RoomHome() {
     r?.hover(over);
     return () => r?.hover(null);
   }, [r, over]);
-
-  // hello: the five tags swing one after the other
-  useEffect(() => {
-    if (!r) return;
-    const timers = DOORS.map((d, i) => window.setTimeout(() => r.nudge(d.spot, 4), 1100 + i * 170));
-    return () => timers.forEach((n) => window.clearTimeout(n));
-  }, [r]);
 
   // held upright, a phone sees a quarter of the room at a time
   const [stop, setStop] = useState(FIRST);
@@ -189,7 +182,6 @@ export function RoomHome() {
   return (
     <section ref={root} className="app-home-scene room-home" aria-label={w.label} data-live={r ? "" : undefined}>
       <h1 className="sr-only">{t.home.name}</h1>
-      <p className="room-role">{t.home.role}</p>
       <Defrag />
       <div className="room-stops" role="group" aria-label={w.look}>
         {w.stops.map((name, i) => (
@@ -213,10 +205,9 @@ export function RoomHome() {
               onClick={() => blip("open")}
               {...point(spot)}
             >
-              <span className="room-tag" aria-hidden>
-                <b>{name}</b>
-                <i>{lines[spot]}</i>
-              </span>
+              <b className="room-name" aria-hidden>
+                {name}
+              </b>
             </Link>
           );
         })}

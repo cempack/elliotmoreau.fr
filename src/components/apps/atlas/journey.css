@@ -1,0 +1,43 @@
+.journey {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  color: var(--ink);
+}
+.journey[data-flat] {
+  background: var(--paint);
+}
+.journey-ground {
+  position: absolute;
+  inset: 0;
+  touch-action: pan-y;
+}
+.journey-stop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+.journey-stop b {
+  position: absolute;
+  bottom: 8px;
+  left: 0;
+  padding: 7px 14px 8px;
+  color: var(--ink-inverse);
+  font: 750 18px/1 var(--font-show);
+  white-space: nowrap;
+  background: var(--ink);
+  border-radius: 99px;
+  translate: -50% 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .journey-stop b {
+    animation: journey-pop 0.34s cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
+  }
+}
+@keyframes journey-pop {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.7);
+  }
+}

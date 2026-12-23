@@ -15,35 +15,32 @@ def shell():
     t = Thing("shell")
     a, b, top = WIN
     deep = 0.32
-    # the window wall: long flat Toulouse bricks round the opening
+    # the window wall: painted, like the whole room, in the colour of the sky
     for x0, x1, z0, z1 in ((-W2, a, 0, H), (b, W2, 0, H), (a, b, top, H)):
-        t.box((x0 + x1) / 2, deep / 2, z0, x1 - x0, deep, z1 - z0, "brick", bevel=0)
+        t.box((x0 + x1) / 2, deep / 2, z0, x1 - x0, deep, z1 - z0, "wallpaint", bevel=0)
     # its stone frame, keystone and step
     s = 0.13
     for x in (a - s / 2 + 0.03, b + s / 2 - 0.03):
         for k in range(7):
             w = s + (0.07 if k % 2 else 0)
-            t.box(x + (-1 if x < 0 else 1) * (w - s) / 2, -0.012, k * 0.36, w, 0.06, 0.352, "stone", bevel=0.006)
-    t.box((a + b) / 2, -0.012, top - 0.02, b - a + 0.34, 0.06, 0.17, "stone", bevel=0.008)
-    t.slab([(-0.08, 0), (0.08, 0), (0.115, 0.24), (-0.115, 0.24)], 0.09, "stone", at=((a + b) / 2, -0.06, top - 0.03), bevel=0.006)
-    t.box((a + b) / 2, deep / 2, -0.03, b - a, deep + 0.1, 0.055, "stone", bevel=0.008)
+            t.box(x + (-1 if x < 0 else 1) * (w - s) / 2, -0.012, k * 0.36, w, 0.06, 0.352, "wallpaint", bevel=0.006)
+    t.box((a + b) / 2, -0.012, top - 0.02, b - a + 0.34, 0.06, 0.17, "wallpaint", bevel=0.008)
+    t.slab([(-0.08, 0), (0.08, 0), (0.115, 0.24), (-0.115, 0.24)], 0.09, "wallpaint", at=((a + b) / 2, -0.06, top - 0.03), bevel=0.006)
+    t.box((a + b) / 2, deep / 2, -0.03, b - a, deep + 0.1, 0.055, "wallpaint", bevel=0.008)
     for x in (a + 0.012, b - 0.012):
-        t.box(x, deep / 2, 0, 0.024, deep, top, "stone", bevel=0)
-    t.box((a + b) / 2, deep / 2, top - 0.024, b - a, deep, 0.024, "stone", bevel=0)
-    # the other walls, the floor, the ceiling and its beams
+        t.box(x, deep / 2, 0, 0.024, deep, top, "wallpaint", bevel=0)
+    t.box((a + b) / 2, deep / 2, top - 0.024, b - a, deep, 0.024, "wallpaint", bevel=0)
+    # the other walls, the floor, the ceiling
     for x in (-W2 - 0.05, W2 + 0.05):
-        t.box(x, -D / 2, 0, 0.1, D, H, "plaster", bevel=0)
-    t.box(0, -D - 0.05, 0, 2 * W2 + 0.2, 0.1, H, "plaster", bevel=0)
-    t.box(0, -D / 2, -0.1, 2 * W2, D, 0.1, "parquet", bevel=0)
-    t.box(0, -D / 2, H, 2 * W2, D, 0.1, "ceiling", bevel=0)
-    for i in range(7):
-        t.box(-2.7 + i * 0.9, -D / 2, H - 0.17, 0.13, D, 0.17, "beam", bevel=0.008)
-    t.box(0, -0.06, H - 0.2, 2 * W2, 0.12, 0.2, "beam", bevel=0.008)
+        t.box(x, -D / 2, 0, 0.1, D, H, "wallpaint", bevel=0)
+    t.box(0, -D - 0.05, 0, 2 * W2 + 0.2, 0.1, H, "wallpaint", bevel=0)
+    t.box(0, -D / 2, -0.1, 2 * W2, D, 0.1, "floorpaint", bevel=0)
+    t.box(0, -D / 2, H, 2 * W2, D, 0.1, "wallpaint", bevel=0)
     # skirting
     for x in (-W2 + 0.012, W2 - 0.012):
-        t.box(x, -D / 2, 0, 0.024, D, 0.14, "white", bevel=0.006)
+        t.box(x, -D / 2, 0, 0.024, D, 0.14, "wallpaint", bevel=0.006)
     for x0, x1 in ((-W2, a - 0.17), (b + 0.17, W2)):
-        t.box((x0 + x1) / 2, -0.012, 0, x1 - x0, 0.024, 0.14, "white", bevel=0.006)
+        t.box((x0 + x1) / 2, -0.012, 0, x1 - x0, 0.024, 0.14, "wallpaint", bevel=0.006)
 
 
 def window():
@@ -738,16 +735,6 @@ def lights():
     t.cyl(0, 0, H - 2.5 - 0.03, 0.04, 0.03, "brass")
 
 
-def tags():
-    """a luggage tag on a red string on the five things that open: a drawing, and the app's name"""
-    for n, at, k in (("blog", (-2.27, -0.352, 1.462), 1.6), ("work", (2.36, -0.66, 1.24), 1.75), ("contact", (1.47, -0.56, 1.13), 1.7), ("now", (-2.6, -2.385, 0.65), 1.45), ("atlas", (2.3, -2.425, 0.79), 1.4)):
-        t = Thing(f"tag{n}", at, 0.0, k)
-        t.tube([(-0.004, 0, 0), (-0.007, -0.004, -0.03), (0, -0.005, -0.056), (0.007, -0.004, -0.03), (0.004, 0, 0)], 0.0016, "red", 6)
-        t.slab([(-0.034, -0.04), (0.034, -0.04), (0.054, -0.062), (0.054, -0.196), (-0.054, -0.196), (-0.054, -0.062)], 0.0022, "tagpaper", at=(0, -0.006, 0), bevel=0.0006)
-        t.lathe(0, -0.0068, -0.056, [(0.0045, 0), (0.0095, 0), (0.0095, 0.0012), (0.0045, 0.0012)], "coral", 20, turn=(math.pi / 2, 0, 0))
-        t.sheet(0, -0.0085, -0.1295, 0.104, 0.13, picture(f"sign{n}", art.sign(n), 0.9))
-
-
 def view(sky="day"):
     """what's outside: the painted river, bright, a good way off"""
     t = Thing("view", (-0.2, 7.0, 1.0))
@@ -768,5 +755,4 @@ def build(sky="day"):
     travels()
     middle()
     lights()
-    tags()
     view(sky)

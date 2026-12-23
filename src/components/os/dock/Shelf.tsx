@@ -8,8 +8,6 @@ import { useSound } from "@/lib/sound";
 import { APPS, appForPath, type AppId } from "../apps";
 import type { DeskApp } from "./objects";
 import { DockModel } from "./DockModel";
-import { Terrier } from "./Terrier";
-import { useClassic } from "../../apps/home/deskMode";
 import { useTerminal } from "../Terminal";
 import { useContextMenu, type MenuItem } from "../context/ContextMenu";
 import { lastIn, trail } from "../trail";
@@ -53,7 +51,6 @@ export function Shelf() {
   const active = appForPath(pathname);
   const term = useTerminal();
   const { blip } = useSound();
-  const classic = useClassic();
   const home = active.id === "home";
   const low = useShelfLow();
   const nav = useRef<HTMLElement>(null);
@@ -143,10 +140,6 @@ export function Shelf() {
       data-up={up || undefined}
       data-typing={typing || undefined}
     >
-      <div className="shelf-top k-wood" aria-hidden />
-      <div className="shelf-front k-wood-front" aria-hidden />
-      {/* Poupie is in the room itself at home; everywhere else the pixel one naps here */}
-      {(classic || !home) && <Terrier />}
       <ul className="shelf-list" onKeyDown={onKeyDown}>
         {APPS.map((app, i) => (
           <li key={app.id} className="shelf-item" data-dock-launch={app.id}>

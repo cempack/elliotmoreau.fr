@@ -1,121 +1,83 @@
-/* ─────────────────────────── emOS · the shelf ───────────────────────────
-   The Dock (dock/Shelf.tsx): an oak plank along the foot of the screen,
-   seen from a little above. From the top: the icons, standing on the
-   plank's top face, then its front edge with their names on it. The same
-   at every size; only the measures change. --dock-h (globals.css) is all
-   the room it takes, icons included. */
-
+/* The way around: the pixel icons, standing in the picture with nothing
+   under them but their shadow. --dock-h (globals.css) is the room they take. */
 .shelf {
-  --edge: 28px;
-  --face: 20px;
-  --icon: 44px;
-  --slot: 88px;
-  /* under the front edge: what the home indicator needs */
-  --under: max(0px, calc(env(safe-area-inset-bottom, 0px) - 10px));
-  /* 0 up, 1 down to its edge */
-  --down: 0;
   position: fixed;
   z-index: 50;
-  inset: auto 0 0;
-  height: calc(var(--edge) + var(--under) + 5px + var(--icon));
-  pointer-events: none;
-  user-select: none;
-  -webkit-user-select: none;
-  translate: 0 calc(var(--down) * (var(--edge) + var(--under) + 6px));
-  transition: translate var(--k-move);
-}
-.shelf-top,
-.shelf-front {
-  position: absolute;
-  inset-inline: 0;
-  pointer-events: auto;
-}
-.shelf-top {
-  bottom: calc(var(--edge) + var(--under));
-  height: var(--face);
-  /* the picture's own shadow at the back of the plank */
-  box-shadow:
-    inset 0 1px 0 rgb(255 226 176 / 0.55),
-    inset 0 -1px 0 rgb(40 18 10 / 0.35),
-    0 -7px 14px -4px rgb(24 12 14 / 0.4);
-}
-.shelf-front {
+  left: 0;
+  right: 0;
   bottom: 0;
-  height: calc(var(--edge) + var(--under));
+  height: var(--dock-h);
+  padding-bottom: max(0px, env(safe-area-inset-bottom, 0px) - 10px);
+  color: var(--ink);
+  pointer-events: none;
 }
-
-.shelf-list {
+/* the floor's own colour comes up under them, over whatever stands there */
+.shelf::before {
+  content: "";
   position: absolute;
-  /* over the tab once raised */
-  z-index: 1;
-  inset: 0;
+  inset: -34px 0 0;
+  background: linear-gradient(transparent, var(--paint) 62%);
+  opacity: 0.86;
+}
+.shelf-list {
+  position: relative;
   display: flex;
   justify-content: center;
+  gap: 6px;
+  height: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
-  opacity: calc(1 - var(--down));
-  translate: 0 calc(var(--down) * 14px);
-  transition:
-    opacity var(--k-press),
-    translate var(--k-move);
-}
-.shelf-item {
-  display: flex;
-  width: var(--slot);
-  pointer-events: auto;
 }
 .shelf-item--terminal {
-  margin-left: 26px;
+  display: none;
 }
 .shelf-link {
   position: relative;
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  min-width: 0;
-  color: var(--k-ink-on-wood);
-  cursor: pointer;
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 3px;
+  width: 78px;
+  height: 100%;
+  padding: 0 0 9px;
+  color: inherit;
+  text-decoration: none;
+  background: none;
+  border: 0;
   outline: none;
-  touch-action: manipulation;
+  pointer-events: auto;
+  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  -webkit-touch-callout: none;
 }
 .shelf-icon {
   position: relative;
   display: block;
-  width: var(--icon);
-  height: calc(var(--icon) + 5px);
-  transition: scale var(--k-press);
-  transform-origin: 50% 90%;
+  transition: translate 0.24s cubic-bezier(0.2, 1.5, 0.4, 1);
 }
-.shelf-link[data-pressed] .shelf-icon {
-  scale: 0.93;
-}
-/* where it touches the wood: a dark line at its feet, a softer pool to the right */
 .shelf-shadow {
   position: absolute;
-  left: 2px;
-  right: -7px;
-  bottom: 0;
-  height: 13px;
-  background:
-    radial-gradient(50% 24% at 44% 48%, rgb(32 12 8 / 0.75), transparent),
-    radial-gradient(50% 50% at 54% 54%, rgb(32 12 8 / 0.5), transparent);
+  left: 8%;
+  right: 8%;
+  bottom: -2px;
+  height: 7px;
+  background: rgb(10 8 40 / 0.36);
+  border-radius: 50%;
+  filter: blur(3px);
 }
 .shelf-hop {
-  position: absolute;
-  inset: 0 0 auto;
-  height: var(--icon);
-}
-.shelf-model {
   position: relative;
   display: block;
-  width: 100%;
-  height: 100%;
-  /* each drawing ends a few pixels above its frame: put its feet down */
-  translate: 0 calc(var(--feet, 4) * var(--icon) / 88);
+}
+.shelf-model {
+  display: block;
+  width: 44px;
+  height: 44px;
+}
+/* each drawing ends a few pixels above its frame: put its feet down */
+.shelf-model {
+  position: relative;
+  translate: 0 calc(var(--feet, 4) * 0.5px);
 }
 .shelf-model[data-model="home"] {
   --feet: 5;
@@ -126,18 +88,45 @@
 .shelf-model[data-model="now"] {
   --feet: 6;
 }
-.shelf-model[data-model="terminal"] {
-  --feet: 13;
-}
 .shelf-model img {
-  position: absolute;
-  inset: 0;
+  display: block;
   width: 100%;
   height: 100%;
   image-rendering: pixelated;
-  pointer-events: none;
 }
-/* under the pointer a model turns to show its other side, view by view */
+.shelf-link[data-pressed] .shelf-icon {
+  translate: 0 3px;
+}
+.shelf-name {
+  font: 650 13px/1.1 var(--font-show);
+  white-space: nowrap;
+}
+.shelf-link[aria-current="page"] .shelf-name {
+  padding: 2px 8px;
+  margin: -2px -8px;
+  color: var(--ink-inverse);
+  background: var(--ink);
+  border-radius: 9px;
+}
+.shelf-link:focus-visible::before {
+  content: "";
+  position: absolute;
+  inset: 2px 4px 3px;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+}
+.shelf-dog,
+.shelf-pull,
+.shelf-top,
+.shelf-front {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .shelf-link:hover .shelf-icon {
+    translate: 0 -7px;
+  }
+}
+/* under the pointer it turns to show its other side, view by view */
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .shelf-model {
     background: var(--turn) 0 center / 1700% 100% no-repeat;
@@ -152,321 +141,39 @@
     transition-duration: 340ms;
   }
 }
-
-/* the names, on the front edge */
-.shelf-name {
-  position: relative;
-  display: grid;
-  place-items: center;
-  height: var(--edge);
-  padding: 1px 7px 0;
-  font: 700 14px/1 var(--font-type), monospace;
-  white-space: nowrap;
-  text-shadow: 0 -1px 0 rgb(30 12 6 / 0.75);
-}
-@media (hover: hover) {
-  .shelf-link:hover .shelf-name {
-    color: var(--k-brass-hi);
-  }
-}
-/* the open one: its name is on a card, slipped in a brass holder */
-.shelf-link:is([aria-current="page"], [aria-pressed="true"]) .shelf-name {
-  color: var(--k-ink);
-  text-shadow: none;
-}
-.shelf-link:is([aria-current="page"], [aria-pressed="true"]) .shelf-name::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 3px -1px 4px;
-  border: 2px solid;
-  border-color: var(--k-brass-hi) var(--k-brass) var(--k-brass-lo);
-  border-radius: 2px;
-  background: linear-gradient(#e2cfa6, var(--k-paper) 35%);
-  box-shadow: 0 1px 2px rgb(24 12 14 / 0.7);
-}
-.shelf-link:focus-visible .shelf-name {
-  outline: 3px solid #fff3dc;
-  outline-offset: -1px;
-  box-shadow: 0 0 0 5px #1c6fd1;
-}
-
-/* ── the dog, asleep at the end of the shelf ── */
-.shelf-dog {
-  position: absolute;
-  left: calc(50% - var(--slot) * 3.5 - 168px);
-  bottom: calc(var(--edge) + 1px);
-  width: 84px;
-  pointer-events: auto;
-  opacity: calc(1 - var(--down));
-  translate: 0 calc(var(--down) * 14px);
-  transition:
-    opacity var(--k-press),
-    translate var(--k-move);
-}
-.shelf-dog::before {
-  content: "";
-  position: absolute;
-  inset: auto -8px -4px 0;
-  height: 12px;
-  background: radial-gradient(50% 50%, rgb(32 12 8 / 0.6), transparent);
-}
-.shelf-dog svg {
-  position: relative;
-  display: block;
-  width: 100%;
-  overflow: visible;
-}
-.terrier-head {
-  transform: translateY(3px);
-}
-.terrier-eye,
-.shelf-dog:hover .terrier-nap {
-  display: none;
-}
-.shelf-dog:hover .terrier-eye {
-  display: block;
-}
-.shelf-dog:hover .terrier-head {
-  transform: none;
-}
-.terrier-tail {
-  transform-origin: 34px 15px;
-  transform: rotate(42deg);
-}
-.shelf-dog:hover .terrier-tail {
-  transform: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .terrier-head {
-    transition: transform 150ms steps(3);
-  }
-  .shelf-dog:hover .terrier-tail {
-    animation: terrier-wag 0.22s steps(4) infinite alternate;
-  }
-  @keyframes terrier-wag {
-    from {
-      transform: rotate(-18deg);
-    }
-    to {
-      transform: rotate(39deg);
-    }
-  }
-}
-@media (max-width: 1019px) {
-  .shelf-dog {
-    display: none;
-  }
-}
-
-/* ── the brass tab that brings the shelf back up ── */
-.shelf-pull {
-  position: absolute;
-  left: 50%;
-  bottom: calc(var(--edge) + var(--under) + var(--face) - 8px);
-  display: none;
-  place-items: end center;
-  width: 96px;
-  height: 44px;
-  translate: -50% 0;
-  opacity: var(--down);
-  pointer-events: auto;
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  transition: opacity var(--k-press);
-}
-.shelf-pull span {
-  position: relative;
-  width: 58px;
-  height: 17px;
-  border-radius: 7px 7px 1px 1px;
-  background: linear-gradient(var(--k-brass-hi), var(--k-brass) 40%, var(--k-brass-lo));
-  box-shadow:
-    inset 0 1px 0 #fff6d4,
-    0 0 0 1px rgb(60 34 6 / 0.55),
-    0 2px 5px rgb(24 12 14 / 0.5);
-}
-.shelf-pull span::before {
-  content: "";
-  position: absolute;
-  left: calc(50% - 5px);
-  top: 7px;
-  width: 8px;
-  height: 8px;
-  border: solid #3a240c;
-  border-width: 2px 0 0 2px;
-  rotate: 45deg;
-}
-.shelf-pull:focus-visible {
-  outline: none;
-}
-.shelf-pull:focus-visible span {
-  outline: 3px solid #1c6fd1;
-  outline-offset: 2px;
-}
-
-/* ── going down ──
-   On a wide screen for whoever has something standing there; on a phone
-   held sideways for every app, since the screen is so short. */
-@media (min-width: 1024px) and (min-height: 501px) {
-  .shelf[data-low="foot"] .shelf-pull {
-    display: grid;
-  }
-  .shelf[data-low="foot"]:not([data-up], :has(:focus-visible)) {
-    --down: 1;
-  }
-}
-@media (max-height: 500px) {
-  .shelf[data-low] .shelf-pull {
-    display: grid;
-  }
-  .shelf[data-low]:not([data-up], :has(:focus-visible)) {
-    --down: 1;
-  }
-}
-@media (hover: hover) {
-  .shelf[data-low]:hover {
-    --down: 0 !important;
-    /* a pointer only passing over the edge doesn't raise it */
-    transition-delay: 70ms;
-  }
-}
-.shelf[data-low]:not([data-up], :hover, :has(:focus-visible)) :is(.shelf-list, .shelf-item, .shelf-dog) {
-  pointer-events: var(--low-events, auto);
-}
-@media (min-width: 1024px) and (min-height: 501px) {
-  .shelf[data-low="foot"] {
-    --low-events: none;
-  }
-}
-@media (max-height: 500px) {
-  .shelf[data-low] {
-    --low-events: none;
-  }
-}
-
-/* ── tablets ── */
-@media (max-width: 859px) {
-  .shelf {
-    --slot: 76px;
-  }
-}
-/* ── phones: six across the whole width ── */
 @media (max-width: 599px) {
-  .shelf {
-    --edge: 26px;
-    --slot: 16.666%;
-    --face: 24px;
-  }
-  .shelf-item--terminal {
-    display: none;
-  }
-  .shelf-name {
-    padding-inline: 4px;
-    font-size: 13px;
-    letter-spacing: -0.05em;
-  }
-}
-@media (max-width: 359px) {
-  .shelf-name {
-    padding-inline: 2px;
-    letter-spacing: -0.085em;
-  }
-}
-/* ── a phone held sideways: every name beside its icon, on the edge ── */
-@media (max-height: 500px) {
-  .shelf {
-    --edge: 40px;
-    --face: 8px;
-    --icon: 32px;
-    --slot: auto;
-    height: calc(var(--edge) + var(--under) + var(--face));
-    translate: 0 calc(var(--down) * (var(--edge) + var(--under)));
-  }
   .shelf-list {
-    inset-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
-    bottom: var(--under);
-    gap: 2px;
+    justify-content: space-between;
+    gap: 0;
+    padding: 0 8px;
   }
   .shelf-item {
-    min-width: 48px;
+    flex: 1;
   }
   .shelf-link {
-    flex-direction: row;
-    gap: 5px;
-    padding: 0 9px;
+    width: 100%;
+    padding-bottom: 7px;
   }
-  .shelf-icon {
-    height: 32px;
-    margin-top: -2px;
-  }
-  .shelf-shadow {
-    display: none;
+  .shelf-model {
+    width: 38px;
+    height: 38px;
   }
   .shelf-name {
-    height: 30px;
-    padding-inline: 5px;
-    font-size: 13px;
-  }
-  .shelf-item--terminal {
-    margin-left: 6px;
-  }
-  .shelf-dog {
-    display: none;
-  }
-  .shelf-pull {
-    bottom: calc(var(--edge) + var(--under) + var(--face) - 1px);
-    height: 36px;
+    font-size: 12px;
   }
 }
-@media (max-height: 500px) and (max-width: 739px) {
-  .shelf-item--terminal {
+@media (max-height: 500px) {
+  .shelf-name {
     display: none;
   }
-  .shelf-link {
-    padding: 0 5px;
-    gap: 2px;
+  .shelf-model {
+    width: 34px;
+    height: 34px;
   }
 }
-
-/* ── stepping aside: the keyboard, a sheet, what hangs from the beam on a phone ── */
-@media (max-width: 767px), (max-height: 500px) {
+/* typing on a phone: they leave the room to the keyboard */
+@media (max-width: 1023px) {
   .shelf[data-typing] {
-    translate: 0 calc(100% + 24px);
-  }
-}
-html[data-sheet] .shelf,
-body:has(.hang[data-low][data-down]) .shelf {
-  translate: 0 calc(100% + 24px);
-}
-
-/* ── page transitions: the shelf holds still ── */
-html:active-view-transition .shelf {
-  view-transition-name: os-dock;
-}
-::view-transition-group(os-dock) {
-  z-index: 50;
-  animation: none;
-}
-::view-transition-new(os-dock) {
-  animation: none;
-}
-::view-transition-old(os-dock) {
-  display: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .shelf,
-  .shelf-list,
-  .shelf-dog,
-  .shelf-pull,
-  .shelf-icon {
-    transition: none;
-  }
-}
-@media (forced-colors: active) {
-  .shelf-link:is([aria-current="page"], [aria-pressed="true"]) .shelf-name {
-    outline: 2px solid CanvasText;
+    visibility: hidden;
   }
 }

@@ -23,7 +23,7 @@ export function Defrag() {
   const done = share * BLOCKS;
   return (
     <div className="room-defrag">
-      <span>{lang === "fr" ? "Chargement de la pièce" : "Loading the room"}</span>
+      <span className="sr-only">{lang === "fr" ? "Chargement de la pièce" : "Loading the room"}</span>
       <span className="room-defrag-disk">
         {ORDER.map((at, i) => (
           <i key={i} data-s={at < done - 3 ? 2 : at < done ? 1 : 0} />

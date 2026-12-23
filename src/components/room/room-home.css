@@ -44,136 +44,67 @@
 .room-spot:focus-visible::before {
   content: "";
   position: absolute;
-  inset: -6px;
-  border: 3px solid #fff3dc;
-  box-shadow: 0 0 0 3px #2b1f2d, inset 0 0 0 3px #2b1f2d;
+  inset: -8px;
+  border: 3px solid var(--ink);
+  border-radius: 18px;
 }
-/* the luggage tag, read up close */
-.room-tag {
+/* its name, over it, while it is pointed at */
+.room-name {
   position: absolute;
   left: 50%;
-  bottom: calc(100% + 14px);
-  display: grid;
-  gap: 1px;
-  min-width: 132px;
-  max-width: 230px;
-  padding: 26px 16px 12px;
-  background: #f6e7c6;
-  color: #2b1f2d;
-  text-align: center;
+  bottom: calc(100% + 6px);
+  padding: 7px 14px 8px;
+  color: var(--ink-inverse);
+  font: 750 21px/1 var(--font-show);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  background: var(--ink);
+  border-radius: 99px;
   pointer-events: none;
-  clip-path: polygon(22px 0, calc(100% - 22px) 0, 100% 20px, 100% 100%, 0 100%, 0 20px);
-  transform-origin: 50% 12px;
   opacity: 0;
-  transform: translateX(-50%) translateY(10px) rotate(-5deg);
-  transition: opacity 0.14s ease, transform 0.42s cubic-bezier(0.2, 1.5, 0.4, 1);
+  transform: translateX(-50%) translateY(10px) scale(0.8);
+  transition: opacity 0.12s, transform 0.32s cubic-bezier(0.2, 1.6, 0.4, 1);
 }
-.room-tag::before {
-  content: "";
-  position: absolute;
-  top: 9px;
-  left: calc(50% - 6px);
-  width: 12px;
-  height: 12px;
-  background: #3a2620;
-  box-shadow: 0 0 0 3px #ef6a4c;
-  border-radius: 50%;
-}
-.room-tag b {
-  font-family: EmPixel, var(--font-sans);
-  font-size: 22px;
-  font-weight: 400;
-  line-height: 1.1;
-}
-.room-tag i {
-  font-style: normal;
-  font-size: 13px;
-  line-height: 1.3;
-  color: #6b4a45;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-.room-door[data-over] .room-tag {
+.room-door[data-over] .room-name {
   opacity: 1;
-  transform: translateX(-50%) rotate(0deg);
+  transform: translateX(-50%);
 }
-/* near the top or the edge of the window the tag hangs inside instead */
-.room-door[data-spot="blog"] .room-tag {
+.room-door[data-spot="blog"] .room-name {
   bottom: auto;
-  top: 34%;
+  top: 38%;
 }
-.room-door[data-spot="now"] .room-tag {
-  left: 64%;
-}
-.room-door[data-spot="atlas"] .room-tag {
-  left: 40%;
-}
-.room-role {
-  position: absolute;
-  left: 24px;
-  bottom: calc(var(--dock-h) + 14px);
-  margin: 0;
-  color: #fff3dc;
-  font: 400 19px/1.2 EmPixel, var(--font-sans);
-  text-shadow: 0 1px 6px rgb(28 16 18 / 0.8);
-}
-/* what has arrived of the room, as a disk being tidied */
+/* what has arrived of the room, block by block */
 .room-defrag {
   position: absolute;
-  left: 24px;
-  bottom: calc(var(--dock-h) + 48px);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 9px 12px;
-  color: #2e2130;
-  background: #f5e9cf;
-  box-shadow: 0 8px 16px #1c101259;
-  font: 500 14px/1 var(--font-sans);
+  left: 50%;
+  translate: -50% 0;
+  bottom: calc(var(--dock-h) + 18px);
 }
 .room-defrag-disk {
   display: grid;
-  grid-template-columns: repeat(20, 6px);
-  gap: 1px;
-  padding: 2px;
-  background: #fffaf0;
-  box-shadow: inset 1px 1px 0 #8d7b62, inset -1px -1px 0 #fff;
+  grid-template-columns: repeat(20, 7px);
+  gap: 2px;
 }
 .room-defrag-disk i {
-  height: 8px;
-  background: #e6d7b6;
+  height: 7px;
+  background: var(--ink);
+  opacity: 0.18;
 }
 .room-defrag-disk i[data-s="1"] {
-  background: #ef6a4c;
+  opacity: 0.55;
 }
 .room-defrag-disk i[data-s="2"] {
-  background: #2f7d74;
+  opacity: 1;
 }
 .room-stops {
   display: none;
 }
 @media (max-aspect-ratio: 115 / 100) {
-  .room-role {
-    left: 0;
-    right: 0;
-    top: calc(var(--menubar-bottom, 44px) + 14px);
-    bottom: auto;
-    text-align: center;
-    font-size: 15px;
-  }
-  .room-defrag {
-    left: 50%;
-    translate: -50% 0;
-    bottom: calc(var(--em-dock-clear, 104px) + 6px);
-    white-space: nowrap;
-  }
   .room-home[data-live] .room-stops {
     position: absolute;
     left: 0;
     right: 0;
-    bottom: calc(var(--em-dock-clear, 104px) - 12px);
+    bottom: calc(var(--dock-h) - 2px);
     display: flex;
     justify-content: center;
   }
@@ -187,19 +118,20 @@
   }
   .room-stops button::before {
     content: "";
-    width: 9px;
-    height: 9px;
-    background: rgb(255 243 220 / 0.45);
-    box-shadow: 0 0 0 2px rgb(43 31 45 / 0.55);
-    transition: width 0.3s cubic-bezier(0.2, 1.4, 0.4, 1), background 0.2s;
+    width: 7px;
+    height: 7px;
+    background: var(--ink);
+    border-radius: 7px;
+    opacity: 0.4;
+    transition: width 0.3s cubic-bezier(0.2, 1.4, 0.4, 1), opacity 0.2s;
   }
   .room-stops button[aria-current]::before {
     width: 24px;
-    background: #fff3dc;
+    opacity: 1;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .room-tag {
+  .room-name {
     transition: opacity 0.12s;
     transform: translateX(-50%);
   }

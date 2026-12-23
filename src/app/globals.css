@@ -98,6 +98,13 @@
    heavier (more blur, deeper shadow). The refracting Liquid Glass variant
    lives in components/os/Glass.tsx; these are the frosted base. */
 :root {
+  /* what is written straight on the room: the walls' colour at this hour
+     (room/hours.ts), and an ink that can be read on it */
+  --font-show: var(--font-anybody), system-ui, sans-serif;
+  --paint: #6fb0e6;
+  --ink: #0a1f4d;
+  --ink-inverse: #f4f9ff;
+  --foot: calc(var(--dock-h) + 8px);
   /* hyprland.conf border_size (the theme overrides it) */
   --win-border: 1px;
   --glass-tint: color-mix(in srgb, var(--color-ink-800) 46%, transparent);
@@ -129,6 +136,17 @@
   --ui-radius: 20px;
   --ui-font: var(--font-inter), system-ui, sans-serif;
   --ui-blur: 12px; /* applied twice (chained) */
+}
+
+html:is([data-sky="dusk"], [data-sky="dawn"]) {
+  --paint: #e98d86;
+  --ink: #420a26;
+  --ink-inverse: #fff3ee;
+}
+html[data-sky="night"] {
+  --paint: #23297a;
+  --ink: #f3f1ff;
+  --ink-inverse: #1b1f63;
 }
 
 @media (max-width: 599px) {

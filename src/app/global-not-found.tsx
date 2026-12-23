@@ -1,7 +1,7 @@
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
-import { inter, mono, type } from "@/app/fonts";
+import { inter, show, mono, type } from "@/app/fonts";
 import { getDict, getNamespaces, getShellDict, hasLocale, LANG_COOKIE, SITE_URL, type Locale } from "@/i18n";
 import { I18nProvider } from "@/i18n/client";
 import { getShellData } from "@/lib/data";
@@ -64,7 +64,7 @@ export default async function GlobalNotFound() {
   const dict = { ...getShellDict(lang), ...getNamespaces(lang, "notfound") };
   const [data, theme] = await Promise.all([getShellData(), getTheme()]);
   return (
-    <html lang={lang} suppressHydrationWarning className={`${inter.variable} ${mono.variable} ${type.variable}`}>
+    <html lang={lang} suppressHydrationWarning className={`${inter.variable} ${show.variable} ${mono.variable} ${type.variable}`}>
       <head>
         <InlineScript html={SKY_SCRIPT + INTRO_SCRIPT + CURSOR_SCRIPT} />
         {/* the live Dos Moos palette, as on every other page */}

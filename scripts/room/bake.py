@@ -19,7 +19,7 @@ OUT = os.path.join(kit.CACHE, "bake")
 os.makedirs(OUT, exist_ok=True)
 GROUPS = ["sky", "flat", "sun", "lantern", "shelf", "desk", "neon"]
 # parts that move or change: each stays its own node
-LOOSE = ["disc", "arm", "earth", "post0", "post1", "post2", "screen", "letter", "lever", "guide", "keys", "carriage", "label", "lp0", "lp1", "lp2", "lp3", "amp", "dog", "dogsleep", "collar", "tagblog", "tagwork", "tagcontact", "tagnow", "tagatlas", "doghead", "earL", "earR", "eyeL", "eyeR", "lidL", "lidR", "tail", "curtain", "view", "lantern", "neon", "mushroom", "turntable", "keyboard", "mouse", "typewriter", "monitor"]
+LOOSE = ["disc", "arm", "earth", "post0", "post1", "post2", "screen", "letter", "lever", "guide", "keys", "carriage", "label", "lp0", "lp1", "lp2", "lp3", "amp", "dog", "dogsleep", "collar", "rug", "ball", "doghead", "earL", "earR", "eyeL", "eyeR", "lidL", "lidR", "tail", "curtain", "view", "lantern", "neon", "mushroom", "turntable", "keyboard", "mouse", "typewriter", "monitor"]
 t0 = time.time()
 
 
@@ -253,6 +253,11 @@ verts = [o for o in joined if not o["big"] and not o["glass"] and o["node"] != "
 # Poupie moves about: the room is lit without them, they are lit with the room
 dogs = [o for o in joined if o["node"] in ("dog", "dogsleep", "doghead", "collar", "tail", "earL", "earR", "eyeL", "eyeR")]
 still = [o for o in verts if o not in dogs]
+# the rug can leave the floor: the floor is lit as if it had
+for o in joined:
+    if o["node"] == "rug":
+        for k in ("visible_diffuse", "visible_glossy", "visible_shadow", "visible_transmission"):
+            setattr(o, k, False)
 
 
 def there(on):

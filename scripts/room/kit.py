@@ -12,6 +12,9 @@ MATERIALS = {
     "brick": ("#f0b7a2", 0.9, 0, "medieval_red_brick", 1.9, 1),
     "parquet": ("#ecc9a0", 0.42, 0, "herringbone_parquet", 1.5, 1),
     "plaster": ("#efdfca", 0.95, 0, "painted_plaster_wall", 2.2, 0.25),
+    # the room itself: baked in a pale grey, the page gives it the colour of the hour
+    "wallpaint": ("#b9b9b9", 0.92, 0, None, 1, 0),
+    "floorpaint": ("#b0b0b0", 0.55, 0, None, 1, 0),
     "stone": ("#e6d6bd", 0.85, 0, "painted_plaster_wall", 0.9, 0.35),
     "ceiling": ("#f1e6d6", 0.95, 0, "painted_plaster_wall", 2.6, 0.2),
     "beam": ("#6a5038", 0.7, 0, "oak_veneer_01", 0.8, 1),
