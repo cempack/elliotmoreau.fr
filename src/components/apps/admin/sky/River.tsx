@@ -28,17 +28,27 @@ function painter() {
   return worker;
 }
 
-const KEEP = 8;
+/** in pixels: about eight of the day's */
+const KEEP = 1_500_000;
+let held = 0;
 const kept = new Map<string, Uint32Array<ArrayBuffer>>();
 const keyOf = (p: Painting) => [p.W, p.H, p.from, p.to].join();
 
-/** Has a picture painted: `show` gets it, perhaps a rough one first. Returns the way to call it off. */
-function order(p: Painting, show: (px: Uint32Array<ArrayBuffer>) => void): () => void {
+/** Has a picture painted: `show` gets it (at once if it's kept), perhaps a rough one first. Returns the way to call it off. */
+export function order(p: Painting, show: (px: Uint32Array<ArrayBuffer>) => void): () => void {
+  const ready = kept.get(keyOf(p));
+  if (ready) {
+    show(ready);
+    return () => {};
+  }
   const finish = (px: Uint32Array<ArrayBuffer>) => {
-    kept.set(keyOf(p), px);
-    for (const k of kept.keys()) {
-      if (kept.size <= KEEP) break;
+    const key = keyOf(p);
+    held += px.length - (kept.get(key)?.length ?? 0);
+    kept.set(key, px);
+    for (const [k, old] of kept) {
+      if (held <= KEEP || k === key) break;
       kept.delete(k);
+      held -= old.length;
     }
     show(px);
   };
@@ -72,8 +82,8 @@ export function River({
 }: {
   from: number;
   to?: number;
-  /** how much of the page it takes: a strip, a letter's sky, the whole day, or the sign-in's */
-  tall: "strip" | "letter" | "day" | "door";
+  /** how much of the page it takes: a strip, a letter's sky, the day, the figures, a part of a page, or all of it */
+  tall: "strip" | "letter" | "day" | "tide" | "part" | "page";
   /** what it shows, for whoever can't see it */
   label?: string;
   children?: (size: { w: number; h: number }) => React.ReactNode;
@@ -109,8 +119,6 @@ export function River({
       cv.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(px.buffer), p.W, p.H), 0, 0);
       cv.dataset.painted = "";
     };
-    const ready = kept.get(keyOf(p));
-    if (ready) return show(ready);
     return order(p, show);
   }, [size, from, to]);
 

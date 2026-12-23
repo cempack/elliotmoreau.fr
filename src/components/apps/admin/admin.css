@@ -77,7 +77,37 @@ html body:has(.adm, .adm-lock, .adm-codes) {
 }
 html:has(.adm, .adm-lock, .adm-codes) {
   background: #f8d3cb;
-  scrollbar-color: #96596f #f8d3cb;
+  /* a bar's track would cut a strip off the river: a thin mark over the page says how far down it is */
+  scrollbar-width: none;
+}
+@media (hover: hover) {
+  @supports (animation-timeline: scroll(root)) {
+    .adm::after {
+      position: fixed;
+      z-index: 25;
+      top: 4px;
+      right: 3px;
+      width: 5px;
+      height: 22svh;
+      border-radius: 3px;
+      background: var(--edge);
+      content: "";
+      opacity: 0;
+      pointer-events: none;
+      animation: adm-scrolled linear both;
+      animation-timeline: scroll(root);
+    }
+  }
+}
+/* no page to scroll, no timeline: it stays hidden */
+@keyframes adm-scrolled {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: translateY(calc(78svh - 8px));
+  }
 }
 html:has(.adm-lock) {
   scrollbar-gutter: auto;
@@ -109,25 +139,31 @@ html:has(.adm-lock) {
 .adm-river {
   position: relative;
   overflow: hidden;
-  height: 176px;
+  height: 210px;
   background: var(--night-sky);
   color: #fff;
   --focus: #fff;
 }
-/* the strip is the letter's picture seen through a lower window */
 .adm-river-view {
   position: absolute;
   inset: 0;
 }
-.adm-river[data-tall="strip"] .adm-river-view {
-  inset: -34px 0 auto;
-  height: 236px;
-}
 .adm-river[data-tall="letter"] {
-  height: 236px;
+  height: 300px;
 }
 .adm-river[data-tall="day"] {
   height: clamp(400px, 54svh, 520px);
+}
+.adm-river[data-tall="tide"] {
+  height: clamp(440px, 60svh, 580px);
+}
+.adm-river[data-tall="part"] {
+  height: 230px;
+  border-radius: var(--round);
+}
+.adm-river[data-tall="page"] {
+  height: 100svh;
+  min-height: 560px;
 }
 .adm-river canvas {
   position: absolute;
@@ -149,6 +185,9 @@ html:has(.adm-lock) {
   content: "";
   pointer-events: none;
 }
+.adm-river[data-tall="tide"]::after {
+  height: 240px;
+}
 .adm-river-view ~ * {
   z-index: 1;
 }
@@ -156,6 +195,7 @@ html:has(.adm-lock) {
   .adm-river {
     height: calc(var(--safe-top) + 116px);
   }
+  /* the strip is the letter's picture seen through a lower window */
   .adm-river[data-tall="strip"] .adm-river-view {
     inset: -50px 0 auto;
     height: calc(var(--safe-top) + 190px);
@@ -164,11 +204,114 @@ html:has(.adm-lock) {
     height: calc(var(--safe-top) + 200px);
   }
   .adm-river[data-tall="day"] {
-    height: 380px;
+    height: 400px;
   }
-  .adm-river:not([data-tall="day"])::after {
+  .adm-river[data-tall="tide"] {
+    height: calc(var(--safe-top) + 430px);
+  }
+  .adm-river:is([data-tall="strip"], [data-tall="letter"])::after {
     display: none;
   }
+}
+.adm-river[data-tall="part"]::after {
+  display: none;
+}
+
+/* ── the river in flood: figures as its height ── */
+.adm-tide {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  outline: none;
+  touch-action: pan-y;
+}
+.adm-tide:focus-visible {
+  box-shadow: inset 0 0 0 3px var(--focus);
+}
+.adm-tide canvas,
+.adm-ponds canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  image-rendering: pixelated;
+  opacity: 1;
+}
+.adm-mark {
+  position: absolute;
+  padding: 3px 8px 5px;
+  border-radius: var(--round);
+  background: var(--night-sky);
+  color: #fff;
+  font-size: 15px;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+}
+.adm-mark b {
+  font-weight: 700;
+}
+.adm-mark[data-side="start"] {
+  transform: translate(-13px, -100%);
+}
+.adm-mark[data-side="end"] {
+  transform: translate(calc(-100% + 13px), -100%);
+}
+.adm-sail {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.adm-sail .adm-boat {
+  top: -17px;
+  left: -13px;
+}
+.adm-sail .adm-mark {
+  top: -24px;
+  font-size: 17px;
+}
+/* a few days of it, on the page */
+.adm-ponds {
+  position: relative;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  height: 218px;
+}
+.adm-ponds > li:not(.adm-ponds-water) {
+  position: relative;
+}
+.adm-ponds-water {
+  position: absolute;
+  overflow: hidden;
+  inset: 46px 0 30px;
+  border-radius: 0 0 var(--round) var(--round);
+}
+.adm-ponds li > :is(span, b, .adm-boat) {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.adm-ponds li > span {
+  bottom: 0;
+  color: var(--soft);
+  font-size: 15px;
+  white-space: nowrap;
+}
+.adm-ponds li > span::first-letter {
+  text-transform: uppercase;
+}
+.adm-ponds li > b {
+  bottom: calc(30px + 142px * (0.1 + 0.9 * var(--v)) + 5px);
+  font-weight: 600;
+}
+.adm-ponds li > .adm-boat {
+  bottom: calc(30px + 142px * (0.1 + 0.9 * var(--v)) - 5px);
+}
+.adm-ponds li:last-child > b {
+  margin-bottom: 17px;
 }
 
 /* ── today on it ── */
@@ -259,16 +402,42 @@ html:has(.adm-lock) {
   image-rendering: pixelated;
   pointer-events: none;
 }
+/* many together: one bigger boat, and how many it carries */
+.adm-fleet {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+  text-shadow: 0 0 6px var(--night-sky), 0 0 3px var(--night-sky);
+  transform: translateX(-50%);
+}
+.adm-fleet[data-before] {
+  flex-direction: row-reverse;
+  transform: translateX(-100%);
+}
+.adm-fleet .adm-boat {
+  position: static;
+  flex: none;
+}
+.adm-river .adm-fleet .adm-boat {
+  width: 39px;
+  height: 33px;
+}
 .adm-count {
   position: absolute;
-  top: 66%;
-  left: calc(var(--adm-pad) - 4px);
+  top: 82px;
+  right: calc(var(--adm-pad) - 4px);
   display: flex;
   align-items: center;
   gap: 9px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 4px;
-  font-size: 20px;
+  font-size: 34px;
+  letter-spacing: -0.02em;
 }
 .adm-count .adm-boat {
   position: static;
@@ -322,9 +491,22 @@ html:has(.adm-lock) {
     padding-right: 12px;
     font-size: 15px;
   }
-  .adm-river .adm-boat {
+  .adm-day .adm-river .adm-boat {
     width: 13px;
     height: 11px;
+  }
+  .adm-day .adm-river .adm-fleet .adm-boat,
+  .adm-count .adm-boat {
+    width: 26px !important;
+    height: 22px !important;
+  }
+  .adm-fleet {
+    gap: 3px;
+    font-size: 15px;
+  }
+  .adm-count {
+    top: calc(var(--safe-top) + 17px);
+    font-size: 24px;
   }
 }
 
@@ -957,35 +1139,33 @@ input.adm-input::-webkit-date-and-time-value {
 
 /* one of a few: words to press, the picked one on white, as in the sections over the river */
 .adm-seg {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  margin-left: -12px;
+  display: inline-flex;
+  justify-self: start;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px;
+  border-radius: var(--round);
+  background: var(--shade);
 }
 .adm-seg label {
   position: relative;
   display: grid;
+  flex: 1 1 auto;
   place-items: center;
-  min-height: 40px;
-  padding: 0 12px;
-  border-radius: var(--round);
-  color: var(--press);
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: 2px;
   white-space: nowrap;
   cursor: pointer;
 }
 @media (hover: hover) {
   .adm-seg label:not([data-on]):hover {
-    background: #2f2b8f17;
+    background: #fffaf880;
   }
 }
 .adm-seg label[data-on] {
   background: var(--paper);
-  color: var(--ink);
   font-weight: 600;
-  text-decoration: none;
 }
 .adm-seg input {
   position: absolute;
@@ -1005,10 +1185,12 @@ input.adm-input::-webkit-date-and-time-value {
   }
 }
 @media (max-width: 639px) {
-  .adm-seg:has(.adm-seg-short) {
-    flex-wrap: nowrap;
-    justify-content: space-between;
-    margin-right: -12px;
+  .adm-seg {
+    display: flex;
+    width: 100%;
+  }
+  .adm-seg label {
+    padding-inline: 6px;
   }
   .adm-seg-long {
     position: absolute;
@@ -1160,11 +1342,35 @@ input.adm-input::-webkit-date-and-time-value {
 /* a letter: two lines, and three columns where there's room for them */
 .adm-letter-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 0 14px;
   color: var(--soft);
 }
-.adm-letter-row > span {
+/* the river at the hour it came, on perforated paper */
+.adm-stamp {
+  grid-row: 1 / span 2;
+  width: 56px;
+  height: 44px;
+  padding: 4px;
+  background: var(--paper);
+  -webkit-mask:
+    radial-gradient(circle at 50% 50%, #0000 1.6px, #000 2px) -4px -4px / 8px 8px,
+    linear-gradient(#000 0 0) 50% / calc(100% - 7px) calc(100% - 7px) no-repeat;
+  mask:
+    radial-gradient(circle at 50% 50%, #0000 1.6px, #000 2px) -4px -4px / 8px 8px,
+    linear-gradient(#000 0 0) 50% / calc(100% - 7px) calc(100% - 7px) no-repeat;
+}
+.adm-stamp canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+.adm-item[data-on] .adm-stamp {
+  background: var(--shade);
+}
+.adm-letter-row > span:not(.adm-stamp) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1174,25 +1380,14 @@ input.adm-input::-webkit-date-and-time-value {
 }
 .adm-letter-about {
   grid-row: 2;
-  grid-column: 1 / -1;
+  grid-column: 2 / -1;
 }
 .adm-letter-row[data-new] {
   color: var(--ink);
 }
-.adm-letter-row[data-new] > span {
+.adm-letter-row[data-new] > span:not(.adm-stamp) {
   font-weight: 600;
 }
-@media (min-width: 1024px) {
-  .adm-letters .adm-letter-row {
-    grid-template-columns: 170px minmax(0, 1fr) auto;
-    min-height: 44px;
-  }
-  .adm-letters .adm-letter-about {
-    grid-row: auto;
-    grid-column: auto;
-  }
-}
-
 .adm-tools {
   display: grid;
   gap: 10px;
@@ -1246,6 +1441,11 @@ input.adm-input::-webkit-date-and-time-value {
   }
   .adm-split-item {
     padding-top: 6px;
+  }
+  .adm-split[data-mail] {
+    grid-template-columns: 350px minmax(0, 1fr);
+    align-items: stretch;
+    flex: 1;
   }
 }
 
@@ -1352,13 +1552,29 @@ input.adm-input::-webkit-date-and-time-value {
 
 /* ───────────── a letter ───────────── */
 
+/* on its own sheet, over the edge of the river */
 .adm-letter {
-  display: grid;
-  gap: 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
-.adm-letter-side {
+.adm-leaf {
   display: grid;
-  gap: 16px;
+  align-content: start;
+  gap: 26px;
+  padding: 28px 40px 40px;
+  border-radius: var(--round);
+  background: var(--paper);
+}
+@media (min-width: 1024px) {
+  .adm-letter {
+    height: 100%;
+    margin-top: -146px;
+    min-height: calc(100% + 146px);
+  }
+  .adm-leaf {
+    flex: 1;
+  }
 }
 .adm-letter-subject,
 .adm-editor-title {
@@ -1459,43 +1675,15 @@ input.adm-input::-webkit-date-and-time-value {
 .adm-reply .adm-key {
   align-self: flex-end;
 }
-.adm-notice .adm-key {
-  flex: 1 1 auto;
-}
 .adm-acts {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+  margin-bottom: 26px;
 }
 @media (min-width: 1024px) {
   .adm-acts-reply {
     display: none;
-  }
-}
-@media (max-width: 1023px) {
-  .adm-letter-side > .adm-notice .adm-key {
-    display: none;
-  }
-}
-/* the letter, and the reply beside it */
-@media (min-width: 1240px) {
-  .adm-letter {
-    grid-template-columns: minmax(0, 1fr) 372px;
-    grid-template-rows: auto 1fr;
-    align-items: start;
-    gap: 26px 56px;
-  }
-  .adm-letter > * {
-    grid-column: 1;
-  }
-  .adm-letter > .adm-letter-side {
-    position: sticky;
-    top: 84px;
-    grid-row: 1 / span 2;
-    grid-column: 2;
-  }
-  .adm-reply {
-    min-height: min(460px, calc(100svh - 400px));
   }
 }
 @media (max-width: 1023px) {
@@ -1509,6 +1697,24 @@ input.adm-input::-webkit-date-and-time-value {
   }
   .adm-message-body {
     font-size: 18px;
+  }
+  /* a phone is the sheet */
+  .adm-page:has(.adm-letter) {
+    background: var(--paper);
+  }
+  .adm-letter {
+    margin-inline: calc(var(--adm-pad) * -1);
+  }
+  .adm-leaf {
+    padding: 4px var(--adm-pad) 24px;
+  }
+  .adm-reply {
+    margin-inline: var(--adm-pad);
+    padding: 14px;
+    background: var(--ground);
+  }
+  .adm-reply .adm-area {
+    background: none;
   }
   .adm-letter:not([data-writing]) .adm-reply {
     display: none;
@@ -1583,41 +1789,25 @@ input.adm-input::-webkit-date-and-time-value {
 .adm-today > section {
   min-width: 0;
 }
-.adm-part-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-.adm-week {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-}
-.adm-week li {
-  display: grid;
-  grid-template-columns: subgrid;
-  grid-column: 1 / -1;
+/* a heading that opens the page it's about */
+.adm-to {
+  display: inline-flex;
   align-items: center;
-  gap: 0 14px;
-  height: 38px;
+  gap: 8px;
+  min-height: 44px;
+  margin: -8px -10px 4px;
+  padding: 0 10px;
+  border-radius: var(--round);
+  font: inherit;
+  letter-spacing: inherit;
 }
-.adm-week li > span:first-child::first-letter {
-  text-transform: uppercase;
+.adm-to .os-chevron {
+  color: var(--press);
 }
-.adm-week li > i {
-  grid-row: 1;
-  grid-column: 2;
-  width: calc(4px + (100% - 52px) * var(--v));
-  height: 24px;
-  border-radius: 2px;
-  background: var(--night-sky) var(--sky) 0 0 / 100% 100%;
-  image-rendering: pixelated;
-}
-.adm-week li > span:last-child {
-  grid-row: 1;
-  grid-column: 2;
-  margin-left: calc(14px + (100% - 52px) * var(--v));
+@media (hover: hover) {
+  .adm-to:hover {
+    background: var(--shade);
+  }
 }
 .adm-where {
   display: flex;
@@ -1860,22 +2050,13 @@ input.adm-input::-webkit-date-and-time-value {
   }
 }
 
-/* ───────────── locked: today, and one button under it ───────────── */
+/* ───────────── locked: today, all over the page, and one button on the water ───────────── */
 
 .adm-lock {
-  display: flex;
-  flex-direction: column;
-  min-height: 100svh;
-}
-.adm-lock .adm-day {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-}
-.adm-lock .adm-river[data-tall="day"] {
-  flex: 1;
-  height: auto;
-  min-height: 300px;
+  position: relative;
+  background: var(--night-sky);
+  color: #fff;
+  --focus: #fff;
 }
 .adm-lock .adm-date,
 .adm-lock .adm-line:not([data-under]) time {
@@ -1884,23 +2065,17 @@ input.adm-input::-webkit-date-and-time-value {
 .adm-lock .adm-line:not([data-under]) {
   top: 0;
 }
-/* a phone on its side */
-@media (max-height: 480px) {
-  .adm-lock .adm-river[data-tall="day"] {
-    min-height: 220px;
-  }
-  .adm-lock .adm-door {
-    min-height: 0;
-    padding-block: 12px;
-  }
-}
 .adm-door {
+  position: absolute;
+  z-index: 3;
+  inset: auto 0 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 14px 20px;
-  min-height: 150px;
-  padding: 24px max(var(--adm-pad), env(safe-area-inset-right)) max(30px, env(safe-area-inset-bottom)) max(var(--adm-pad), env(safe-area-inset-left));
+  padding: 90px max(var(--adm-pad), env(safe-area-inset-right)) max(44px, env(safe-area-inset-bottom)) max(var(--adm-pad), env(safe-area-inset-left));
+  /* the water, deeper: what's written on it stays legible at any hour */
+  background: linear-gradient(#0a0f2e00, #0a0f2ecc 45%, #0a0f2ef2);
 }
 .adm-door > form {
   display: contents;
@@ -1914,11 +2089,31 @@ input.adm-input::-webkit-date-and-time-value {
 .adm-door .adm-key[data-kind="primary"] {
   min-width: 190px;
   min-height: 52px;
+  background: var(--paper);
+  color: var(--ink);
   font-size: 18px;
+}
+.adm-door .adm-key[data-kind="primary"]:active {
+  background: var(--ground);
+}
+.adm-door .adm-key[data-kind="primary"]:disabled {
+  background: #c9c3d6;
+}
+@media (hover: hover) {
+  .adm-door .adm-key[data-kind="primary"]:not(:disabled):hover {
+    background: var(--ground);
+  }
+}
+.adm-door .adm-link {
+  color: #fff;
 }
 .adm-door .adm-input {
   width: 300px;
   min-height: 52px;
+  color: var(--ink);
+}
+.adm-door .adm-error {
+  color: var(--dusk);
 }
 .adm-door .adm-error:empty {
   display: none;
@@ -1931,7 +2126,7 @@ input.adm-input::-webkit-date-and-time-value {
     flex-direction: column;
     align-items: stretch;
     gap: 12px;
-    padding-top: 14px;
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
     text-align: center;
   }
   .adm-door > img {
@@ -1942,6 +2137,15 @@ input.adm-input::-webkit-date-and-time-value {
   }
   .adm-door .adm-link {
     justify-content: center;
+  }
+}
+/* a phone on its side */
+@media (max-height: 480px) {
+  .adm-lock .adm-river[data-tall="page"] {
+    min-height: 320px;
+  }
+  .adm-door {
+    padding-block: 40px 14px;
   }
 }
 

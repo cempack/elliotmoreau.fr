@@ -1,22 +1,23 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { Chevron } from "@/components/Out";
 import { useI18n } from "@/i18n/client";
 import { loc, type Status } from "@/lib/content";
 import { rpc, type Overview, type Stats, type Thread } from "../api";
 import { Icon } from "../icons";
 import { go } from "../route";
 import { Day } from "../sky/Day";
-import { useDayGradient } from "../sky/gradient";
-import { toulouse } from "../sky/toulouse";
+import { Ponds } from "../sky/Tide";
+import { steady, toulouse } from "../sky/toulouse";
 import { useNow } from "../sky/useNow";
 import { useDraft, useReason, useSave } from "../useSave";
-import { Btn, Page, SaveBar, Select, Text, Waiting, Warning } from "../ui";
+import { Btn, Page, SaveBar, Select, Text, Waiting } from "../ui";
 import { LetterRow } from "./MailPane";
 import { shortStatus, zones } from "./status";
 
 const OTHER = "__other";
-const SHOWN = 6;
+const SHOWN = 5;
 
 /**
  * Where the admin opens. Today is the picture: the river over its 24
@@ -82,14 +83,12 @@ export function OverviewPane({ data, onSaved }: { data: Overview; onSaved: () =>
     >
       <div className="adm-today">
         <section aria-labelledby="adm-letters">
-          <header className="adm-part-head">
-            <h2 id="adm-letters" className="adm-h2">
+          <h2 className="adm-h2">
+            <button type="button" id="adm-letters" className="adm-to" onClick={() => go({ pane: "mail" })}>
               {o.letters}
-            </h2>
-            <button type="button" className="adm-link" onClick={() => go({ pane: "mail" })}>
-              {o.openMail}
+              <Chevron />
             </button>
-          </header>
+          </h2>
           {!letters ? (
             <Waiting error={error} onRetry={loadLetters} />
           ) : letters.length ? (
@@ -101,24 +100,16 @@ export function OverviewPane({ data, onSaved }: { data: Overview; onSaved: () =>
           ) : (
             <p className="adm-quiet">{o.lettersNone}</p>
           )}
-          {!data.mail.health.smtp && (
-            <p className="adm-flag">
-              <Warning />
-              {t.admin.mail.noSmtp}
-            </p>
-          )}
         </section>
 
         <section aria-labelledby="adm-week">
-          <header className="adm-part-head">
-            <h2 id="adm-week" className="adm-h2">
+          <h2 className="adm-h2">
+            <button type="button" id="adm-week" className="adm-to" onClick={() => go({ pane: "stats" })}>
               {o.visitors}
-            </h2>
-            <button type="button" className="adm-link" onClick={() => go({ pane: "stats" })}>
-              {t.admin.stats.open}
+              <Chevron />
             </button>
-          </header>
-          {week ? <Week days={week} /> : <Waiting error={uncounted} onRetry={loadVisitors} />}
+          </h2>
+          {week ? <Week days={week} now={now} /> : <Waiting error={uncounted} onRetry={loadVisitors} />}
         </section>
 
         <Where data={data} now={now} onSaved={onSaved} />
@@ -127,23 +118,22 @@ export function OverviewPane({ data, onSaved }: { data: Overview; onSaved: () =>
   );
 }
 
-/** the last seven days: a bar each, filled with that day's sky */
-function Week({ days }: { days: Stats["days"] }) {
+/** the last seven days, as the river's height */
+function Week({ days, now }: { days: Stats["days"]; now: number }) {
   const { t, lang } = useI18n();
-  const sky = useDayGradient(days[days.length - 1].day);
-  const weekday = new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", { weekday: "short", timeZone: "UTC" });
-  const count = new Intl.NumberFormat(lang === "fr" ? "fr-FR" : "en-GB");
-  const peak = Math.max(1, ...days.map((d) => d.visitors));
+  const locale = lang === "fr" ? "fr-FR" : "en-GB";
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
+  const count = new Intl.NumberFormat(locale);
   return (
-    <ol className="adm-week" style={{ "--sky": sky } as React.CSSProperties}>
-      {days.map(({ day, visitors }, i) => (
-        <li key={day} style={{ "--v": visitors / peak } as React.CSSProperties}>
-          <span>{i === days.length - 1 ? t.admin.nav.overview : weekday.format(new Date(`${day}T12:00:00Z`))}</span>
-          <i />
-          <span>{count.format(visitors)}</span>
-        </li>
-      ))}
-    </ol>
+    <Ponds
+      light={steady(now)}
+      moments={days.map(({ day, visitors }, i) => ({
+        key: day,
+        value: visitors,
+        said: count.format(visitors),
+        when: i === days.length - 1 ? t.admin.nav.overview : weekday.format(new Date(`${day}T12:00:00Z`)),
+      }))}
+    />
   );
 }
 

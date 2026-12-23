@@ -12,7 +12,8 @@ import { River } from "../sky/River";
 import { steady, toulouse, TZ } from "../sky/toulouse";
 import { useNow } from "../sky/useNow";
 import { useReason } from "../useSave";
-import { Btn, Empty, Notice, Page, Segmented, Waiting, Warning, fill, useAgo } from "../ui";
+import { Stamp } from "../sky/Stamp";
+import { Btn, Notice, Page, Segmented, Waiting, Warning, fill, useAgo } from "../ui";
 import { SenderDetails } from "./SenderDetails";
 
 type Box = "inbox" | "archived" | "spam";
@@ -54,6 +55,7 @@ export function LetterRow({ letter: x, on, onOpen }: { letter: Thread; on?: bool
   return (
     <li className="adm-item" data-on={on || undefined}>
       <button type="button" className="adm-row adm-letter-row" data-new={x.adminUnread ? "" : undefined} onClick={onOpen} aria-current={on ? "true" : undefined}>
+        <Stamp at={Date.parse(x.createdAt)} />
         <span className="adm-letter-who">
           {x.adminUnread ? <span className="sr-only">{m.new} </span> : null}
           {x.name || x.email}
@@ -185,7 +187,7 @@ export function MailPane({ data, id, onChanged }: { data: Overview; id?: string;
       back={id ? { label: m.title, onClick: () => go({ pane: "mail" }) } : undefined}
     >
       {trouble && <Notice tone="bad">{trouble}</Notice>}
-      <div className="adm-split" data-item={id ? "" : undefined}>
+      <div className="adm-split" data-mail="" data-item={id ? "" : undefined}>
         <div className="adm-split-list">
           <Segmented<Box>
             label={m.title}
@@ -282,10 +284,8 @@ export function MailPane({ data, id, onChanged }: { data: Overview; id?: string;
                 load(box);
               }}
             />
-          ) : id ? (
-            <Waiting error={openFailed} onRetry={() => fetchOpen(id)} />
           ) : (
-            <Empty art="letter">{m.pick}</Empty>
+            id && <Waiting error={openFailed} onRetry={() => fetchOpen(id)} />
           )}
         </div>
       </div>
@@ -365,112 +365,99 @@ function Letter({
 
   return (
     <article className="adm-letter" data-writing={writing || undefined}>
-      <header>
-        <h2 className="adm-letter-subject">{letter.subject || m.noSubject}</h2>
-        <p className="adm-letter-from">
-          <strong>{letter.name || letter.email}</strong>
-          {city && <>, {city}</>}
-          {letter.name && (
-            <>
-              {" "}
-              <a href={`mailto:${letter.email}`}>{letter.email}</a>
-            </>
-          )}
-        </p>
-      </header>
-      <ol className="adm-messages">
-        {letter.messages?.map((x, i) => (
-          <li key={x.id} data-dir={x.direction}>
-            <p className="adm-message-meta">
-              {i > 0 && <strong>{x.direction === "out" ? m.you : first} </strong>}
-              <time dateTime={x.createdAt}>{date(x.createdAt)}</time>
-            </p>
-            <p className="adm-message-body" lang={letter.lang}>
-              {x.body}
-            </p>
-            {x.error && <p className="adm-error">{x.error}</p>}
-            {x.direction === "in" && x.sender && <SenderDetails s={x.sender} />}
-          </li>
-        ))}
-      </ol>
-      <div className="adm-letter-side">
-        {/* nothing can leave from here: no box to write in, the mail app instead (with whatever was already written) */}
-        {canReply && !canSend && (
-          <Notice
-            tone="warn"
-            action={
-              <a className="adm-key" data-kind="primary" href={mailto}>
-                {m.useMailApp}
-              </a>
-            }
-          >
-            {m.noSmtp}
-          </Notice>
-        )}
-        {canReply && canSend && (
-          <form
-            className="adm-reply"
-            onSubmit={(e) => {
-              e.preventDefault();
-              send();
-            }}
-          >
-            <label htmlFor="admin-reply">{fill(m.replyTo, { name: first })}</label>
-            <textarea
-              ref={field}
-              id="admin-reply"
-              className="adm-input adm-area"
-              rows={5}
-              lang={letter.lang}
-              value={reply}
-              onChange={(e) => setReply(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                  e.preventDefault();
-                  send();
-                }
-              }}
-            />
-            {error && (
-              <p className="adm-error" role="alert">
-                {error}
-              </p>
-            )}
-            <Btn kind="primary" type="submit" disabled={!reply.trim() || sending}>
-              {sending ? m.sending : m.send}
-            </Btn>
-          </form>
-        )}
-        {/* narrow: a bar at the thumb, in the tabs' place */}
-        <div className="adm-acts">
-          {canReply &&
-            (canSend ? (
-              <Btn kind="primary" className="adm-acts-reply" onClick={write}>
-                {fill(m.replyTo, { name: first })}
-              </Btn>
+      <div className="adm-leaf">
+        <header>
+          {/* narrow: a bar at the thumb, in the tabs' place. With no mail server, the reply leaves from the mail app instead */}
+          <div className="adm-acts">
+            {canReply &&
+              (canSend ? (
+                <Btn kind="primary" className="adm-acts-reply" onClick={write}>
+                  {fill(m.replyTo, { name: first })}
+                </Btn>
+              ) : (
+                <a className="adm-key" data-kind="primary" href={mailto}>
+                  {m.useMailApp}
+                </a>
+              ))}
+            {kept ? (
+              <>
+                <Btn onClick={() => onMove("archived")} disabled={busy}>
+                  <Icon of="archive" />
+                  <span>{m.archive}</span>
+                </Btn>
+                <Btn onClick={() => onMove("spam")} disabled={busy}>
+                  <Icon of="prohibit" />
+                  <span>{m.markSpam}</span>
+                </Btn>
+              </>
             ) : (
-              <a className="adm-key adm-acts-reply" data-kind="primary" href={mailto}>
-                {m.useMailApp}
-              </a>
-            ))}
-          {kept ? (
-            <>
-              <Btn onClick={() => onMove("archived")} disabled={busy}>
-                <Icon of="archive" />
-                <span>{m.archive}</span>
+              <Btn onClick={() => onMove("open")} disabled={busy}>
+                {letter.status === "spam" ? m.notSpam : m.unarchive}
               </Btn>
-              <Btn onClick={() => onMove("spam")} disabled={busy}>
-                <Icon of="prohibit" />
-                <span>{m.markSpam}</span>
-              </Btn>
-            </>
-          ) : (
-            <Btn onClick={() => onMove("open")} disabled={busy}>
-              {letter.status === "spam" ? m.notSpam : m.unarchive}
-            </Btn>
-          )}
-        </div>
+            )}
+          </div>
+          <h2 className="adm-letter-subject">{letter.subject || m.noSubject}</h2>
+          <p className="adm-letter-from">
+            <strong>{letter.name || letter.email}</strong>
+            {city && <>, {city}</>}
+            {letter.name && (
+              <>
+                {" "}
+                <a href={`mailto:${letter.email}`}>{letter.email}</a>
+              </>
+            )}
+          </p>
+        </header>
+        <ol className="adm-messages">
+          {letter.messages?.map((x, i) => (
+            <li key={x.id} data-dir={x.direction}>
+              <p className="adm-message-meta">
+                {i > 0 && <strong>{x.direction === "out" ? m.you : first} </strong>}
+                <time dateTime={x.createdAt}>{date(x.createdAt)}</time>
+              </p>
+              <p className="adm-message-body" lang={letter.lang}>
+                {x.body}
+              </p>
+              {x.error && <p className="adm-error">{x.error}</p>}
+              {x.direction === "in" && x.sender && <SenderDetails s={x.sender} />}
+            </li>
+          ))}
+        </ol>
       </div>
+      {canReply && canSend && (
+        <form
+          className="adm-reply"
+          onSubmit={(e) => {
+            e.preventDefault();
+            send();
+          }}
+        >
+          <label htmlFor="admin-reply">{fill(m.replyTo, { name: first })}</label>
+          <textarea
+            ref={field}
+            id="admin-reply"
+            className="adm-input adm-area"
+            rows={5}
+            lang={letter.lang}
+            value={reply}
+            onChange={(e) => setReply(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                e.preventDefault();
+                send();
+              }
+            }}
+          />
+          {error && (
+            <p className="adm-error" role="alert">
+              {error}
+            </p>
+          )}
+          <Btn kind="primary" type="submit" disabled={!reply.trim() || sending}>
+            {sending ? m.sending : m.send}
+          </Btn>
+        </form>
+      )}
     </article>
   );
 }

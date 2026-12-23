@@ -27,12 +27,12 @@ function ceremonyError(err: unknown): string {
   return "failed";
 }
 
-/** Whatever is asked before the admin opens, under the river's day: the date and the time are already there. */
+/** Whatever is asked before the admin opens, set into the river, which fills the page with today's sky. */
 export function Screen({ children }: { children: React.ReactNode }) {
   const now = useNow();
   return (
     <main className="adm-lock">
-      <Day now={now} />
+      <Day now={now} bare />
       <div className="adm-door">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/desk/admin-system.png" alt="" width={66} height={66} />

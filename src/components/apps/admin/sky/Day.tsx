@@ -1,6 +1,7 @@
 "use client";
 
 import { useI18n } from "@/i18n/client";
+import { cityFrame } from "@/components/os/wallpaper/city";
 import { River } from "./River";
 import { midnight, toulouse } from "./toulouse";
 
@@ -8,30 +9,38 @@ import { midnight, toulouse } from "./toulouse";
 export type Arrival = { id: string; name: string; at: number; onOpen: () => void };
 
 const DAY = 24 * 3_600_000;
-/** where the water starts, down the picture (the city's own proportions) */
-const WATER = 0.775;
-/** how many boats one hour can hold, and what one can stand for */
-const ROOM = { wide: 8, narrow: 6 };
-const LOADS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
+/** more than this together, and one bigger boat carries them all */
+const FLEET = 3;
 
 type Box = { l: number; r: number; t: number; b: number };
-const meet = (a: Box, b: Box) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+const meet = (a: Box, b: Box, gap = 0) => a.l < b.r + gap && b.l < a.r + gap && a.t < b.b + gap && b.t < a.b + gap;
 
-/** as many rows as fit under the date: the lowest that's free takes the letter; with none free it joins the one in its way */
-function hang(letters: Arrival[], w: number, h: number, narrow: boolean, taken: Box[]) {
+/** where the river starts, down the picture: under the bridge, wherever this size puts it */
+function waterline(w: number, h: number) {
+  const { Lf } = cityFrame(Math.ceil(w / 2), Math.ceil(h / 2));
+  return Math.round((Lf / Math.ceil(h / 2)) * h);
+}
+
+/**
+ * A tag for each letter, beside its hour: to the right of it or to the
+ * left, on the lowest row where it covers neither another tag nor another
+ * letter's stem. With no room left it joins the nearest one.
+ */
+function hang(letters: Arrival[], w: number, water: number, narrow: boolean, taken: Box[]) {
   const height = narrow ? 40 : 44;
-  const rows = narrow ? [0.57, 0.45, 0.33] : [0.625, 0.505, 0.385];
+  const rows = [1, 2, 3].map((k) => water - (narrow ? 30 : 44) - k * height - (k - 1) * 12);
+  const all = [...letters].sort((a, b) => a.at - b.at).map((letter) => ({ letter, stem: (toulouse(letter.at).hour / 24) * w }));
   const tags: { letter: Arrival; box: Box; stem: number; more: number }[] = [];
-  for (const letter of [...letters].sort((a, b) => a.at - b.at)) {
-    const stem = (toulouse(letter.at).hour / 24) * w;
+  for (const { letter, stem } of all) {
     const said = narrow ? letter.name.split(" ")[0] : letter.name;
     const width = Math.min(w - 24, 62 + said.length * 9 + (narrow ? 0 : 50));
-    const l = Math.round(stem + width > w - 12 ? Math.max(12, Math.min(stem - width + 2, w - 12 - width)) : stem);
-    const at = rows.map((r) => ({ l, r: l + width, t: Math.round(r * h), b: Math.round(r * h) + height }));
-    const free = at.find((b) => !tags.some((x) => meet(b, { ...x.box, l: x.box.l - 8, r: x.box.r + 8 })) && !taken.some((x) => meet(b, x)));
+    const boxes = rows.flatMap((t) => [stem - 1, stem + 1 - width].filter((l) => l >= 6 && l + width <= w - 6).map((l) => ({ l: Math.round(l), r: Math.round(l) + width, t, b: t + height })));
+    const clear = (b: Box) => !tags.some((x) => meet(b, x.box, 8)) && !taken.some((x) => meet(b, x, 4));
+    // a stem runs from its tag to the water, so a tag keeps off all the others
+    const free = boxes.find((b) => clear(b) && !all.some((o) => o.stem !== stem && o.stem > b.l - 6 && o.stem < b.r + 6)) ?? boxes.find((b) => clear(b) && b.t < Math.min(...tags.map((x) => x.box.t), Infinity));
     if (free) tags.push({ letter, box: free, stem, more: 0 });
     else {
-      const near = tags.findLast((x) => meet(at[0], x.box)) ?? tags.at(-1);
+      const near = tags.at(-1);
       if (near) near.more++;
     }
   }
@@ -49,6 +58,7 @@ export function Day({
   arrivals,
   visitors = 0,
   onVisitors,
+  bare,
 }: {
   now: number;
   letters?: Arrival[];
@@ -56,6 +66,8 @@ export function Day({
   arrivals?: number[];
   visitors?: number;
   onVisitors?: () => void;
+  /** the sign-in: the whole page, and no hours under it */
+  bare?: boolean;
 }) {
   const { t, lang } = useI18n();
   const d = t.admin.day;
@@ -67,12 +79,9 @@ export function Day({
   const date = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", timeZone: "UTC" }).format(noon);
   const say = (s: string, vars: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k]));
 
-  const busiest = Math.max(0, ...(arrivals ?? []));
-  const load = (room: number) => LOADS.find((n) => busiest / n <= room) ?? LOADS[LOADS.length - 1];
-
   return (
     <div className="adm-day">
-      <River from={from} to={from + DAY} tall="day" label={d.river}>
+      <River from={from} to={from + DAY} tall={bare ? "page" : "day"} label={d.river}>
         {({ w, h }) => {
           const narrow = w < 700;
           const x = (hour / 24) * w;
@@ -83,35 +92,59 @@ export function Day({
           const clock: Box = under
             ? { l: flip ? x - 70 : x, r: flip ? x : x + 70, t: line.top, b: line.top + 26 }
             : { l: flip ? x - 136 : x, r: flip ? x : x + 136, t: 84, b: 134 };
-          const water = Math.round(h * WATER);
-          const tags = hang(letters, w, h, narrow, [clock]);
-          const room = narrow ? ROOM.narrow : ROOM.wide;
-          const each = load(room);
-          const boat = narrow ? { h: 11, gap: 12, across: 1 } : { h: 22, gap: 22, across: 2 };
+          const water = waterline(w, h);
+          const tags = hang(letters, w, water, narrow, [clock]);
+          // as many hours to a mooring as it takes for two boats abreast
+          const span = [1, 2, 3, 4].find((k) => (k / 24) * w >= (narrow ? 44 : 56)) ?? 6;
+          const room = narrow ? 52 : 84;
+          const boat = narrow ? { w: 13, h: 11 } : { w: 26, h: 22 };
+          const moorings = Array.from({ length: Math.ceil(24 / span) }, (_, k) => {
+            const n = (arrivals ?? []).slice(k * span, (k + 1) * span).reduce((a, b) => a + b, 0);
+            // the hours we're in are still filling: their boats keep to this side of the line
+            const end = Math.min((k + 1) * span, Math.max(hour, k * span + 0.2));
+            return { k, n, x: (((k * span + end) / 2) / 24) * w };
+          })
+            .filter((m) => m.n > 0)
+            .reduce<{ k: number; n: number; x: number }[]>((all, m) => {
+              // a fleet takes room, its number too: whoever is that close sails with it
+              const before = all.at(-1);
+              if (before && Math.max(before.n, m.n) > FLEET && m.x - before.x < room) all[all.length - 1] = { k: before.k, n: before.n + m.n, x: (before.x * before.n + m.x * m.n) / (before.n + m.n) };
+              else all.push(m);
+              return all;
+            }, []);
           return (
             <>
               <h1 className="adm-date">
                 <span>{weekday}</span> <span>{date}</span>
               </h1>
-              {arrivals?.map((n, H) => {
-                if (!n) return null;
-                const boats = Math.max(1, Math.min(room, Math.round(n / each)));
-                // the hour we're in is still filling: its boats keep to one side of the line
-                const across = H === Math.floor(hour) || w / 24 < 58 ? 1 : boat.across;
-                const gap = Math.min(boat.gap, (h - water - boat.h - 2) / Math.max(1, Math.ceil(boats / across) - 1));
-                return Array.from({ length: boats }, (_, i) => {
-                  const row = Math.floor(i / across);
-                  return (
+              {moorings.map(({ k, n, x }) =>
+                n > FLEET ? (
+                  <span
+                    key={k}
+                    className="adm-fleet"
+                    // its number stays on this side of the line
+                    data-before={(line.x > x - 30 && line.x < x + room) || undefined}
+                    style={{ left: Math.round(line.x > x - 30 && line.x < x + room ? line.x - 5 : Math.max(boat.w + 14, x)), top: water + 4 }}
+                  >
+                    <i className="adm-boat" />
+                    <b>{n}</b>
+                  </span>
+                ) : (
+                  // two abreast, and the third behind them
+                  Array.from({ length: n }, (_, i) => (
                     <i
-                      key={`${H}-${i}`}
+                      key={`${k}-${i}`}
                       className="adm-boat"
-                      style={{ left: Math.round((H / 24) * w + 2 + (i % across) * 28 + (across > 1 && row % 2 ? 4 : 0)), top: Math.round(water + row * gap) }}
+                      style={{
+                        left: Math.max(2, Math.round(x - boat.w / 2 + (n === 1 ? 0 : i === 2 ? 2 : (i ? 1 : -1) * (boat.w / 2 + 1)))),
+                        top: water + 4 + ((k * 7) % 3) * 2 + (i === 2 ? boat.h - 2 : i === 1 ? 3 : 0),
+                      }}
                     />
-                  );
-                });
-              })}
+                  ))
+                ),
+              )}
               {tags.map((g) => (
-                <i key={g.letter.id} className="adm-stem" style={{ left: Math.round(g.stem), top: g.box.b, height: Math.max(0, water - g.box.b + 6) }} />
+                <i key={g.letter.id} className="adm-stem" style={{ left: Math.round(g.stem), top: g.box.b, height: Math.max(0, water - g.box.b + 4) }} />
               ))}
               <div className="adm-line" data-under={under || undefined} data-flip={flip || undefined} style={{ left: Math.round(line.x), top: under ? line.top : undefined }}>
                 <time dateTime={time}>{time}</time>
@@ -131,11 +164,9 @@ export function Day({
                   {g.more > 0 ? <span>+{g.more}</span> : !narrow && <span>{toulouse(g.letter.at).time}</span>}
                 </button>
               ))}
-              {!narrow && arrivals && (
+              {arrivals && (
                 <button type="button" className="adm-count" onClick={onVisitors}>
-                  {/* one boat is one visitor, or as many as it says */}
                   <i className="adm-boat" />
-                  {each > 1 && <span aria-hidden>× {each}</span>}
                   <b aria-hidden>{new Intl.NumberFormat(locale).format(visitors)}</b>
                   <span className="sr-only">{visitors === 1 ? d.visitor : say(d.visitors, { n: visitors })}</span>
                 </button>
@@ -144,13 +175,20 @@ export function Day({
           );
         }}
       </River>
-      <ol className="adm-hours" aria-hidden>
-        {[3, 6, 9, 12, 15, 18, 21].map((h) => (
-          <li key={h} style={{ left: `${(h / 24) * 100}%` }}>
-            {String(h).padStart(2, "0")}:00
-          </li>
-        ))}
-      </ol>
+      {!bare && <Hours />}
     </div>
+  );
+}
+
+/** the hours, under a picture that is a day long */
+export function Hours() {
+  return (
+    <ol className="adm-hours" aria-hidden>
+      {[3, 6, 9, 12, 15, 18, 21].map((h) => (
+        <li key={h} style={{ left: `${(h / 24) * 100}%` }}>
+          {String(h).padStart(2, "0")}:00
+        </li>
+      ))}
+    </ol>
   );
 }

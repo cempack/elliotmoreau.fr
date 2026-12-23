@@ -11,7 +11,20 @@ import { lampsAt, relight } from "@/components/os/wallpaper/light";
  */
 export type Painting = { W: number; H: number; from: number; to: number };
 
-let built: City | null = null;
+/** the last few cities, one a size: the page's, the stamps' */
+const built = new Map<string, City>();
+
+function cityOf(W: number, H: number) {
+  const key = `${W},${H}`;
+  const city = built.get(key) ?? buildCity(W, H);
+  built.delete(key);
+  built.set(key, city);
+  for (const k of built.keys()) {
+    if (built.size <= 3) break;
+    built.delete(k);
+  }
+  return city;
+}
 
 /** how many columns share a light: few while the sun crosses the horizon, many in full day or night */
 function strideAt(ms: number) {
@@ -32,8 +45,7 @@ export function paint(p: Painting): Uint32Array<ArrayBuffer> {
  * one is painted.
  */
 export function* painting({ W, H, from, to }: Painting, rough = false): Generator<void, Uint32Array<ArrayBuffer>> {
-  if (built?.W !== W || built.H !== H) built = buildCity(W, H);
-  const city = built;
+  const city = cityOf(W, H);
   const out = new Uint32Array(W * H);
   if (to <= from) {
     relight(city, { ms: from, lamps: lampsAt(from, city) }, out);

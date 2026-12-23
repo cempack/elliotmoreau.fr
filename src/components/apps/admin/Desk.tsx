@@ -25,7 +25,7 @@ const ART: Record<View, string> = {
   overview: "house",
   mail: "letter",
   stats: "admin-stats",
-  projects: "crt",
+  projects: "admin-projects",
   texts: "admin-texts",
   places: "globe",
   now: "tape",
