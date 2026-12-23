@@ -785,15 +785,6 @@ body:has(.tw[data-typing]) .os-win[data-app="contact"] .os-bare-tools {
   }
 }
 
-/* the way out, at the end of the row of tabs */
-@media (max-width: 1023px), (max-height: 559px) {
-  .os-win[data-app="contact"]:has(.tw) .os-bare-tools {
-    position: fixed;
-    top: 42px;
-    right: max(12px, calc(50vw - 304px));
-  }
-}
-
 /* a phone on its side: Send stands next to the sheet, and the Dock waits outside */
 @media (max-height: 559px) and (orientation: landscape) {
   .tw {

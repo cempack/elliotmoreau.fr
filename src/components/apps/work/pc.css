@@ -539,31 +539,6 @@ html[data-sky="night"] .os-win[data-app="work"] {
   box-shadow: 0 0 0 2px #0002;
 }
 
-/* ── the way out, in the corner of the screen ── */
-.os-win[data-app="work"] .os-bare-tools {
-  position: fixed;
-  z-index: 6;
-  top: calc(var(--menubar-bottom) + 13px);
-  right: calc(max(5px, env(safe-area-inset-right), (100vw - 900px) / 2) + 11px);
-  padding: 0;
-  background: none;
-  box-shadow: none;
-  border-radius: 0;
-  animation: pc-in 0.32s cubic-bezier(0.2, 0.9, 0.25, 1) 0.24s both;
-}
-body:has(.room-layer) .os-win[data-app="work"] .os-bare-tools > * {
-  width: 44px;
-  height: 44px;
-  color: var(--tube);
-  background: #e8a94e;
-  border-radius: 0;
-  box-shadow: none;
-  clip-path: polygon(0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% 100%, 0 100%);
-}
-body:has(.room-layer) .os-win[data-app="work"] .os-bare-tools > :active {
-  color: var(--pale);
-  background: var(--k-red);
-}
 
 /* ── narrow bars: the words alone ── */
 @media (max-width: 429px) {
@@ -621,10 +596,6 @@ body:has(.room-layer) .os-win[data-app="work"] .os-bare-tools > :active {
   .pc-fly .floppy {
     width: 170px;
     animation-name: pc-drop-aside;
-  }
-  .os-win[data-app="work"] .os-bare-tools {
-    top: calc(var(--menubar-bottom) + 10px);
-    right: calc(max(5px, env(safe-area-inset-right)) + 60px);
   }
 }
 @keyframes pc-drop-aside {
@@ -733,19 +704,6 @@ body:has(.room-layer) .os-win[data-app="work"] .os-bare-tools > :active {
   .pc[data-ride="real"] .pc-glass {
     visibility: hidden;
   }
-  .os-win[data-app="work"] .os-bare-tools {
-    position: fixed;
-    top: calc(var(--menubar-bottom) + 14px);
-    right: 22px;
-    animation: none;
-  }
-  body:has(.room-layer) .os-win[data-app="work"] .os-bare-tools > * {
-    color: #4b3638;
-    background: #fffaf0;
-    border-radius: 7px;
-    clip-path: none;
-    box-shadow: inset 0 0 0 1px #2e213038, inset 0 -2px 0 #2e21301f, var(--k-drop-low);
-  }
 }
 @media (min-width: 1280px) and (min-aspect-ratio: 3/2) {
   .pc:not([data-upright]) {
@@ -794,8 +752,7 @@ body:has(.room-layer) .os-win[data-app="work"] .os-bare-tools > :active {
 }
 @media (prefers-reduced-motion: reduce) {
   .pc-case,
-  .pc .pc-glass,
-  .os-win[data-app="work"] .os-bare-tools {
+  .pc .pc-glass {
     animation: none;
   }
 }

@@ -108,38 +108,50 @@ body:has(.room-layer) .os-win:not([data-app="admin"]) .os-win-light:active,
     inset 0 0 0 1px #2e213038,
     inset 0 2px 0 #2e213033;
 }
+/* no window, only a way out: one cream key, in the same corner of every app */
 .os-bare-tools {
-  position: absolute;
+  position: fixed;
   z-index: 5;
-  top: 6px;
-  right: calc(3vw - 6px);
+  top: calc(var(--menubar-bottom) + 14px);
+  right: max(22px, env(safe-area-inset-right));
   display: flex;
-  gap: 4px;
-  padding: 6px;
-  border-radius: 9px;
-  background: #f5e9cf;
-  box-shadow:
-    0 1px 1px #1c101240,
-    0 8px 16px #1c101259;
+  gap: 8px;
   pointer-events: auto;
 }
+body:has(.room-layer) .os-bare-tools > * {
+  width: 44px;
+  min-width: 0;
+  height: 44px;
+  border-radius: 9px;
+  color: var(--k-ink);
+  background: linear-gradient(#fffdf6, #f3e8cf);
+  box-shadow:
+    0 0 0 1px rgb(46 33 48 / 0.3),
+    0 3px 0 #b79c72,
+    0 4px 0 rgb(46 33 48 / 0.35),
+    0 8px 12px rgb(24 12 14 / 0.3);
+  transition: translate var(--k-press);
+}
+body:has(.room-layer) .os-bare-tools > :active {
+  translate: 0 2px;
+}
+.os-bare-tools svg {
+  width: 16px;
+  height: 16px;
+}
 .os-bare-tools > :focus-visible {
-  outline: 2px solid #ad3521;
-  outline-offset: 1px;
+  outline: 3px solid #1c6fd1;
+  outline-offset: 2px;
 }
-.os-bare-tools > .os-bare-word {
-  padding: 0 11px 0 7px;
-}
-/* a finger needs more than a pointer does */
-@media (max-width: 1023px) {
-  .os-bare-tools > * {
-    min-width: 40px;
-    height: 38px;
+@media (max-width: 1023px), (max-height: 559px) {
+  .os-bare-tools {
+    top: calc(var(--menubar-bottom) + 10px);
+    right: max(12px, env(safe-area-inset-right));
   }
 }
 /* arriving: the camera leaves first, the app follows */
-body:has(.room-layer) .os-win:not([data-app="admin"]) {
-  animation: room-app 0.42s cubic-bezier(0.2, 0.9, 0.25, 1) 0.28s both;
+body:has(.room-layer) .os-win[data-bare] .os-win-main {
+  animation: room-app 0.42s cubic-bezier(0.2, 0.9, 0.25, 1) 0.28s backwards;
 }
 @keyframes room-app {
   from {
@@ -148,7 +160,7 @@ body:has(.room-layer) .os-win:not([data-app="admin"]) {
   }
 }
 @media (max-width: 1023px) {
-  body:has(.room-layer) .os-win:not([data-app="admin"]) {
+  body:has(.room-layer) .os-win[data-bare] .os-win-main {
     animation-name: room-app-up;
   }
 }
@@ -159,7 +171,7 @@ body:has(.room-layer) .os-win:not([data-app="admin"]) {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  body:has(.room-layer) .os-win:not([data-app="admin"]) {
+  body:has(.room-layer) .os-win[data-bare] .os-win-main {
     animation: none;
   }
 }
