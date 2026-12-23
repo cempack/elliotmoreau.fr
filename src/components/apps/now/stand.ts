@@ -304,7 +304,7 @@ export class Stand implements Fixture {
   }
   /** the television is where the page's own player goes, with nothing in front of it */
   get clear() {
-    return this.watch > 0.72 && (this.plan?.rests || this.watch === 1);
+    return this.watch > 0.9 && (this.plan?.rests || this.watch === 1);
   }
 
   /** the front record goes on the turntable, and the one that was there goes home */

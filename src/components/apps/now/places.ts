@@ -236,7 +236,7 @@ export function sleeveAt(p: Plan, d: number, watching: number): Place {
     const slot = Math.min(Math.max(d, -1), 4.4);
     return {
       at: [mix(x, -2.82 + 0.02 * (1 - a), w), p.ledge + 0.001, mix(z - out, filed - 0.03 - slot * 0.011, w)],
-      turn: mix(d < 0 ? k * 0.3 : -k * 0.3, -1.5, w),
+      turn: mix(d < 0 ? k * 0.12 : -k * 0.3, -1.5, w),
       lean: mix(0.1, 0.03, w),
       size: size * (1 - Math.min(1, Math.max(0, d - mix(3.1, 3.6, w)) / 0.7)) * (1 - Math.min(1, Math.max(0, -d - 1.05) / 0.6)),
     };

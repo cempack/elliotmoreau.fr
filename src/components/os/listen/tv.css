@@ -36,6 +36,36 @@
     left: 24px;
   }
 }
+/* on a phone held upright it takes as little of the page as YouTube allows: keys below, what it says above */
+@media (max-width: 600px) and (min-height: 520px) {
+  .tv[data-corner] {
+    --pw: 200px;
+    --px: 9px;
+    --py: 29px;
+    width: calc(var(--pw) + 18px);
+    height: calc(var(--ph) + 81px);
+  }
+  .tv.tv[data-corner] .tv-line {
+    top: 5px;
+    bottom: auto;
+    height: 20px;
+  }
+  .tv.tv[data-corner] .tv-side {
+    left: var(--px);
+    right: var(--px);
+    top: calc(var(--py) + var(--ph) + 7px);
+    height: 44px;
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .tv.tv[data-corner] .tv-side .k-key {
+    flex: 1;
+    width: auto;
+    height: 38px;
+    min-height: 0;
+  }
+}
 .tv-case {
   position: absolute;
   inset: 0;
