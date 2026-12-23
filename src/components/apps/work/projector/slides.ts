@@ -1,9 +1,8 @@
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace, Texture } from "three";
-import { inksOf } from "@/components/ui/Poster";
-import { fill } from "@/lib/letters";
+import { crystal } from "@/lib/crystal";
 
-/** The projects as slides: their own picture, or their name drawn as a poster when there is none. */
-export type Slide = { name: string; title: string; src: string | null };
+/** The projects as slides: their own picture, or crystals when there is none. */
+export type Slide = { name: string; src: string | null };
 
 const load = (src: string, w: number) =>
   new Promise<HTMLImageElement | null>((done) => {
@@ -13,41 +12,10 @@ const load = (src: string, w: number) =>
     im.src = `/_next/image?url=${encodeURIComponent(src)}&w=${w}&q=75`;
   });
 
-/** the widths a canvas can ask the typeface for, by name */
-const SET: [number, string][] = [
-  [50, "ultra-condensed"],
-  [62.5, "extra-condensed"],
-  [75, "condensed"],
-  [87.5, "semi-condensed"],
-  [100, "normal"],
-  [112.5, "semi-expanded"],
-  [125, "expanded"],
-  [150, "extra-expanded"],
-];
-
-/** Poster.tsx, on a canvas */
-async function poster({ name, title }: Slide, w: number, h: number) {
-  const font = getComputedStyle(document.documentElement).getPropertyValue("--font-anybody") || "sans-serif";
-  await document.fonts.load(`800 20px ${font}`).catch(() => []);
+/** the crystals of a project without a picture */
+function grown(name: string, w: number, h: number, kind?: "ink" | "lie") {
   const c = Object.assign(document.createElement("canvas"), { width: w, height: h });
-  const g = c.getContext("2d")!;
-  const [ground, ink] = inksOf(name);
-  g.fillStyle = ground;
-  g.fillRect(0, 0, w, h);
-  g.fillStyle = ink;
-  const m = Math.min(w, h) * 0.09;
-  for (const l of fill(title, w - 2 * m, h - 2 * m)) {
-    const [, set] = SET.reduce((a, b) => (Math.abs(b[0] - l.stretch) < Math.abs(a[0] - l.stretch) ? b : a));
-    g.font = `${set} 800 ${l.size}px ${font}`;
-    const is = g.measureText(l.text);
-    g.save();
-    g.translate(m, m + l.y);
-    // the ink itself runs from edge to edge, not the space the letters keep round them
-    const across = is.actualBoundingBoxRight + is.actualBoundingBoxLeft;
-    g.scale((w - 2 * m) / across, 1);
-    g.fillText(l.text, is.actualBoundingBoxLeft, 0);
-    g.restore();
-  }
+  crystal(c, name, kind);
   return c;
 }
 
@@ -98,27 +66,42 @@ export class Sheet {
   }
 }
 
-/** a picture, or the poster in its place */
+/** a picture, or its crystals */
 async function picture(s: Slide, w: number, aspect: number): Promise<HTMLImageElement | HTMLCanvasElement> {
-  return (s.src && (await load(s.src, w))) || poster(s, w, Math.round(w / aspect));
+  return (s.src && (await load(s.src, w))) || grown(s.name, w, Math.round(w / aspect));
 }
 
 /** what the machine throws on the canvas */
-export type Cast = { texture: Texture; aspect: number; /** its colour, taken together: what it does to a dark room */ mean: [number, number, number] };
+export type Cast = {
+  texture: Texture;
+  /** crystals only: how their needles lie, for them to grow and turn (lib/crystal.ts) */
+  lie: Texture | null;
+  aspect: number;
+  /** its colour, taken together: what it does to a dark room */
+  mean: [number, number, number];
+};
+
+function sheet(p: HTMLImageElement | HTMLCanvasElement) {
+  const t = new Texture(p);
+  t.generateMipmaps = true;
+  t.minFilter = LinearMipmapLinearFilter;
+  t.magFilter = LinearFilter;
+  t.anisotropy = 8;
+  t.needsUpdate = true;
+  return t;
+}
 
 export async function cast(s: Slide, w: number): Promise<Cast> {
-  const p = await picture(s, w, 1.6);
-  const texture = new Texture(p);
+  const own = s.src && (await load(s.src, w));
+  // (crystals have no edge as fine as writing: they need fewer points)
+  const [cw, ch] = w > 1100 ? [1024, 640] : [768, 480];
+  const p = own || grown(s.name, cw, ch, "ink");
+  const texture = sheet(p);
   texture.colorSpace = SRGBColorSpace;
-  texture.generateMipmaps = true;
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.magFilter = LinearFilter;
-  texture.anisotropy = 8;
-  texture.needsUpdate = true;
   const g = Object.assign(document.createElement("canvas"), { width: 12, height: 12 }).getContext("2d", { willReadFrequently: true })!;
   g.drawImage(p, 0, 0, 12, 12);
   const px = g.getImageData(0, 0, 12, 12).data;
   const mean: [number, number, number] = [0, 0, 0];
-  for (let i = 0; i < px.length; i += 4) for (let k = 0; k < 3; k++) mean[k] += (px[i + k] / 255) ** 2.2 / 144;
-  return { texture, aspect: p.width / p.height, mean };
+  for (let i = 0; i < px.length; i += 4) for (let k = 0; k < 3; k++) mean[k] += (px[i + k] / 255) ** 2.2 / (own ? 144 : 288);
+  return { texture, lie: own ? null : sheet(grown(s.name, cw, ch, "lie")), aspect: p.width / p.height, mean };
 }

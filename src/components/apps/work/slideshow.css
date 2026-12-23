@@ -123,14 +123,14 @@
   text-align: left;
   cursor: pointer;
 }
-.show[data-flat] .show-slides :is(img, svg) {
+.show[data-flat] .show-slides :is(img, canvas) {
   display: block;
   width: 100%;
   aspect-ratio: 3 / 2;
   object-fit: cover;
   border-radius: 10px;
 }
-.show[data-flat] .show-slides [aria-current] :is(img, svg) {
+.show[data-flat] .show-slides [aria-current] :is(img, canvas) {
   outline: 4px solid var(--ink);
   outline-offset: 4px;
 }

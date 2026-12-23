@@ -100,7 +100,7 @@ export function Slideshow() {
   const waiting = lacking && !found && !repo?.preview;
   useEffect(() => {
     if (!running) return;
-    machine.current?.fill(all.map((r) => ({ name: r.name, title: titleOf(r), src: r.preview ?? null })));
+    machine.current?.fill(all.map((r) => ({ name: r.name, src: r.preview ?? null })));
     // (the photo shown while the room loads has the canvas empty: scripts/room/stills.mjs)
     if (repo && !waiting && !sessionStorage.getItem("em-still")) machine.current?.choose(repo.name);
   }, [running, all, repo, waiting]);
@@ -262,7 +262,7 @@ export function Slideshow() {
               onFocus={() => machine.current?.hover(r.name)}
               onBlur={() => machine.current?.hover("")}
             >
-              {flat && <Picture src={r.preview ?? null} name={titleOf(r)} />}
+              {flat && <Picture src={r.preview ?? null} name={r.name} />}
               <span>{titleOf(r)}</span>
             </button>
           </li>

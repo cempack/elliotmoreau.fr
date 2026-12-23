@@ -1,11 +1,19 @@
 /** What light does in a dark room: the picture on the canvas, the beam it comes in, the glow it leaves. */
 
+import { LIT } from "@/lib/crystal";
+
 const POINT = "varying vec2 vUv; varying vec3 vAt; void main(){ vUv = uv; vec4 w = modelMatrix*vec4(position,1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }";
 export const flatVertex = POINT;
 
+/** GLSL: the slide at `p`: a picture as it is, crystals as far as they have grown, under a lamp that leaves them their colour */
+const SLIDE = `
+uniform sampler2D uPic, uLie; uniform vec2 uGrow;
+${LIT}
+vec3 slide(vec2 p, float lod){ vec3 c = textureLod(uPic, p, lod).rgb; return uGrow.x < 0. ? c : lit(c, textureLod(uLie, p, lod).rgb, uGrow)*.7; }`;
+
 /** the canvas: linen, and the picture on it as sharp as the lens is set. Poupie can walk through the beam. */
-export const clothFragment = `
-uniform sampler2D uPic, uDog; uniform vec2 uSize, uCloth; uniform vec3 uRoom; uniform float uOn, uBlur, uTime; uniform vec3 uWalk;
+export const clothFragment = `${SLIDE}
+uniform sampler2D uDog; uniform vec2 uSize, uCloth; uniform vec3 uRoom; uniform float uOn, uBlur, uTime; uniform vec3 uWalk;
 varying vec2 vUv;
 float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
 void main(){
@@ -22,14 +30,14 @@ void main(){
   float in_ = 1. - smoothstep(-soft, soft, d);
   if (in_ > 0. && uOn > 0.) {
     vec2 p = at/uSize + .5;
-    vec3 pic = textureLod(uPic, p, 0.).rgb;
+    vec3 pic;
     if (uBlur > .01) {
       // out of focus every point is a small disc
       pic = vec3(0.);
       float r = uBlur*.011;
-      for (int i = 0; i < 14; i++) { float a = float(i)*2.399963; float k = sqrt((float(i) + .5)/14.); pic += textureLod(uPic, p + vec2(cos(a), sin(a)*uSize.x/uSize.y)*r*k, uBlur*2.6).rgb; }
+      for (int i = 0; i < 14; i++) { float a = float(i)*2.399963; float k = sqrt((float(i) + .5)/14.); pic += slide(p + vec2(cos(a), sin(a)*uSize.x/uSize.y)*r*k, uBlur*2.6); }
       pic /= 14.;
-    } else pic = texture2D(uPic, p).rgb;
+    } else { pic = texture2D(uPic, p).rgb; if (uGrow.x >= 0.) pic = lit(pic, texture2D(uLie, p).rgb, uGrow)*.7; }
     if (uWalk.z != 0.) {
       vec2 s = vec2((at.x - uWalk.x)*uWalk.z/.96 + .5, (at.y + uSize.y*.5 - .02)/.72);
       if (s.x > 0. && s.x < 1. && s.y > 0. && s.y < 1.) pic *= 1. - .93*step(.5, texture2D(uDog, vec2((s.x + uWalk.y)/4., s.y)).a);
@@ -50,8 +58,8 @@ void main(){
  * the picture on their way to the canvas, and the dust.
  */
 export const beamVertex = "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }";
-export const beamFragment = (steps: number) => `
-uniform sampler2D uPic; uniform vec3 uEye; uniform float uOn, uTime, uDeep, uHaze; varying vec3 vP;
+export const beamFragment = (steps: number) => `${SLIDE}
+uniform vec3 uEye; uniform float uOn, uTime, uDeep, uHaze; varying vec3 vP;
 float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
 void main(){
   vec3 rd = vP - uEye; float a = 0., b = 1e3;
@@ -73,7 +81,7 @@ void main(){
     // slow smoke
     vec3 w = p*vec3(p.z, p.z, 3.)*2.2 + vec3(uTime*.05, -uTime*.035, uTime*.08);
     float smoke = .72 + .28*sin(w.x*3.1 + sin(w.z*2.3))*sin(w.y*3.7 + sin(w.x*1.9 + w.z));
-    sum += (textureLod(uPic, q*.5 + .5, 4.6).rgb + .05)*edge.x*edge.y*smoke*(1. - .85*smoothstep(.45, .95, p.z))/(.09 + p.z*(.5 + p.z*1.4));
+    sum += (slide(q*.5 + .5, 4.6) + .05)*edge.x*edge.y*smoke*(1. - .85*smoothstep(.45, .95, p.z))/(.09 + p.z*(.5 + p.z*1.4));
   }
   // a bright picture's beam is no thicker than another's
   vec3 c = sum/${steps}.*far*uOn*uHaze*.62;
@@ -81,10 +89,10 @@ void main(){
 }`;
 
 /** what the canvas gives back to the floor in front of it */
-export const poolFragment = `
-uniform sampler2D uPic; uniform float uOn; varying vec2 vUv;
+export const poolFragment = `${SLIDE}
+uniform float uOn; varying vec2 vUv;
 void main(){
-  vec3 c = textureLod(uPic, vec2(vUv.x*.7 + .15, .12 + .5*(1. - vUv.y)), 6.2).rgb;
+  vec3 c = slide(vec2(vUv.x*.7 + .15, .12 + .5*(1. - vUv.y)), 6.2);
   vec2 v = vec2((vUv.x - .5)*2., 1. - vUv.y);
   gl_FragColor = vec4(c*uOn*.2*pow(max(0., 1. - v.x*v.x), 1.5)*exp(-v.y*2.6)*smoothstep(0., .05, vUv.y), 1.);
 }`;

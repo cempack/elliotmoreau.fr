@@ -29,6 +29,7 @@ import { c01, smooth } from "@/components/room/ease";
 import type { Fixture, Host } from "@/components/room/fixture";
 import type { Perch } from "@/components/room/room";
 import { HOME, TOP } from "@/components/room/rug";
+import { FULL } from "@/lib/crystal";
 import { CLOTH, fitted, LENS, PANEL, rows, TALL, TRAY, upright, WIDE } from "./layout";
 import { loadProjector } from "./model";
 import { beamFragment, beamVertex, clothFragment, dustFragment, dustVertex, flatVertex, poolFragment, slideFragment, slideVertex } from "./shaders";
@@ -40,8 +41,15 @@ type Theatre = { perch: Perch | null; dim(c: Color | null): void };
 const DOWN = 0.75;
 const FLIGHT = 0.42;
 const FOCUS = 0.55;
+/** and crystals filling theirs */
+const GROWTH = 2.4;
 const SLOT = (Math.PI * 2) / 44;
 const HOP = 0.62;
+
+const spent = (c: Cast) => {
+  c.texture.dispose();
+  c.lie?.dispose();
+};
 
 type Laid = { slide: Slide; x: number; z: number; /** 0 to 1: pointed at; out of its place, in the machine */ near: number; out: number };
 
@@ -55,6 +63,9 @@ export class Projector implements Fixture {
   private readonly hung = new Group();
   private readonly u = {
     uPic: { value: new Texture() as Texture },
+    uLie: { value: null as Texture | null },
+    /** crystals: how far they have grown and how far the polariser has turned; a picture is -1 */
+    uGrow: { value: new Vector2(-1, 0) },
     uOn: { value: 0 },
     /** the beam is there for whoever looks at it from behind the machine, not from inside it */
     uHaze: { value: 1 },
@@ -94,6 +105,8 @@ export class Projector implements Fixture {
   private ready: { name: string; cast: Cast } | null = null;
   private showing = "";
   private focus = 1;
+  /** seconds since the crystals on the canvas began to grow, or -1 */
+  private grown = -1;
   private step = 0;
   private walk = -1;
   private readonly mean = new Color(0.2, 0.2, 0.3);
@@ -181,7 +194,7 @@ export class Projector implements Fixture {
 
   /** one slide for every project, however many there are */
   fill(slides: Slide[]) {
-    if (this.laid.length === slides.length && slides.every((s, i) => s.name === this.laid[i].slide.name && s.src === this.laid[i].slide.src && s.title === this.laid[i].slide.title)) return;
+    if (this.laid.length === slides.length && slides.every((s, i) => s.name === this.laid[i].slide.name && s.src === this.laid[i].slide.src)) return;
     this.sheet?.dispose();
     if (this.slides) {
       this.slides.removeFromParent();
@@ -249,7 +262,7 @@ export class Projector implements Fixture {
       while (this.order.length > 6) {
         const old = this.order.findIndex((k) => !k.startsWith(`${this.showing} `) && k !== key);
         const [gone] = this.order.splice(old, 1);
-        void this.casts.get(gone)?.then((x) => x.texture !== this.u.uPic.value && x.texture.dispose());
+        void this.casts.get(gone)?.then((x) => x.texture !== this.u.uPic.value && spent(x));
         this.casts.delete(gone);
       }
     }
@@ -339,6 +352,8 @@ export class Projector implements Fixture {
       this.change = -1;
       this.showing = name;
       u.uPic.value = c.texture;
+      u.uLie.value = c.lie;
+      this.grown = c.lie ? 0 : -1;
       const f = fitted(c.aspect);
       u.uSize.value.set(f.w, f.h);
       this.focus = calm ? 0 : 1;
@@ -348,6 +363,10 @@ export class Projector implements Fixture {
       this.room.dim(this.mean);
       if (!calm) this.step = 1;
     }
+    if (this.grown >= 0) this.grown += dt;
+    if (this.grown < 0) u.uGrow.value.set(-1, 0);
+    else if (calm) u.uGrow.value.set(9, 0.5);
+    else u.uGrow.value.set(0.16 + FULL * (this.grown / GROWTH) ** 1.5, 0.3 + this.grown * 0.075);
     const dark = this.change >= 0 || !this.showing || !this.up;
     this.lamp = calm ? +!dark : dark ? Math.max(0, this.lamp - dt / 0.09) : Math.min(1, this.lamp + dt / 0.13);
     u.uOn.value = this.lamp;
@@ -413,7 +432,7 @@ export class Projector implements Fixture {
   dispose() {
     this.all.removeFromParent();
     this.sheet?.dispose();
-    for (const c of this.casts.values()) void c.then((x) => x.texture.dispose());
+    for (const c of this.casts.values()) void c.then(spent);
     this.all.traverse((o) => (o as Mesh).geometry?.dispose());
   }
 }

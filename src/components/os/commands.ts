@@ -70,7 +70,7 @@ export function useSearchCards(): Card[] {
     /** a project's own picture, or its name as a poster */
     const face = (r: (typeof repos)[number]): Partial<Card> => ({
       poster: titleOf(r),
-      ...(r.preview && { art: () => createElement(Picture, { src: r.preview, name: titleOf(r) }) }),
+      art: () => createElement(Picture, { src: r.preview, name: r.name }),
     });
     const repoHref = (name: string) => `${path("/work")}?repo=${encodeURIComponent(name)}`;
 
