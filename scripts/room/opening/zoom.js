@@ -26,6 +26,10 @@ export class Zoom {
     this.program();
     this.size(o.w, o.h, o.ratio);
   }
+  /** nothing left to download */
+  get near() {
+    return this.ready || this.load >= 0.999;
+  }
   /** what the computer is writing */
   program() {
     let n = 7;
@@ -115,21 +119,22 @@ export class Zoom {
     if (!have.includes(this.hour)) return null;
     const last = this.levels[this.levels.length - 1];
     const others = have.filter((h) => h !== this.hour);
-    if (this.ready || last !== this.hour || !others.length) return this.hour;
+    if (this.near || last !== this.hour || !others.length) return this.hour;
     const before = this.levels[this.levels.length - 2];
     return others.find((h) => h !== before) ?? others[0];
   }
   move(dt) {
     const here = this.levels[this.levels.length - 1];
     const left = here ? this.s * this.depth : 0;
-    const home = this.ready && here === this.hour;
+    // all is downloaded: head home while the room gets ready, and wait there for it if need be
+    const home = this.near && here === this.hour;
     let want = 0.36 + 0.12 * Math.sin(this.t * 0.5);
-    if (this.ready) want = home ? Math.min(3.6, left * 2.1 + 0.05) : 3.6;
-    if (!here) want = this.ready ? 1 : 0.2;
+    if (this.near) want = home ? Math.min(3.6, left * 2.1 + 0.05) : 3.6;
+    if (!here) want = this.near ? 1 : 0.2;
     this.v += (want - this.v) * (1 - Math.exp(-dt * (want > this.v ? 2.2 : 7)));
     if (!here) {
       // a beat on the screen first, so that it can be read as one
-      if (this.t > (this.quick || this.ready ? 0.25 : 1.1)) {
+      if (this.t > (this.quick || this.near ? 0.25 : 1.1)) {
         const n = this.next();
         if (n) this.levels.push(n), (this.s = 1);
       }
@@ -138,7 +143,7 @@ export class Zoom {
     this.s -= (this.v * dt) / this.depth;
     if (this.s <= 0.0015 && home) {
       this.s = 0;
-      if (this.end < 0) this.end = this.t;
+      if (this.ready && this.end < 0) this.end = this.t;
     } else if (this.s <= 0) {
       const n = this.next();
       this.levels.push(n ?? this.hour);
@@ -179,7 +184,7 @@ export class Zoom {
       g.fillRect(a[0] - 2, a[1] - 2, c[0] - a[0] + 4, c[1] - a[1] + 4);
     } else if (!inner || depth >= 2) this.screen(g);
     // home at last: the computer goes back to its work
-    const back = depth === 0 && this.ready && this.levels[i] === this.hour ? 1 - seg(this.s, 0.02, 0.3) : 0;
+    const back = depth === 0 && this.near && this.levels[i] === this.hour ? 1 - seg(this.s, 0.02, 0.3) : 0;
     if (back > 0 && inner) (g.globalAlpha = back), this.screen(g), (g.globalAlpha = 1);
     g.restore();
   }

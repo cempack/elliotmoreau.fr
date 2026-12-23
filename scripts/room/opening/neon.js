@@ -26,6 +26,7 @@ export class Neon {
     this.load = 0;
     this.photo = false;
     this.ready = false;
+    this.sign0 = -1; // when the name began
     this.q = 0;
     this.pace = 0;
     this.end = -1;
@@ -148,14 +149,18 @@ export class Neon {
     g.fill();
   }
 
+  /** nothing left to download */
+  get near() {
+    return this.ready || this.load >= 0.999;
+  }
   /** where the picture stands, 0 to 1: it follows the load, softly, never backwards and never ahead of itself */
   follow(dt) {
     let to = this.ready ? 1 : Math.min(0.985, this.load);
     // colour comes from the photo: no photo yet, no colour
     if (!this.photo && !this.ready) to = Math.min(to, 0.5);
     const gap = to - this.q;
-    const full = this.quick ? 1.5 : 0.62;
-    const want = Math.min(full, Math.max(0, gap) * (this.ready ? 5 : 1.1) + (this.ready ? 0.12 : 0));
+    const full = this.quick ? 1.9 : 1.05;
+    const want = Math.min(full, Math.max(0, gap) * (this.near ? 5 : 1.1) + (this.near ? 0.12 : 0));
     this.pace += (want - this.pace) * (1 - Math.exp(-dt * (want > this.pace ? 7 : 3)));
     // while nothing arrives the pen still creeps on, ever more slowly
     const creep = this.ready ? 0 : 0.012 * Math.max(0, 1 - Math.max(0, this.q - to) / 0.05);
@@ -209,12 +214,14 @@ export class Neon {
       }
     }
 
-    // the room is there: the last of the line writes the name, and the paint lets go
-    if (this.ready && q >= 0.985 && this.end < 0) this.end = t;
+    // everything has arrived: the last of the line writes the name while the room gets ready behind
+    const D = this.quick ? 0.45 : 0.75;
+    if (this.near && q >= 0.985 && this.sign0 < 0) this.sign0 = t;
+    const written = this.sign0 < 0 ? 0 : ease(seg(t - this.sign0, 0, D));
+    // the room is there: the paint lets go
+    if (this.ready && this.end < 0 && this.sign0 >= 0 && t - this.sign0 > D * 0.55) this.end = t;
     const e = this.end < 0 ? 0 : t - this.end;
-    const D = this.quick ? 0.55 : 0.95;
-    const written = this.end < 0 ? 0 : ease(seg(e, 0, D));
-    const lift = ease(seg(e, D * 0.55, D + 0.45));
+    const lift = ease(seg(e, 0, 0.7));
 
     g.globalCompositeOperation = "source-over";
     g.clearRect(0, 0, W, H);
@@ -252,10 +259,10 @@ export class Neon {
     }
     if (written > 0) {
       const s = this.stretch(this.sign, 0, written * this.sign.len);
-      this.tube(g, s.p, 2.5 * k, 1 - seg(e, D + 0.1, D + 0.5));
+      this.tube(g, s.p, 2.5 * k, 1 - seg(e, 0.4, 0.78));
       if (written < 1) pens.push([s.head, 40 * k]);
     }
     for (const [at, r] of pens) this.pen(at, r);
-    return !(this.end >= 0 && e > D + 0.52);
+    return !(this.end >= 0 && e > 0.8);
   }
 }

@@ -26,6 +26,16 @@ export function hold<T>(p: Promise<T>): Promise<T> {
   p.then(free, free);
   return p;
 }
+/** once the visitor sees the room (or its photo, for good) */
+export const opened = () =>
+  new Promise<void>((f) => {
+    if (status.get() !== "wait") return f();
+    const un = status.subscribe(() => {
+      if (status.get() === "wait") return;
+      un();
+      f();
+    });
+  });
 /** the letter being written in Mail: the typewriter in the room types it too */
 export const draft = store({ subject: "", body: "" });
 

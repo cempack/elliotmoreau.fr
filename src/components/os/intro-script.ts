@@ -33,6 +33,13 @@ export const INTRO_SCRIPT = `try{var d=document.documentElement,p=location.pathn
 ;(() => {
   const root = document.documentElement;
   if (!root.dataset.introUp || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  // the opening's own file, asked for before anything else on the page (intro/opening-script.ts takes it from there)
+  try {
+    if (window.Worker && HTMLCanvasElement.prototype.transferControlToOffscreen && localStorage.getItem("em-classic-desktop") !== "1") {
+      const w = (window.emWorker = new Worker("${process.env.ROOM_FILES ?? "/room/"}o-" + (sessionStorage.getItem("em-opening") || "neon") + ".js"));
+      w.onerror = () => (w.lost = true);
+    }
+  } catch {}
   const controller = new AbortController();
   const options = {capture: true, signal: controller.signal};
   function skip(e) {

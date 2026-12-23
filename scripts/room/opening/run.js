@@ -9,7 +9,7 @@ function run(canvas, o, say) {
   let over = false;
   const loop = (now) => {
     if (over) return;
-    const dt = last ? Math.min(0.12, (now - last) / 1000) : 0;
+    const dt = last ? Math.min(it.ready ? 0.25 : 0.12, (now - last) / 1000) : 0;
     last = now;
     const more = it.frame(dt);
     if (first) say("first");

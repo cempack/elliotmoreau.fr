@@ -45,9 +45,10 @@ export const openingScript = (base: string) => `(() => {
   const file = "${base}o-" + which + ".js";
   const up = (tell) => { show.tell = tell; wait.splice(0).forEach(tell); };
   if (canvas.transferControlToOffscreen && window.Worker) {
-    const worker = new Worker(file), off = canvas.transferControlToOffscreen();
+    const worker = window.emWorker || new Worker(file), off = canvas.transferControlToOffscreen();
     worker.onmessage = (e) => say(e.data);
     worker.onerror = () => say("lost");
+    if (worker.lost) say("lost");
     worker.postMessage({canvas: off, ...o}, [off]);
     up((m) => { worker.postMessage(m); if (m.stop) setTimeout(() => worker.terminate(), 100); });
   } else {

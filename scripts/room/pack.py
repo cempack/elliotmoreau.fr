@@ -231,3 +231,7 @@ print(sorted(((os.path.getsize(f"{OUT}/{f}") // 1000, f) for f in os.listdir(OUT
 import halve
 
 halve.run()
+
+import lighten
+
+print(lighten.run())

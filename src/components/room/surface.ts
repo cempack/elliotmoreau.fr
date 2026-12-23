@@ -47,27 +47,57 @@ export class LightMix {
   readonly target: WebGLRenderTarget;
   private readonly scene = new Scene();
   private readonly cam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  private readonly mat: ShaderMaterial;
+  private mat: ShaderMaterial;
+  private readonly sheet: Mesh;
 
   constructor(
-    layers: Texture[],
-    peaks: number[],
+    private layers: Texture[],
+    private readonly peaks: number[],
     private readonly weights: Vector3[],
     size: number
   ) {
     this.target = new WebGLRenderTarget(size, size, { type: HalfFloatType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false });
     this.target.texture.channel = 1;
-    const n = layers.length;
-    this.mat = new ShaderMaterial({
+    this.mat = this.mixer(layers);
+    this.sheet = new Mesh(new PlaneGeometry(2, 2), this.mat);
+    this.scene.add(this.sheet);
+  }
+  /** adds the layers up; with a second set, on the way from the first to that one */
+  private mixer(from: Texture[], to: Texture[] = []) {
+    const n = from.length;
+    const add = (set: string, share: string) => from.map((_, i) => `t = texture2D(${set}[${i}], vUv).rgb; c += t*t*uPeak[${i}]*uWeight[${i}]*${share};`).join("\n");
+    return new ShaderMaterial({
       blending: NoBlending,
       depthTest: false,
       depthWrite: false,
-      uniforms: { uLayer: { value: layers }, uWeight: { value: weights }, uPeak: { value: peaks } },
+      uniforms: { uLayer: { value: from }, uSharp: { value: to }, uFade: { value: 0 }, uWeight: { value: this.weights }, uPeak: { value: this.peaks } },
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }",
-      fragmentShader: `uniform sampler2D uLayer[${n}]; uniform vec3 uWeight[${n}]; uniform float uPeak[${n}]; varying vec2 vUv;
-        void main(){ vec3 c = vec3(0.), t; ${layers.map((_, i) => `t = texture2D(uLayer[${i}], vUv).rgb; c += t*t*uPeak[${i}]*uWeight[${i}];`).join("\n")} gl_FragColor = vec4(c, 1.); }`,
+      fragmentShader: `uniform sampler2D uLayer[${n}]; ${to.length ? `uniform sampler2D uSharp[${n}];` : ""} uniform float uFade; uniform vec3 uWeight[${n}]; uniform float uPeak[${n}]; varying vec2 vUv;
+        void main(){ vec3 c = vec3(0.), t; ${add("uLayer", "(1. - uFade)")} ${to.length ? add("uSharp", "uFade") : ""} gl_FragColor = vec4(c, 1.); }`,
     });
-    this.scene.add(new Mesh(new PlaneGeometry(2, 2), this.mat));
+  }
+  private wear(m: ShaderMaterial) {
+    this.mat.dispose();
+    this.sheet.material = this.mat = m;
+  }
+  private next: Texture[] | null = null;
+  sharpen(layers: Texture[], now: boolean) {
+    this.next = layers;
+    this.wear(this.mixer(this.layers, layers));
+    if (now) this.fade(9);
+  }
+  /** a step of the way there; true while it changes */
+  fade(dt: number) {
+    if (!this.next) return false;
+    const u = this.mat.uniforms.uFade;
+    u.value = Math.min(1, u.value + dt / 1.6);
+    if (u.value === 1) {
+      this.layers.forEach((t) => t.dispose());
+      this.layers = this.next;
+      this.next = null;
+      this.wear(this.mixer(this.layers));
+    }
+    return true;
   }
   run(r: WebGLRenderer) {
     void this.weights;
@@ -181,6 +211,50 @@ export function dress(m: MeshStandardMaterial, shared: Shared, groups: number, o
 const loader = new TextureLoader();
 
 const coming: Promise<Texture | null>[] = [];
+/** the small copies the room opens in, by name (scripts/room/lighten.py) */
+let tiny = new Map<string, Blob>();
+/** textures that still wear their small copy, and where the real one is */
+const small: { t: Texture; url: string }[] = [];
+export async function loadTiny(url: string) {
+  try {
+    const b = await (await fetch(url)).arrayBuffer();
+    const n = new DataView(b).getUint32(0, true);
+    const at = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as Record<string, [number, number]>;
+    tiny = new Map(Object.entries(at).map(([k, [from, size]]) => [k, new Blob([new Uint8Array(b, 4 + n + from, size)], { type: "image/webp" })]));
+  } catch {
+    // the real ones, then
+    tiny = new Map();
+  }
+}
+/** where the small copy of a picture is, for as long as the page needs it */
+export const tinyOf = (name: string) => (tiny.has(name) ? URL.createObjectURL(tiny.get(name)!) : null);
+
+/** the real pictures, one after the other, once the room is open; the small ones make way without a word */
+export async function refine(gl: WebGLRenderer, gone: () => boolean, put: () => void) {
+  const all = small.splice(0);
+  const next = async () => {
+    for (let x; (x = all.shift()); ) {
+      const img = new Image();
+      img.decoding = "async";
+      img.src = x.url;
+      const ok = await img.decode().then(
+        () => true,
+        () => false
+      );
+      if (gone()) return;
+      if (!ok) continue;
+      await new Promise((f) => requestAnimationFrame(f));
+      // (another size needs another place on the graphics card)
+      x.t.dispose();
+      x.t.image = img;
+      x.t.needsUpdate = true;
+      gl.initTexture(x.t);
+      put();
+    }
+  };
+  await Promise.all([next(), next(), next()]);
+}
+
 /** every picture asked for so far, once it's here and unpacked; one that won't come is left out */
 export async function pictures(progress: (part: number) => void) {
   const all = coming.splice(0);
@@ -203,15 +277,19 @@ export async function pictures(progress: (part: number) => void) {
   return got.filter((t) => t !== null);
 }
 
-export function picture(url: string, o: { srgb?: boolean; wrap?: boolean; pixel?: boolean; aniso?: number; mips?: boolean } = {}) {
+export function picture(url: string, o: { srgb?: boolean; wrap?: boolean; pixel?: boolean; aniso?: number; mips?: boolean; tiny?: string } = {}) {
   const t = new Texture();
+  const first = o.tiny ? tiny.get(o.tiny) : undefined;
+  const from = first ? URL.createObjectURL(first) : url;
   // unpacked away from the page's own work, so nothing stops while it happens
   const img = new Image();
   img.decoding = "async";
-  img.src = url;
+  img.src = from;
+  if (first) small.push({ t, url });
   coming.push(
     img.decode().then(
       () => {
+        if (first) URL.revokeObjectURL(from);
         t.image = img;
         t.needsUpdate = true;
         return t;
@@ -272,14 +350,14 @@ export function surface(file: RoomFile, name: string, base: string, mapped: bool
   // the printed discs lie on the keys: they win over the rim under them
   if (name === "keys") Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
   // (the bookcase is built into the wall and painted with it: its own wood no longer shows)
-  // (and the globe wears the drawn map, apps/atlas/world/print.ts)
-  if (d.map && !name.startsWith("green") && d.map !== "t-earth") m.map = picture(at(d.map), { ...o, srgb: true, pixel: !!d.pixel });
+  // (the globe wears the drawn map, apps/atlas/world/print.ts, and the page types the letter, Prints.tsx)
+  if (d.map && !name.startsWith("green") && d.map !== "t-earth" && d.map !== "t-letter") m.map = picture(at(d.map), { ...o, tiny: d.map, srgb: true, pixel: !!d.pixel });
   if (d.normal) {
-    m.normalMap = picture(at(d.normal), o);
+    m.normalMap = picture(at(d.normal), { ...o, tiny: d.normal });
     if (name === "brick") m.normalScale.setScalar(1.25);
   }
   if (d.orm) {
-    const t = picture(at(d.orm), o);
+    const t = picture(at(d.orm), { ...o, tiny: d.orm });
     m.roughnessMap = t;
     if (d.metal) m.metalnessMap = t;
   }

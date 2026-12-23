@@ -401,14 +401,29 @@ export class Room {
     this.finish.toneMapped = true;
   }
 
+  private readonly materials = new Map<string, Material>();
+  /** Poupie as she isn't at this hour comes in after the room (scripts/room/lighten.py) */
+  add(more: RoomFile) {
+    this.furnish(more.parts);
+    this.gl.shadowMap.needsUpdate = true;
+    this.stale = true;
+  }
+  /** sharper pictures of the light have come: they fade in over the first ones */
+  sharpen(layers: Texture[]) {
+    layers.forEach((t) => this.gl.initTexture(t));
+    this.mix.sharpen(layers, this.o.calm);
+    this.relight();
+    this.stale = true;
+  }
   /** put every part where it belongs, with its material */
-  private furnish() {
-    const { file, o } = this;
-    const materials = new Map<string, Material>();
+  private furnish(parts = this.file.parts) {
+    const { file, o, materials } = this;
     const aniso = Math.min(this.gl.capabilities.getMaxAnisotropy(), o.small ? 4 : 8);
     const pane = glass();
     const parent = (node: string): Group | Scene => this.joint(node)?.group ?? this.scene;
-    for (const p of file.parts) {
+    // (all of Poupie's joints, whichever of her is here)
+    for (const n of ["dog", "doghead", "dogsleep"]) this.joint(n);
+    for (const p of parts) {
       let m: Material;
       const key = `${p.mat}|${p.mapped}`;
       if (p.mat === "glass") m = pane;
@@ -1011,6 +1026,9 @@ export class Room {
     return this.hour?.evening ?? 0;
   }
   private get tired() {
+    // (until the other Poupie is here, she stays as she is)
+    if (!this.parts.has("dog")) return true;
+    if (!this.parts.has("dogsleep")) return false;
     return !this.perch && this.landing < 0 && this.hour.elevation < -8 && this.upUntil <= 0;
   }
   private poupie(now: number, dt: number) {
@@ -1171,6 +1189,7 @@ export class Room {
       this.wake = Math.min(1, this.wake + dt / 2.7);
       changed = true;
     }
+    if (this.mix.fade(dt)) changed = true;
     if (changed) {
       this.relight();
       moved = true;
