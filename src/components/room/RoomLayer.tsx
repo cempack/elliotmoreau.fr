@@ -44,7 +44,7 @@ function able() {
 }
 
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const PLACE: Record<AppId, Place> = { home: "home", work: "work", writing: "blog", atlas: "atlas", now: "now", contact: "contact", admin: "work" };
+const PLACE: Record<AppId, Place> = { home: "home", work: "work", writing: "blog", atlas: "atlas", now: "now", contact: "contact", terminal: "home", admin: "work" };
 /** what each app leaves free for its object (theme.css puts the app in the rest) */
 function clearFor(place: Place): Clear {
   const wide = window.innerWidth >= 1024 && window.innerHeight >= 560;

@@ -1,6 +1,7 @@
 import { Gather, type Stage } from "./gather";
 import {
   AgXToneMapping,
+  Box3,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
@@ -35,6 +36,7 @@ import {
   WebGLRenderTarget,
 } from "three";
 import { hourAt, type Hour } from "./hours";
+import { Written } from "./written";
 import type { Fixture, Host } from "./fixture";
 import { Machine, type Page } from "./machine";
 import type { RoomFile } from "./load";
@@ -100,10 +102,16 @@ export const SPOTS = {
   wall: [-2.99, 1.088, 1.515, -2.99, 1.392, 2.035],
 } as const;
 export type Spot = keyof typeof SPOTS;
+/** what shines by itself, and isn't lit like the rest */
+export type Shine = "neon" | "lantern" | "lampglow" | "screen" | "view";
+/** a thing the Terminal can call by its name */
+export type Named = { spot?: Spot; parts?: readonly string[]; box?: readonly number[]; shines?: readonly Shine[] };
 
 /** the lights out, for a film: a little blue from the window, and the shelves' and the desk's lamps turned low */
 const DARK = { sky: new Vector3(0.028, 0.042, 0.1), flat: new Vector3(0.03, 0.036, 0.075), paint: new Color(0.075, 0.1, 0.36), exposure: 1.8 };
 const LOW: Record<Lamp, number> = { lantern: 0, shelf: 0.34, desk: 0.42, neon: 0 };
+/** behind the words, when the room is written in code */
+const CODED = new Color().setRGB(0.026, 0.054, 0.15, "srgb");
 const DUSK = new Vector3(0.36, 0.31, 0.25);
 const LAMPS: Lamp[] = ["lantern", "shelf", "desk", "neon"];
 const LAMP_LEVEL: Record<Lamp, number> = { lantern: 0.62, shelf: 1.1, desk: 0.95, neon: 1.1 };
@@ -270,6 +278,9 @@ export class Room {
       uHot: { value: 0 },
       uHotMin: { value: new Vector3() },
       uHotMax: { value: new Vector3() },
+      uReal: { value: 0 },
+      uRealMin: { value: new Vector3() },
+      uRealMax: { value: new Vector3() },
     };
     this.mix = new LightMix(layers, file.groups.map((g) => file.peak[g]), this.weights, o.small ? 1024 : 2048);
     this.pm = new PMREMGenerator(gl);
@@ -372,6 +383,11 @@ export class Room {
       this.scene.add(m);
     }
 
+    // (named in the Terminal, they are left out of the code like everything else: written.ts)
+    for (const m of [...Object.values(this.glow), this.crt, this.pane]) {
+      m.uniforms.uSelf = { value: 0 };
+      m.fragmentShader = `uniform float uSelf;\n${m.fragmentShader.replace(/}\s*$/, " gl_FragColor.a = 1. - uSelf; }")}`;
+    }
     this.quad.frustumCulled = false;
     this.flatScene.add(this.quad);
     const pass = (uniforms: ShaderMaterial["uniforms"], fragmentShader: string) =>
@@ -588,6 +604,7 @@ export class Room {
     this.bloom = (this.o.small ? [2, 3, 4, 5] : [1, 2, 3, 4, 5]).map((k) => new WebGLRenderTarget(Math.max(2, W >> k), Math.max(2, H >> k), { ...opt, depthBuffer: false }));
     this.camera.aspect = w / h;
     this.finish.uniforms.uAspect.value = w / h;
+    this.lettering();
     this.stale = true;
   }
 
@@ -1287,6 +1304,8 @@ export class Room {
     // a letter on its way: the eye steps back and goes with it
     if (this.machine.frame(now, dt)) moved = true;
     for (const f of this.fixtures.values()) if (f.frame(now, dt)) moved = true;
+    const rewriting = !!this.written?.move(dt, !!calm);
+    if (rewriting) moved = this.again = true;
     const flying = this.machine.airborne;
     const wide = this.machine.wide ? 1 : 0;
     // (the ends of these are eased: under 0.03 the eye is there to the pixel, and the letter can be written on)
@@ -1355,7 +1374,7 @@ export class Room {
     if (!moved && !(ambient && now - this.drawn > 30)) return false;
     // While the eye stands still, 30 pictures a second do for what plays in front of it;
     // the way somewhere has them all.
-    if (moved && !calm && now - this.drawn < 30 && this.travel >= 1 && this.panNow === this.pan && Math.abs(this.lean.x - this.pointer.x) + Math.abs(this.lean.y - this.pointer.y) < 0.02 && !this.machine.busy && !this.chase && !this.back) {
+    if (moved && !calm && now - this.drawn < 30 && this.travel >= 1 && this.panNow === this.pan && Math.abs(this.lean.x - this.pointer.x) + Math.abs(this.lean.y - this.pointer.y) < 0.02 && !this.machine.busy && !this.chase && !this.back && !rewriting) {
       this.nudged = true;
       return false;
     }
@@ -1366,7 +1385,7 @@ export class Room {
     if (this.travel < 1 && this.wake >= 1 && !calm && now - this.asking > (this.o.small ? 240 : 90)) {
       // on the way there the picture is of anything but floor: the paint tells, as dark as the floor last was
       this.asking = now;
-      this.onFloor?.(this.paint.clone().multiply(this.shade));
+      this.onFloor?.(this.inCode ? CODED : this.paint.clone().multiply(this.shade));
     }
     if (!this.toned && this.travel >= 1 && this.wake >= 1 && (calm || now - this.asking > 140)) {
       this.asking = now;
@@ -1386,6 +1405,7 @@ export class Room {
   onFloor: ((c: Color) => void) | null = null;
   private tone() {
     if (!this.onFloor) return;
+    if (this.inCode) return this.onFloor(CODED);
     // in front of the bookcase there are things all over: its own paint says it better
     // (a warm light takes the blue out of a warm wall)
     if (this.at === "blog") {
@@ -1513,7 +1533,76 @@ export class Room {
     this.finish.uniforms.uBloom.value = src.texture;
     
     gl.toneMappingExposure = this.exposure * this.gain;
-    this.pass(this.finish, null);
+    if (this.written?.on) this.written.draw(this.rt.texture, src.texture, this.shared.uTime.value % 1000, (m, to) => this.pass(m, to));
+    else this.pass(this.finish, null);
+  }
+
+  /** the Terminal has the room written in its own code (written.ts) */
+  private written: Written | null = null;
+  private inCode = false;
+  /** `from`: where on the page that starts; the words stand at the bottom left */
+  write(on: boolean, from?: { x: number; y: number }) {
+    if (on && !this.written) {
+      this.written = new Written(this.finish.uniforms.uGlow.value, this.o.small, () => this.redraw());
+      this.lettering();
+    }
+    const w = this.written;
+    if (!w) return;
+    this.inCode = on;
+    const r = this.gl.getPixelRatio();
+    w.paint(this.paint);
+    w.write(on, from ? new Vector2(from.x, from.y).multiplyScalar(r) : new Vector2(this.W * 0.72, this.H * 0.5).multiplyScalar(r), new Vector2(this.W * 0.06, this.H * 0.9).multiplyScalar(r));
+    // (what was named stays itself while the rest comes back round it)
+    if (on) this.name(null);
+    this.toned = false;
+    this.redraw();
+  }
+  private lettering() {
+    const r = this.gl.getPixelRatio();
+    this.written?.size(this.rt.width, this.rt.height, r, this.W);
+  }
+  /** a word all over the room, "" for its code again */
+  spell(word: string) {
+    this.written?.say(word);
+    this.redraw();
+  }
+  /** where the words stand, which is kept dark for them */
+  words(at: { x: number; y: number }) {
+    this.written?.foot(new Vector2(at.x, at.y).multiplyScalar(this.gl.getPixelRatio()));
+    this.redraw();
+  }
+  /** parts of it can be gone for a while */
+  put(parts: readonly string[], on: boolean) {
+    for (const n of parts) for (const m of this.parts.get(n) ?? []) m.visible = on;
+    this.redraw();
+  }
+  struck() {
+    this.written?.pulse();
+    this.redraw();
+  }
+  /** where a thing is in the room: a spot, or the parts it is made of */
+  boxOf(t: Named): readonly number[] | null {
+    if (t.box) return t.box;
+    if (t.spot === "poupie") return this.basket();
+    if (t.spot) return SPOTS[t.spot];
+    const all = new Box3();
+    for (const n of t.parts ?? []) for (const m of this.parts.get(n) ?? []) if (m.visible) all.expandByObject(m);
+    return all.isEmpty() ? null : [...all.min.toArray(), ...all.max.toArray()];
+  }
+  /** this alone is itself again, in the middle of all the code; null: nothing is */
+  name(t: Named | null) {
+    const box = t && this.boxOf(t);
+    this.written?.thing(!!box, () => {
+      this.shared.uReal.value = box ? 1 : 0;
+      if (box) {
+        // (never the floor it stands on, nor the wall behind)
+        (this.shared.uRealMin.value as Vector3).set(box[0] - 0.012, Math.max(0.012, box[1] - 0.012), Math.max(0.012, box[2] - 0.012));
+        (this.shared.uRealMax.value as Vector3).set(box[3] + 0.012, box[4] + 0.012, box[5] + 0.012);
+      }
+      const shine = new Set(t?.shines);
+      for (const [n, m] of [...Object.entries(this.glow), ["screen", this.crt], ["view", this.pane]] as const) m.uniforms.uSelf.value = shine.has(n as Shine) ? 1 : 0;
+    });
+    this.redraw();
   }
   private readonly wide: WebGLRenderTarget[] = [];
   private aside = 0;
@@ -1591,6 +1680,7 @@ export class Room {
 
   dispose() {
     this.machine.dispose();
+    this.written?.dispose();
     this.fixtures.forEach((f) => f.dispose());
     this.scene.traverse((x) => (x as Mesh).geometry?.dispose());
     this.env?.dispose();

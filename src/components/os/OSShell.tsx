@@ -8,7 +8,7 @@ import { PaletteProvider } from "@/components/ui/palette";
 import { SmoothScroll } from "@/components/motion/SmoothScroll";
 import { SiteDataProvider } from "./SiteData";
 import { SkyProvider } from "./sky";
-import { TerminalProvider, Terminal } from "./Terminal";
+import { TerminalProvider } from "./Terminal";
 import { Backdrop } from "@/components/room/Backdrop";
 import "@/components/room/theme.css";
 import "@/components/room/apps.css";
@@ -29,7 +29,7 @@ import { ContentSync } from "@/lib/contentSync";
 /**
  * emOS: the persistent chrome around every app. Order matters for
  * stacking: the room (z0) → app content → dock/menu bar (z50) →
- * terminal → the right-click menu (z90) → intro (z100).
+ * the right-click menu (z90) → intro (z100).
  */
 export function OSShell({ data, children }: { data: SiteData; children: React.ReactNode }) {
   // the admin is a page of its own: no room, bar or Dock to load (apps/admin/AdminApp.tsx)
@@ -58,7 +58,6 @@ export function OSShell({ data, children }: { data: SiteData; children: React.Re
             <Player />
             <div className="os-stage relative z-10 flex min-h-svh flex-col overflow-x-clip">{children}</div>
             <Dock />
-            <Terminal />
             <ContextMenu />
             <Intro />
           </PaletteProvider>

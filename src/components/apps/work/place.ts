@@ -4,18 +4,15 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 
 /**
- * Where a visitor is in Projects: at a project (`?repo=`), or at the
- * Terminal on the old computer (`?run=terminal`). Kept in the address, so a
- * link leads straight there and the browser's Back works.
+ * Which project a visitor is at (`?repo=`). Kept in the address, so a link
+ * leads straight there and the browser's Back works.
  */
-export type Program = "terminal";
-export type Where = { repo: string; run: Program | "" };
+export type Where = { repo: string };
 
 const EVENT = "em:pc";
 
 function parse(search: string): Where {
-  const p = new URLSearchParams(search);
-  return { repo: p.get("repo") ?? "", run: p.get("run") === "terminal" ? "terminal" : "" };
+  return { repo: new URLSearchParams(search).get("repo") ?? "" };
 }
 let seen = "";
 let was = parse("");
@@ -46,10 +43,8 @@ export function Whereabouts() {
 /** go there; `replace` leaves no step behind for Back */
 export function visit(to: Partial<Where>, replace = false) {
   const url = new URL(location.href);
-  for (const k of ["repo", "run"] as const) {
-    if (to[k]) url.searchParams.set(k, to[k]);
-    else url.searchParams.delete(k);
-  }
+  if (to.repo) url.searchParams.set("repo", to.repo);
+  else url.searchParams.delete("repo");
   if (url.href === location.href) return;
   if (replace) history.replaceState(history.state, "", url);
   else history.pushState(history.state, "", url);

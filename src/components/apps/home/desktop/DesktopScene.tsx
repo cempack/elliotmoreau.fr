@@ -5,7 +5,6 @@ import { useI18n } from "@/i18n/client";
 import { useFinePointer, useReduced } from "@/hooks/env";
 import { DesktopIcons } from "./DesktopIcons";
 import { useTerminal } from "@/components/os/Terminal";
-import { termQueue } from "@/components/os/terminal/queue";
 import { ClockWidget } from "./Clock";
 import { SunHandle } from "./SunHandle";
 import type { PushHistory } from "@/lib/github";
@@ -114,9 +113,8 @@ export function DesktopScene() {
     return out;
   }, []);
 
-  /* ── the README icon: the terminal opens on cat README.md ── */
+  /* ── the README icon: it opens the Terminal ── */
   const onReadme = () => {
-    termQueue.push(`cat ${t.system.term.cat.readme}`);
     term.setOpen(true);
   };
 

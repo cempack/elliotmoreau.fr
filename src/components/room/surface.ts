@@ -114,7 +114,7 @@ export class LightMix {
 
 /** reflections: the room as seen from its middle, bent to its walls, and only as bright as the spot it lands on */
 const REFLECT = /* glsl */ `
-uniform vec3 uBoxMin, uBoxMax, uBoxAt, uHotMin, uHotMax; uniform float uMeanLight, uHot;
+uniform vec3 uBoxMin, uBoxMax, uBoxAt, uHotMin, uHotMax, uRealMin, uRealMax; uniform float uMeanLight, uHot, uReal;
 varying vec3 vRoomPos;
 vec3 gBaked;
 vec3 getIBLIrradiance(const in vec3 normal) { return PI * gBaked; }
@@ -134,7 +134,7 @@ vec3 getIBLRadiance(const in vec3 viewDir, const in vec3 normal, const in float 
 }
 `;
 
-export type Shared = Record<"uWeight" | "uPeak" | "uBoxMin" | "uBoxMax" | "uBoxAt" | "uMeanLight" | "uTime" | "uHot" | "uHotMin" | "uHotMax", IUniform>;
+export type Shared = Record<"uWeight" | "uPeak" | "uBoxMin" | "uBoxMax" | "uBoxAt" | "uMeanLight" | "uTime" | "uHot" | "uHotMin" | "uHotMax" | "uReal" | "uRealMin" | "uRealMax", IUniform>;
 
 const lightDecl = (n: number) => {
   const vecs = Math.ceil((n * 3) / 4);
@@ -163,6 +163,11 @@ export function dress(m: MeshStandardMaterial, shared: Shared, groups: number, o
     f = f.replace("#include <lights_physical_fragment>", `gBaked = ${o.mapped ? "texture2D(lightMap, vLightMapUv).rgb" : "vBaked"};
       if (uHot > .001) { vec3 q = max(max(uHotMin - vRoomPos, vRoomPos - uHotMax), 0.); gBaked = gBaked*(1. + uHot*.75*exp(-dot(q,q)*90.)) + uHot*.05*vec3(1.,.8,.6)*exp(-dot(q,q)*90.); }
       #include <lights_physical_fragment>`);
+    // what the Terminal names is marked in the picture, so it alone isn't written in code (written.ts)
+    f = f.replace("#include <opaque_fragment>", `#include <opaque_fragment>
+      #ifdef OPAQUE
+      if (uReal > .5) { vec3 q = max(uRealMin - vRoomPos, vRoomPos - uRealMax); if (max(q.x, max(q.y, q.z)) < 0.) gl_FragColor.a = 0.; }
+      #endif`);
     if (o.print) f = f.replace("#include <lights_fragment_begin>", "#include <lights_fragment_begin>\nreflectedLight.directDiffuse *= .3; reflectedLight.directSpecular *= .2;");
     // nor may it burn out white paint
     if (o.painted) f = f.replace("#include <lights_fragment_begin>", "#include <lights_fragment_begin>\nfloat pale = smoothstep(.3, .6, min(vPaint.r, min(vPaint.g, vPaint.b))); reflectedLight.directDiffuse *= 1. - .72*pale; reflectedLight.directSpecular *= 1. - .8*pale;");

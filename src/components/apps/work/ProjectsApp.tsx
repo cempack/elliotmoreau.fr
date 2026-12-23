@@ -1,12 +1,17 @@
 "use client";
 
-import dynamic from "next/dynamic";
+import { Suspense } from "react";
 import { Slideshow } from "./Slideshow";
-import { useWhere } from "./place";
+import { Whereabouts } from "./place";
 
-const Console = dynamic(() => import("./Console").then((m) => m.Console), { ssr: false });
-
-/** Projects is a slide show in the dark; the terminal is on the old computer's screen */
+/** Projects is a slide show in the dark. */
 export function ProjectsApp() {
-  return useWhere().run === "terminal" ? <Console /> : <Slideshow />;
+  return (
+    <>
+      <Suspense>
+        <Whereabouts />
+      </Suspense>
+      <Slideshow />
+    </>
+  );
 }

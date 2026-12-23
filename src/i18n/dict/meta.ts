@@ -15,6 +15,7 @@ const en = {
     atlas: "Atlas",
     now: "Now",
     contact: "Contact",
+    terminal: "Terminal",
     notFound: "Not found",
   },
   pageDescriptions: {
@@ -23,6 +24,7 @@ const en = {
     atlas: "Places Elliot Moreau has been to and wants to visit, on a pixel globe.",
     now: "What Elliot Moreau is working on, reading and listening to right now.",
     contact: "Get in touch with Elliot Moreau: email, socials and a PGP key.",
+    terminal: "Elliot Moreau’s room, written in its own code. Type the name of anything in it.",
   },
 };
 
@@ -37,6 +39,7 @@ const fr: typeof en = {
     atlas: "Atlas",
     now: "En ce moment",
     contact: "Contact",
+    terminal: "Terminal",
     notFound: "Introuvable",
   },
   pageDescriptions: {
@@ -45,6 +48,7 @@ const fr: typeof en = {
     atlas: "Les lieux qu’Elliot Moreau a visités et ceux qu’il veut voir, sur un globe en pixels.",
     now: "Ce sur quoi Elliot Moreau travaille, ce qu’il lit et ce qu’il écoute en ce moment.",
     contact: "Contacter Elliot Moreau : e-mail, réseaux et clé PGP.",
+    terminal: "La chambre d’Elliot Moreau, écrite dans son propre code. Tapez le nom de ce qui s’y trouve.",
   },
 };
 
