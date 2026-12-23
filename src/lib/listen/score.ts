@@ -24,6 +24,9 @@ export const core = (title: string) =>
 /** another take on the song, unless that's the one that was played */
 const OTHER = ["live", "cover", "remix", "karaoke", "instrumental", "nightcore", "slowed", "sped up", "8d", "reaction", "tutorial", "lesson", "acoustic", "mashup", "rehearsal", "extended", "1 hour", "10 hours", "loop", "drum cover", "guitar cover", "teaser", "trailer", "making of"];
 
+/** what an artist's own channel is called besides their name (=): Air's isn't Airbourne's */
+const OWN = /^=(vevo|official\w*|officiel\w*|music|musique|musicvideos?|band|tv|channel)?$/;
+
 const has = (text: string, words: string) => ` ${text} `.includes(` ${words} `);
 
 /** how sure it is that this is the song: 0 for no, 30 and up is worth playing */
@@ -37,13 +40,15 @@ export function rate(want: Wanted, v: Video): number {
   const lead = artists[0] ?? "";
   const topic = /\s-\s?topic$/i.test(v.channel.trim());
   const joined = (s: string) => s.replace(/ /g, "");
-  const own = !!lead && (channel === lead || joined(channel).startsWith(joined(lead)) || joined(channel).startsWith(joined(lead.replace(/^the /, ""))));
+  const own = !!lead && [lead, lead.replace(/^the /, "")].some((l) => OWN.test(joined(channel).replace(joined(l), "=")));
   const official = /\bofficial\b|\bofficiel\b/.test(title);
   // its artist's own channel, YouTube's page of their records, or a label's upload that says so
   if (!own && !(topic && artists.some((a) => has(channel, a))) && !(official && has(title, lead))) return 0;
   // what is on the title besides the song and who plays it
   const rest = artists.reduce((s, a) => s.replace(a, " "), ` ${title} `.replace(name, " "));
   if (OTHER.some((w) => has(rest, w) && !has(full, w))) return 0;
+  // and the live one that was played isn't the one from the studio
+  if (OTHER.some((w) => has(full, w) && !has(title, w))) return 0;
 
   let score = 20;
   if (topic) score += 26;

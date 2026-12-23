@@ -32,23 +32,26 @@ const load = script("https://www.youtube.com/iframe_api", (done) => {
 });
 
 const [ENDED, PLAYING, PAUSED, BUFFERING] = [0, 1, 2, 3];
-/** a phone lets a song start only from a tap on the player itself: after this long, say so */
-const TAP = 3200;
+/** by then it plays, unless an ad is on or a phone waits for a tap on the player itself */
+const LATE = 3600;
 
-/** the videos that are this song, best first; asked of our own server */
+/** the videos that are this song, best first; asked of our own server. Fails when nobody could be asked. */
 const answers = new Map<string, Promise<string[]>>();
 export function videosOf(url: string) {
   const id = songId(url);
   if (!id) return Promise.resolve([]);
   const have = answers.get(id);
   if (have) return have;
-  const ask = fetch(`/api/listen/match?song=${id}`)
-    .then((r) => r.json() as Promise<{ picks: { id: string }[] }>)
-    .then((j) => j.picks.map((p) => p.id))
-    .catch(() => []);
+  const ask = fetch(`/api/listen/match?song=${id}`, { signal: AbortSignal.timeout(20_000) }).then(async (r) => {
+    if (!r.ok && r.status !== 404) throw new Error(`match: ${r.status}`);
+    return ((await r.json()) as { picks: { id: string }[] }).picks.map((p) => p.id);
+  });
   answers.set(id, ask);
-  // a "no" may only have been a bad moment
-  void ask.then((ids) => ids.length || window.setTimeout(() => answers.delete(id), 60_000));
+  ask.then(
+    // a "no" may only have been a bad moment
+    (ids) => ids.length || window.setTimeout(() => answers.delete(id), 60_000),
+    () => answers.delete(id)
+  );
   return ask;
 }
 
@@ -58,53 +61,65 @@ export function tube(tell: Tell): Engine {
   let dead = false;
   let turn = 0;
   let patience = 0;
-  let tap = 0;
+  let late = 0;
   let ids: string[] = [];
+  /** the video that was put in last */
+  let shown = "";
   let from = 0;
   let asked = 0;
 
-  const nudge = () => {
-    window.clearTimeout(tap);
-    tap = window.setTimeout(() => {
-      const s = player?.getPlayerState();
-      if (!dead && s !== PLAYING && s !== BUFFERING && s !== PAUSED) tell("tap");
-    }, TAP);
+  const watch = () => {
+    window.clearTimeout(late);
+    late = window.setTimeout(() => !dead && player?.getPlayerState() !== PLAYING && tell("slow"), LATE);
   };
   /** the start, moved on by however long it took to get here */
   const start = () => (from ? from + (performance.now() - asked) / 1000 : 0);
   const show = (host: HTMLElement) => {
-    if (!ids.length) return tell("missing");
-    if (player && ready) {
-      player.loadVideoById({ videoId: ids[0], startSeconds: start() });
-      return nudge();
+    if (!ids.length) {
+      window.clearTimeout(late);
+      return tell("missing");
     }
-    if (player) return;
+    // a player that is still loading takes the video on once it's there
+    if (player && !ready) return;
+    if (player) {
+      shown = ids[0];
+      player.loadVideoById({ videoId: shown, startSeconds: start() });
+      return watch();
+    }
     const seat = document.createElement("div");
     host.replaceChildren(seat);
+    shown = ids[0];
     player = new window.YT!.Player(seat, {
       host: "https://www.youtube-nocookie.com",
       width: "100%",
       height: "100%",
-      videoId: ids[0],
+      videoId: shown,
       playerVars: { playsinline: 1, rel: 0, start: Math.floor(start()), origin: window.location.origin },
       events: {
         onReady: () => {
+          if (dead) return player?.destroy();
           window.clearTimeout(patience);
           ready = true;
+          if (shown !== ids[0]) return show(host);
           if (from) player?.seekTo(start(), true);
           player?.playVideo();
-          nudge();
+          watch();
         },
         onStateChange: ({ data }: { data: number }) => {
-          if (data === PLAYING || data === PAUSED) window.clearTimeout(tap);
-          if (data === PLAYING) tell("playing");
-          else if (data === PAUSED) tell("paused");
+          if (data === PLAYING) {
+            window.clearTimeout(late);
+            tell("playing");
+          } else if (data === PAUSED) tell("paused");
           else if (data === BUFFERING) tell("waiting");
           else if (data === ENDED) tell("ended");
         },
-        onAutoplayBlocked: () => tell("tap"),
+        onAutoplayBlocked: () => {
+          window.clearTimeout(late);
+          tell("tap");
+        },
         // gone, private, or not allowed on other sites: the next best one
         onError: () => {
+          if (shown !== ids[0]) return;
           ids = ids.slice(1);
           show(host);
         },
@@ -118,13 +133,11 @@ export function tube(tell: Tell): Engine {
       from = at;
       asked = performance.now();
       tell("waiting");
-      const found = await videosOf(song.url);
+      const found = await videosOf(song.url).catch(() => null);
       if (dead || mine !== turn) return;
+      if (!found) return tell("blocked");
       ids = found;
-      if (!ids.length) {
-        if (ready) player?.pauseVideo();
-        return tell("missing");
-      }
+      if (!ids.length) return tell("missing");
       window.clearTimeout(patience);
       patience = window.setTimeout(() => !ready && !dead && tell("blocked"), PATIENCE);
       try {
@@ -144,8 +157,9 @@ export function tube(tell: Tell): Engine {
     close() {
       dead = true;
       window.clearTimeout(patience);
-      window.clearTimeout(tap);
-      if (ready) player?.destroy();
+      window.clearTimeout(late);
+      if (!ready) return;
+      player?.destroy();
       player = null;
     },
   };

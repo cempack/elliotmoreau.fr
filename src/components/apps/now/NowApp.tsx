@@ -38,7 +38,6 @@ type Props = { pushes: PushHistory | null; day: DayData };
 
 /** In the room it's the hi-fi itself; the classic desktop keeps its window. */
 export function NowApp({ pushes, day }: Props) {
-  if (typeof window !== "undefined" && location.search.includes("boom")) throw new Error("boom");
   const data = useSiteData();
   const listen = useSpotifyStatus(data.spotify);
   const classic = useClassic();
