@@ -11,10 +11,6 @@ const warmed = new Set<string>();
 /** the shell's lazy pieces, warmed after the apps (their first open used to wait for them) */
 const CHUNKS: [string, () => Promise<unknown>][] = [
   ["spotlight", () => import("./SpotlightDialog")],
-  ["control", () => import("./menubar/Switchboard")],
-  ["notifications", () => import("./menubar/Calendar")],
-  ["music", () => import("./menubar/Music")],
-  ["about", () => import("./menubar/Leaflet")],
   ["placeart", () => import("@/components/apps/atlas/PixelMap")],
 ];
 
@@ -23,9 +19,8 @@ const CHUNKS: [string, () => Promise<unknown>][] = [
  * show every app at once, which used to pull
  * every route's code into the first seconds of a visit). Instead, a beat
  * after the page has loaded, while the main thread is idle, every other
- * app is warmed up, one per idle slot, then the code of Search and of what
- * hangs from the beam, so opening any of them is
- * instant. The queue runs once per visit, whatever the navigations.
+ * app is warmed up, one per idle slot, then the code of Search, so opening
+ * any of them is instant. The queue runs once per visit, whatever the navigations.
  * Skipped under Data Saver and on 2G/3G.
  */
 export function IdlePrefetch() {

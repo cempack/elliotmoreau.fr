@@ -45,8 +45,8 @@ const en = {
       hidden: "A few more aren’t on the list.",
       groups: { explore: "Look around", system: "This machine" },
       cmds: {
-        projects: "everything I’ve made, one disk each",
-        city: "the same, as a city of code",
+        projects: "everything I’ve made",
+        city: "the same, as a city on the rug",
         posts: "latest posts",
         now: "what I’m up to",
         whoami: "who made this",
@@ -73,8 +73,8 @@ const en = {
       already: "You’re already in {app}.",
       unknown: "no such app: {app}",
       usage: "usage: open <app or project>",
-      reading: "Putting in the disk {app}…",
-      city: "Opening Code City…",
+      reading: "Off to {app}…",
+      city: "Off to the city…",
     },
     cat: {
       missing: "cat: {file}: no such file",
@@ -268,8 +268,8 @@ const fr: typeof en = {
       hidden: "Quelques autres ne sont pas dans la liste.",
       groups: { explore: "Se promener", system: "Cette machine" },
       cmds: {
-        projects: "tout ce que j’ai fait, une disquette chacun",
-        city: "la même chose, en ville de code",
+        projects: "tout ce que j’ai fait",
+        city: "la même chose, en ville sur le tapis",
         posts: "derniers articles",
         now: "ce que je fais en ce moment",
         whoami: "qui a fait tout ça",
@@ -296,8 +296,8 @@ const fr: typeof en = {
       already: "Vous êtes déjà dans {app}.",
       unknown: "app introuvable : {app}",
       usage: "usage : open <app ou projet>",
-      reading: "La disquette {app} entre dans le lecteur…",
-      city: "Ouverture de Code City…",
+      reading: "En route pour {app}…",
+      city: "En route pour la ville…",
     },
     cat: {
       missing: "cat : {file} : fichier introuvable",

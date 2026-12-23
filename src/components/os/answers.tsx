@@ -36,8 +36,6 @@ function km(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
   return Math.round(2 * R * Math.asin(Math.sqrt(h)));
 }
 
-const openPanel = (id: string) => window.dispatchEvent(new CustomEvent("em:menubar", { detail: id }));
-
 /** "+2 h", "3 h 30" from minutes */
 const gap = (min: number) => {
   const a = Math.abs(min);
@@ -83,13 +81,13 @@ export function useSearchAnswers() {
         const off = offsetToToulouse(now);
         const you = new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
         const detail = off === 0 ? a.timeSame : fill(off > 0 ? a.timeAhead : a.timeBehind, { h: gap(off), you });
-        out.push(card("time", fill(a.time, { time: clockIn("Europe/Paris", now) }), detail, sp.open, () => openPanel("notifications")));
+        out.push(card("time", fill(a.time, { time: clockIn("Europe/Paris", now) }), detail, sp.go, () => router.push(path("/atlas"), { transitionTypes: ["app-open"] } as never)));
       }
 
       const track = music.track;
       if (track && asks(q, ["playing", "music", "song", "track", "listening", "now playing", "musique", "chanson", "ecoute", "spotify", "morceau"])) {
         const detail = music.playing ? a.playing : track.playedAt ? fill(a.played, { ago: timeAgo(track.playedAt, lang) }) : undefined;
-        out.push(card("music", `${track.title}, ${track.artist}`, detail, sp.listen, () => track.url && window.open(track.url, "_blank", "noopener,noreferrer")));
+        out.push(card("music", `${track.title}, ${track.artist}`, detail, sp.listen, () => router.push(path("/now"), { transitionTypes: ["app-open"] } as never)));
       }
 
       const push = data.activity;

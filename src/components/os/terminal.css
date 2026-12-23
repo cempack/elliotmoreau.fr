@@ -1,26 +1,25 @@
 /* ─────────────────────────── the Terminal ───────────────────────────
-   A program of the old computer (apps/work): it fills the glass, in the
-   colours of that tube. Away from the computer the same session comes down
-   as a small screen of its own, from under the menu bar. */
+   One flat screen in the ink's own blue, that comes down over whatever the
+   visitor was doing. */
 
 .os-term {
-  --tube: #12261f;
-  --tube-2: #1b3a2f;
-  --tube-3: #2f5a49;
-  --mint: #9beac0;
-  --leaf: #7cc9a3;
-  --pale: #e6f6e6;
-  --amber: #ffc46b;
-  --coral: #f59276;
+  --tube: #0a1f4d;
+  --tube-2: #17306a;
+  --tube-3: #3a5596;
+  --mint: #8fe3ff;
+  --leaf: #a9bce8;
+  --pale: #fffdf8;
+  --amber: #ffc531;
+  --coral: #ff9d8c;
   --color-label: var(--pale);
-  --color-label-2: #cfe6d6;
+  --color-label-2: #dfe7ff;
   --color-label-3: var(--leaf);
   --color-signal: var(--mint);
   --color-ion: var(--amber);
   --color-ember: var(--amber);
   --color-flare: var(--coral);
   --color-cursor: var(--amber);
-  --color-ink-950: #0b1914;
+  --color-ink-950: #07163a;
   --color-ink-900: var(--tube);
   --color-ink-600: var(--tube-3);
   --color-ink-500: var(--tube-3);
@@ -51,7 +50,7 @@
   outline-offset: 0;
 }
 
-/* ── over another app: a small screen on its own bracket ── */
+/* ── over another app ── */
 .os-term-small {
   position: fixed;
   z-index: 49; /* it comes out from under the menu bar */
@@ -62,15 +61,10 @@
   margin-left: calc(min(860px, 100vw - 32px) / -2);
   display: flex;
   flex-direction: column;
-  padding: calc(var(--menubar-bottom) + 10px) 14px 0;
-  border-radius: 0 0 20px 20px;
-  background: linear-gradient(174deg, #4a2f24, #37211b 45%, #29171a);
-  box-shadow:
-    inset 0 -2px 2px #140a0b,
-    inset 1.5px 0 0 #ffdcae26,
-    inset -1.5px 0 0 #0004,
-    0 0 0 1px #1b0f10,
-    0 26px 54px -14px rgb(20 8 6 / 0.7);
+  padding-top: calc(var(--menubar-bottom) + 6px);
+  overflow: hidden;
+  border-radius: 0 0 34px 34px;
+  background: #0a1f4d;
 }
 .os-term-small .os-term {
   position: relative;
@@ -78,25 +72,26 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  border-radius: 12px;
-  box-shadow: 0 0 0 3px #120b0c;
-}
-.os-term-small .os-term::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  border-radius: inherit;
-  background: repeating-linear-gradient(rgb(0 0 0 / 0.13) 0 1px, transparent 1px 3px);
-  box-shadow: inset 0 0 34px rgb(2 10 7 / 0.55);
 }
 .os-term-lip {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 62px;
-  padding: 0 2px 2px 6px;
+  position: absolute;
+  z-index: 2;
+  right: 14px;
+  top: 12px;
+}
+.os-term-lip button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  color: #0a1f4d;
+  background: #fffdf8;
+  cursor: pointer;
+}
+.os-term-lip button:focus-visible {
+  outline: 3px solid #ffc531;
+  outline-offset: 3px;
 }
 @media (max-width: 767px), (max-height: 559px) {
   .os-term-small {
@@ -104,7 +99,7 @@
     width: 100%;
     margin: 0;
     height: min(560px, 78svh);
-    padding-inline: max(6px, env(safe-area-inset-left)) max(6px, env(safe-area-inset-right));
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
   .os-term-small[data-typing] {
     top: 0;
@@ -120,9 +115,6 @@
 @media (max-height: 559px) {
   .os-term-small {
     height: calc(100svh - var(--dock-h));
-  }
-  .os-term-lip {
-    height: 52px;
   }
 }
 
@@ -174,7 +166,8 @@
   gap: 8px;
 }
 .os-term-welcome h2 {
-  font: 500 33px/1 EmPixel, monospace;
+  font: 800 34px/1 var(--font-show);
+  letter-spacing: -0.02em;
   color: var(--amber);
 }
 .os-term-welcome h2 span {
@@ -207,7 +200,7 @@
 
 .os-term-dockline {
   flex: none;
-  background: #0b1914;
+  background: #07163a;
 }
 .os-term-line {
   display: flex;
@@ -280,7 +273,7 @@
   width: 52px;
   pointer-events: none;
   opacity: 0;
-  background: linear-gradient(90deg, #0b191400, #0b1914 70%);
+  background: linear-gradient(90deg, #07163a00, #07163a 70%);
 }
 .os-term-help-row:has([data-more])::after {
   opacity: 1;
@@ -354,7 +347,7 @@
 .os-term-head {
   margin-bottom: 6px;
   color: var(--amber);
-  font: 500 22px/1.2 EmPixel, monospace;
+  font: 750 20px/1.2 var(--font-show);
 }
 .os-term-head:not(:first-child) {
   margin-top: 12px;

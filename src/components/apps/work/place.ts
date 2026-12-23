@@ -4,20 +4,18 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 
 /**
- * What the old computer is running: a disk (`?repo=`) or one of its programs
- * (`?run=`), kept in the address so a link leads straight to it and the
- * browser's Back works. With neither, it shows what suits the window.
+ * Where a visitor is in Projects: at a project (`?repo=`), or at the
+ * Terminal on the old computer (`?run=terminal`). Kept in the address, so a
+ * link leads straight there and the browser's Back works.
  */
-export type Program = "disks" | "city" | "terminal";
+export type Program = "terminal";
 export type Where = { repo: string; run: Program | "" };
 
 const EVENT = "em:pc";
-const PROGRAMS = ["disks", "city", "terminal"];
 
 function parse(search: string): Where {
   const p = new URLSearchParams(search);
-  const run = p.get("run") ?? "";
-  return { repo: p.get("repo") ?? "", run: PROGRAMS.includes(run) ? (run as Program) : "" };
+  return { repo: p.get("repo") ?? "", run: p.get("run") === "terminal" ? "terminal" : "" };
 }
 let seen = "";
 let was = parse("");

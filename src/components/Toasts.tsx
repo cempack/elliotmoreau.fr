@@ -66,7 +66,7 @@ function SlipOf({ slip: { id, text, title, gone }, onDismiss, close }: { slip: S
 
   return (
     <li className="slip" data-gone={gone || undefined} onPointerEnter={(e) => e.pointerType === "mouse" && setHeld(true)} onPointerLeave={() => setHeld(false)}>
-      <button type="button" className="slip-paper k-paper" title={close} onClick={() => onDismiss(id)} onFocus={(e) => setHeld(e.currentTarget.matches(":focus-visible"))} onBlur={() => setHeld(false)}>
+      <button type="button" className="slip-paper" title={close} onClick={() => onDismiss(id)} onFocus={(e) => setHeld(e.currentTarget.matches(":focus-visible"))} onBlur={() => setHeld(false)}>
         {title && <strong>{title}</strong>}
         <span>{text}</span>
       </button>

@@ -2,28 +2,21 @@ import type { Vector3 } from "three";
 
 /**
  * Where the old computer's glass lands in a window, and where the camera has
- * to stand for that. pc.css does the same sums for the page's own part, so
+ * to stand for that. console.css does the same sums for the page's own part, so
  * that the two meet to the pixel.
  */
 
 /** the glass, in metres */
 export const GLASS = { w: 0.335, h: 0.25 };
 
-/** a window with room for the real computer; anything smaller gets the upright one (pc.css) */
+/** a window with room for the real computer; anything smaller gets a flat screen */
 export const roomy = (W: number, H: number) => W >= 1024 && H >= 560;
-/** and wide enough for the rack of disks beside it */
-export const racked = (W: number, H: number) => W >= 1280 && W / H >= 1.5;
-
-/** the rack holds this many; the others are found on the screen */
-export const HELD = 11;
-
 export type Frame = { x: number; y: number; w: number; h: number; /** pixels in a metre, at the glass */ ppm: number };
 
 export function frame(W: number, H: number): Frame {
-  const rack = racked(W, H);
-  const h = Math.min(H - 96, rack ? W * 0.45 : (W - 160) / 1.34);
+  const h = Math.min(H - 190, (W - 160) / 1.34);
   const w = h * 1.34;
-  return { x: rack ? W / 2 - h * 0.99 : (W - w) / 2, y: 52 + (H - 96 - h) / 2, w, h, ppm: h / GLASS.h };
+  return { x: (W - w) / 2, y: 56 + (H - 190 - h) / 2, w, h, ppm: h / GLASS.h };
 }
 
 /** the middle of the glass and which way it faces (room.ts measures both) */
@@ -49,12 +42,4 @@ export function facing(t: Tube, W: number, H: number): Shot {
     .addScaledVector(up, (f.y + f.h / 2 - H / 2) / f.ppm);
   const eye = look.clone().addScaledVector(t.out, distance(H, f));
   return { eye: eye.toArray(), look: look.toArray(), fov: FOV, lean: 0 };
-}
-
-/** a step back, to watch a disk go from the rack into the drive */
-export function watching(t: Tube): Shot {
-  const { right, up } = axes(t);
-  const look = t.at.clone().addScaledVector(right, 0.11).addScaledVector(up, -0.135);
-  const eye = look.clone().addScaledVector(t.out, 0.86).addScaledVector(up, 0.16).addScaledVector(right, 0.05);
-  return { eye: eye.toArray(), look: look.toArray(), fov: 34, lean: 0 };
 }

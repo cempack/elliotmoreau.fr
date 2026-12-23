@@ -6,12 +6,11 @@ import type { Card } from "@/components/ui/CommandPalette";
 import { useToast } from "@/components/Toasts";
 import { rememberLocale, switchLocaleHref, useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
-import { SITE_MAILTO, SOCIALS } from "@/lib/socials";
+import { SOCIALS } from "@/lib/socials";
 import { APPS, type PublicAppId } from "./apps";
 import { useSiteData } from "./SiteData";
 import { skySound, useSky, type SkyMode } from "./sky";
 import { useTerminal } from "./Terminal";
-import type { PanelId } from "./menubar/Panel";
 import { BLOG_URL, fill, replayArrival, restartOS } from "./menubar/util";
 import { shutdownOS } from "./Intro";
 import { useFullscreen } from "@/lib/fullscreen";
@@ -28,7 +27,6 @@ import { trail } from "./trail";
 
 const SKY_MODES: SkyMode[] = ["auto", "dawn", "day", "dusk", "night"];
 const ext = (href: string) => () => window.open(href, "_blank", "noopener,noreferrer");
-const openPanel = (id: PanelId) => () => window.dispatchEvent(new CustomEvent<PanelId>("em:menubar", { detail: id }));
 const host = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
 /** the same pictures as in the Dock */
@@ -107,7 +105,7 @@ export function useSearchCards(): Card[] {
         body: track.artist,
         art: track.cover ? () => createElement("img", { src: track.cover, alt: "" }) : undefined,
         go: sp.listen,
-        perform: track.url ? ext(track.url) : visit(path("/now")),
+        perform: visit(path("/now")),
       });
 
     // the posts, projects and places opened earlier in this visit
@@ -200,9 +198,6 @@ export function useSearchCards(): Card[] {
           { hint: md === mode ? sp.current : undefined }
         )
       ),
-      action("about", sp.about, "about emos version system info fastfetch", openPanel("about")),
-      action("control-center", sp.controlCenter, "settings réglages lamps lampes", openPanel("control")),
-      action("notification-center", sp.notifications, "calendar calendrier clock horloge", openPanel("notifications")),
       ...(fs.supported ? [action("fullscreen", fs.active ? sp.exitFullscreen : sp.fullscreen, "fullscreen maximize agrandir", fs.toggle)] : []),
       action("cursor", systemCursor ? sp.pixelCursor : sp.systemCursor, "pointer mouse arrow souris flèche", () => setSystemCursor(!systemCursor)),
       action("arrival", sp.arrival, "arrival animation space boot again rejouer arrivée espace", replayArrival),
@@ -256,17 +251,6 @@ export function useSearchCards(): Card[] {
         ["ln-blog", sp.blog, host(BLOG_URL), BLOG_URL, "ghost writing articles rss"],
       ] as const
     ).map(([id, label, hint, href, keywords]) => ({ id, group: sp.links, label, hint, keywords, lead: true, mark: "↗", go: sp.visit, perform: ext(href) }));
-    links.push({
-      id: "ln-email",
-      group: sp.links,
-      label: sp.email,
-      keywords: "mail email contact mailto",
-      mark: "↗",
-      hint: SOCIALS.email,
-      perform: () => {
-        window.location.href = `mailto:${SITE_MAILTO}`;
-      },
-    });
 
     return [...fresh, ...back, ...apps, ...ask, ...writing, ...projects, ...atlas, ...actions, ...links];
   }, [t, other, path, router, pathname, muted, toggle, blip, notify, mode, setMode, phase, live, setTerminal, posts, repos, activity, music, lang, places, stops, fs.supported, fs.active, fs.toggle, systemCursor]);

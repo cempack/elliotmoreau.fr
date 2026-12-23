@@ -4,7 +4,7 @@ import "../terminal.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, m } from "motion/react";
 import { useKeyboardRoom } from "@/components/apps/work/useKeyboardRoom";
-import { Icon } from "@/components/apps/work/icons";
+import { WinIcon } from "../window/WinIcon";
 import { useReduced } from "@/hooks/env";
 import { useI18n } from "@/i18n/client";
 import { useTerminal } from "../Terminal";
@@ -68,9 +68,8 @@ function Small() {
         <Session onShake={shake} />
       </div>
       <div className="os-term-lip">
-        <span className="k-label">{t.system.term.title}</span>
-        <button type="button" className="k-key" data-tone="dark" onClick={() => setOpen(false)}>
-          <Icon name="up" /> {t.system.term.close}
+        <button type="button" onClick={() => setOpen(false)} aria-label={t.system.term.close} title={t.system.term.close}>
+          <WinIcon kind="close" />
         </button>
       </div>
     </m.div>

@@ -47,10 +47,6 @@ export type Words = {
   close: string;
   results: string;
   open: string;
-  enter: string;
-  keyMove: string;
-  keyOpen: string;
-  keyClose: string;
 };
 
 /** the drawer goes back in faster than it comes out: whoever picked a card is already elsewhere */
@@ -68,12 +64,10 @@ const SIZES = {
 type Shape = "tall" | "mid" | "flat";
 
 /**
- * Search: the drawer of a library's card index. What you type goes on the
- * label in the brass holder; what it finds stands in the drawer, one
- * typed card behind the other, sorted by dividers. The cards in front of
- * the chosen one tip forward, so that one can be read whole: moving down
- * the list is nothing but cards sliding by the height of a card, which a
- * phone does without laying anything out again.
+ * Search: a field, and under it what it finds, sorted by kind. The chosen
+ * one stands open, with a picture and a few words; moving down the list is
+ * nothing but rows sliding by the height of a row, which a phone does
+ * without laying anything out again.
  *
  * It is a native modal <dialog> (nothing traps it, the page behind is
  * inert, Escape and Android's Back close it) and an ARIA combobox with its
@@ -290,7 +284,7 @@ export function CommandPalette({
         className="em-palette ix"
         data-visible={visible || undefined}
         aria-label={w.title}
-        style={{ "--strip": `${STRIP}px`, "--open": `${OPEN}px`, "--most": `${Math.max(...OPENS)}px`, "--tab": `${TAB}px` } as React.CSSProperties}
+        style={{ "--strip": `${STRIP}px`, "--open": `${OPEN}px`, "--tab": `${TAB}px` } as React.CSSProperties}
         onCancel={(e) => {
           e.preventDefault();
           close();
@@ -300,9 +294,8 @@ export function CommandPalette({
         }}
       >
         <div className="ix-case">
-          {/* the cabinet: the label you write on, and the knob that shuts the drawer */}
-          <div className="ix-rail k-wood-front">
-            <label className="ix-holder k-brass">
+          <div className="ix-rail">
+            <label className="ix-holder">
               <input
                 ref={inputRef}
                 className="ix-field"
@@ -336,7 +329,7 @@ export function CommandPalette({
                 </button>
               )}
             </label>
-            <button type="button" className="ix-shut k-knob" aria-label={w.close} onClick={close}>
+            <button type="button" className="ix-shut" aria-label={w.close} onClick={close}>
               <Cross />
             </button>
           </div>
@@ -347,7 +340,7 @@ export function CommandPalette({
                 <div key={query} className="ix-row" style={{ height: length }}>
                   {groups.map((g, k) => (
                     <div key={g.name} role="group" aria-label={g.name}>
-                      <div className="ix-divider" data-hue={k % 4} data-at={k % 3} aria-hidden style={{ translate: `0 ${placeOf(g.first, k)}px` }}>
+                      <div className="ix-divider" aria-hidden style={{ translate: `0 ${placeOf(g.first, k)}px` }}>
                         <span>{g.name}</span>
                       </div>
                       {g.cards.map((c, j) => (
@@ -364,17 +357,7 @@ export function CommandPalette({
                       ))}
                     </div>
                   ))}
-                  <div className="ix-card ix-blank" aria-hidden style={{ translate: `0 ${length}px` }}>
-                    <div className="ix-face" />
-                  </div>
                 </div>
-              </div>
-              <div className="ix-front k-wood-front" aria-hidden onClick={close}>
-                <i className="ix-pull k-brass" />
-                <p className="ix-keys">
-                  <kbd>↑</kbd>
-                  <kbd>↓</kbd> {w.keyMove} <kbd>{w.enter}</kbd> {w.keyOpen} <kbd>Esc</kbd> {w.keyClose}
-                </p>
               </div>
             </div>
           </div>
@@ -421,7 +404,7 @@ function CardRow({ id, card: c, y, open, query, goes, pick }: { id: string; card
                 {c.art()}
               </span>
             )}
-            <span className="ix-go k-key" data-tone="red" aria-hidden>
+            <span className="ix-go" aria-hidden>
               {goes}
             </span>
           </span>

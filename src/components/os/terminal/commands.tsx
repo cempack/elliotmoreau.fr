@@ -622,7 +622,7 @@ const COMMANDS: Command[] = [
       const app = APPS.find((a) => a.id === id)!;
       const label = ctx.d.shell.apps[app.label];
       if (app.id === "work") {
-        ctx.machine({ run: "disks" });
+        ctx.machine({});
         return <Line>{fill(t.opening, { app: label })}</Line>;
       }
       if (app.id === ctx.cwd.id) return <Line tone="dim">{fill(t.already, { app: label })}</Line>;
@@ -668,7 +668,7 @@ const COMMANDS: Command[] = [
     name: "city",
     aliases: ["ville"],
     run: (_a, ctx) => {
-      ctx.machine({ run: "city" });
+      ctx.machine({});
       return <Line>{ctx.d.system.term.open.city}</Line>;
     },
   },
