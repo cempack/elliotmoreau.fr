@@ -36,8 +36,7 @@ body
   --radius-control: 7px;
   --radius-window: 14px;
 }
-body
-  :is(.app-admin-picker, .postal-review, .os-term-win, .app-atlas-sheet-glass) {
+body :is(.app-admin-picker, .postal-review, .os-term-win) {
   background: var(--night);
   color: var(--cream);
   border: var(--popup-edge);
@@ -45,12 +44,7 @@ body
   box-shadow: var(--popup-shadow);
   backdrop-filter: none;
 }
-body .app-atlas-sheet-glass > .os-glass-pane {
-  display: none;
-}
-body .app-atlas-sheet-glass {
-  border-radius: 16px 16px 0 0;
-}
+
 body :is(.app-admin-picker, .em-sheet, .postal-review) {
   font-family: var(--font-sans);
 }
@@ -75,7 +69,7 @@ body :is(.os-win, .em-sheet) :is(h1, h2, h3) {
 body :is(.os-win, .em-sheet) p {
   text-wrap: pretty;
 }
-body :is(.st-tip, .app-atlas-stats-list) {
+body :is(.st-tip) {
   font-variant-numeric: tabular-nums;
 }
 body :is(.em-sheet, .app-admin-picker, .os-win) ::selection {
@@ -83,14 +77,6 @@ body :is(.em-sheet, .app-admin-picker, .os-win) ::selection {
   background: var(--accent);
 }
 
-body :is(.map-pin span, .app-atlas-globe-tip) {
-  border: var(--popup-edge);
-  background: var(--field);
-  color: var(--cream);
-  border-radius: 7px;
-  box-shadow: 0 3px 10px #0003;
-  font: 500 13px/1.4 var(--font-sans);
-}
 body .os-term-titlebar,
 body .os-term-sheethead {
   background: var(--night);
@@ -115,13 +101,6 @@ body :is(.os-term-win, .os-term-sheet) {
 body
   .os-win
   :is(
-    .app-atlas-places-h,
-    .app-atlas-fact dt,
-    .app-atlas-stat-k,
-    .app-atlas-side-h,
-    .app-atlas-sheet-h,
-    .map-title small,
-    .map-route small,
     .app-contact-eyebrow,
     .app-contact-label,
     .app-contact-live-k,
@@ -143,7 +122,6 @@ body
     .app-contact-live-desc,
     .app-contact-sent-note,
     .app-contact-lead,
-    .app-atlas-note,
     .app-writing-empty-body,
     .app-now-hint,
     .repo-help

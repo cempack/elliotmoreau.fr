@@ -9,7 +9,7 @@ import { appDef } from "../os/apps";
 import { clothOf, printOf } from "../apps/writing/cloth";
 import { HOLDS, SAID, standing } from "../apps/writing/shelf";
 import { primaryTag } from "../apps/writing/util";
-import { chosen, draft, useRoomEffect, writing } from "./stage";
+import { draft, useRoomEffect, writing } from "./stage";
 
 const EMPTY = { subject: "", body: "" };
 
@@ -99,22 +99,14 @@ export function Prints() {
     [typed, greeting, busy]
   );
   const places = usePlaces();
-  const open = useSyncExternalStore(chosen.subscribe, chosen.get, () => null);
   useRoomEffect(
     (r) => {
-      let dead = false;
-      const pins = places.map((p) => ({ id: p.id, name: p.name[lang], lat: p.lat, lon: p.lon, been: p.status === "been", home: p.home }));
-      import("./prints")
-        .then(({ world }) => world(pins, open))
-        .then((both) => {
-          if (both && !dead) r.world(...both);
-          else both?.forEach((x) => x.dispose());
-        });
-      return () => {
-        dead = true;
-      };
+      import("../apps/atlas/world/world")
+        .then(({ worldOf }) => worldOf(r.fix.bind(r)))
+        .then((w) => w.fill(places, lang, lang === "fr" ? "Le monde" : "The world"))
+        .catch((e) => console.warn("The globe could not be dressed:", e));
     },
-    [places, open, lang]
+    [places, lang]
   );
   const names = t.shell.apps;
   useRoomEffect(

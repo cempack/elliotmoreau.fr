@@ -1,261 +1,346 @@
 "use client";
-import { createPortal } from "react-dom";
-import { AnimatePresence } from "motion/react";
-import { Picker } from "@/components/Picker";
-import { Chevron, Expand } from "@/components/Out";
 
 import "./atlas.css";
-import "./earth.css";
-import { Earth } from "./Earth";
-import { TerrainMap } from "./TerrainMap";
-import { Horizon } from "./Horizon";
-import { Stamp } from "./Stamp";
-import { distanceKm } from "./geo";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppWindow } from "@/components/os/AppWindow";
-import { useI18n } from "@/i18n/client";
-import { useSound } from "@/lib/sound";
-import { useAtlas } from "./useAtlas";
-import { chosen, share, useRoom, useRoomEffect } from "@/components/room/stage";
-import { PlacesList } from "./PlacesList";
-import { Stats } from "./Stats";
-import { Postcards } from "./Postcards";
-import { fmtCoordsL } from "./fmt";
 import { useContextMenu, useCopy } from "@/components/os/context/ContextMenu";
+import { share, useRoom, useRoomStatus } from "@/components/room/stage";
+import { useI18n } from "@/i18n/client";
+import type { PlaceRow } from "@/lib/content";
+import { useSound } from "@/lib/sound";
+import { useClassic } from "../home/deskMode";
+import { fill, fmtCoordsL } from "./fmt";
+import { Passport } from "./Passport";
+import { loadRelief, type ReliefData } from "./relief/load";
+import { Stage, type Named } from "./Stage";
+import { Tag, type Land } from "./Tag";
+import { tripStops } from "./terrain";
+import { useAtlas } from "./useAtlas";
+import type { Flat } from "./world/flat";
+import { onSheet, SHEET, type Stage as Hand, type View } from "./world/sheet";
+import type { World } from "./world/world";
 
+/** without the room: the wall map as a picture, with the same string and pins on it */
+function Chart() {
+  const { ordered, home } = useAtlas();
+  const { t } = useI18n();
+  const at = (p: PlaceRow) => {
+    const [x, y] = onSheet(p.lat, p.lon);
+    return `${x.toFixed(4)} ${(SHEET.h - y).toFixed(4)}`;
+  };
+  return (
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element -- one size, already small */}
+      <img src="/studio/chart.webp" alt="" draggable={false} />
+      <svg viewBox={`0 0 ${SHEET.w} ${SHEET.h}`} aria-hidden>
+        {ordered.map((p) => p !== home && p.status === "been" && <path key={p.id} d={`M${at(home)}L${at(p)}`} strokeWidth="2" />)}
+        {ordered.map((p) => (
+          <g key={p.id}>
+            <path d={`M${at(p)}h0`} style={{ stroke: "#2e2130" }} strokeWidth="12" />
+            <path d={`M${at(p)}h0`} style={{ stroke: p === home ? "#eab64a" : p.status === "been" ? "#d8412b" : "#f7efdc" }} strokeWidth="8" />
+          </g>
+        ))}
+      </svg>
+      <p aria-hidden>{t.atlas.sheet.toUpperCase()}</p>
+    </>
+  );
+}
+
+const VIEWS: View[] = ["globe", "map", "land"];
+
+/** "#canada/map": the place, then what one is looking at when it isn't the globe */
+function address() {
+  try {
+    const [id, view] = decodeURIComponent(window.location.hash.slice(1)).split("/");
+    return { id, view: (VIEWS as string[]).includes(view) ? (view as View) : ("globe" as View) };
+  } catch {
+    return { id: "", view: "globe" as View };
+  }
+}
+
+/**
+ * Atlas (/atlas): the globe in the corner of the room, the map on the wall
+ * behind it and the relief on the chest under the map. Nothing opens over
+ * them but a luggage label about the place, and the passport with the list.
+ * The place and the view are in the address (`/atlas#japan/map`).
+ */
 export function AtlasApp() {
   const { ordered, home, byId } = useAtlas();
   const { t, lang, path } = useI18n();
   const a = t.atlas;
   const { blip } = useSound();
-  // with the room, its own globe is the one to turn; without it, the map comes first
   const live = useRoom();
-  const [picked, setMode] = useState<number | null>(null);
-  const mode = picked ?? (live ? 0 : 1);
-  const [expanded, setExpanded] = useState(false);
-  const initial = byId("canada")?.id ?? home.id;
-  const [selectedId, setSelectedId] = useState(initial);
-  const [recenter, setRecenter] = useState(0);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const copy = useCopy();
-  const place = byId(selectedId) ?? home;
-  const fr = lang === "fr";
-  // the globe in the room turns to the same place
-  useRoomEffect(
-    (r) => {
-      r.face(place.lon);
-      return () => r.face(null);
-    },
-    [place.lon]
-  );
-  const real = !!live && mode === 0;
-  useEffect(() => {
-    chosen.set(place.id);
-  }, [place.id]);
-  useEffect(() => {
-    const fit = () => share.set(real ? Math.min(0.32, 440 / window.innerWidth) : null);
-    fit();
-    window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
-  }, [real]);
-  useEffect(
-    () => () => {
-      chosen.set(null);
-      share.set(null);
-    },
-    []
-  );
-  const i = ordered.indexOf(place);
-  const step = (delta: number) => {
-    const p = ordered[(i + delta + ordered.length) % ordered.length];
-    if (p) select(p.id);
-  };
-  const select = useCallback(
-    (id: string) => {
-      if (!byId(id)) return;
-      if (id === selectedId) {
-        setRecenter((n) => n + 1);
-        blip("zoom", { amount: 0 });
-      } else {
-        setSelectedId(id);
-        blip("pin");
-      }
-      try {
-        const url = new URL(window.location.href);
-        url.hash = id;
-        window.history.replaceState(window.history.state, "", url);
-      } catch {}
-    },
-    [blip, selectedId, byId],
-  );
+  const status = useRoomStatus();
+  const classic = useClassic();
+  // nothing to turn: the map takes the globe's place, as a picture
+  const flat = classic || status === "off";
 
-  // deep link: /atlas#japan
+  const first = byId("canada")?.id ?? home.id;
+  const [id, setId] = useState(first);
+  const [seen, setView] = useState<View>("globe");
+  const view = flat && seen === "globe" ? "map" : seen;
+  const [list, setList] = useState(false);
+  const [stop, setStop] = useState<number | null>(null);
+  /** the place whose stamp has had its postmark */
+  const [struck, setStruck] = useState(first);
+  const place = byId(id) ?? home;
+  const at = ordered.indexOf(place);
+
+  const root = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const chart = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [world, setWorld] = useState<World | null>(null);
+  const [paper, setPaper] = useState<Flat | null>(null);
+  const hand: Hand | null = flat ? paper : world;
+
+  /* ── the address ── */
+  const write = useCallback((to: string, v: View, push = false) => {
+    try {
+      const url = new URL(window.location.href);
+      url.hash = v === "globe" ? to : `${to}/${v}`;
+      window.history[push ? "pushState" : "replaceState"](window.history.state, "", url);
+    } catch {}
+  }, []);
+  const now = useRef({ id, view: seen });
+  useEffect(() => {
+    now.current = { id, view: seen };
+  }, [id, seen]);
   useEffect(() => {
     const read = () => {
-      let id = initial;
-      try {
-        id = decodeURIComponent(window.location.hash.slice(1)) || initial;
-      } catch {
-        return;
-      }
-      if (id === "spain" && !byId(id)) id = "canaries";
-      if (byId(id)) setSelectedId(id);
+      const to = address();
+      if (to.id === "spain" && !byId(to.id)) to.id = "canaries";
+      setId(byId(to.id) ? to.id : first);
+      setView(to.view);
+      setStop(null);
     };
-    queueMicrotask(read);
+    if (window.location.hash) queueMicrotask(read);
     window.addEventListener("hashchange", read);
-    return () => window.removeEventListener("hashchange", read);
-  }, [byId, initial]);
+    window.addEventListener("popstate", read);
+    return () => {
+      window.removeEventListener("hashchange", read);
+      window.removeEventListener("popstate", read);
+    };
+  }, [byId, first]);
 
-  const toolbar = (
-    <div className="studio-tabs">
-      {["Globe", fr ? "Relief" : "Terrain", fr ? "Voyages" : "Trips"].map((item, n) => (
-        <button
-          type="button"
-          key={item}
-          aria-pressed={mode === n}
-          onClick={() => {
-            if (mode !== n) blip("select");
-            setMode(n);
-            setExpanded(false);
-          }}
-        >
-          {item}
-        </button>
-      ))}
-    </div>
+  const choose = useCallback(
+    (to: string) => {
+      if (!byId(to)) return;
+      blip("pin");
+      setStop(null);
+      setId(to);
+      if (to === now.current.id) hand?.choose(to);
+      write(to, now.current.view);
+    },
+    [byId, blip, write, hand]
   );
-  // right-click a place: fly there, its coordinates, a link to it; anywhere
-  // else on the map: back to the selected place, or its coordinates
-  useContextMenu(rootRef, ({ target }) => {
+  const look = (v: View) => {
+    if (v === view) return;
+    blip("select");
+    setList(false);
+    setStop(null);
+    setView(v);
+    write(place.id, v, true);
+  };
+  const step = (by: number) => choose(ordered[(at + by + ordered.length) % ordered.length].id);
+
+  /* ── the room's things, or their pictures ── */
+  useEffect(() => {
+    if (!live) return;
+    let dead = false;
+    import("./world/world")
+      .then(({ worldOf }) => worldOf(live.fix.bind(live)))
+      .then((w) => !dead && setWorld(w))
+      .catch(() => {});
+    return () => {
+      dead = true;
+      setWorld(null);
+    };
+  }, [live]);
+  useEffect(() => {
+    if (!flat || !box.current || !chart.current || !canvas.current) return;
+    let dead = false;
+    const [b, c, k] = [box.current, chart.current, canvas.current];
+    import("./world/flat").then(({ Flat }) => !dead && setPaper(new Flat(b, c, k)));
+    return () => {
+      dead = true;
+      setPaper(null);
+    };
+  }, [flat]);
+  useEffect(() => paper?.fill(ordered), [paper, ordered]);
+
+  // what the label leaves free is the room's: the camera frames its object there
+  useEffect(() => {
+    const el = stage.current;
+    if (!el || !hand) return;
+    const fit = () => {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      hand.open(view, { x: r.x, y: r.y, w: r.width, h: r.height });
+      if (!flat) share.set([r.left / window.innerWidth, r.top / window.innerHeight, r.right / window.innerWidth, r.bottom / window.innerHeight]);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    window.addEventListener("resize", fit);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", fit);
+    };
+  }, [hand, view, flat]);
+  useEffect(() => {
+    if (!live || !world) return;
+    // (a new seat for each view: the camera walks from one to the next)
+    return live.seat("atlas", (W, H) => world.shot(W, H));
+  }, [live, world, view]);
+  useEffect(() => {
+    if (!world) return;
+    const stop = world.whenLanded((to) => {
+      setStruck(to);
+      if (byId(to)?.status === "been") blip("stamp");
+    });
+    return () => {
+      stop();
+      world.close();
+      share.set(null);
+    };
+  }, [world, byId, blip]);
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!hand) {
+      opened.current = false;
+      return;
+    }
+    // the first one is simply there; from then on a plane goes
+    hand.choose(id, { plane: opened.current });
+    opened.current = true;
+  }, [hand, id, ordered]);
+
+  /* ── the relief ── */
+  const whole = byId("ireland")?.iso === "IE" && byId("northern-ireland")?.iso === "GB" && ["ireland", "northern-ireland"].every((x) => byId(x)?.status === "been" && !byId(x)?.home);
+  const island = place.id === "ireland" || place.id === "northern-ireland";
+  const stops = useMemo(() => (island && !whole ? [] : tripStops(place, lang === "fr")), [place, lang, island, whole]);
+  const [relief, setRelief] = useState<{ of: string; data: ReliefData | null } | null>(null);
+  const [tries, setTries] = useState(0);
+  // both halves of Ireland stand on the board together: the other one is already there
+  const model = island && whole ? "ireland" : place.id;
+  useEffect(() => {
+    if (view !== "land") return;
+    let dead = false;
+    loadRelief(place, island && whole).then((data) => !dead && setRelief({ of: model, data }));
+    return () => {
+      dead = true;
+    };
+  }, [view, place, island, whole, model, tries]);
+  const ground = relief?.of === model ? relief.data : undefined;
+  const land: Land = ground ? { state: "ready", top: ground.top } : { state: ground === null ? "failed" : "loading" };
+  useEffect(() => {
+    if (view === "land") (flat ? paper : world)?.put(ground ?? null, stops);
+  }, [view, ground, stops, flat, paper, world]);
+  const toStop = (i: number | null) => {
+    blip(i == null ? "zoom" : "pin");
+    setStop(i);
+    hand?.stop(i);
+  };
+
+  /* ── names ── */
+  const named = useMemo<Named[]>(() => {
+    if (view === "land") return stops.filter((s, i) => i === 0 || i < stops.length - 1 || s[1] !== stops[0][1]).map(([name], i) => ({ id: String(i), name, tone: "stop" }));
+    return ordered.map((p) => ({ id: p.id, name: p.name[lang], tone: p.home ? "home" : p.status }));
+  }, [view, stops, ordered, lang]);
+  const onFrame = useCallback(
+    (run: () => void) => (flat ? paper?.onMove(run) : live?.onFrame(run)) ?? (() => {}),
+    [flat, live, paper]
+  );
+
+  // right-click a place in the list or on the label: its coordinates, a link to it
+  const copy = useCopy();
+  useContextMenu(root, ({ target }) => {
     const c = t.shell.context;
-    const el = target.closest<HTMLElement>("[data-place],[data-pc]");
-    const p = byId(el?.dataset.place ?? el?.dataset.pc ?? "");
-    const coords = (q: { lat: number; lon: number }) => () =>
-      copy(fmtCoordsL(q.lat, q.lon, lang), c.coordsCopied);
-    if (!p)
-      return {
-        items: [
-          { label: a.recenter, onSelect: () => setRecenter((n) => n + 1) },
-          { label: c.copyCoords, onSelect: coords(place) },
-        ],
-      };
+    const p = byId(target.closest<HTMLElement>("[data-place]")?.dataset.place ?? "") ?? place;
     return {
       items: [
-        { label: a.postcards.show, onSelect: () => select(p.id) },
-        { label: c.copyCoords, onSelect: coords(p) },
-        {
-          label: c.copyLink,
-          onSelect: () =>
-            copy(`${window.location.origin}${path("/atlas")}#${encodeURIComponent(p.id)}`, c.linkCopied),
-        },
+        { label: fill(a.recenter, { place: p.name[lang] }), onSelect: () => choose(p.id) },
+        { label: c.copyCoords, onSelect: () => copy(fmtCoordsL(p.lat, p.lon, lang), c.coordsCopied) },
+        { label: c.copyLink, onSelect: () => copy(`${window.location.origin}${path("/atlas")}#${encodeURIComponent(p.id)}`, c.linkCopied) },
       ],
     };
   });
 
+  const name = place.name[lang];
   return (
-    <AppWindow app="atlas" toolbar={toolbar}>
-      {mode === 1 ? (
-        <div ref={rootRef} className="atlas-terrain">
-          <AnimatePresence initial={false}>
-            <TerrainMap key={place.id + ":" + recenter} place={place} globe={() => setMode(0)} />
-          </AnimatePresence>
-          <Picker
-            label={a.placesLabel}
-            value={place.id}
-            onChange={select}
-            options={ordered.map((p) => ({
-              value: p.id,
-              label: p.name[lang],
-              detail: a.status[p.home ? "home" : p.status],
-            }))}
-          />
-        </div>
-      ) : (
-        <div ref={rootRef} className="observatory" data-expanded={expanded} data-real={real || undefined}>
-          {real &&
-            createPortal(
-              <div
-                className="globe-grip"
-                aria-hidden
-                onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
-                onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && live?.spinGlobe(e.movementX)}
-              />,
-              document.body
-            )}
-          <aside aria-label={a.placesLabel}>
-            <PlacesList selectedId={place.id} onSelect={select} thumbId="atlas-selection" />
-          </aside>
-          <div className="atlas-focus">
-            <div className="atlas-view" hidden={real}>
-              {real ? null : mode === 0 ? (
-                <Earth place={place} recenter={recenter} onSelect={select} />
-              ) : (
-                <div className="trip-book">
-                  <Stats layout="strip" />
-                  <Horizon place={place} isHome={!!place.home} onSelect={select} />
-                  <Postcards selectedId={place.id} onPick={select} compact />
+    <AppWindow app="atlas" bare={!classic}>
+      <div ref={root} className="at" data-view={view} data-flat={flat || undefined} data-list={list || undefined}>
+        <div ref={stage} className="at-stage">
+          {flat && (
+            <>
+              <div ref={box} className="at-chart" hidden={view !== "map"}>
+                <div ref={chart}>
+                  <Chart />
                 </div>
-              )}
-              {mode !== 2 && (
-                <button
-                  className="expand-world"
-                  type="button"
-                  aria-pressed={expanded}
-                  onClick={() => setExpanded(!expanded)}
-                >
-                  {expanded ? a.placesLabel : fr ? "Agrandir" : "Expand"}{" "}
-                  <span>
-                    <Expand restore={expanded} />
-                  </span>
-                </button>
-              )}
-            </div>
-            <div className="atlas-caption" data-place={place.id}>
-              <Stamp
-                place={place}
-                name={place.name[lang]}
-                postmark
-                lang={lang}
-                value={
-                  place.home
-                    ? a.card.stampHome
-                    : Math.round(distanceKm(home, place)).toLocaleString(lang) + " km"
-                }
-                label={place.name[lang]}
-              />
-              <div aria-live="polite">
-                <small>
-                  <span>{a.status[place.home ? "home" : place.status]}</span> <span>{[place.region[lang], place.visited].filter(Boolean).join(" ")}</span>
-                </small>
-                <h2>{place.name[lang]}</h2>
-                <p>{place.note?.[lang] || (place.home ? a.card.homeLine : "")}</p>
               </div>
-              <div className="atlas-turn">
-                <button type="button" onClick={() => step(-1)} aria-label={a.card.prev}>
-                  <Chevron back />
-                </button>
-                <span>
-                  {i + 1} / {ordered.length}
-                </span>
-                <button type="button" onClick={() => step(1)} aria-label={a.card.next}>
-                  <Chevron />
-                </button>
-              </div>
-            </div>
-            <Picker
-              className="atlas-mobile"
-              label={a.placesLabel}
-              value={place.id}
-              onChange={select}
-              options={ordered.map((p) => ({
-                value: p.id,
-                label: p.name[lang],
-                detail: a.status[p.home ? "home" : p.status],
-              }))}
-            />
-          </div>
+              <canvas ref={canvas} className="at-slab" hidden={view !== "land"} />
+            </>
+          )}
         </div>
-      )}
+        <Stage
+          hand={hand}
+          view={view}
+          label={view === "land" ? fill(a.land, { place: name }) : a[view]}
+          named={named}
+          chosen={view === "land" ? (stop == null ? null : String(stop)) : place.id}
+          onPick={view === "land" ? (s) => toStop(Number(s)) : choose}
+          onFrame={onFrame}
+          recenter={{ label: fill(a.recenter, { place: name }), run: () => hand?.choose(place.id) }}
+          busy={!hand || (view === "land" && land.state === "loading")}
+        />
+        <nav className="at-views" aria-label={a.views.label}>
+          {VIEWS.filter((v) => !flat || v !== "globe").map((v) => (
+            <button key={v} type="button" className="k-key" aria-pressed={v === view} onClick={() => look(v)}>
+              {a.views[v]}
+            </button>
+          ))}
+        </nav>
+        {list ? (
+          <Passport
+            selected={place.id}
+            onClose={() => setList(false)}
+            onPick={(to, keep) => {
+              choose(to);
+              // on a phone it lies over the globe: out of the way, to see the plane go
+              if (!keep && window.innerWidth < 1024) setList(false);
+            }}
+          />
+        ) : (
+          <Tag
+            place={place}
+            home={home}
+            i={at + 1}
+            n={ordered.length}
+            view={view}
+            land={land}
+            stops={stops}
+            stop={stop}
+            cancelled={flat || !world || struck === place.id}
+            onStep={step}
+            onList={() => {
+              blip("page");
+              setList(true);
+            }}
+            onStop={toStop}
+            onFollow={() => {
+              blip("whirl");
+              setStop(null);
+              hand?.follow();
+            }}
+            onRetry={() => {
+              setRelief(null);
+              setTries((n) => n + 1);
+            }}
+          />
+        )}
+      </div>
     </AppWindow>
   );
 }

@@ -75,15 +75,13 @@ body .os-win .os-win-sub { color: var(--color-label-3); }
   color: var(--accent);
 }
 .os-win .app-work-shelf-h,
-.os-win .app-atlas-places-h,
 .os-win .app-writing-sec {
   color: var(--accent);
   font: 600 11px/1.5 var(--font-mono);
   text-transform: uppercase;
   letter-spacing: 0.1em;
 }
-.os-win .app-work-row-thumb,
-.os-win .app-atlas-row-thumb {
+.os-win .app-work-row-thumb {
   border-radius: 4px;
   background: var(--color-ink-800);
   box-shadow: none;
@@ -198,66 +196,6 @@ body .os-win .app-writing-home {padding:0;max-width:none;}
 .os-win .app-writing-article-head .app-writing-title {
   line-height: 1.04;
 }
-/* Atlas: nautical chart and stamped log, with a fullscreen map mode. */
-.os-win .app-atlas-stage {
-  background:
-    radial-gradient(#e7e6cc18 1px, transparent 1px) 50% 50%/33px 33px,
-    radial-gradient(ellipse at center, var(--color-ink-800), var(--night) 66%);
-}
-.os-win .app-atlas-panel {
-  background: var(--panel);
-  border-radius: 0;
-  box-shadow: none;
-  align-self: stretch;
-}
-.os-win .app-atlas-panel > .os-glass-pane {
-  display: none;
-}
-.os-win .app-atlas-panel--places {
-  border-right: 1px solid var(--rule);
-}
-.os-win .app-atlas-panel--card {
-  border-left: 1px solid var(--rule);
-  background: var(--panel);
-}
-.os-win .app-atlas-row {
-  border-radius: 5px;
-  gap: 9px;
-  min-height: 40px;
-}
-.studio-iso {
-  font: 600 11px var(--font-mono);
-  color: var(--accent);
-  width: 1.3rem;
-}
-.os-win .app-atlas-card:not([data-compact]) .app-atlas-name {
-  font-size: clamp(40px, 3.7vw, 60px);
-}
-.os-win .app-atlas-tool[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--night);
-}
-@media (min-width:1200px){
- .os-win .app-atlas-stage {
-   padding:0;gap:0;grid-template-columns:1fr clamp(345px,30vw,470px);
-   grid-template-areas:"globe card" "stats card" "routes routes";
-   grid-template-rows:minmax(0,1fr) auto auto;
- }
- .os-win .app-atlas-card-scroll {padding: 8px 18px 28px;}
- .os-win .app-atlas-stats-slot {padding:0 10px 18px;}
- .os-win .app-atlas-stage[data-expanded] {grid-template-columns:1fr;grid-template-areas:"globe" "stats"; grid-template-rows:minmax(0,1fr) auto;}
- .os-win .app-atlas-stage[data-expanded] .app-atlas-panel {display:none}
- .atlas-route {grid-area:routes;background:var(--panel);padding:16px 20px;border-top:1px solid var(--rule)}
- .atlas-route .app-atlas-places {display:flex;gap:24px;}
- .atlas-route .app-atlas-places-group {margin:0;flex:1;}
- .atlas-route .app-atlas-places-group + .app-atlas-places-group {margin:0;border-left:1px solid var(--rule);padding-left:24px}
- .atlas-route .app-atlas-places-list {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;}
- .atlas-route .app-atlas-row {min-height:34px;padding:5px 9px;width:100%;}
- .atlas-route .app-atlas-row-km,.atlas-route .app-atlas-row-home {display:none;}
- .atlas-route .app-atlas-row-name {font-size:14px;}
- .atlas-route .app-atlas-places-h {margin:0 8px 8px;}
- .atlas-route .app-atlas-row-thumb {border-radius:6px; background:var(--color-ink-700);box-shadow:none;}
-}
 /* Now widgets */
 .os-win .app-now {
   padding: clamp(16px, 2.3vw, 36px);
@@ -358,9 +296,5 @@ html:has(.os-win, .window-desk, .room-home) {scrollbar-gutter:auto;}
   .os-win .work-filters button[aria-pressed=true] {background-color:var(--accent)}
   .os-win .work-library .app-work-title {font-size:21px;}
   .os-win .app-contact-compose .app-contact-title {font-size:32px;}
-}
-@media(min-width:1200px){
-  .os-win .app-atlas-stage:not([data-expanded]) {min-height:530px;}
-  .os-win .atlas-route {max-height:174px;overflow:auto;}
 }
 .os-win .app-work-stage .app-work-machine {width:96cqw;height:91cqh;align-self:start;}

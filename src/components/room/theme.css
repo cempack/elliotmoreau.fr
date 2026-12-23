@@ -47,10 +47,6 @@ body:has(.room-layer) .app-admin-picker {
     width: min(58vw, 1000px);
     margin-inline: auto 3vw;
   }
-  /* the globe stands on the right of the room */
-  body:has(.room-layer) .os-win[data-app="atlas"]:not([data-zoomed]) {
-    margin-inline: 3vw auto;
-  }
 }
 /* narrow: the object on top, its app on a sheet below */
 @media (max-width: 1023px) and (min-height: 560px) {
@@ -149,15 +145,6 @@ body:has(.room-layer) .os-win:not([data-app="admin"]) {
   from {
     opacity: 0;
     translate: 46px 0;
-  }
-}
-body:has(.room-layer) .os-win[data-app="atlas"] {
-  animation-name: room-app-left;
-}
-@keyframes room-app-left {
-  from {
-    opacity: 0;
-    translate: -46px 0;
   }
 }
 @media (max-width: 1023px) {

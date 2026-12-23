@@ -262,63 +262,6 @@ export async function note(title: string, lines: [string, string][]) {
   return t;
 }
 
-export type Pin = { id: string; name: string; lat: number; lon: number; been: boolean; home: boolean };
-/** the world with every place pinned, and a red thread from home to the one that's open */
-export async function world(pins: Pin[], open: string | null) {
-  const [im] = await Promise.all([image(`${FILES}t-earth.webp`), ready()]);
-  if (!im) return null;
-  const K = 3;
-  const W = 720 * K;
-  const H = 360 * K;
-  const { c, g } = sheet(W, H);
-  g.drawImage(im, 0, 0, W, H);
-  const at = (p: { lat: number; lon: number }) => [((p.lon + 180) / 360) * 720, ((90 - p.lat) / 180) * 360] as const;
-  const dot = (x: number, y: number, r: number, colour: string) => {
-    g.fillStyle = colour;
-    g.fillRect(Math.round(x - r) * K, Math.round(y - r) * K, Math.round(r * 2) * K, Math.round(r * 2) * K);
-  };
-  const home = pins.find((p) => p.home);
-  const to = pins.find((p) => p.id === open);
-  if (home && to && to !== home) {
-    // the shortest way over the ball
-    const v = (p: Pin) => {
-      const [a, b] = [(p.lat * Math.PI) / 180, (p.lon * Math.PI) / 180];
-      return [Math.cos(a) * Math.cos(b), Math.cos(a) * Math.sin(b), Math.sin(a)];
-    };
-    const [a, b] = [v(home), v(to)];
-    const w = Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])) || 1e-6;
-    const n = Math.ceil(w * 60);
-    for (let i = 0; i <= n; i++) {
-      if (i % 4 === 3) continue;
-      const t = i / n;
-      const p = a.map((q, k) => (Math.sin((1 - t) * w) * q + Math.sin(t * w) * b[k]) / Math.sin(w));
-      const [x, y] = at({ lat: (Math.asin(p[2]) * 180) / Math.PI, lon: (Math.atan2(p[1], p[0]) * 180) / Math.PI });
-      dot(x, y, 1.5, "#d8361f");
-    }
-  }
-  for (const p of pins) {
-    const [x, y] = at(p);
-    const big = p === to;
-    dot(x, y, big ? 5 : 3, "#2b1f2d");
-    dot(x, y, big ? 4 : 2, p.home ? "#fff3dc" : p.been ? "#e2452c" : "#f2c14a");
-  }
-  if (to) {
-    const [x, y] = at(to);
-    g.font = `${17 * K}px ${FONT}`;
-    const w = g.measureText(to.name).width + 10 * K;
-    const left = Math.round(x) * K - w / 2;
-    const top = Math.round(y + 9) * K;
-    g.fillStyle = "#2b1f2d";
-    g.fillRect(left - K, top - K, w + 2 * K, 21 * K);
-    g.fillStyle = "#fcf4e1";
-    g.fillRect(left, top, w, 19 * K);
-    g.fillStyle = "#2b1f2d";
-    g.textBaseline = "middle";
-    g.fillText(to.name, left + 5 * K, top + 10 * K);
-  }
-  return [texture(c), texture(c)] as const;
-}
-
 /** a luggage tag, its name in the visitor's language */
 export async function tag(spot: string, name: string) {
   const [im] = await Promise.all([image(`${FILES}t-sign${spot}.webp`), ready()]);
