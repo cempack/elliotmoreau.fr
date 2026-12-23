@@ -1268,6 +1268,8 @@ export class Room {
     const gl = this.gl.getContext();
     const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight];
     const tall = w / h < 1.15;
+    // upright, the rug lies right under the Dock and the bar is on the wall: the wall it is
+    if (tall && this.at === "home") return this.onFloor(this.paint.clone().multiplyScalar(0.55));
     // a few short rows where the words are, and one where the Dock is; most of what's in them is floor
     const rows: number[][] = this.bared ? (tall ? [[0.05, 0.36], [0.05, 0.27], [0.05, 0.18]] : [[0.03, 0.4], [0.03, 0.31], [0.03, 0.22]]) : [[0.04, 0.05], [0.72, 0.05], [0.04, 0.1]];
     const n = 48;

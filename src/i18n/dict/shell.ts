@@ -6,7 +6,7 @@ const en = {
   os: "emOS",
   skip: "Skip to content",
   apps: {
-    home: "Desktop",
+    home: "Room",
     work: "Projects",
     writing: "Blog",
     atlas: "Atlas",
@@ -177,7 +177,7 @@ const en = {
     doIt: "Do it",
     listen: "Listen",
     appHint: {
-      home: "The room itself",
+      home: "Where it all is",
       work: "The city on the rug",
       writing: "In the bookcase",
       atlas: "Poupie’s trips",
@@ -288,7 +288,7 @@ const fr: typeof en = {
   os: "emOS",
   skip: "Aller au contenu",
   apps: {
-    home: "Bureau",
+    home: "Chambre",
     work: "Projets",
     writing: "Blog",
     atlas: "Atlas",
@@ -455,7 +455,7 @@ const fr: typeof en = {
     doIt: "Le faire",
     listen: "Écouter",
     appHint: {
-      home: "La pièce elle-même",
+      home: "Là où tout se passe",
       work: "La ville sur le tapis",
       writing: "Dans la bibliothèque",
       atlas: "Les voyages de Poupie",
