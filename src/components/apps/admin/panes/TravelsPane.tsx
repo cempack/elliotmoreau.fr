@@ -80,28 +80,26 @@ export function TravelsPane({ data, id, onSaved }: { data: Overview; id?: string
       title={tr.title}
       wide
       back={editing ? { label: tr.title, onClick: () => go({ pane: "places" }) } : undefined}
-      actions={
-        <span className={editing ? "adm-only-wide" : undefined}>
-          <Btn
-            kind={sorting && !editing ? "primary" : "plain"}
-            onClick={() => {
-              setSorting(editing || !sorting);
-              if (editing) go({ pane: "places" });
-            }}
-          >
-            {sorting && !editing ? t.admin.desk.reorderDone : t.admin.desk.reorder}
-          </Btn>
-          {(editing || !sorting) && !fresh && (
-            <Btn kind="primary" onClick={() => go({ pane: "places", id: NEW })}>
-              {tr.add}
-            </Btn>
-          )}
-        </span>
-      }
     >
       {trouble && <Notice tone="bad">{trouble}</Notice>}
       <div className="adm-split" data-item={editing ? "" : undefined}>
         <div className="adm-split-list">
+          <div className="adm-keys">
+            {(editing || !sorting) && !fresh && (
+              <Btn kind="primary" onClick={() => go({ pane: "places", id: NEW })}>
+                {tr.add}
+              </Btn>
+            )}
+            <Btn
+              kind={sorting && !editing ? "primary" : "plain"}
+              onClick={() => {
+                setSorting(editing || !sorting);
+                if (editing) go({ pane: "places" });
+              }}
+            >
+              {sorting && !editing ? t.admin.desk.reorderDone : t.admin.desk.reorder}
+            </Btn>
+          </div>
           <ol className="adm-list" aria-label={tr.title}>
             {listed.map((p, i) => {
               const main = (

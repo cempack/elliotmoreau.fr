@@ -85,6 +85,7 @@
   gap: 8px;
 }
 .st-kpi {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -107,6 +108,21 @@
   background: var(--glass);
   box-shadow: none;
   color: var(--glass-ink);
+}
+/* one of five: the dot says which one is drawn, and that the others can be */
+.st-kpi-pick {
+  position: absolute;
+  right: 12px;
+  bottom: 13px;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--field-edge);
+  border-radius: 50%;
+  background: #fff;
+}
+.st-kpi[aria-selected="true"] .st-kpi-pick {
+  border: 5px solid var(--gold);
+  background: var(--glass);
 }
 .st-kpi-label {
   font-size: 14px;
@@ -304,9 +320,6 @@
   display: grid;
   gap: 8px;
 }
-.st-pickhint {
-  margin-bottom: -10px;
-}
 
 /* the map: a printed chart, as in the Atlas */
 .st-map {
@@ -343,16 +356,7 @@
   gap: 0 20px;
 }
 
-/* right now */
-.st-live {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.st-live-count strong {
-  margin-right: 4px;
-  font: 700 34px/1.1 var(--font-sans);
-}
+/* the last half hour */
 .st-feed li {
   display: grid;
   grid-template-columns: 4.6rem minmax(0, 1fr);
@@ -360,6 +364,9 @@
   padding: 7px 0;
   border-top: 1px solid var(--rule);
   font-size: 14px;
+}
+.st-feed li:first-child {
+  border-top: 0;
 }
 .st-feed-when,
 .st-feed-meta {
@@ -386,6 +393,7 @@
   font-size: 14.5px;
 }
 .st-rank tr {
+  position: relative;
   --wash: #17694f2b;
   background: linear-gradient(90deg, var(--wash) var(--w), transparent var(--w));
 }
@@ -407,9 +415,17 @@
   min-height: 34px;
   padding: 0 9px;
 }
+/* the whole row presses */
+.st-rank-btn::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  content: "";
+}
 @media (hover: hover) {
-  .st-rank-btn:hover {
+  .st-rank-btn:hover::after {
     background: var(--over);
+    box-shadow: inset 0 0 0 1px var(--key-edge);
   }
 }
 .st-rank-btn:focus-visible {
@@ -417,10 +433,7 @@
 }
 .st-rank-label {
   overflow: hidden;
-  text-decoration: underline;
-  text-decoration-color: #211c2255;
   text-overflow: ellipsis;
-  text-underline-offset: 3px;
   white-space: nowrap;
 }
 .st-rank tr[data-on] .st-rank-label {
@@ -431,6 +444,18 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
+}
+.st-rank-cue {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  margin-left: 9px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vertical-align: -2px;
 }
 .st-icon {
   flex: none;
@@ -588,7 +613,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@container st (max-width: 680px) {
+@container st (max-width: 760px) {
   .st-kpis {
     grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 6px;
@@ -596,6 +621,10 @@
   .st-kpi {
     grid-column: span 2;
     padding: 9px 9px 12px;
+  }
+  .st-kpi-pick {
+    right: 9px;
+    bottom: 11px;
   }
   .st-kpi:nth-child(-n + 2) {
     grid-column: span 3;

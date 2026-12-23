@@ -157,7 +157,15 @@ export function Ranked({
                 <span className="st-rank-label">{label(r.key)}</span>
               </button>
             </th>
-            <td className="st-rank-n">{fmt(r.visitors)}</td>
+            <td className="st-rank-n">
+              {fmt(r.visitors)}
+              {onPick && (
+                <svg className="st-rank-cue" viewBox="0 0 16 16" aria-hidden>
+                  {/* a funnel: only this one; a cross: all of them again */}
+                  <path d={active === r.key ? "M4 4l8 8M12 4l-8 8" : "M2.5 3.5h11L9.5 8.5v4l-3 1.5V8.5Z"} />
+                </svg>
+              )}
+            </td>
           </tr>
         ))}
       </tbody>
@@ -167,22 +175,20 @@ export function Ranked({
 
 /* ───────────── right now ───────────── */
 
-type LiveStrings = { hereNow: string; liveNone: string; recent: string; recentNone: string; ago: { now: string; min: string }; from: string; direct: string };
+type LiveStrings = { recentNone: string; ago: { now: string; min: string }; from: string };
 
 /**
- * Who's here: how many in the last five minutes, then the last half
- * hour's pages as they were opened, newest first: when, which page, from
- * where, on what, and where that visit came from.
+ * The last half hour's pages as they were opened, newest first: when,
+ * which page, from where, on what, and where that visit came from. (How
+ * many are here now stands at the top, beside the period.)
  */
 export function Live({
-  live,
   recent,
   now,
   country,
   device,
   s,
 }: {
-  live: number;
   recent: StatsRecent[];
   now: number;
   country: (code: string) => string;
@@ -194,17 +200,7 @@ export function Live({
     return m < 1 ? s.ago.now : s.ago.min.replace("{n}", String(m));
   };
   return (
-    <div className="st-live">
-      <p className="st-live-count" aria-live="polite">
-        {live ? (
-          <>
-            <strong>{live}</strong> {s.hereNow}
-          </>
-        ) : (
-          <span className="st-live-none">{s.liveNone}</span>
-        )}
-      </p>
-      <h3 className="adm-label">{s.recent}</h3>
+    <>
       {recent.length ? (
         <ol className="st-feed">
           {recent.slice(0, 6).map((r, i) => (
@@ -222,6 +218,6 @@ export function Live({
       ) : (
         <p className="adm-quiet">{s.recentNone}</p>
       )}
-    </div>
+    </>
   );
 }

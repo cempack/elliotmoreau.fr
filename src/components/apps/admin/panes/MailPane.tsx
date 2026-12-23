@@ -8,7 +8,7 @@ import { useSound } from "@/lib/sound";
 import { rpc, type MailHealth, type Overview, type Thread, type ThreadStatus } from "../api";
 import { go } from "../route";
 import { useReason } from "../useSave";
-import { Btn, Empty, Notice, Page, Segmented, Waiting, fill, useAgo } from "../ui";
+import { Btn, Empty, Notice, Page, Segmented, Waiting, Warning, fill, useAgo } from "../ui";
 import { SenderDetails } from "./SenderDetails";
 
 type Box = "inbox" | "archived" | "spam";
@@ -121,6 +121,7 @@ export function MailPane({ data, id, onChanged }: { data: Overview; id?: string;
   }, [id, fetchOpen]);
 
   const letter = id && open?.id === id ? open : null;
+  const unwell = !!health.lastError || !health.smtp || !health.imap;
   const q = query.trim().toLowerCase();
   const shown = threads?.filter((x) => !q || [x.name, x.email, x.subject].some((v) => v.toLowerCase().includes(q)));
 
@@ -169,28 +170,6 @@ export function MailPane({ data, id, onChanged }: { data: Overview; id?: string;
       title={m.title}
       wide
       back={id ? { label: m.back, onClick: () => go({ pane: "mail" }) } : undefined}
-      actions={
-        letter ? (
-          boxOf(letter.status) !== "inbox" ? (
-            <Btn onClick={() => move("open")} disabled={busy === "move"}>
-              {letter.status === "spam" ? m.notSpam : m.unarchive}
-            </Btn>
-          ) : (
-            <>
-              <Btn onClick={() => move("archived")} disabled={busy === "move"}>
-                {m.archive}
-              </Btn>
-              <Btn kind="danger" onClick={() => move("spam")} disabled={busy === "move"}>
-                {m.markSpam}
-              </Btn>
-            </>
-          )
-        ) : health.imap ? (
-          <Btn onClick={check} disabled={busy === "check"}>
-            {busy === "check" ? m.checking : m.check}
-          </Btn>
-        ) : undefined
-      }
     >
       {trouble && <Notice tone="bad">{trouble}</Notice>}
       <div className="adm-split" data-item={id ? "" : undefined}>
@@ -238,9 +217,10 @@ export function MailPane({ data, id, onChanged }: { data: Overview; id?: string;
           ) : (
             <p className="adm-quiet">{q ? m.noMatch : box === "inbox" ? m.empty : box === "archived" ? m.emptyArchived : m.emptySpam}</p>
           )}
-          <details className="adm-more">
+          <details className="adm-more" data-bad={unwell || undefined}>
             <summary>
-              {m.health} {health.lastError || !health.smtp || !health.imap ? m.healthBad : m.healthOk}
+              {unwell && <Warning />}
+              {unwell ? m.healthBad : m.healthOk}
             </summary>
             <dl className="adm-facts">
               <div>
@@ -256,10 +236,21 @@ export function MailPane({ data, id, onChanged }: { data: Overview; id?: string;
               </div>
             </dl>
             {health.lastError && <p className="adm-error">{health.lastError}</p>}
-            {health.smtp && (
-              <Btn onClick={test} disabled={busy === "test"}>
-                {m.test}
-              </Btn>
+            {!health.smtp && <p>{m.smtpFix}</p>}
+            {!health.imap && <p>{m.imapFix}</p>}
+            {(health.imap || health.smtp) && (
+              <div className="adm-keys">
+                {health.imap && (
+                  <Btn onClick={check} disabled={busy === "check"}>
+                    {busy === "check" ? m.checking : m.check}
+                  </Btn>
+                )}
+                {health.smtp && (
+                  <Btn onClick={test} disabled={busy === "test"}>
+                    {m.test}
+                  </Btn>
+                )}
+              </div>
             )}
           </details>
         </div>
@@ -270,6 +261,22 @@ export function MailPane({ data, id, onChanged }: { data: Overview; id?: string;
               key={letter.id}
               letter={letter}
               canSend={health.smtp}
+              actions={
+                boxOf(letter.status) !== "inbox" ? (
+                  <Btn onClick={() => move("open")} disabled={busy === "move"}>
+                    {letter.status === "spam" ? m.notSpam : m.unarchive}
+                  </Btn>
+                ) : (
+                  <>
+                    <Btn onClick={() => move("archived")} disabled={busy === "move"}>
+                      {m.archive}
+                    </Btn>
+                    <Btn kind="danger" onClick={() => move("spam")} disabled={busy === "move"}>
+                      {m.markSpam}
+                    </Btn>
+                  </>
+                )
+              }
               onSent={async () => {
                 setUndo(null);
                 await fetchOpen(letter.id);
@@ -287,7 +294,18 @@ export function MailPane({ data, id, onChanged }: { data: Overview; id?: string;
   );
 }
 
-function Letter({ letter, canSend, onSent }: { letter: Thread; canSend: boolean; onSent: () => Promise<unknown> }) {
+function Letter({
+  letter,
+  canSend,
+  actions,
+  onSent,
+}: {
+  letter: Thread;
+  canSend: boolean;
+  /** archive, spam, or back: beside the letter they move */
+  actions: React.ReactNode;
+  onSent: () => Promise<unknown>;
+}) {
   const { t, lang } = useI18n();
   const m = t.admin.mail;
   const reason = useReason();
@@ -308,8 +326,13 @@ function Letter({ letter, canSend, onSent }: { letter: Thread; canSend: boolean;
     minute: "2-digit",
   });
 
+  const mailto = Object.entries({ subject: letter.subject ? `Re: ${letter.subject}` : "", body: reply })
+    .filter(([, v]) => v)
+    .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+    .join("&");
+
   const send = async () => {
-    if (!reply.trim() || sending || !canSend) return;
+    if (!reply.trim() || sending) return;
     setSending(true);
     setError("");
     const r = await rpc("mail.reply", { id: letter.id, body: reply });
@@ -328,12 +351,15 @@ function Letter({ letter, canSend, onSent }: { letter: Thread; canSend: boolean;
   return (
     <article className="adm-letter">
       <header>
-        <h2 className="adm-letter-subject">{letter.subject || m.noSubject}</h2>
-        <p className="adm-letter-from">
-          {letter.name && <strong>{letter.name}</strong>}
-          <a href={`mailto:${letter.email}`}>{letter.email}</a>
-          <span>{letter.lang === "fr" ? m.inFrench : m.inEnglish}</span>
-        </p>
+        <div>
+          <h2 className="adm-letter-subject">{letter.subject || m.noSubject}</h2>
+          <p className="adm-letter-from">
+            {letter.name && <strong>{letter.name}</strong>}
+            <a href={`mailto:${letter.email}`}>{letter.email}</a>
+            <span>{letter.lang === "fr" ? m.inFrench : m.inEnglish}</span>
+          </p>
+        </div>
+        <div className="adm-keys">{actions}</div>
       </header>
       <ol className="adm-messages">
         {letter.messages?.map((x) => (
@@ -351,7 +377,21 @@ function Letter({ letter, canSend, onSent }: { letter: Thread; canSend: boolean;
           </li>
         ))}
       </ol>
-      {letter.status !== "spam" && (
+      {/* nothing can leave from here: no box to write in, the mail app instead (with whatever was already written) */}
+      {letter.status !== "spam" && !canSend && (
+        <Notice
+          tone="warn"
+          title={m.noSmtp}
+          action={
+            <a className="adm-key" data-kind="primary" href={`mailto:${letter.email}?${mailto}`}>
+              {m.useMailApp}
+            </a>
+          }
+        >
+          {m.noSmtpReply}
+        </Notice>
+      )}
+      {letter.status !== "spam" && canSend && (
         <form
           className="adm-reply"
           onSubmit={(e) => {
@@ -377,13 +417,12 @@ function Letter({ letter, canSend, onSent }: { letter: Thread; canSend: boolean;
               }
             }}
           />
-          {!canSend && <p className="adm-hint">{m.noSmtp}</p>}
           {error && (
             <p className="adm-error" role="alert">
               {error}
             </p>
           )}
-          <Btn kind="primary" type="submit" disabled={!reply.trim() || sending || !canSend}>
+          <Btn kind="primary" type="submit" disabled={!reply.trim() || sending}>
             {sending ? m.sending : m.send}
           </Btn>
         </form>

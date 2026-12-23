@@ -40,6 +40,11 @@ html body:has(.adm, .adm-lock, .adm-codes) {
   --key-edge: #938b90;
   --red-ground: #fbe6e0;
   --red-ink: #7d160d;
+  --amber-ground: #ffefcc;
+  --amber-edge: #b57f1d;
+  --amber-ink: #4d3303;
+  /* a filled box's padding: everything in one lines up with the next */
+  --box: 16px;
 
   --adm-head: 56px;
   --adm-tabs: calc(64px + max(4px, env(safe-area-inset-bottom, 0px)));
@@ -54,6 +59,8 @@ html body:has(.adm, .adm-lock, .adm-codes) {
 @media (pointer: coarse) {
   html body:has(.adm, .adm-lock, .adm-codes) {
     --ctl: 46px;
+    /* a key and its room: the head is as tall with keys as without */
+    --adm-head: 60px;
   }
 }
 @media (max-width: 1023px) {
@@ -202,12 +209,6 @@ html:has(.adm-lock) {
   margin-left: auto;
 }
 
-@media (max-width: 1023px) {
-  .adm-only-wide {
-    display: none;
-  }
-}
-
 /* ── the bar at the thumb ── */
 .adm-tabs {
   position: fixed;
@@ -277,14 +278,24 @@ html:has(.adm-lock) {
   right: 8px;
 }
 .adm-menu-foot {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px 28px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
 }
 .adm-menu-foot .adm-out {
-  min-height: 44px;
-  font-size: 15px;
+  justify-content: center;
+  min-height: 50px;
+  padding: 6px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px #ffffff80;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+}
+.adm-menu-foot .adm-out:active {
+  background: var(--glass-deep);
 }
 
 /* ── wide: the sections stand on the left, the sheet beside them ── */
@@ -336,6 +347,10 @@ html:has(.adm-lock) {
     background: var(--panel);
     color: var(--cream);
     font-weight: 650;
+  }
+  .adm-rail-foot .adm-out {
+    width: 100%;
+    min-height: 36px;
   }
   .adm-rail-foot {
     display: flex;
@@ -468,13 +483,38 @@ html:has(.adm-lock) {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
-  padding: 10px 12px 10px 14px;
-  border-radius: 9px;
+  gap: 10px 12px;
+  padding: 14px var(--box);
+  border-radius: 12px;
   background: var(--night);
 }
-.adm-notice > p {
+.adm-notice-text {
   flex: 1 1 14rem;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.adm-notice-title {
+  font-weight: 650;
+}
+.adm-warning {
+  flex: none;
+  align-self: flex-start;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.adm-warning ~ .adm-notice-text {
+  flex-basis: min(14rem, calc(100% - 34px));
+}
+.adm-notice[data-tone="warn"],
+.adm-more[data-bad] {
+  background: var(--amber-ground);
+  box-shadow: inset 0 0 0 1px var(--amber-edge);
+  color: var(--amber-ink);
 }
 .adm-notice[data-tone="bad"] {
   background: var(--red-ground);
@@ -565,6 +605,15 @@ html:has(.adm-lock) {
 }
 .adm-back {
   padding-inline: 9px 14px;
+}
+/* on the phone's green head the way back is quieter than the letter under it */
+@media (max-width: 1023px) {
+  .adm-head .adm-back,
+  .adm-head .adm-back:not(:disabled):hover {
+    background: var(--glass-lit);
+    box-shadow: inset 0 0 0 1px #ffffff55;
+    color: var(--glass-ink);
+  }
 }
 .adm-keys {
   display: flex;
@@ -875,8 +924,20 @@ input.adm-input::-webkit-date-and-time-value {
 .adm-list {
   border-block: 1px solid var(--rule);
 }
+.adm-item {
+  position: relative;
+  isolation: isolate;
+}
 .adm-item + .adm-item {
   border-top: 1px solid var(--rule);
+}
+/* a row's ground reaches past its words on both sides, so they stay in line with everything above */
+.adm-item::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 -10px;
+  border-radius: 8px;
+  content: "";
 }
 .adm-row {
   display: flex;
@@ -884,19 +945,16 @@ input.adm-input::-webkit-date-and-time-value {
   gap: 12px;
   width: 100%;
   min-height: 58px;
-  padding: 8px 6px;
+  padding: 8px 0;
   text-align: left;
 }
 @media (hover: hover) {
-  button.adm-row:hover {
+  .adm-item:not([data-on]):has(> button.adm-row:hover)::before {
     background: var(--over);
   }
 }
-button.adm-row:active {
+.adm-item:not([data-on]):has(> button.adm-row:active)::before {
   background: var(--highlight);
-}
-.adm-row:focus-visible {
-  outline-offset: -2px;
 }
 .adm-row > .os-chevron {
   flex: none;
@@ -954,14 +1012,11 @@ button.adm-row:active {
   background: var(--red-ground);
   color: var(--red-ink);
 }
-.adm-item[data-on] {
-  background: var(--night);
+.adm-item[data-on]::before {
+  background: var(--stage);
   box-shadow: inset 4px 0 var(--accent);
 }
-.adm-item[data-on] .adm-row {
-  padding-left: 14px;
-}
-.adm-item[data-open] {
+.adm-item[data-open]::before {
   background: var(--night);
 }
 .adm-item[data-dim] .adm-row-main {
@@ -971,7 +1026,7 @@ button.adm-row:active {
   display: flex;
   flex-direction: column;
   gap: 18px;
-  padding: 6px 12px 18px;
+  padding: 6px 0 18px;
 }
 .adm-item-foot {
   display: flex;
@@ -997,7 +1052,6 @@ button.adm-row:active {
   flex: none;
   width: 12px;
   height: 12px;
-  margin-left: 2px;
   border-radius: 50%;
   background: var(--sage);
 }
@@ -1059,8 +1113,8 @@ button.adm-row:active {
     overflow-y: auto;
     scrollbar-width: thin;
     /* room for the focus ring */
-    margin: -4px;
-    padding: 4px;
+    margin: -4px -12px;
+    padding: 4px 12px;
   }
 }
 
@@ -1105,8 +1159,35 @@ button.adm-row:active {
 .adm-more[open] {
   display: flow-root;
 }
-.adm-more > .adm-key {
+.adm-more > :is(.adm-keys, p) {
   margin-top: 10px;
+}
+/* something in it needs a look */
+.adm-more[data-bad] {
+  padding: 4px var(--box);
+  border-radius: 12px;
+}
+.adm-more[data-bad][open] {
+  padding-bottom: 14px;
+}
+.adm-more[data-bad] :is(summary, dt) {
+  color: inherit;
+}
+.adm-more[data-bad] > summary {
+  display: flex;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.adm-more[data-bad] > summary::before {
+  order: 1;
+  margin-left: auto;
+  border-left-color: currentColor;
+}
+.adm-more[data-bad] .adm-warning {
+  align-self: center;
 }
 .adm-more pre {
   overflow-x: auto;
@@ -1165,6 +1246,17 @@ button.adm-row:active {
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+.adm-letter > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px 24px;
+}
+.adm-letter > header > div:first-child {
+  flex: 1 1 300px;
+  min-width: 0;
 }
 .adm-letter-subject,
 .adm-editor-title {
@@ -1279,7 +1371,7 @@ button.adm-row:active {
 .adm-now {
   display: grid;
   gap: 16px;
-  padding: 18px;
+  padding: 18px var(--box);
   border-radius: 12px;
   background: var(--night);
 }
@@ -1298,7 +1390,6 @@ button.adm-row:active {
     grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
     align-items: center;
     gap: 18px 32px;
-    padding: 20px 24px;
   }
   .adm-now-trip,
   .adm-now-away {
@@ -1548,15 +1639,16 @@ html[data-sky="night"] .adm-lock {
     display: none;
   }
 }
-/* tall: at the thumb, with Poupie looking over it */
+/* tall: at the thumb, with Poupie standing behind it */
 @media (max-aspect-ratio: 1/1) {
   .adm-lock {
     align-items: end;
     justify-items: center;
     padding: 12px 12px max(12px, env(safe-area-inset-bottom));
     background-image: url("/room/still-home-day-tall.webp");
-    background-position: center bottom;
-    background-size: max(112vw, 53svh) auto;
+    /* no smaller than what keeps the whole of its face above the card */
+    background-position: 75% 100%;
+    background-size: max(100vw, 53svh, 560px) auto;
   }
   html:is([data-sky="dawn"], [data-sky="dusk"]) .adm-lock {
     background-image: url("/room/still-home-dusk-tall.webp");

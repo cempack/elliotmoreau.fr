@@ -88,11 +88,33 @@ export function Group({ title, hint, children }: { title: string; hint?: string;
   );
 }
 
-/** something to know before going on: what's wrong, and what can be done about it */
-export function Notice({ tone = "info", children, action }: { tone?: "info" | "bad"; children: React.ReactNode; action?: React.ReactNode }) {
+/** the sign for "this needs you" */
+export const Warning = () => (
+  <svg className="adm-warning" viewBox="0 0 20 20" aria-hidden>
+    <path d="M10 2.6 18.2 17H1.8Z" />
+    <path d="M10 8v4M10 14.4v.1" />
+  </svg>
+);
+
+/** something to know before going on: what's wrong (warn: something isn't set up; bad: something failed), and what to do about it */
+export function Notice({
+  tone = "info",
+  title,
+  children,
+  action,
+}: {
+  tone?: "info" | "warn" | "bad";
+  title?: string;
+  children: React.ReactNode;
+  action?: React.ReactNode;
+}) {
   return (
     <div className="adm-notice" data-tone={tone} role={tone === "bad" ? "alert" : "status"}>
-      <p>{children}</p>
+      {tone !== "info" && <Warning />}
+      <div className="adm-notice-text">
+        {title && <p className="adm-notice-title">{title}</p>}
+        <p>{children}</p>
+      </div>
       {action}
     </div>
   );

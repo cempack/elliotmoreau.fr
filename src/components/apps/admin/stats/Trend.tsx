@@ -6,7 +6,7 @@ import { ticks, valueOf, type Formats, type Metric, type Point } from "./data";
 type Strings = { thisPeriod: string; previousPeriod: string; table: string; when: string };
 
 const H = 232;
-const PAD = { top: 14, right: 12, bottom: 26, left: 44 };
+const PAD = { top: 14, right: 24, bottom: 26, left: 44 };
 
 /** the card's width, kept in step with it */
 function useWidth() {
@@ -54,8 +54,10 @@ export function Trend({ points, metric, f, s }: { points: Point[]; metric: Metri
   const line = (vs: number[], upTo: number) => vs.slice(0, upTo + 1).map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join("");
   const curLine = line(cur, lastNow);
   const area = `${curLine}L${x(lastNow).toFixed(1)} ${y(0)}L${x(0).toFixed(1)} ${y(0)}Z`;
-  // dates under the axis: the first, the middle, the last
-  const labelled = n > 2 ? [0, Math.floor((n - 1) / 2), n - 1] : points.map((_, i) => i);
+  // moments under the axis: as many as fit, evenly apart, counted back from the latest (hours: from midnight)
+  const every = [1, 2, 3, 4, 7, 14, 28, 56].find((k) => (plotW / Math.max(1, n - 1)) * k >= 60) ?? n;
+  const hours = points[0]?.key.startsWith("h");
+  const labelled = points.map((_, i) => i).filter((i) => (hours ? i : n - 1 - i) % every === 0);
 
   const pick = (clientX: number, el: Element) => {
     const r = el.getBoundingClientRect();
@@ -112,7 +114,7 @@ export function Trend({ points, metric, f, s }: { points: Point[]; metric: Metri
               </g>
             ))}
             {labelled.map((i) => (
-              <text key={points[i].key} x={x(i)} y={H - 6} className="st-tick" textAnchor={i === 0 && n > 1 ? "start" : i === n - 1 && n > 1 ? "end" : "middle"}>
+              <text key={points[i].key} x={x(i)} y={H - 6} className="st-tick" textAnchor="middle">
                 {points[i].label}
               </text>
             ))}

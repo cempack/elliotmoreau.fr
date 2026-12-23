@@ -220,6 +220,7 @@ export function StatsPane() {
                         )}
                       </span>
                       <Spark values={points.filter((p) => !p.future).map((p) => valueOf(p.cur, m))} on={metric === m} />
+                      <span className="st-kpi-pick" aria-hidden />
                     </button>
                   );
                 })}
@@ -237,7 +238,6 @@ export function StatsPane() {
 
             {!empty && (
               <>
-                {!filtered.length && <p className="adm-quiet st-pickhint">{s.pickHint}</p>}
                 <div className="st-row st-row-map">
                   <section className="st-part" aria-labelledby="st-map-t">
                     <header className="st-head">
@@ -264,8 +264,8 @@ export function StatsPane() {
                     )}
                   </section>
                   <section className="st-part" aria-labelledby="st-live-t">
-                    <h2 id="st-live-t" className="adm-h2">{s.live}</h2>
-                    <Live live={stats.live} recent={stats.recent} now={updated} country={country} device={device} s={s} />
+                    <h2 id="st-live-t" className="adm-h2">{s.recent}</h2>
+                    <Live recent={stats.recent} now={updated} country={country} device={device} s={s} />
                   </section>
                 </div>
 

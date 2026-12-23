@@ -110,7 +110,11 @@ export function OverviewPane({ data, onSaved }: { data: Overview; onSaved: () =>
         )}
       </section>
 
-      {!data.mail.health.smtp && <Notice>{t.admin.mail.noSmtp}</Notice>}
+      {!data.mail.health.smtp && (
+        <Notice tone="warn" title={t.admin.mail.noSmtp}>
+          {t.admin.mail.smtpFix}
+        </Notice>
+      )}
 
       <div className="adm-duo">
         <section aria-labelledby="adm-letters">

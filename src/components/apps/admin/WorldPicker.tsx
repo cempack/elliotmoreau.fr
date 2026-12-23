@@ -45,7 +45,7 @@ function paint(canvas: HTMLCanvasElement, view: View, places: readonly PlaceRow[
       // a lit northern edge on land, a faint graticule at sea
       const above = land && !isLand(lat + view.spanLat / H, lon);
       const onGrid =
-        Math.abs((lon / gridEvery) % 1) < view.spanLon / W / gridEvery || Math.abs((lat / gridEvery) % 1) < view.spanLat / H / gridEvery;
+        Math.abs((lon / gridEvery) % 1) < (2 * view.spanLon) / W / gridEvery || Math.abs((lat / gridEvery) % 1) < (2 * view.spanLat) / H / gridEvery;
       const c = land ? (above ? LAND_HI : LAND) : onGrid ? SEA_GRID : SEA;
       const i = (y * W + x) * 4;
       d[i] = c[0];
@@ -62,21 +62,33 @@ function paint(canvas: HTMLCanvasElement, view: View, places: readonly PlaceRow[
     if (dx > 360) dx -= 360;
     return { x: (dx / view.spanLon) * W, y: ((view.north - lat) / view.spanLat) * H };
   };
-  const s = Math.max(2, Math.round(W / 180));
-  for (const p of places) {
-    if (p.id === selected) continue;
-    const { x, y } = toXY(p.lat, p.lon);
-    if (x < -s || y < -s || x > W + s || y > H + s) continue;
-    ctx.fillStyle = p.home ? MARK.home : p.status === "been" ? MARK.been : MARK.want;
-    ctx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s);
-  }
+  // round pins with a white edge: seen at a glance, whatever they stand on
+  const dot = (lat: number, lon: number, r: number, color: string) => {
+    const { x, y } = toXY(lat, lon);
+    if (x < -r || y < -r || x > W + r || y > H + r) return;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.lineWidth = r / 3;
+    ctx.strokeStyle = "#fff";
+    ctx.stroke();
+  };
+  for (const p of places)
+    if (p.id !== selected) dot(p.lat, p.lon, W / 84, p.home ? MARK.home : p.status === "been" ? MARK.been : MARK.want);
+  // the one being placed: bigger, with a cross's arms to aim by
   if (pin) {
     const { x, y } = toXY(pin.lat, pin.lon);
-    const r = s * 2;
-    ctx.fillStyle = MARK.pin;
-    ctx.fillRect(Math.round(x) - r, Math.round(y), r * 2 + 1, 1);
-    ctx.fillRect(Math.round(x), Math.round(y) - r, 1, r * 2 + 1);
-    ctx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s + 1, s + 1);
+    const arm = W / 22;
+    ctx.beginPath();
+    ctx.moveTo(x - arm, y);
+    ctx.lineTo(x + arm, y);
+    ctx.moveTo(x, y - arm);
+    ctx.lineTo(x, y + arm);
+    ctx.lineWidth = W / 240;
+    ctx.strokeStyle = MARK.pin;
+    ctx.stroke();
+    dot(pin.lat, pin.lon, W / 56, MARK.pin);
   }
 }
 
@@ -123,8 +135,8 @@ export function WorldPicker({
     <div className="adm-map">
       <canvas
         ref={world}
-        width={360}
-        height={180}
+        width={720}
+        height={360}
         className="adm-map-world"
         role="slider"
         tabIndex={0}
@@ -139,8 +151,8 @@ export function WorldPicker({
       {lv && (
         <canvas
           ref={loupe}
-          width={240}
-          height={120}
+          width={720}
+          height={360}
           className="adm-map-loupe"
           role="slider"
           tabIndex={0}
