@@ -12,7 +12,7 @@ import { Ponds } from "../sky/Tide";
 import { steady, toulouse } from "../sky/toulouse";
 import { useNow } from "../sky/useNow";
 import { useDraft, useReason, useSave } from "../useSave";
-import { Btn, Page, SaveBar, Select, Text, Waiting } from "../ui";
+import { Page, SaveBar, Segmented, Select, Text, Waiting } from "../ui";
 import { LetterRow } from "./MailPane";
 import { shortStatus, zones } from "./status";
 
@@ -131,7 +131,7 @@ function Week({ days, now }: { days: Stats["days"]; now: number }) {
         key: day,
         value: visitors,
         said: count.format(visitors),
-        when: i === days.length - 1 ? t.admin.nav.overview : weekday.format(new Date(`${day}T12:00:00Z`)),
+        when: i === days.length - 1 ? t.admin.stats.shortRanges["1"] : weekday.format(new Date(`${day}T12:00:00Z`)),
       }))}
     />
   );
@@ -151,20 +151,32 @@ function Where({ data, now, onSaved }: { data: Overview; now: number; onSaved: (
   const setAway = (patch: Partial<NonNullable<Status["away"]>>) => setDraft((a) => ({ ...(a ?? {}), ...patch }));
   // a dated trip from Places can put Elliot away on its own
   const trip = !away && data.away ? (data.away.place ? loc(data.away.place.name, lang) : (data.away.city ?? "")) : "";
-  const gone = !!away || !!trip;
 
   return (
     <section className="adm-where" aria-labelledby="adm-where">
-      <div className="adm-where-now">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`/desk/${gone ? "globe" : "house"}.png`} alt="" width={66} height={66} />
-        <div>
-          <h2 id="adm-where" className="adm-h2">
-            {trip || (away ? o.away : o.home)}
-          </h2>
-          <p aria-live="polite">{shortStatus({ ...data.status, away: away ?? (trip ? data.away : null) }, o, lang, new Date(now))}</p>
+      <h2 id="adm-where" className="sr-only">
+        {o.visitorsSee}
+      </h2>
+      {trip ? (
+        <div className="adm-where-now">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/desk/globe.png" alt="" width={66} height={66} />
+          <p className="adm-h2">{trip}</p>
         </div>
-      </div>
+      ) : (
+        <Segmented
+          label={o.visitorsSee}
+          value={away ? "away" : "home"}
+          onChange={(v) => setDraft(v === "home" ? null : (saved ?? { placeId: places[0]?.id, city: places[0] ? undefined : "" }))}
+          options={[
+            { value: "home", label: o.home, art: "/desk/house.png" },
+            { value: "away", label: o.away, art: "/desk/globe.png" },
+          ]}
+        />
+      )}
+      <p className="adm-where-said" aria-live="polite">
+        {shortStatus({ ...data.status, away: away ?? (trip ? data.away : null) }, o, lang, new Date(now))}
+      </p>
       {away && (
         <div className="adm-where-form">
           <Select
@@ -190,9 +202,6 @@ function Where({ data, now, onSaved }: { data: Overview; now: number; onSaved: (
           )}
           <Text label={o.until} type="date" value={away.to ?? ""} onChange={(v) => setAway({ to: v || undefined })} error={save.fieldError("away.to")} />
         </div>
-      )}
-      {!trip && (
-        <Btn onClick={() => setDraft(away ? null : (saved ?? { placeId: places[0]?.id, city: places[0] ? undefined : "" }))}>{away ? o.goHome : o.goAway}</Btn>
       )}
       <ul className="adm-do">
         <li>

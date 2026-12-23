@@ -281,6 +281,10 @@ html:has(.adm-lock) {
   top: -24px;
   font-size: 17px;
 }
+.adm-sail .adm-mark[data-under] {
+  top: 12px;
+  translate: 0 100%;
+}
 /* a few days of it, on the page */
 .adm-ponds {
   position: relative;
@@ -389,6 +393,15 @@ html:has(.adm-lock) {
   color: var(--ink);
   white-space: nowrap;
 }
+/* the pole runs up the flag's edge */
+.adm-hung[data-side="start"] {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.adm-hung[data-side="end"] {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
 .adm-hung b {
   overflow: hidden;
   font-weight: 600;
@@ -411,26 +424,22 @@ html:has(.adm-lock) {
   image-rendering: pixelated;
   pointer-events: none;
 }
-/* many together: one bigger boat, and how many it carries */
+/* many together: one bigger boat, and how many it carries under it */
 .adm-fleet {
   position: absolute;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 18px;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  font-size: 17px;
   font-weight: 700;
   line-height: 1;
   pointer-events: none;
   transform: translateX(-50%);
 }
 .adm-fleet b {
-  padding: 2px 5px 3px;
+  padding: 2px 6px 4px;
   border-radius: 2px;
   background: var(--night-sky);
-}
-.adm-fleet[data-before] {
-  flex-direction: row-reverse;
-  transform: translateX(-100%);
 }
 .adm-fleet .adm-boat {
   position: static;
@@ -517,7 +526,7 @@ html:has(.adm-lock) {
     height: 22px !important;
   }
   .adm-fleet {
-    gap: 3px;
+    gap: 2px;
     font-size: 15px;
   }
   .adm-count {
@@ -541,7 +550,8 @@ html:has(.adm-lock) {
   top: 0;
   left: 0;
   width: 1px;
-  height: 90px;
+  /* what's written over the river starts 12px under the sections: past this, it would meet them */
+  height: 8px;
   pointer-events: none;
 }
 .adm-badge {
@@ -561,9 +571,9 @@ html:has(.adm-lock) {
     padding-inline: calc(var(--adm-pad) - 12px);
     color: #fff;
     --focus: #fff;
+    transition: background-color 0.12s;
   }
   .adm-nav[data-stuck] {
-    height: 60px;
     background: var(--night-sky);
   }
   .adm-nav :is(ul, .adm-nav-away) {
@@ -592,7 +602,8 @@ html:has(.adm-lock) {
 .adm-nav .adm-art {
   display: none;
 }
-@media (min-width: 1320px) {
+/* (French needs 1,336px for the names with their pictures) */
+@media (min-width: 1400px) {
   .adm-nav .adm-art {
     display: block;
     margin: 0 7px 0 -4px;
@@ -1463,6 +1474,24 @@ input.adm-input::-webkit-date-and-time-value {
     align-items: stretch;
     flex: 1;
   }
+  /* with no letter open, the list has the page, a line a letter */
+  .adm-split[data-mail]:not([data-item]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .adm-split[data-mail]:not([data-item]) .adm-split-item {
+    display: none;
+  }
+  .adm-split[data-mail]:not([data-item]) .adm-letter-row {
+    grid-template-columns: auto minmax(0, 270px) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 20px;
+  }
+  .adm-split[data-mail]:not([data-item]) .adm-letter-about {
+    grid-area: 1 / 3;
+  }
+  .adm-split[data-mail]:not([data-item]) .adm-stamp {
+    grid-row: 1;
+  }
 }
 
 /* ── folded away ── */
@@ -1588,8 +1617,8 @@ input.adm-input::-webkit-date-and-time-value {
   }
   .adm-letter {
     height: 100%;
-    margin-top: -146px;
-    min-height: calc(100% + 146px);
+    margin-top: -83px;
+    min-height: calc(100% + 83px);
   }
   .adm-leaf {
     flex: 1;
@@ -1605,15 +1634,22 @@ input.adm-input::-webkit-date-and-time-value {
   text-wrap: balance;
 }
 .adm-letter-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
   margin-top: 14px;
   color: var(--soft);
+}
+.adm-letter-from time {
+  order: 1;
+  margin-left: auto;
 }
 .adm-letter-from strong {
   color: var(--ink);
   font-weight: 600;
 }
 .adm-letter-from a {
-  margin-left: 6px;
   color: var(--press);
   overflow-wrap: anywhere;
   text-decoration: underline;
@@ -1632,6 +1668,7 @@ input.adm-input::-webkit-date-and-time-value {
   border-top: 1px solid var(--line);
 }
 .adm-message-meta {
+  margin-bottom: 12px;
   color: var(--soft);
 }
 .adm-message-meta strong {
@@ -1640,7 +1677,6 @@ input.adm-input::-webkit-date-and-time-value {
 }
 .adm-message-body {
   max-width: 34em;
-  margin-top: 12px;
   font-size: 20px;
   line-height: 1.55;
   overflow-wrap: anywhere;
@@ -1711,8 +1747,8 @@ input.adm-input::-webkit-date-and-time-value {
     font-size: 32px;
   }
   .adm-letter-from a {
-    display: block;
-    margin-left: 0;
+    order: 2;
+    flex-basis: 100%;
   }
   .adm-message-body {
     font-size: 18px;
@@ -1840,8 +1876,27 @@ input.adm-input::-webkit-date-and-time-value {
   align-items: center;
   gap: 14px;
 }
-.adm-where-now p {
+.adm-where-said {
   color: var(--soft);
+}
+/* two pictures to press: where I am */
+.adm-seg[data-art] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  max-width: 340px;
+}
+@media (max-width: 639px) {
+  .adm-seg[data-art] {
+    max-width: none;
+  }
+}
+.adm-seg[data-art] label {
+  gap: 4px;
+  padding: 12px 10px 10px;
+}
+.adm-seg[data-art] label:not([data-on]) img {
+  opacity: 0.75;
 }
 .adm-where-form {
   display: grid;
