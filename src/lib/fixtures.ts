@@ -104,7 +104,7 @@ export const FIXTURE_REPOS: RepoInfo[] = [
     forks: 0,
     pushedAt: daysAgo(36),
     topics: [],
-    preview: null,
+    preview: "/api/repo/screen?name=ProtonPassPlugin&file=%2Fcempack%2FProtonPassPlugin%2Fmain%2Fscreenshots%2Fpanel.png",
   },
   {
     name: "SongRec",
@@ -116,7 +116,7 @@ export const FIXTURE_REPOS: RepoInfo[] = [
     forks: 0,
     pushedAt: daysAgo(44),
     topics: [],
-    preview: null,
+    preview: "/api/repo/screen?name=SongRec&file=%2Fcempack%2FSongRec%2Fmain%2Fscreenshots%2Fpanel.png",
   },
   {
     name: "hearth",
@@ -128,7 +128,7 @@ export const FIXTURE_REPOS: RepoInfo[] = [
     forks: 0,
     pushedAt: daysAgo(50),
     topics: [],
-    preview: null,
+    preview: "/api/repo/screen?name=hearth&file=%2Fcempack%2Fhearth%2Fmain%2Fscreenshots%2Fpanel.png",
   },
   {
     name: "omarchy-arch-extra",
@@ -140,7 +140,7 @@ export const FIXTURE_REPOS: RepoInfo[] = [
     forks: 0,
     pushedAt: daysAgo(55),
     topics: [],
-    preview: null,
+    preview: "/api/repo/screen?name=omarchy-arch-extra&file=%2Fcempack%2Fomarchy-arch-extra%2Fmain%2Fscreenshots%2Fpanel.png",
   },
   {
     name: "CAI-Monitoring",
@@ -212,7 +212,7 @@ export const FIXTURE_REPOS: RepoInfo[] = [
     forks: 0,
     pushedAt: daysAgo(561),
     topics: ["game", "game-development", "pygame", "python"],
-    preview: null,
+    preview: "/api/repo/screen?name=Jeu-du-Dragon&file=%2Fcempack%2FJeu-du-Dragon%2Fmain%2Fdocs%2Faccueil.png",
   },
 ];
 

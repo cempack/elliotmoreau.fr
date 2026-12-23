@@ -898,7 +898,7 @@ export class Room {
         if (g === "flat") w.addScaledVector(DUSK, this.browsing * h.evening * up);
         if (g === "sky") w.addScaledVector(h.weight.sky, this.tuned * (1 - h.evening) * 3 * up);
         w.lerp(g === "sun" ? new Vector3() : DARK[g], out);
-        if (g === "flat") w.add(new Vector3(this.cast.r, this.cast.g, this.cast.b).multiplyScalar(0.3 * out));
+        if (g === "flat") w.add(new Vector3(this.cast.r, this.cast.g, this.cast.b).multiplyScalar(0.2 * out));
         cast(w, 0.24 * (1 - out));
       } else w.setScalar(this.lampOn[g as Lamp] * LAMP_LEVEL[g as Lamp] * (g === "neon" ? 1 : up));
     });
@@ -1377,6 +1377,8 @@ export class Room {
     const c = [0, 1, 2].map((k) => mid.reduce((s, p) => s + p[k], 0) / mid.length / 255);
     if (c[0] + c[1] + c[2] <= 0.004) return;
     const floor = new Color().setRGB(c[0], c[1], c[2], "srgb");
+    // in the dark the beam may cross those rows: the words are white all the same
+    if (this.dimmed) floor.multiplyScalar(Math.min(1, 0.045 / Math.max(floor.r, floor.g, floor.b)));
     const of = (k: "r" | "g" | "b") => Math.min(0.9, floor[k] / Math.max(0.02, this.paint[k]));
     this.shade.setRGB(of("r"), of("g"), of("b"));
     this.onFloor(floor);

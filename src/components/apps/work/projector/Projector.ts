@@ -56,6 +56,8 @@ export class Projector implements Fixture {
   private readonly u = {
     uPic: { value: new Texture() as Texture },
     uOn: { value: 0 },
+    /** the beam is there for whoever looks at it from behind the machine, not from inside it */
+    uHaze: { value: 1 },
     uTime: { value: 0 },
     uSize: { value: new Vector2(2.6, 1.6) },
     uBlur: { value: 0 },
@@ -305,6 +307,7 @@ export class Projector implements Fixture {
     }
     this.u.uDeep.value = foot.distanceTo(tip);
     this.u.uEye.value.copy(this.host.camera.position).applyMatrix4(m.clone().invert());
+    this.u.uHaze.value = smooth(c01(-this.u.uEye.value.z / 0.6));
   }
 
   frame(now: number, dt: number) {
@@ -340,7 +343,8 @@ export class Projector implements Fixture {
       u.uSize.value.set(f.w, f.h);
       this.focus = calm ? 0 : 1;
       this.lamp = calm ? 1 : 0;
-      this.mean.setRGB(...c.mean);
+      // (a white page mustn't light the room up: the words on the floor are white too)
+      this.mean.setRGB(...c.mean).multiplyScalar(Math.min(1, 0.26 / Math.max(...c.mean)));
       this.room.dim(this.mean);
       if (!calm) this.step = 1;
     }

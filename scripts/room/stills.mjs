@@ -37,7 +37,7 @@ async function shoot({ place, shape, size: [width, height, deviceScaleFactor = 1
   await context.addInitScript(() => {
     sessionStorage.setItem("em-intro", "1");
     sessionStorage.setItem("em-room", "on");
-    // the posts' shelf empty (room/Prints.tsx)
+    // the posts' shelf empty (room/Prints.tsx), and the projector's canvas (apps/work/Slideshow.tsx)
     sessionStorage.setItem("em-still", "1");
   });
   const page = await context.newPage();

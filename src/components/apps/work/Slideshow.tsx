@@ -82,7 +82,8 @@ export function Slideshow() {
   useEffect(() => () => given.current?.(), [room]);
 
   useEffect(() => {
-    if (running && repo) machine.current?.choose(repo.name);
+    // (the photo shown while the room loads has the canvas empty: scripts/room/stills.mjs)
+    if (running && repo && !sessionStorage.getItem("em-still")) machine.current?.choose(repo.name);
   }, [running, repo]);
 
   // the buttons follow the slides, and the canvas, they stand for
@@ -118,6 +119,22 @@ export function Slideshow() {
     },
     [all, repo, pick]
   );
+
+  // the arrows work wherever the focus is, but for a field or something open on top; Escape first takes you back from the canvas
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      if ((e.target as Element | null)?.closest?.("input, textarea, select, [contenteditable]") || document.querySelector('[role="dialog"], [role="menu"]')) return;
+      if (e.key === "Escape" && close) {
+        e.stopPropagation();
+        setClose(false);
+      } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") along(e.key === "ArrowRight" ? 1 : -1);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", down, true);
+    return () => window.removeEventListener("keydown", down, true);
+  }, [along, close]);
 
   /** the slide under a point of the window, or the one nearest to it */
   const under = (e: React.PointerEvent) => {
@@ -179,16 +196,6 @@ export function Slideshow() {
       data-flat={flat || undefined}
       data-close={close || undefined}
       aria-label={t.shell.apps.work}
-      onKeyDown={(e) => {
-        if (e.key === "Escape" && close) {
-          e.preventDefault();
-          e.stopPropagation();
-          return setClose(false);
-        }
-        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-        e.preventDefault();
-        along(e.key === "ArrowRight" ? 1 : -1);
-      }}
     >
       <h1 className="sr-only">{t.shell.apps.work}</h1>
       <div

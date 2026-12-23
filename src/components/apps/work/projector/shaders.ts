@@ -37,6 +37,8 @@ void main(){
     // a lamp behind glass: a little brighter in the middle, never quite steady
     vec2 v = vUv - .5;
     pic = pow(pic, vec3(1.22))*1.75;
+    // white pages shine without burning out what's written on them
+    pic /= 1. + .62*pic;
     c += (pic + .004)*in_*uOn*(1.12 - .42*dot(v, v))*(.985 + .015*sin(uTime*31.)*sin(uTime*17.3))*weave;
   }
   gl_FragColor = vec4(c, 1.);
@@ -49,7 +51,7 @@ void main(){
  */
 export const beamVertex = "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }";
 export const beamFragment = (steps: number) => `
-uniform sampler2D uPic; uniform vec3 uEye; uniform float uOn, uTime, uDeep; varying vec3 vP;
+uniform sampler2D uPic; uniform vec3 uEye; uniform float uOn, uTime, uDeep, uHaze; varying vec3 vP;
 float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
 void main(){
   vec3 rd = vP - uEye; float a = 0., b = 1e3;
@@ -60,7 +62,8 @@ void main(){
   float t0 = (.004 - uEye.z)/rd.z, t1 = (.995 - uEye.z)/rd.z;
   a = max(a, min(t0, t1)); b = min(b, max(t0, t1));
   if (b <= a) discard;
-  float far = length(rd*vec3(1.45, .8, uDeep))*(b - a);
+  // (looking along the beam, as on a phone, would be looking at nothing but dust)
+  float far = min(length(rd*vec3(1.45, .8, uDeep))*(b - a), 1.1);
   float j = hash(gl_FragCoord.xy + fract(uTime)*7.);
   vec3 sum = vec3(0.);
   for (int i = 0; i < ${steps}; i++) {
@@ -70,9 +73,11 @@ void main(){
     // slow smoke
     vec3 w = p*vec3(p.z, p.z, 3.)*2.2 + vec3(uTime*.05, -uTime*.035, uTime*.08);
     float smoke = .72 + .28*sin(w.x*3.1 + sin(w.z*2.3))*sin(w.y*3.7 + sin(w.x*1.9 + w.z));
-    sum += (textureLod(uPic, q*.5 + .5, 4.6).rgb + .05)*edge.x*edge.y*smoke/(.09 + p.z*(.5 + p.z*1.4));
+    sum += (textureLod(uPic, q*.5 + .5, 4.6).rgb + .05)*edge.x*edge.y*smoke*(1. - .85*smoothstep(.45, .95, p.z))/(.09 + p.z*(.5 + p.z*1.4));
   }
-  gl_FragColor = vec4(sum/${steps}.*far*uOn*1.7, 1.);
+  // a bright picture's beam is no thicker than another's
+  vec3 c = sum/${steps}.*far*uOn*uHaze*.62;
+  gl_FragColor = vec4(c/(1. + 2.6*max(c.r, max(c.g, c.b))), 1.);
 }`;
 
 /** what the canvas gives back to the floor in front of it */
@@ -94,7 +99,7 @@ void main(){
   vec4 v = modelViewMatrix*vec4(q*z, z, 1.);
   gl_Position = projectionMatrix*v; gl_PointSize = uPx*(.55 + aSeed.y)/ -v.z;
 }`;
-export const dustFragment = "uniform float uOn; varying float vK; void main(){ float d = length(gl_PointCoord - .5)*2.; gl_FragColor = vec4(vec3(1.,.93,.84)*vK*uOn*max(0., 1. - d)*.9, 1.); }";
+export const dustFragment = "uniform float uOn, uHaze; varying float vK; void main(){ float d = length(gl_PointCoord - .5)*2.; gl_FragColor = vec4(vec3(1.,.93,.84)*vK*uOn*uHaze*max(0., 1. - d)*.9, 1.); }";
 
 /** the slides on the light table: `aCell` says which picture, `aGlow` how much of the light gets through */
 export const slideVertex = `
