@@ -1530,6 +1530,7 @@ input.adm-input::-webkit-date-and-time-value {
     min-height: 52px;
     line-height: 1.15;
     text-wrap: balance;
+    text-align: center;
   }
   .adm-letter:not([data-writing]) .adm-acts > .adm-key:has(.adm-icon) {
     flex: none;
