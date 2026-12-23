@@ -51,3 +51,12 @@ export function screenPath(name: string, image: { url: string }) {
   const params = new URLSearchParams({ name, file: new URL(image.url).pathname });
   return "/api/repo/screen?" + params;
 }
+
+/** A page built without the token calls the default branch HEAD, one made with it calls it by its name: the file is the same. */
+export function sameScreen(a: string, b: string) {
+  if (a === b) return true;
+  const [x, y] = [a.split("/"), b.split("/")];
+  if (x[3] !== "HEAD" && y[3] !== "HEAD") return false;
+  x[3] = y[3] = "HEAD";
+  return x.join("/") === y.join("/");
+}
