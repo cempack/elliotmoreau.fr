@@ -9,18 +9,17 @@ import { useLive, useSiteData } from "@/components/os/SiteData";
 import { overRug } from "@/components/room/rug";
 import { useRoom, useRoomStatus } from "@/components/room/stage";
 import { useI18n } from "@/i18n/client";
-import type { RepoInfo } from "@/lib/github";
 import { useSound } from "@/lib/sound";
 import { SOCIALS } from "@/lib/socials";
-import type { City } from "./city";
+import type { Village } from "./village";
 import { actionOf, kindOf, plainOf, siteOf, titleOf } from "./kind";
 import { fmt } from "./model";
 import { useWhere, visit } from "./place";
 
 
 /**
- * Projects: the rug's pixels rise into a city with a quarter for every
- * project. Choosing one sends Poupie over there; its name, a sentence and
+ * Projects: the rug rises in steps, with a building of its own on them for
+ * every project. Choosing one sends Poupie over there; its name, a sentence and
  * the way in are written on the bare floor. Without 3D the names are a list.
  */
 export function Town() {
@@ -33,7 +32,7 @@ export function Town() {
   const room = useRoom();
   const flat = useRoomStatus() === "off";
   const root = useRef<HTMLElement>(null);
-  const city = useRef<City | null>(null);
+  const city = useRef<Village | null>(null);
   const [greeted, setGreeted] = useState("");
   const [risen, setRisen] = useState(false);
   const [near, setNear] = useState("");
@@ -56,12 +55,10 @@ export function Town() {
     let timer = 0;
     room.bare(true);
     const give = room.seat("work", (W, H) => overRug(W, H, 0.2), 0.9);
-    void import("./city").then(({ City }) => {
+    void import("./village").then(({ Village }) => {
       if (gone) return;
-      const it = room.fix("city", (h) => new City(h, room));
-      const much = (r: RepoInfo) => Math.log(1 + (r.size ?? (r.stars + 1) * 200) / 35);
-      const top = Math.max(...all.map(much));
-      it.fill(all.map((r, i) => ({ name: r.name, weight: Math.min(1, 0.25 + 0.6 * (much(r) / top) + (i ? 0 : 0.25)) })));
+      const it = room.fix("village", (h) => new Village(h, room));
+      it.fill(all.map((r) => ({ name: r.name })));
       it.show(true);
       city.current = it;
       // the first one says hello once the town stands
