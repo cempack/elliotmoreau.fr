@@ -85,12 +85,33 @@ export function AdminApp() {
   // any call that finds the session gone locks the admin again
   useEffect(() => {
     const onExpired = () => {
+      remember(false);
       setHeld(hasUnsaved());
       setState((s) => (s ? { ...s, signedIn: false } : s));
     };
     window.addEventListener("emos-admin-expired", onExpired);
     return () => window.removeEventListener("emos-admin-expired", onExpired);
   }, []);
+
+  // signed out from another device: this one locks by itself, within seconds or as it's looked at again
+  const open = state?.signedIn;
+  useEffect(() => {
+    if (!open) return;
+    const check = () => {
+      if (document.visibilityState !== "visible") return;
+      auth<{ stands: boolean }>("stands").then((r) => {
+        if (r.ok && !r.stands) window.dispatchEvent(new Event("emos-admin-expired"));
+      });
+    };
+    const timer = window.setInterval(check, 10_000);
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("pageshow", check);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("pageshow", check);
+    };
+  }, [open]);
 
   const lock = async () => {
     await auth("logout");

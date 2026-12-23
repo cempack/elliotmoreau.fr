@@ -2052,6 +2052,15 @@ input.adm-input::-webkit-date-and-time-value {
 .adm-rows .adm-row-main {
   flex: 1 1 11rem;
 }
+.adm-access {
+  gap: 4px;
+}
+.adm-access > li {
+  gap: 8px 14px;
+}
+.adm-access-art {
+  flex: none;
+}
 .adm-rename {
   display: flex;
   flex: 1;

@@ -57,8 +57,8 @@ export function ahead(op: string, args: Record<string, unknown> = {}) {
 
 export type AuthState = { signedIn: boolean; setup: boolean; setupReady: boolean };
 
-export type Passkey = { id: string; name: string; createdAt: string; lastUsedAt?: string; synced: boolean };
-export type SessionRow = { id: string; createdAt: string; lastSeenAt: string; device: string; current: boolean; passkey?: string };
+export type Passkey = { id: string; name: string; createdAt: string; lastUsedAt?: string; synced: boolean; current: boolean };
+export type SessionRow = { id: string; createdAt: string; lastSeenAt: string; device: string; current: boolean; passkeyId?: string };
 export type AuditRow = { id: number; at: string; action: string; ok: boolean; detail: string };
 export type MailHealth = { smtp: boolean; imap: boolean; lastSync?: string; lastError?: string };
 
