@@ -313,9 +313,11 @@ html[data-sky="night"] .lib {
     justify-content: flex-start;
     padding-bottom: 6px;
   }
+  /* (and passes beside the titles as they scroll by) */
   .lib-card li a {
     gap: 14px;
     padding-block: 7px;
+    padding-right: 42px;
   }
   .lib-card > footer {
     margin-top: 18px;

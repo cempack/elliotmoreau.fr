@@ -316,7 +316,7 @@ html[data-sky="night"] .tome {
 /* ── what stands around steps aside ── */
 /* a phone's board is where the Dock was */
 @media (max-width: 1023px), (max-height: 559px) {
-  body:has(.tome) [data-os-dock] {
+  body:has(.tome:not(.hand *)) [data-os-dock] {
     translate: 0 calc(100% + 20px);
     visibility: hidden;
     transition: translate 0.3s cubic-bezier(0.3, 0, 0.2, 1), visibility 0s 0.3s;
@@ -330,7 +330,7 @@ html[data-sky="night"] .tome {
 [data-os-menubar] {
   transition: translate 0.3s cubic-bezier(0.3, 0, 0.2, 1);
 }
-html:has(.tome[data-under]) [data-os-menubar]:not(:focus-within, [data-open]) {
+html:has(.tome[data-under]:not(.hand *)) [data-os-menubar]:not(:focus-within, [data-open]) {
   translate: 0 -120%;
 }
 /* the way out is where it is everywhere; where there is no margin for it, it leaves with the

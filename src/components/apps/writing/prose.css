@@ -330,6 +330,11 @@
   cursor: pointer;
 }
 
+/* white card is as bright at night as the page is not */
+html[data-sky="night"] .prose :is(kbd, .kg-bookmark-card a) {
+  background: #e6d7bb;
+}
+
 /* ── footnotes ── */
 .prose .footnote-ref a {
   padding: 0.7em 0.35em;

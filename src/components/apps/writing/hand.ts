@@ -94,7 +94,10 @@ function make(cover: Element) {
   root.setAttribute("aria-hidden", "true");
   root.innerHTML = '<i class="hand-dim"></i><div class="hand-book"><div class="hand-page"></div><div class="hand-cover"><i class="hand-inside"></i></div></div>';
   const book = root.querySelector<HTMLElement>(".hand-book")!;
-  root.querySelector(".hand-cover")!.append(cover.cloneNode(true));
+  // (up close there is room for its title, even if it came from the list)
+  const near = cover.cloneNode(true) as HTMLElement;
+  near.removeAttribute("data-small");
+  root.querySelector(".hand-cover")!.append(near);
   const g = grip();
   book.style.cssText = `left:${g.x}px;top:${g.y}px;width:${g.w}px;height:${g.h}px`;
   document.body.append(root);
