@@ -73,6 +73,7 @@ type SpTrack = {
   artists?: { name?: string }[];
   album?: { name?: string; images?: SpImage[] };
   external_urls?: { spotify?: string };
+  external_ids?: { isrc?: string };
   duration_ms?: number;
 };
 type SpNow = { is_playing?: boolean; progress_ms?: number; item?: SpTrack | null };
@@ -89,6 +90,8 @@ export type TrackInfo = {
   progressMs: number;
   durationMs: number;
   playedAt?: string;
+  /** the recording's own number, the same on every service */
+  isrc?: string;
 };
 
 function toTrack(t: SpTrack | undefined, extra?: Partial<TrackInfo>): TrackInfo | null {
@@ -102,6 +105,7 @@ function toTrack(t: SpTrack | undefined, extra?: Partial<TrackInfo>): TrackInfo 
     url: t.external_urls?.spotify ?? "",
     progressMs: 0,
     durationMs: t.duration_ms ?? 0,
+    isrc: t.external_ids?.isrc,
     ...extra,
   };
 }
@@ -141,7 +145,7 @@ async function fetchStatus(): Promise<SpotifyStatus | null> {
   return { now, recent, artists };
 }
 
-const cachedStatus = unstable_cache(fetchStatus, ["spotify-status-v2"], { revalidate: 30, tags: ["spotify"] });
+const cachedStatus = unstable_cache(fetchStatus, ["spotify-status-v3"], { revalidate: 30, tags: ["spotify"] });
 
 /**
  * What's playing, the last track and the top artists, shared for 30 s
@@ -155,7 +159,7 @@ export async function getSpotifyStatus(): Promise<SpotifyStatus | null> {
   return cachedStatus();
 }
 
-export type DayTrack = Pick<TrackInfo, "title" | "artist" | "image" | "url" | "cover"> & { at: string; album?: string; durationMs?: number };
+export type DayTrack = Pick<TrackInfo, "title" | "artist" | "image" | "url" | "cover" | "isrc"> & { at: string; album?: string; durationMs?: number };
 
 async function fetchDay(): Promise<DayTrack[] | null> {
   const res = await sp<SpRecent>("/me/player/recently-played?limit=50");
@@ -168,16 +172,56 @@ async function fetchDay(): Promise<DayTrack[] | null> {
       artist: (i.track!.artists ?? []).map((a) => a.name).filter(Boolean).join(", "),
       album: i.track!.album?.name,
       durationMs: i.track!.duration_ms,
+      isrc: i.track!.external_ids?.isrc,
       cover: pick(i.track!.album?.images, 640),
       image: pick(i.track!.album?.images, 64),
       url: i.track!.external_urls?.spotify ?? "",
     }));
 }
 
-const cachedDay = unstable_cache(fetchDay, ["spotify-day-v2"], { revalidate: 120, tags: ["spotify"] });
+const cachedDay = unstable_cache(fetchDay, ["spotify-day-v3"], { revalidate: 120, tags: ["spotify"] });
 
 /** The last 50 plays with their times (Spotify keeps no more), newest first: the /now page's day. */
 export async function getDayTracks(): Promise<DayTrack[] | null> {
   if (!spotifyConfigured()) return null;
   return cachedDay();
+}
+
+/** what Elliot's player was doing at one instant (`at`, by this server's clock) */
+export type Beat = { track: TrackInfo | null; playing: boolean; at: number };
+
+/** how old an answer may be and still be shared: whoever listens along asks every few seconds */
+const BEAT_MS = 4000;
+let beat: Beat | null = null;
+let asking: Promise<Beat | null> | null = null;
+let quietUntil = 0;
+
+async function fetchBeat(): Promise<Beat | null> {
+  const sent = Date.now();
+  const res = await sp<SpNow>("/me/player/currently-playing");
+  const got = Date.now();
+  // too many questions, or Spotify is down: leave it alone for a while
+  if (res.status !== 200 && res.status !== 204) {
+    quietUntil = got + 30_000;
+    return null;
+  }
+  const track = toTrack(res.json?.item ?? undefined, { progressMs: res.json?.progress_ms ?? 0 });
+  // the position is from about halfway between asking and hearing back
+  return { track, playing: !!track && res.json?.is_playing !== false, at: Math.round((sent + got) / 2) };
+}
+
+/**
+ * What's playing to the second, for a visitor who listens along. One question
+ * to Spotify every four seconds at most, however many are listening, and none
+ * when nobody is.
+ */
+export async function getBeat(): Promise<Beat | null> {
+  if (!spotifyConfigured()) return null;
+  const now = Date.now();
+  if ((beat && now - beat.at < BEAT_MS) || now < quietUntil) return beat;
+  asking ??= fetchBeat()
+    .catch(() => null)
+    .finally(() => (asking = null));
+  beat = (await asking) ?? beat;
+  return beat;
 }

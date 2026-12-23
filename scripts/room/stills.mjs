@@ -19,14 +19,18 @@ const PLACES = { home: "/", work: "/work", blog: "/blog", now: "/now", atlas: "/
 const SKIES = ["day", "dusk", "night"];
 /** wide enough for any desktop; tall for a phone held upright */
 const SHAPES = { "": [2064, 960], "-tall": [798, 1680] };
-/** the Blog's covers are drawn over its photo, so this has the shape apps/writing/shelf.ts counts on */
-const OWN = { blog: { "": [1484, 928, 1.4] } };
+/**
+ * Some pages draw over their photo, so it's taken in the window they count on, at the density given last:
+ * the Blog lays its covers on it (apps/writing/shelf.ts), Now its records and keys (now/useStage.ts), on a phone's side too.
+ */
+const OWN = { blog: { "": [1484, 928, 1.4] }, now: { "-tall": [399, 840, 2], "-near": [740, 360, 2] } };
 const OUT = new URL("../../public/room/", import.meta.url).pathname;
 
 const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const seats = {};
 const jobs = [];
-for (const place of Object.keys(PLACES)) for (const [shape, size] of Object.entries(SHAPES)) if (!only || only === place) jobs.push({ place, shape, size: OWN[place]?.[shape] ?? size });
+for (const place of Object.keys(PLACES))
+  if (!only || only === place) for (const [shape, size] of Object.entries({ ...SHAPES, ...OWN[place] })) jobs.push({ place, shape, size });
 
 async function shoot({ place, shape, size: [width, height, deviceScaleFactor = 1] }) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor, reducedMotion: "reduce" });

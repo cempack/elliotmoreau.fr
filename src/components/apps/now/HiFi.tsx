@@ -1,130 +1,217 @@
 "use client";
 
 import "./hifi.css";
-import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
-import { useMedia, useReduced } from "@/hooks/env";
+import { useReduced } from "@/hooks/env";
 import { AppWindow } from "@/components/os/AppWindow";
 import { Chevron } from "@/components/Out";
 import { useRoom, useRoomEffect } from "@/components/room/stage";
-import { listen as hear, playable, toggle, type Song } from "@/components/os/listen/player";
-import { useListening } from "@/components/os/listen/useListening";
-import { PixelCover } from "./Cover";
-import { useTrackProgress, fmtMs } from "./lib";
+import { SCREEN, listen as hear, playable, position, toggle, type Song } from "@/components/os/listen/player";
+import { live } from "@/components/os/listen/live";
+import { tvSeat } from "@/components/os/listen/tvSeat";
+import { useListening, useLive } from "@/components/os/listen/useListening";
+import type { Stand } from "./stand";
+import { drawSleeve, looks, type Record } from "./sleeves";
 import { localStamp, useChannels, type Signal, type Sources } from "./signals";
+import { still, useStage, type Stage } from "./useStage";
+import { DaySheet } from "./DaySheet";
+import { Digits } from "./Digits";
+import { fmtMs } from "./lib";
 
-/** the records standing on the cabinet: the front one whole, the others by their edge */
-const ROW = 4;
-const APART = 13;
-const WHOLE = 31.2;
-const ALL = WHOLE + APART * (ROW - 1);
+/** the room's own copy of Now, once it has one */
+let stand: Stand | null = null;
 
 /**
- * Now: the hi-fi. What Elliot has been playing leans in a row beside the
- * turntable; flip through it, and Listen puts the record on. All of it stands
- * in the room: here are the words on the receiver's display and its keys, laid
- * over the real ones, and the places to press. On a narrow screen, or with a
- * photo for a room, the receiver comes to the foot of the page instead.
+ * Now: the hi-fi. What Elliot has been playing stands in a row of real
+ * sleeves; flip through it, and Listen takes the record out and plays the
+ * whole song, on the little television beside it. The song Elliot is playing
+ * this minute is joined where it is, and followed.
+ *
+ * All of it stands in the room (stand.ts). Here are the words on the display,
+ * the keys, and the places to press, laid over the real ones (places.ts).
  */
 export function HiFi(sources: Sources) {
   const { t, lang } = useI18n();
   const h = t.now.hifi;
+  const l = t.shell.listen;
   const fr = lang === "fr";
   const { blip } = useSound();
   const reduced = useReduced();
   const { channels } = useChannels(sources);
-  const [records, code, , status] = channels;
-  const { track, playing } = sources.listen;
+  const [records, code, writing, status] = channels;
   const count = records.length;
+  const heard = useListening();
+  const beat = useLive();
+  const playing = beat ? beat.playing : sources.listen.playing;
+  const r = useRoom();
+  const stage = useStage(!!r);
+
+  /* ── the record in front ── */
   const [at, setAt] = useState(0);
   const front = Math.min(at, Math.max(0, count - 1));
   const record: Signal | undefined = records[front];
-  const heard = useListening();
+  // a new song goes in front of the others: whoever was looking at another record keeps it
+  const first = records[0] ? keyOf(records[0]) : "";
+  const [newest, setNewest] = useState(first);
+  if (first !== newest) {
+    setNewest(first);
+    if (at > 0 && records[1] && keyOf(records[1]) === newest) setAt(at + 1);
+  }
   const songs: Song[] = useMemo(() => records.map((s) => ({ title: s.title, artist: s.body, url: s.url, cover: s.cover || s.image })), [records]);
-  /** on the turntable by the visitor's hand */
+  const sleeves: Record[] = useMemo(() => {
+    // counted from the oldest, so a new one on top changes none of the others
+    const look = looks(songs.slice().reverse()).reverse();
+    return songs.map((s, i) => ({ key: `${keyOf(records[i])}#${look[i]}`, title: s.title, artist: s.artist, cover: s.cover, look: look[i] }));
+  }, [songs, records]);
+
   const on = !!record && heard.song?.url === record.url && record.url !== "";
   const sounding = on && heard.state === "playing";
+  const paused = on && heard.state === "paused";
   const onAir = front === 0 && playing;
-  const progress = useTrackProgress(track, playing, onAir);
+  /** the television is out: a visitor is listening */
+  const watching = SCREEN === "tv" && !!heard.song;
+  /** whose record is on the turntable */
+  const platter = heard.song?.url ?? (playing ? records[0]?.url : undefined) ?? null;
 
-  /* ── the room: its sleeves, and where things land on the screen ── */
-  const r = useRoom();
-  const narrow = useMedia("(max-width: 1023px)");
-  const root = useRef<HTMLDivElement>(null);
-  const row = useRef<HTMLDivElement>(null);
-  useRoomEffect(
-    (room) => {
-      room.records(count);
-      return () => {
-        room.flip(0);
-        room.forgetSleeves();
-      };
-    },
-    [count, records]
-  );
+  /* ── the room ── */
   useRoomEffect(
     (room) => {
       let dead = false;
-      room.flip(front, reduced);
-      import("@/components/room/prints").then(async ({ sleeve }) => {
-        for (const n of [front, front + 1, front + 2, front + 3, front + 4, front + 5, front - 1, front - 2]) {
-          const s = records[n];
-          if (!s || room.hasSleeve(n)) continue;
-          const tex = await sleeve(s.cover || s.image, `${s.title} ${s.body}`);
-          if (dead) return tex.dispose();
-          room.sleeve(n, tex);
-        }
+      let leave = () => {};
+      void import("./stand").then(({ Stand }) => {
+        if (dead) return;
+        const s = (stand = room.fix("now", (host) => new Stand(host)));
+        window.clearTimeout(going);
+        s.here(true);
+        window.dispatchEvent(new Event("em-stand"));
+        leave = () => {
+          s.tv(false);
+          s.shine(false);
+          // the camera has turned away before anything changes
+          going = window.setTimeout(() => {
+            s.here(false);
+            room.receiver(1);
+          }, 900);
+        };
       });
       return () => {
         dead = true;
+        leave();
+        stand = null;
       };
     },
-    [front, records, reduced]
+    []
   );
+  const p = stage?.plan;
+  useRoomEffect(
+    (room) => {
+      if (!p) return;
+      room.receiver(p.tall);
+      return room.seat("now", () => p.shot);
+    },
+    [p]
+  );
+  useStandEffect((s) => p && s.place(p), [p]);
+  const before = useRef("");
+  useStandEffect(
+    (s) => {
+      if (still()) return;
+      s.records(sleeves);
+      // the new one comes in from behind the one that was in front
+      if (before.current && sleeves[1]?.key === before.current && front === 0) s.front(1, true);
+      before.current = sleeves[0]?.key ?? "";
+      s.front(front);
+    },
+    [sleeves]
+  );
+  useStandEffect((s) => s.front(front), [front]);
+  useStandEffect((s) => s.tv(watching), [watching]);
+  useStandEffect((s) => s.shine(watching && heard.state === "playing"), [watching, heard.state]);
+  useRoomEffect(
+    (room) => {
+      const move = () => {
+        const p = position();
+        const b = live.get();
+        if (heard.song) room.needle(p?.of ? Math.min(1, p.at / p.of) : 0);
+        else if (playing) room.needle(b?.durationMs ? live.at() / (b.durationMs / 1000) : 0.2);
+      };
+      move();
+      const id = window.setInterval(move, reduced ? 6000 : 2000);
+      return () => window.clearInterval(id);
+    },
+    [heard.song, playing, reduced]
+  );
+  // another record goes on: out of its sleeve and over to the turntable, and the last one back
+  const spun = useRef<string | null>(null);
+  useStandEffect(
+    (s) => {
+      const last = spun.current;
+      spun.current = platter;
+      if (!platter || !last || platter === last) return;
+      const i = records.findIndex((x) => x.url === last);
+      s.fly(sleeves[i]?.key ?? null);
+      // (a visitor's own record moves the arm by itself: Prints.tsx)
+      if (!heard.song) r?.swap();
+    },
+    [platter]
+  );
+
+  /* ── the camera is there, and so is the television ── */
+  const [there, setThere] = useState(false);
+  const watchingNow = useRef(watching);
+  useEffect(() => {
+    watchingNow.current = watching;
+  }, [watching]);
   useEffect(() => {
     if (!r) return;
     return r.onFrame(() => {
-      const there = r.at === "now" && !r.moving;
-      root.current?.toggleAttribute("data-there", there);
-      if (!there) return;
-      for (const el of root.current?.querySelectorAll<HTMLElement>("[data-over]") ?? []) {
-        const b = r.rect(el.dataset.over as "amp" | "row" | "wall");
-        if (!b) continue;
-        el.style.setProperty("--x", `${b.x.toFixed(1)}px`);
-        el.style.setProperty("--y", `${b.y.toFixed(1)}px`);
-        el.style.setProperty("--w", `${b.w.toFixed(1)}px`);
-        el.style.setProperty("--h", `${b.h.toFixed(1)}px`);
-      }
+      const here = r.at === "now" && !r.moving;
+      setThere(here && (!stand || !watchingNow.current || stand.still));
     });
   }, [r]);
+  const ready = !!stage && (!r || there);
+  const tvAt = useMemo(() => {
+    if (!stage) return null;
+    const real = !!r || (stage.plan.kind === "row" && stage.tv.h > 204.5);
+    return { hole: stage.tv, shell: stage.shell, real };
+  }, [stage, r]);
+  useEffect(() => {
+    if (SCREEN !== "tv") return;
+    tvSeat.set(ready && tvAt ? tvAt : "wait");
+  }, [ready, tvAt]);
+  useEffect(() => () => tvSeat.set(null), []);
 
-  const turn = (to: number) => {
-    const next = Math.max(0, Math.min(count - 1, to));
-    if (next === front) return;
-    setAt(next);
-    blip("flip");
-  };
+  /* ── what the visitor does ── */
+  const turn = useCallback(
+    (to: number) => {
+      const next = Math.max(0, Math.min(count - 1, to));
+      if (next === front) return stand?.front(front);
+      setAt(next);
+      blip("flip");
+    },
+    [count, front, blip]
+  );
   const play = () => {
     if (!record || !playable(record.url)) return;
     blip(on ? "toggle" : "seat");
-    if (on && heard.state !== "waiting") toggle();
+    if (on && heard.state !== "waiting" && heard.state !== "blocked") toggle();
     else hear(songs, front);
   };
-
   // when a song ends the next one goes on: its record comes to the front
   const followed = useRef<string | null>(null);
   useEffect(() => {
     const url = heard.song?.url ?? null;
     if (url === followed.current) return;
-    const before = followed.current;
+    const was = followed.current;
     followed.current = url;
-    const i = url && before ? records.findIndex((r) => r.url === url) : -1;
+    const i = url && was ? records.findIndex((x) => x.url === url) : -1;
     if (i >= 0) queueMicrotask(() => setAt(i));
   }, [heard.song, records]);
 
-  const drag = useRef<{ id: number; x: number; to: number; moved: boolean } | null>(null);
+  const row = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ id: number; x: number; t: number; to: number; moved: boolean } | null>(null);
   const swiped = useRef(false);
   const wheel = useRef(0);
   useEffect(() => {
@@ -142,71 +229,43 @@ export function HiFi(sources: Sources) {
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [count]);
+  }, [count, stage]);
 
+  /* ── what the display says ── */
   const when = record?.at ? `${localStamp(record.at, fr, "short")}, ${localStamp(record.at, fr, "time")}` : "";
-  const note = [
-    { k: h.building, s: status[0] },
-    { k: h.pushed, s: code[0] },
-  ].filter((n) => n.s?.title);
-  const paused = on && heard.state === "paused";
-  const says = sounding ? h.sounding : paused ? h.paused : onAir ? h.onAir : when ? h.played.replace("{when}", when) : "";
+  const hint = on ? heard.hint : null;
+  const says =
+    hint === "tap" ? h.tap
+    : hint === "missing" ? h.missing
+    : hint === "elliot" ? h.elliot
+    : hint === "soon" ? h.soon
+    : on && heard.state === "waiting" ? h.looking
+    : sounding ? (heard.along ? h.along : heard.by === "clip" && SCREEN === "tv" ? h.clip : h.sounding)
+    : paused ? h.paused
+    : onAir ? h.onAir
+    : when;
+  const joins = onAir && SCREEN === "tv";
+  const key = sounding ? l.pause : paused ? l.resume : joins ? h.join : l.listen;
+  const lit = sounding || onAir || !!hint;
 
-  // one receiver at a time: on a narrow window it's the one at the foot of the page
-  useRoomEffect(
-    (room) => {
-      room.receiver(!narrow);
-      return () => room.receiver(true);
-    },
-    [narrow]
-  );
-  const words = note.map(({ k, s }) => `${k}\n${s.title}`).join("\n\n");
-  useRoomEffect(
-    (room) => {
-      if (narrow) return room.pin(null);
-      let dead = false;
-      import("@/components/room/prints")
-        .then((p) => p.note(h.note, words.split("\n\n").map((l) => l.split("\n") as [string, string])))
-        .then((tex) => (dead ? tex.dispose() : room.pin(tex)));
-      return () => {
-        dead = true;
-      };
-    },
-    [words, h.note, narrow]
-  );
+  const [open, setOpen] = useState(false);
+  const day = { code, writing, status, records };
+  const box = (b: { x: number; y: number; w: number; h: number }) => ({ left: b.x, top: b.y, width: b.w, height: b.h });
 
   return (
     <AppWindow app="now" bare>
-      <div ref={root} className="hifi" data-room={!!r || undefined} data-panel={!r || narrow || undefined}>
-        <aside className="hifi-note" data-over="wall" aria-label={h.note}>
-          <h2>{h.note}</h2>
-          <dl>
-            {note.map(({ k, s }) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>
-                  {s.url.startsWith("/") ? (
-                    <Link href={s.url}>{s.title}</Link>
-                  ) : (
-                    <a href={s.url} target="_blank" rel="noopener noreferrer">
-                      {s.title}
-                    </a>
-                  )}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </aside>
+      <div className="hifi" data-kind={p?.kind} data-ready={ready || undefined} data-photo={!r || undefined} onPointerDownCapture={() => stand?.land()}>
+        {stage && !r && <PhotoSleeves stage={stage} sleeves={sleeves} front={front} watching={watching} />}
 
-        {count > 0 && (
+        {stage && count > 0 && (
           <div
             ref={row}
             className="hifi-row"
-            data-over="row"
             role="listbox"
             tabIndex={0}
             aria-label={h.records}
             aria-activedescendant={`record-${front}`}
+            style={box(rowOf(stage))}
             onKeyDown={(e) => {
               if (e.altKey || e.metaKey || e.ctrlKey) return;
               const to = { ArrowLeft: front - 1, ArrowRight: front + 1, Home: 0, End: count - 1 }[e.key];
@@ -218,7 +277,7 @@ export function HiFi(sources: Sources) {
             onPointerDown={(e) => {
               if (e.button) return;
               swiped.current = false;
-              drag.current = { id: e.pointerId, x: e.clientX, to: front, moved: false };
+              drag.current = { id: e.pointerId, x: e.clientX, t: e.timeStamp, to: front, moved: false };
             }}
             onPointerMove={(e) => {
               const d = drag.current;
@@ -229,94 +288,194 @@ export function HiFi(sources: Sources) {
                 d.moved = true;
                 e.currentTarget.setPointerCapture(e.pointerId);
               }
-              // the row follows the hand, one record for every tenth of its width
-              const at = Math.max(0, Math.min(count - 1, front - (dx / e.currentTarget.offsetWidth) * 5));
-              d.to = Math.round(at + (dx < 0 ? 0.25 : -0.25));
-              r?.flip(at, true);
+              // the sleeve stays under the finger; past the ends it gives a little
+              const raw = front - dx / (stage.sleeve(0, 0).w * (p?.kind === "stack" ? 0.9 : 0.6));
+              const at = raw < 0 ? raw * 0.2 : raw > count - 1 ? count - 1 + (raw - count + 1) * 0.2 : raw;
+              const flick = e.timeStamp - d.t < 260 && Math.abs(dx) > 24;
+              d.to = flick ? front - Math.sign(dx) : Math.round(at + (dx < 0 ? 0.2 : -0.2));
+              stand?.front(at, true);
             }}
             onPointerUp={() => {
               const d = drag.current;
               drag.current = null;
               if (!d?.moved) return;
               swiped.current = true;
-              const to = Math.max(0, Math.min(count - 1, d.to));
-              if (to === front) r?.flip(front);
-              else turn(to);
+              turn(d.to);
             }}
             onPointerCancel={() => {
               drag.current = null;
-              r?.flip(front);
+              stand?.front(front);
             }}
           >
-            {records.slice(front, front + ROW).map((s, d) => (
+            {places(stage, front, count, watching).map(({ n, x, y, w, h: tall }) => (
               <div
-                key={`${s.at ?? "now"}-${s.title}`}
-                id={`record-${front + d}`}
+                key={n}
+                id={`record-${n}`}
                 role="option"
-                aria-selected={d === 0}
-                aria-label={`${s.title}, ${s.body}`}
-                title={d ? `${s.title}, ${s.body}` : undefined}
-                style={{ left: `${d ? ((WHOLE + APART * (d - 1)) / ALL) * 100 : 0}%`, width: `${((d ? APART : WHOLE) / ALL) * 100}%` }}
+                aria-selected={n === front}
+                aria-label={`${records[n].title}, ${records[n].body}`}
+                title={n === front ? undefined : `${records[n].title}, ${records[n].body}`}
+                style={{ left: x, top: y, width: w, height: tall }}
                 onClick={() => {
                   if (swiped.current) return;
-                  if (d) turn(front + d);
-                  else play();
+                  if (n === front) play();
+                  else turn(n);
                 }}
               />
             ))}
           </div>
         )}
 
-        <div className="hifi-set" data-over="amp" data-sounding={sounding || undefined}>
-          {record && (
-            <span className="hifi-thumb" aria-hidden>
-              <PixelCover seed={`${record.title} ${record.body}`} n={48} />
-              {record.image && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img key={record.image} src={record.image} alt="" decoding="async" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.hidden = true)} />
-              )}
-            </span>
-          )}
-          <div className="hifi-glass" data-lit={sounding || onAir || undefined}>
-            <p className="hifi-says">
-              <span>{says}</span>
-              <span className="hifi-bars" aria-hidden>
-                {Array.from({ length: 9 }, (_, i) => (
-                  <i key={i} />
-                ))}
+        {stage && (
+          <div className="hifi-set" style={{ ...box(stage.amp), "--u": `${stage.amp.w / 100}px` } as React.CSSProperties} data-lit={lit || undefined}>
+            <div className="hifi-glass k-screen">
+              <p className="hifi-says">
+                <Words text={says} />
+                {count > 1 && <Digits text={`${front + 1}/${count}`} />}
+              </p>
+              <h2 key={record?.title}>{record ? <Words text={record.title} /> : h.silence}</h2>
+              <p className="hifi-by">
+                <span>{record?.body ?? h.silenceBody}</span>
+                <Clock mine={on} his={onAir && !on} of={record?.durationMs} brief={p?.kind !== "row"} />
+              </p>
+              <span className="sr-only" aria-live="polite">
+                {record ? `${record.title}, ${record.body}. ${says}` : h.silence}
               </span>
-              {!sounding && onAir && progress != null && record?.durationMs ? <span className="hifi-num">{`${fmtMs(progress)} / ${fmtMs(record.durationMs)}`}</span> : null}
-            </p>
-            <h2 key={record?.title}>
-              <span>{record?.title ?? h.silence}</span>
-            </h2>
-            <p className="hifi-by">
-              <span>{record?.body ?? h.silenceBody}</span>
-              {count > 1 && <span className="hifi-num" aria-hidden>{`${front + 1}/${count}`}</span>}
-            </p>
-            <span className="sr-only" aria-live="polite">
-              {record ? `${record.title}, ${record.body}. ${says}` : h.silence}
+            </div>
+            <div className="hifi-keys">
+              <button type="button" className="k-key hifi-play" data-tone="red" onClick={play} disabled={!playable(record?.url)} title={l.how} aria-describedby="hifi-how" aria-pressed={sounding}>
+                <svg viewBox="0 0 12 12" width="12" height="12" shapeRendering="crispEdges" fill="currentColor" aria-hidden>
+                  {sounding ? <path d="M2 1h3v10H2zM7 1h3v10H7z" /> : <path d="M2 0h2v1h2v1h2v1h2v2h1v2h-1v2H8v1H6v1H4v1H2z" />}
+                </svg>
+                <span>{key}</span>
+              </button>
+              <button type="button" className="k-key" onClick={() => turn(front - 1)} disabled={front === 0} aria-label={h.previous}>
+                <Chevron back />
+              </button>
+              <button type="button" className="k-key" onClick={() => turn(front + 1)} disabled={front >= count - 1} aria-label={h.next}>
+                <Chevron />
+              </button>
+            </div>
+            <span id="hifi-how" className="sr-only">
+              {l.how}
             </span>
           </div>
-          <div className="hifi-keys">
-            <button type="button" onClick={() => turn(front - 1)} disabled={front === 0} aria-label={h.previous}>
-              <Chevron back />
-            </button>
-            <button type="button" className="hifi-play" onClick={play} disabled={!playable(record?.url)} title={t.shell.listen.how} aria-describedby="hifi-how">
-              <svg viewBox="0 0 12 12" width="13" height="13" shapeRendering="crispEdges" fill="currentColor" aria-hidden>
-                {sounding ? <path d="M2 1h3v10H2zM7 1h3v10H7z" /> : <path d="M2 0h2v1h2v1h2v1h2v2h1v2h-1v2H8v1H6v1H4v1H2z" />}
-              </svg>
-              {sounding ? t.shell.listen.pause : paused ? t.shell.listen.resume : t.shell.listen.listen}
-            </button>
-            <button type="button" onClick={() => turn(front + 1)} disabled={front >= count - 1} aria-label={h.next}>
-              <Chevron />
-            </button>
-          </div>
-          <span id="hifi-how" className="sr-only">
-            {t.shell.listen.how}
-          </span>
-        </div>
+        )}
+
+        <DaySheet stage={stage} day={day} open={open} onOpen={setOpen} watching={watching} room={!!r} onRecord={(n) => setAt(n)} />
       </div>
     </AppWindow>
   );
+}
+
+let going = 0;
+const keyOf = (s: Signal) => s.url || `${s.title} ${s.body}`;
+
+/** run something against what stands in the room, now or as soon as it's there, and whenever `deps` change */
+function useStandEffect(run: (s: Stand) => void, deps: React.DependencyList) {
+  const last = useRef(run);
+  useEffect(() => {
+    last.current = run;
+  });
+  useEffect(() => {
+    if (stand) return void last.current(stand);
+    const come = () => stand && last.current(stand);
+    window.addEventListener("em-stand", come, { once: true });
+    return () => window.removeEventListener("em-stand", come);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+}
+
+/** the strip of the screen that turns the records when it's swiped */
+function rowOf(s: Stage) {
+  const f = s.sleeve(0, 0);
+  if (s.plan.kind === "stack") return { x: 0, y: Math.max(s.free.top, f.y - 12), w: s.plan.W, h: f.h + 12 + f.y - Math.max(s.free.top, f.y - 12) - 12 };
+  const last = s.sleeve(3, 0);
+  return { x: f.x, y: f.y, w: Math.min(s.plan.W, last.x + last.w) - f.x, h: f.h };
+}
+/** where each record in sight can be pressed: the front one whole, the others by the edge that shows */
+function places(s: Stage, front: number, count: number, watching: boolean) {
+  const w = watching && s.plan.kind !== "row" ? 1 : 0;
+  const row = rowOf(s);
+  const f = s.sleeve(0, w);
+  const out = [{ n: front, x: f.x - row.x, y: f.y - row.y, w: f.w, h: f.h }];
+  if (s.plan.kind === "stack") {
+    if (w) return out;
+    const wide = Math.min(f.x - row.x - 4, f.w * 0.62);
+    if (front > 0) out.push({ n: front - 1, x: f.x - wide - row.x, y: f.y - row.y, w: wide, h: f.h });
+    if (front < count - 1) out.push({ n: front + 1, x: f.x + f.w - row.x, y: f.y - row.y, w: wide, h: f.h });
+    return out;
+  }
+  let edge = f.x + f.w;
+  for (let d = 1; d < 4 && front + d < count; d++) {
+    const b = s.sleeve(d, w);
+    if (edge > s.plan.W - 24) break;
+    out.push({ n: front + d, x: edge - row.x, y: b.y - row.y, w: b.x + b.w - edge, h: b.h });
+    edge = b.x + b.w;
+  }
+  return out;
+}
+
+/** a title on the display: its figures in a face where a 5 can't be taken for a 2 */
+function Words({ text }: { text: string }) {
+  return (
+    <span>
+      {text.split(/(\d+)/).map((s, i) =>
+        i % 2 ? (
+          <b key={i} className="hifi-fig">
+            {s}
+          </b>
+        ) : (
+          s
+        )
+      )}
+    </span>
+  );
+}
+
+/** where the song is: the visitor's, or Elliot's */
+function Clock({ mine, his, of, brief }: { mine: boolean; his: boolean; of?: number; brief: boolean }) {
+  const [now, setNow] = useState("");
+  useEffect(() => {
+    if (!mine && !his) return;
+    const read = () => {
+      const p = mine ? position() : null;
+      const known = his && live.get();
+      const [a, b] = p ? [p.at, p.of] : known ? [live.at(), (of ?? 0) / 1000] : [null, 0];
+      setNow(a == null ? "" : `${fmtMs(a * 1000)}${brief || !b ? "" : ` / ${fmtMs(b * 1000)}`}`);
+    };
+    read();
+    const id = window.setInterval(read, 500);
+    return () => window.clearInterval(id);
+  }, [mine, his, of, brief]);
+  if (!mine && !his) return of ? <Digits text={fmtMs(of)} /> : null;
+  return now ? <Digits text={now} /> : null;
+}
+
+/** without the 3D room, or until it's there: the sleeves, standing where they stand on the photo */
+function PhotoSleeves({ stage, sleeves, front, watching }: { stage: Stage; sleeves: Record[]; front: number; watching: boolean }) {
+  if (still()) return null;
+  const w = watching && stage.plan.kind !== "row" ? 1 : 0;
+  const around = stage.plan.kind === "stack" ? [3, 2, -2, 1, -1, 0] : [3, 2, 1, 0];
+  return (
+    <div className="hifi-sleeves" aria-hidden>
+      {around
+        .filter((d) => sleeves[front + d])
+        .map((d) => {
+          const b = stage.sleeve(d, w);
+          return <PhotoSleeve key={sleeves[front + d].key + (front + d)} sleeve={sleeves[front + d]} style={{ left: 0, top: 0, width: b.w, height: b.h, translate: `${b.x}px ${b.y}px`, zIndex: 9 - Math.abs(d) }} />;
+        })}
+    </div>
+  );
+}
+function PhotoSleeve({ sleeve, style }: { sleeve: Record; style: React.CSSProperties }) {
+  const el = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let dead = false;
+    void drawSleeve(sleeve, 480).then((c) => !dead && el.current?.replaceChildren(c));
+    return () => {
+      dead = true;
+    };
+  }, [sleeve]);
+  return <div ref={el} className="hifi-sleeve" style={style} />;
 }

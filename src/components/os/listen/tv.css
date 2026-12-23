@@ -1,0 +1,181 @@
+/* ─────────────────────────── the television ───────────────────────────
+   YouTube's player needs 200 px each way and nothing in front of any part of
+   it: the case is a frame drawn around the picture, never over it. In Now the
+   case is the 3D room's (data-real) and only the picture is here. */
+.tv {
+  --pw: 236px;
+  --ph: 200px;
+  --px: 15px;
+  --py: 15px;
+  position: fixed;
+  z-index: 44;
+}
+.tv[hidden] {
+  display: none;
+}
+.tv[data-corner] {
+  width: calc(var(--pw) + 65px);
+  height: calc(var(--ph) + 41px);
+  right: max(10px, env(safe-area-inset-right));
+  bottom: calc(var(--dock-h) + 12px + env(safe-area-inset-bottom));
+  touch-action: none;
+  cursor: grab;
+}
+.tv[data-corner][data-left] {
+  right: auto;
+  left: max(10px, env(safe-area-inset-left));
+}
+@media (min-width: 1024px) and (min-height: 700px) {
+  .tv[data-corner] {
+    --pw: 320px;
+    --ph: 216px;
+    bottom: 24px;
+    right: 24px;
+  }
+  .tv[data-corner][data-left] {
+    left: 24px;
+  }
+}
+.tv-case {
+  position: absolute;
+  inset: 0;
+  border-radius: 15px;
+  background:
+    /* the dark surround of the tube */
+    linear-gradient(#1b1415, #0f0a0b) calc(var(--px) - 6px) calc(var(--py) - 6px) / calc(var(--pw) + 12px) calc(var(--ph) + 12px) no-repeat,
+    linear-gradient(170deg, #f8ebcd, #e6d2a8 46%, #c8ad7c);
+  /* an orange shell around a cream front, like the room's own */
+  box-shadow:
+    inset 0 0 0 1px #7c2411,
+    inset 0 1px 0 4px #e2714b,
+    inset 0 0 0 4px #c8492b,
+    inset 0 0 0 5px rgb(70 30 14 / 0.6),
+    inset 0 -3px 5px rgb(90 54 24 / 0.35),
+    var(--k-drop);
+}
+.tv[data-real] .tv-case {
+  display: none;
+}
+.tv-screen {
+  position: absolute;
+  left: var(--px);
+  top: var(--py);
+  width: var(--pw);
+  height: var(--ph);
+  overflow: hidden;
+  background: #060909;
+  cursor: auto;
+}
+.tv-seat {
+  position: absolute;
+  inset: 0;
+}
+.tv-seat[hidden] {
+  display: block;
+  visibility: hidden;
+}
+.tv-seat iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+/* Spotify's frame is a strip, across the middle of the screen */
+.tv[data-by="clip"] .tv-seat {
+  display: grid;
+  align-content: center;
+}
+.tv[data-by="clip"] .tv-seat iframe {
+  height: 152px;
+}
+/* before there's a picture: the bars every set showed at night */
+.tv-card {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: end;
+  background:
+    linear-gradient(transparent 62%, #0c1413 62%),
+    linear-gradient(90deg, #e9dfc4 0 14.3%, #d9a94e 0 28.6%, #6d9c9a 0 42.9%, #4f7f5c 0 57.2%, #a9576a 0 71.5%, #c23a24 0 85.8%, #1f5288 0);
+}
+.tv-card p {
+  height: 38%;
+  display: grid;
+  align-content: center;
+  padding: 0 12px;
+  color: #f4ead2;
+  font: 700 14px/1.35 var(--font-type), monospace;
+  text-align: center;
+}
+.tv-card a {
+  color: #ffd691;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tv-line {
+  position: absolute;
+  left: var(--px);
+  width: var(--pw);
+  top: calc(var(--py) + var(--ph) + 7px);
+  bottom: 0;
+  display: grid;
+  align-content: center;
+  overflow: hidden;
+  color: #4a3324;
+  font: 700 13px/1 var(--font-type), monospace;
+  white-space: nowrap;
+  text-align: center;
+}
+.tv-side {
+  position: absolute;
+  left: calc(var(--px) + var(--pw) + 4px);
+  right: 0;
+  top: var(--py);
+  height: var(--ph);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.tv-side > * {
+  flex: none;
+}
+.tv-side .k-key {
+  width: 40px;
+  min-width: 40px;
+  padding: 0;
+}
+.tv-side .k-key::after {
+  content: "";
+  position: absolute;
+  inset: 0 -3px;
+}
+/* one knob: it turns the set off */
+.tv-knob {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  cursor: pointer;
+  touch-action: manipulation;
+  background:
+    linear-gradient(#2a1a0c, #2a1a0c) 50% 8px / 3px 11px no-repeat,
+    radial-gradient(circle at 34% 28%, #fff6d4, transparent 40%) 50% / 34px 34px no-repeat,
+    radial-gradient(circle closest-side, var(--k-brass) 76%, #7d5418 78%, transparent 80%);
+}
+.tv[data-real] .tv-knob {
+  background: none;
+}
+.tv[data-real] .tv-side {
+  left: calc(var(--px) + var(--pw));
+  /* over the knob of the room's own set (TV_KNOB in now/places.ts) */
+  top: calc(var(--py) + var(--ph) * 0.16 - 22px);
+}
+.tv-knob:focus-visible {
+  outline: 3px solid #1c6fd1;
+  outline-offset: 0;
+}
+@media print {
+  .tv {
+    display: none;
+  }
+}
