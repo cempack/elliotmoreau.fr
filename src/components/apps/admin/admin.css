@@ -1613,6 +1613,15 @@ html[data-sky="night"] .adm-lock {
 .adm-codes-keys [data-kind="primary"] {
   margin-left: auto;
 }
+@media (max-width: 519px) {
+  .adm-codes-keys > * {
+    flex: 1 1 40%;
+  }
+  .adm-codes-keys [data-kind="primary"] {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+}
 
 /* ───────────── */
 
