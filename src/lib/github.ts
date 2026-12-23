@@ -82,25 +82,24 @@ export async function getReadme(name: string) {
 }
 /** each project's picture, the first real screenshot of its README, and the push it was found at */
 const pictures = new Map<string, { path: string | null; pushedAt: string }>();
-let looking = false;
+let looking: Promise<void> | null = null;
 
-/** Nobody waits for these: a page made before they're found shows the name instead. One at a time, and only after a push. */
+/** Looks through the READMEs, a few at a time, and only after a push. */
 async function findPictures(repos: RepoInfo[]) {
-  if (looking) return;
-  looking = true;
-  try {
-    for (const r of repos) {
-      if (pictures.get(r.name)?.pushedAt === r.pushedAt) continue;
+  const due = repos.filter((r) => pictures.get(r.name)?.pushedAt !== r.pushedAt);
+  const next = async () => {
+    for (let r; (r = due.shift()); ) {
       const doc = await getReadme(r.name);
       if (!doc) continue;
       const shot = doc.images[0];
       r.preview = shot ? screenPath(r.name, shot) : null;
       pictures.set(r.name, { path: r.preview, pushedAt: r.pushedAt });
     }
-  } finally {
-    looking = false;
-  }
+  };
+  await Promise.all(Array.from({ length: 5 }, next));
 }
+/** the first time, a page made without its pictures would show none until it's made again: worth this wait, in ms */
+const FIRST_LOOK = 6000;
 
 export async function getRepos(): Promise<RepoInfo[] | null> {
   if (reposCache && Date.now() - reposCache.at < REPOS_TTL) return reposCache.data;
@@ -128,10 +127,12 @@ export async function getRepos(): Promise<RepoInfo[] | null> {
         preview: null,
       }))
       .sort((a, b) => +new Date(b.pushedAt) - +new Date(a.pushedAt));
-    // history loads on demand in Projects; the pictures arrive behind the page's back
-    reposCache = { at: Date.now(), data };
+    // history loads on demand in Projects; but for the first time, the pictures arrive behind the page's back
+    const first = !pictures.size;
     for (const r of data) r.preview = pictures.get(r.name)?.path ?? null;
-    void findPictures(data);
+    looking ??= findPictures(data).catch(() => {}).finally(() => (looking = null));
+    if (first) await Promise.race([looking, new Promise((r) => setTimeout(r, FIRST_LOOK))]);
+    reposCache = { at: Date.now(), data };
     return data;
   } catch {
     return reposCache?.data ?? null;
