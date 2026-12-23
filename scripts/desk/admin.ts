@@ -32,7 +32,7 @@ const dark = colour("19191e");
 const L = norm([-0.42, 0.82, 0.58]);
 
 type Block = (x: number, y: number, z: number, w: number, h: number, d: number, ink: string) => void;
-type Disc = (x: number, y: number, z: number, r: number, h: number, ink: string, axis?: "y" | "z") => void;
+type Disc = (x: number, y: number, z: number, r: number, h: number, ink: string, axis?: "y" | "x") => void;
 
 const models: Record<string, [yaw: number, build: (block: Block, disc: Disc) => void]> = {
   // three bars and the line that climbs over them, on a stand
@@ -72,8 +72,8 @@ const models: Record<string, [yaw: number, build: (block: Block, disc: Disc) => 
         block(x, 4.4, 6.5, 1.3, 11, 0.5, "black");
         block(x, y, 7.2, 4, 2.8, 1.6, ["red", "blue", "gold"][i]);
       }
-      disc(8, 13.2, 6.9, 1.6, 1, "red", "z");
-      disc(8, 7.4, 6.9, 1.9, 1.4, "black", "z");
+      disc(8, 13.2, 6.9, 1.6, 1, "red");
+      disc(8, 7.4, 6.9, 1.9, 1.4, "black");
       block(8, 7.6, 7.8, 0.7, 1.9, 0.4, "paper");
       block(0, 18.4, 0, 20, 0.8, 9, "green");
     },

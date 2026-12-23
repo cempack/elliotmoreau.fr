@@ -64,7 +64,7 @@ export function StatsGlance({ onOpen }: { onOpen: () => void }) {
             {stats.days.map(({ day, visitors }) => (
               <li key={day}>
                 <span className="st-glance-n">{f.count(visitors)}</span>
-                <i style={{ height: `${(visitors / peak) * 100}%` }} />
+                <i style={{ "--v": visitors / peak } as React.CSSProperties} />
                 <span>{weekday.format(new Date(`${day}T12:00:00Z`))}</span>
               </li>
             ))}

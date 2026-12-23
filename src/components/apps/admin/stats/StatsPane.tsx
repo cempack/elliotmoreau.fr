@@ -4,9 +4,10 @@ import "./stats.css";
 import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { rpc, type Stats, type StatsDim, type StatsFilter, type StatsRange } from "../api";
-import { Section, Segmented, fill } from "../ui";
+import { Notice, Page, Segmented, Waiting, fill } from "../ui";
+import { useReason } from "../useSave";
 import { METRICS, formats, pointsOf, sourceName, upIsGood, valueOf, type Metric } from "./data";
-import { Live, Ranked, Tabs, WeekGrid } from "./Parts";
+import { Live, Ranked, WeekGrid } from "./Parts";
 import { Spark, Trend } from "./Trend";
 import { WorldMap } from "./WorldMap";
 
@@ -32,7 +33,7 @@ function storedRange(): StatsRange {
 /**
  * The site's stats, as a dashboard of their own. One row of controls
  * scopes everything under it: the period, and whatever it's narrowed to
- * (click any page, source, country, device… to show only that; the chips
+ * (press any page, source, country, device… to show only that; the chips
  * take it off again). Then five figures against the period before, each a
  * tab for the big chart; where visitors are on a map, beside who's here
  * right now; where they came from, what they read, on what, and when.
@@ -46,7 +47,9 @@ export function StatsPane() {
   const [filter, setFilter] = useState<StatsFilter>({});
   const [metric, setMetric] = useState<Metric>("visitors");
   const [stats, setStats] = useState<Stats | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState("");
+  const [again, setAgain] = useState(0);
+  const reason = useReason();
   const [updated, setUpdated] = useState(0);
   const [pageTab, setPageTab] = useState<"pages" | "entries" | "exits">("pages");
   const [techTab, setTechTab] = useState<"devices" | "browsers" | "systems" | "languages">("devices");
@@ -79,8 +82,8 @@ export function StatsPane() {
         if (res.ok) {
           setStats(res.stats);
           setUpdated(Date.now());
-          setFailed(false);
-        } else setFailed(true);
+          setFailed("");
+        } else setFailed(reason(res));
       });
     };
     load();
@@ -94,7 +97,8 @@ export function StatsPane() {
       document.removeEventListener("visibilitychange", back);
       window.removeEventListener("focus", back);
     };
-  }, [scopeKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `reason` is only words
+  }, [scopeKey, again]);
 
   const f = useMemo(() => formats(locale), [locale]);
   const regions = useMemo(() => {
@@ -156,14 +160,14 @@ export function StatsPane() {
   const techDim: Record<typeof techTab, StatsDim> = { devices: "device", browsers: "browser", systems: "os", languages: "lang" };
 
   return (
-    <Section title={s.title} lede={s.lede}>
+    <Page title={s.title} wide>
       <div className="st" data-stale={stale || undefined}>
         <div className="st-bar">
           <Segmented
             label={s.rangeLabel}
             value={String(range)}
             onChange={(v) => setRange(Number(v) as StatsRange)}
-            options={RANGES.map((r) => ({ value: String(r), label: s.ranges[String(r) as keyof typeof s.ranges] }))}
+            options={RANGES.map((r) => ({ value: String(r), label: s.ranges[String(r) as keyof typeof s.ranges], short: s.shortRanges[String(r) as keyof typeof s.shortRanges] }))}
           />
           {filtered.length > 0 && (
             <div className="st-chips" aria-label={s.filtered}>
@@ -190,11 +194,14 @@ export function StatsPane() {
           )}
         </div>
 
+        {stats && failed && <Notice tone="bad">{failed}</Notice>}
         {!stats ? (
-          <p className="st-empty st-loading">{failed ? t.admin.common.offline : s.loading}</p>
+          <Waiting error={failed} onRetry={() => (setFailed(""), setAgain((n) => n + 1))}>
+            {s.loading}
+          </Waiting>
         ) : (
           <>
-            <section className="st-card st-main" aria-label={chartTitle}>
+            <section className="st-main" aria-label={chartTitle}>
               <div className="st-kpis" role="tablist" aria-label={s.metricsLabel}>
                 {METRICS.map((m) => {
                   const dl = delta(m);
@@ -219,9 +226,9 @@ export function StatsPane() {
               </div>
               {stats.previous.visits > 0 && <p className="st-kpis-note">{s.vsPrevious[String(stats.range) as keyof typeof s.vsPrevious]}</p>}
               <div className="st-main-chart" role="tabpanel">
-                <p className="st-title">{chartTitle}</p>
+                <h2 className="adm-h2">{chartTitle}</h2>
                 {empty ? (
-                  <p className="st-empty">{s.empty}</p>
+                  <p className="adm-quiet">{s.empty}</p>
                 ) : (
                   <Trend points={points} metric={metric} f={f} s={{ thisPeriod: s.thisPeriod, previousPeriod: s.previousPeriod, table: s.table, when: stats.range === 1 ? s.hour : stats.range === 365 ? s.week : s.day }} />
                 )}
@@ -230,13 +237,12 @@ export function StatsPane() {
 
             {!empty && (
               <>
+                {!filtered.length && <p className="adm-quiet st-pickhint">{s.pickHint}</p>}
                 <div className="st-row st-row-map">
-                  <section className="st-card st-mapcard" aria-labelledby="st-map-t">
+                  <section className="st-part" aria-labelledby="st-map-t">
                     <header className="st-head">
-                      <p id="st-map-t" className="st-title">
-                        {s.map}
-                      </p>
-                      <p className="st-sub">{s.mapHint}</p>
+                      <h2 id="st-map-t" className="adm-h2">{s.map}</h2>
+                      <p className="adm-hint">{s.mapHint}</p>
                     </header>
                     {stats.countries.length ? (
                       <>
@@ -254,23 +260,19 @@ export function StatsPane() {
                         </div>
                       </>
                     ) : (
-                      <p className="st-empty">{s.mapNone}</p>
+                      <p className="adm-quiet">{s.mapNone}</p>
                     )}
                   </section>
-                  <section className="st-card st-livecard" aria-labelledby="st-live-t">
-                    <p id="st-live-t" className="st-title">
-                      {s.live}
-                    </p>
+                  <section className="st-part" aria-labelledby="st-live-t">
+                    <h2 id="st-live-t" className="adm-h2">{s.live}</h2>
                     <Live live={stats.live} recent={stats.recent} now={updated} country={country} device={device} s={s} />
                   </section>
                 </div>
 
                 <div className="st-row">
-                  <section className="st-card" aria-labelledby="st-src-t">
+                  <section className="st-part" aria-labelledby="st-src-t">
                     <header className="st-head">
-                      <p id="st-src-t" className="st-title">
-                        {s.sources}
-                      </p>
+                      <h2 id="st-src-t" className="adm-h2">{s.sources}</h2>
                     </header>
                     <Ranked
                       rows={stats.referrers}
@@ -284,12 +286,10 @@ export function StatsPane() {
                       title={s.sources}
                     />
                   </section>
-                  <section className="st-card" aria-labelledby="st-pages-t">
+                  <section className="st-part" aria-labelledby="st-pages-t">
                     <header className="st-head">
-                      <p id="st-pages-t" className="st-title">
-                        {s.pages}
-                      </p>
-                      <Tabs
+                      <h2 id="st-pages-t" className="adm-h2">{s.pages}</h2>
+                      <Segmented
                         label={s.pages}
                         value={pageTab}
                         onChange={setPageTab}
@@ -301,12 +301,10 @@ export function StatsPane() {
                 </div>
 
                 <div className="st-row">
-                  <section className="st-card" aria-labelledby="st-tech-t">
+                  <section className="st-part" aria-labelledby="st-tech-t">
                     <header className="st-head">
-                      <p id="st-tech-t" className="st-title">
-                        {s.tech}
-                      </p>
-                      <Tabs
+                      <h2 id="st-tech-t" className="adm-h2">{s.tech}</h2>
+                      <Segmented
                         label={s.tech}
                         value={techTab}
                         onChange={setTechTab}
@@ -324,12 +322,10 @@ export function StatsPane() {
                     />
                   </section>
                   {stats.range > 1 && (
-                    <section className="st-card" aria-labelledby="st-when-t">
+                    <section className="st-part" aria-labelledby="st-when-t">
                       <header className="st-head">
-                        <p id="st-when-t" className="st-title">
-                          {s.when}
-                        </p>
-                        <p className="st-sub">{s.whenHint}</p>
+                        <h2 id="st-when-t" className="adm-h2">{s.when}</h2>
+                        <p className="adm-hint">{s.whenHint}</p>
                       </header>
                       <WeekGrid week={stats.week} fmt={f.count} s={s} />
                     </section>
@@ -339,6 +335,7 @@ export function StatsPane() {
             )}
 
             <footer className="st-foot">
+              <p>{s.lede}</p>
               <p>{optedOut ? `${s.notCountedHere} ${s.notCounted}` : s.notCounted}</p>
               <p>
                 {stats.since && <span>{fill(s.since, { date: longDate.format(new Date(`${stats.since}T12:00:00Z`)) })}</span>}
@@ -348,6 +345,6 @@ export function StatsPane() {
           </>
         )}
       </div>
-    </Section>
+    </Page>
   );
 }

@@ -8,7 +8,7 @@ import { sourceHost, sourceName } from "./data";
 
 type WeekStrings = { weekdays: string[]; weekdaysLong: string[]; fewer: string; more: string; tipVisitors: string; tipVisitorsOne: string; table: string; hour: string };
 
-/** five steps of the accent, from a faint wash to full; an empty hour stays the card's own tone */
+/** five steps of the accent, from a faint wash to full; an empty hour stays the paper's own tone */
 const STEPS = 5;
 const step = (v: number, max: number) => (v <= 0 ? 0 : Math.max(1, Math.ceil((v / max) * STEPS)));
 
@@ -53,7 +53,7 @@ export function WeekGrid({ week, fmt, s }: { week: number[]; fmt: (n: number) =>
           {s.more}
         </span>
         <span className="st-week-read" aria-live="polite">
-          {tip ? `${tip.day}, ${hm(tip.hour)}–${hm((tip.hour + 1) % 24)} · ${tip.v === 1 ? s.tipVisitorsOne : s.tipVisitors.replace("{n}", fmt(tip.v))}` : " "}
+          {tip ? `${tip.day}, ${hm(tip.hour)}–${hm((tip.hour + 1) % 24)}: ${tip.v === 1 ? s.tipVisitorsOne : s.tipVisitors.replace("{n}", fmt(tip.v))}` : " "}
         </span>
       </div>
       <table id={`${id}-t`} className="sr-only">
@@ -165,19 +165,6 @@ export function Ranked({
   );
 }
 
-/** text tabs over a card's list */
-export function Tabs<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label: string }) {
-  return (
-    <div className="st-tabs" role="tablist" aria-label={label}>
-      {options.map((o) => (
-        <button key={o.value} type="button" role="tab" aria-selected={o.value === value} className="st-tab" onClick={() => onChange(o.value)}>
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /* ───────────── right now ───────────── */
 
 type LiveStrings = { hereNow: string; liveNone: string; recent: string; recentNone: string; ago: { now: string; min: string }; from: string; direct: string };
@@ -217,7 +204,7 @@ export function Live({
           <span className="st-live-none">{s.liveNone}</span>
         )}
       </p>
-      <p className="st-sub">{s.recent}</p>
+      <h3 className="adm-label">{s.recent}</h3>
       {recent.length ? (
         <ol className="st-feed">
           {recent.slice(0, 6).map((r, i) => (
@@ -226,14 +213,14 @@ export function Live({
               <span className="st-feed-what">
                 <span className="st-feed-path">{r.path}</span>
                 <span className="st-feed-meta">
-                  {[r.country ? country(r.country) : null, device(r.device), r.ref ? s.from.replace("{source}", sourceName(r.ref)) : null].filter(Boolean).join(" · ")}
+                  {[r.country ? country(r.country) : null, device(r.device), r.ref ? s.from.replace("{source}", sourceName(r.ref)) : null].filter(Boolean).join(", ")}
                 </span>
               </span>
             </li>
           ))}
         </ol>
       ) : (
-        <p className="st-empty">{s.recentNone}</p>
+        <p className="adm-quiet">{s.recentNone}</p>
       )}
     </div>
   );
