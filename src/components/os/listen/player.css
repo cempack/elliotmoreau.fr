@@ -1,0 +1,232 @@
+/* the sleeve, the vinyl half out of it, and the paper the credits are on */
+.player {
+  --size: 82px;
+  --out: 38px;
+  /* paper, with a breath of the cover's own colour */
+  --paper: color-mix(in oklab, #fffdf8 84%, var(--hue, #ffc531));
+  position: fixed;
+  z-index: 49;
+  top: calc(var(--safe-top) + 14px);
+  left: max(16px, env(safe-area-inset-left));
+  display: flex;
+  height: var(--size);
+  color: #0a1f4d;
+  filter: drop-shadow(0 6px 10px rgb(10 12 30 / 0.28));
+}
+.player-sleeve {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: calc(var(--size) + var(--out));
+  height: var(--size);
+  border-radius: 3px;
+}
+.player-cover {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--size);
+  background: #2a2333 var(--art, none) 50% / cover;
+  border-radius: 2px;
+  /* card has a thickness, and a mouth where the vinyl comes out */
+  box-shadow:
+    inset 1px 1px 0 rgb(255 255 255 / 0.32),
+    inset -5px 0 6px -4px rgb(0 0 0 / 0.42),
+    1.5px 0 0 #efe9dc,
+    2.5px 0 3px rgb(0 0 0 / 0.5);
+}
+.player-vinyl {
+  position: absolute;
+  top: 2px;
+  left: calc(var(--out) - 1px);
+  width: calc(var(--size) - 4px);
+  height: calc(var(--size) - 4px);
+  border-radius: 50%;
+  background:
+    /* the light stays where it is while the record turns */
+    conic-gradient(from 24deg, transparent 0 8%, rgb(255 255 255 / 0.26) 13%, transparent 19% 58%, rgb(255 255 255 / 0.2) 64%, transparent 70%),
+    repeating-radial-gradient(#1c1722 0 1px, #0b0910 1px 2.5px);
+  box-shadow: 0 0 0 0.5px #000;
+}
+/* where the needle is, from the rim in */
+.player-vinyl::after {
+  content: "";
+  position: absolute;
+  inset: calc(2px + var(--heard, 0) * 24%);
+  border: 1.5px solid #ffc531;
+  border-radius: 50%;
+}
+.player-vinyl i {
+  position: absolute;
+  inset: 29%;
+  background: radial-gradient(#0b0910 0 7%, transparent 8%), #ffc531 var(--art, none) 50% / cover;
+  border-radius: 50%;
+}
+.player-back {
+  display: grid;
+  grid-template: "song keys" 1fr "credit credit" 41px / minmax(0, 1fr) auto;
+  width: 334px;
+  margin-left: calc(var(--size) / -2);
+  padding: 0 6px 0 calc(var(--size) / 2 + 14px);
+  background: var(--paper);
+  border-radius: 0 6px 6px 0;
+}
+.player-song {
+  display: grid;
+  align-content: center;
+  font: 550 12px/1.2 var(--font-show);
+}
+.player-song b {
+  font-size: 15px;
+  font-weight: 800;
+}
+.player-song > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.player-keys {
+  grid-area: keys;
+  display: flex;
+}
+.player-keys button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 41px;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transition: scale 0.2s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+.player-keys button:hover {
+  scale: 1.18;
+}
+.player-keys button:active {
+  scale: 0.9;
+}
+.player :is(a, button):focus-visible {
+  outline: 3px solid #0a1f4d;
+  outline-offset: -3px;
+  border-radius: 6px;
+}
+/* two lines beside Apple's two lines: set as one piece */
+.player-credit {
+  grid-area: credit;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid rgb(10 31 77 / 0.2);
+  font: 600 10.5px/1.36 var(--font-show);
+  font-stretch: 88%;
+  white-space: nowrap;
+}
+.player-credit a,
+.player-credit img {
+  display: block;
+  flex: none;
+}
+
+/* on Now the vinyl is on the rug */
+.player-vinyl {
+  transition: translate 0.55s cubic-bezier(0.3, 1.1, 0.4, 1);
+}
+.player[data-home] .player-vinyl {
+  translate: calc(var(--out) * -1 + 1px) 0;
+}
+.player-back {
+  transition: translate 0.55s cubic-bezier(0.3, 1.1, 0.4, 1);
+}
+.player[data-home] .player-back {
+  translate: calc(var(--out) * -0.86) 0;
+}
+
+@media (max-width: 1279px) {
+  .player {
+    --size: 46px;
+    --out: 15px;
+    top: calc(var(--safe-top) + 6px);
+    left: 6px;
+  }
+  .player-song {
+    display: none;
+  }
+  .player-back {
+    grid-template: "credit keys" 1fr / auto auto;
+    width: auto;
+    margin-left: -20px;
+    padding: 0 2px 0 26px;
+  }
+  .player-credit {
+    display: grid;
+    align-content: center;
+    gap: 3px;
+    border: 0;
+    font-size: 9.6px;
+    font-stretch: 80%;
+    line-height: 1.1;
+  }
+  .player-keys button {
+    width: 34px;
+    height: 46px;
+  }
+  /* pause, then close: there is room for two */
+  .player:not([data-state="paused"], [data-state="blocked"]) [data-key="close"],
+  .player:is([data-state="paused"], [data-state="blocked"]) [data-key="next"] {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .player {
+    animation: player-in 0.6s cubic-bezier(0.25, 1.15, 0.4, 1) backwards;
+  }
+  .player[data-state="off"] {
+    translate: 0 -140%;
+    transition: translate 0.32s cubic-bezier(0.6, 0, 0.9, 0.4);
+  }
+  .player-vinyl {
+    animation: player-out 0.7s 0.25s cubic-bezier(0.3, 1.2, 0.4, 1) backwards;
+  }
+  .player-vinyl i {
+    animation: player-turn 1.8s linear infinite paused;
+  }
+  .player[data-state="playing"] .player-vinyl i {
+    animation-play-state: running;
+  }
+}
+@keyframes player-in {
+  from {
+    translate: 0 -140%;
+  }
+}
+@keyframes player-out {
+  from {
+    translate: calc(var(--out) * -1) 0;
+  }
+}
+@keyframes player-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* what stands under that corner makes room */
+@media (min-width: 1280px) {
+  [data-record] .show[data-flat] {
+    padding-top: 122px;
+  }
+}
+@media (min-width: 1280px) and (min-height: 560px) {
+  [data-record] .tome {
+    margin-top: 110px;
+  }
+}
+@media (max-width: 384px) {
+  .player-keys button {
+    width: 31px;
+  }
+  [data-record] .corner > * {
+    width: 40px;
+  }
+}

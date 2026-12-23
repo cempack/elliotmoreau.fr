@@ -139,7 +139,7 @@ export class Disc implements Fixture {
   put(art: HTMLCanvasElement, way: number) {
     const t = new CanvasTexture(art);
     t.colorSpace = SRGBColorSpace;
-    t.anisotropy = 4;
+    t.anisotropy = 8;
     this.coming?.dispose();
     this.coming = t;
     if (!way || this.host.calm || this.k < 0.6) return this.swap();

@@ -5,8 +5,7 @@ import "@/components/room/sign.css";
 import "./groove.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chevron } from "@/components/Out";
-import { Courtesy } from "@/components/os/listen/Courtesy";
-import { listen as hear, position, prepare, stop, toggle, type Song } from "@/components/os/listen/player";
+import { listen as hear, listening, position, prepare, stop, toggle, type Song } from "@/components/os/listen/player";
 import { inBook } from "@/components/os/listen/book";
 import { live } from "@/components/os/listen/live";
 import { useExtract, useListening, useLive, useOffline } from "@/components/os/listen/useListening";
@@ -18,6 +17,7 @@ import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
 import type { Disc } from "./disc";
 import { useChannels, type Signal, type Sources } from "./signals";
+import { rim } from "./rim";
 import { drawSleeve, looks } from "./sleeves";
 
 const keyOf = (s?: Signal) => (s ? s.url || `${s.title} ${s.body}` : "");
@@ -45,7 +45,11 @@ export function Groove(sources: Sources) {
   const { phase } = useSky();
 
   /* ── which record ── */
-  const [at, setAt] = useState(0);
+  // (someone who comes back to it while it plays finds it on the rug)
+  const [at, setAt] = useState(() => {
+    const { queue, at: i } = listening.get();
+    return Math.max(0, records.findIndex((r) => r.url && r.url === queue[i]?.url));
+  });
   const front = Math.min(at, Math.max(0, count - 1));
   const record = records[front];
   // a new song comes on: whoever was looking at another record keeps it
@@ -89,21 +93,24 @@ export function Groove(sources: Sources) {
   }, [room]);
 
   useEffect(() => room?.seat("now", (W, H) => overRug(W, H), 0.9), [room]);
-  // the record stays in the room when its visitor leaves
-  useEffect(() => stop, []);
 
   const shown = useRef(-1);
   const song = songs[front];
   const pick = look[front];
+  const thanks = l.courtesy.join(" ");
+  const here = useExtract(record?.url);
+  const credited = !!here;
   const [art, setArt] = useState<{ canvas: HTMLCanvasElement; at: number } | null>(null);
   useEffect(() => {
     if (!song) return;
     let dead = false;
-    void drawSleeve({ title: song.title, artist: song.artist, cover: song.cover, look: pick }, 640).then((p) => !dead && setArt({ canvas: p.art, at: front }));
+    void drawSleeve({ title: song.title, artist: song.artist, cover: song.cover, look: pick }, 640)
+      .then((p) => rim(p.art, [song.title, song.artist, ...(credited ? [thanks] : [])]))
+      .then((canvas) => !dead && setArt({ canvas, at: front }));
     return () => {
       dead = true;
     };
-  }, [song, pick, front]);
+  }, [song, pick, front, thanks, credited]);
   const late = !!song && (!ready || !art);
   useEffect(() => (room && late ? room.gather("rug") : undefined), [room, late]);
   useEffect(() => {
@@ -146,7 +153,6 @@ export function Groove(sources: Sources) {
   );
   const waiting = on && heard.state === "waiting";
   // the words Listen would be on aren't there for a song nobody can hear here
-  const here = useExtract(record?.url);
   const play = useCallback(() => {
     if (!on && !here) return;
     blip(on ? "toggle" : "seat");
@@ -225,7 +231,6 @@ export function Groove(sources: Sources) {
           {live_ && !on ? <Beat /> : null}
           {says}
         </small>
-        {on && here && <Courtesy page={here.page} />}
       </article>
     </section>
   );

@@ -236,7 +236,8 @@ export function RoomLayer() {
           // ready and still covered by the opening: leave the machine to it
           if (status.get() === "on" && document.documentElement.dataset.introUp) return void (last = now);
           if (calm() && !it.stale) return;
-          const gap = now - last;
+          // (a picture's own time can be a little before the moment the room was ready)
+          const gap = Math.max(0, now - last);
           last = now;
           const drew = it.frame(now, Math.min(0.05, gap / 1000));
           it.tell();

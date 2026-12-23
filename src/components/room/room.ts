@@ -129,7 +129,7 @@ class Joint {
 const smooth = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 /** a move that leaves at once and settles softly: nobody waits for it to start or to stop */
 const glide = (t: number) => {
-  const u = t ** 0.72;
+  const u = Math.max(0, t) ** 0.72;
   return u * u * (3 - 2 * u);
 };
 const c01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -342,10 +342,10 @@ export class Room {
       transparent: true,
       depthWrite: false,
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-      fragmentShader: "varying vec2 vUv; void main(){ float d = length(vUv - .5)*2.; gl_FragColor = vec4(.05, .015, .02, .62*pow(max(1. - d, 0.), 1.35)); }",
+      fragmentShader: "varying vec2 vUv; void main(){ float d = length(vUv - .5)*2.; gl_FragColor = vec4(.004, .002, .003, .9*pow(max(1. - d, 0.), .8)); }",
     });
     for (const [who, x, z, w, d, turn] of [
-      [this.awake, 0.04, 2.45, 0.34, 0.56, -0.62],
+      [this.awake, 0.05, 2.46, 0.42, 0.62, -0.62],
       [this.curled, 0.77, 2.63, 0.62, 0.56, 0],
     ] as const) {
       const m = new Mesh(new PlaneGeometry(w, d), soft);
@@ -1141,7 +1141,10 @@ export class Room {
     }
     const d = see.sub(at).applyMatrix4(new Matrix4().extractRotation(on ? this.awake.matrixWorld.clone().multiply(head.pivot) : head.pivot).invert()).normalize();
     const yaw = Math.max(-1, Math.min(1, Math.atan2(d.x, d.z)));
-    const pitch = Math.max(-0.1, Math.min(0.12, -Math.asin(d.y)));
+    const pitch = Math.max(-0.1, Math.min(0.12, -Math.asin(Math.max(-1, Math.min(1, d.y)))));
+    // (one angle that isn't a number, and her head would be gone for good)
+    if (!Number.isFinite(this.gaze.x + this.gaze.y)) this.gaze.set(0, 0);
+    if (!Number.isFinite(yaw + pitch)) return;
     // (never so far that only the back of the head shows)
     this.gaze.x = toward(this.gaze.x, on ? Math.max(-1.25, Math.min(1.25, Math.max(-0.9 - round(on.turn), Math.min(0.9 - round(on.turn), yaw)))) : yaw, 5, dt);
     this.gaze.y = toward(this.gaze.y, pitch, 5, dt);

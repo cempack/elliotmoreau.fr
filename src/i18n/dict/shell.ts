@@ -120,9 +120,13 @@ const en = {
     resume: "Resume",
     stop: "Stop",
     retry: "Try again",
-    /** Apple asks for these words next to its extracts */
-    courtesy: "Provided courtesy of iTunes",
+    /** Apple asks for these words next to its extracts; in two lines */
+    courtesy: ["Provided courtesy", "of iTunes"],
     onApple: "Listen on Apple Music",
+    player: "Playing now",
+    back: "Back to the record: {song}",
+    next: "Next song",
+    close: "Stop the music",
   },
   music: {
     on: "on",
@@ -367,8 +371,12 @@ const fr: typeof en = {
     resume: "Reprendre",
     stop: "Arrêter",
     retry: "Réessayer",
-    courtesy: "Avec l’aimable autorisation d’iTunes",
+    courtesy: ["Avec l’aimable", "autorisation d’iTunes"],
     onApple: "Écouter sur Apple Music",
+    player: "En cours d’écoute",
+    back: "Revenir au disque : {song}",
+    next: "Morceau suivant",
+    close: "Couper la musique",
   },
   music: {
     on: "sur",
