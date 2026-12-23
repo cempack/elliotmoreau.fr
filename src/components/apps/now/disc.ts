@@ -104,6 +104,8 @@ export class Disc implements Fixture {
           if (r > .992) disc = vec3(.02);
           diffuseColor.rgb = mix(wool, disc, isVinyl);`
         )
+        // the sun lies on the grooves as a sheen; it doesn't turn them white
+        .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.directSpecular *= mix(1., .07, isVinyl);")
         .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(.95, vAt.x < .42 ? .5 : .34, isVinyl);")
         .replace(
           "#include <emissivemap_fragment>",

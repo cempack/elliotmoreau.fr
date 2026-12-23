@@ -161,6 +161,8 @@ export class Room {
   /** the colour on them now, and the one something in the room asked for */
   readonly paint = new Color();
   private readonly asked = new Color();
+  /** the asked colour as far as the brush has got: one scene colour runs into the next */
+  private readonly worked = new Color();
   private worn = 0;
   /** the sheers, drawn (1) while there is something to look at on the rug: at noon the sun falls right across it */
   private veil = 0;
@@ -805,14 +807,17 @@ export class Room {
   private tuned = 0;
   /** what goes on in the room paints it in a colour of its own; null gives it back to the sky */
   dye(c: Color | null) {
+    if (c) {
+      this.asked.copy(c);
+      if (!this.wearing && this.worn === 0) this.worked.copy(c);
+    }
     this.wearing = !!c;
-    if (c) this.asked.copy(c);
     this.stale = true;
   }
   private relight() {
     const { file, hour: h, weights, paint } = this;
     const up = smooth(this.wake);
-    paint.copy(h.paint).lerp(this.asked, smooth(this.worn));
+    paint.copy(h.paint).lerp(this.worked, smooth(this.worn));
     for (const m of this.painted) m.color.copy(paint).multiplyScalar(m.name === "floorpaint" ? 0.9 : 1);
     // painted walls throw their colour back at everything else
     const lum = 0.3 * paint.r + 0.55 * paint.g + 0.15 * paint.b;
@@ -1121,6 +1126,12 @@ export class Room {
       this.worn = calm ? to : this.worn + Math.sign(to - this.worn) * Math.min(Math.abs(to - this.worn), dt / 0.9);
       changed = true;
     }
+    if (this.wearing && !this.worked.equals(this.asked)) {
+      const { worked: w, asked: to } = this;
+      w.lerp(to, calm ? 1 : 1 - Math.exp(-5 * dt));
+      if (Math.abs(w.r - to.r) + Math.abs(w.g - to.g) + Math.abs(w.b - to.b) < 0.004) w.copy(to);
+      changed = true;
+    }
     if (this.wake < 1 && !this.fault) {
       this.wake = Math.min(1, this.wake + dt / 2.7);
       changed = true;
@@ -1216,10 +1227,41 @@ export class Room {
     if (!moved && !(ambient && now - this.drawn > 30)) return false;
     this.drawn = now;
     this.draw();
+    if (changed || this.stale || this.travel < 1) this.toned = false;
+    if (!this.toned && this.travel >= 1 && this.wake >= 1 && (calm || now - this.asking > 140)) {
+      this.asking = now;
+      this.toned = !changed;
+      this.tone();
+    } else if (!this.toned) this.again = true;
     // reflections still to come: with nothing moving, ask for one more frame
     this.stale = this.again || (calm && this.envDue > 0);
     this.again = false;
     return true;
+  }
+  private toned = false;
+  private asking = 0;
+  /** told the colour of the picture where the page writes on it and where the Dock stands, as it was just drawn */
+  onFloor: ((c: Color) => void) | null = null;
+  private tone() {
+    if (!this.onFloor) return;
+    const gl = this.gl.getContext();
+    const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight];
+    const tall = w / h < 1.15;
+    // a few short rows where the words are, and one where the Dock is; most of what's in them is floor
+    const rows: number[][] = this.bared ? (tall ? [[0.05, 0.36], [0.05, 0.27], [0.05, 0.18]] : [[0.03, 0.4], [0.03, 0.31], [0.03, 0.22]]) : [[0.04, 0.05], [0.72, 0.05], [0.04, 0.1]];
+    const n = 48;
+    const px = new Uint8Array(n * 4);
+    const all: number[][] = [];
+    for (const [x, y] of rows)
+      for (let i = 0; i < 3; i++) {
+        gl.readPixels(Math.min(w - n, Math.round((x + i * (tall ? 0.3 : 0.08)) * w)), Math.round(y * h), n, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        for (let k = 0; k < n; k += 4) all.push([px[k * 4], px[k * 4 + 1], px[k * 4 + 2]]);
+      }
+    // the middle one by brightness: a chair's leg or a patch of sun has no say
+    all.sort((a, b) => a[0] + 2 * a[1] + a[2] - b[0] - 2 * b[1] - b[2]);
+    const mid = all.slice(Math.floor(all.length * 0.35), Math.ceil(all.length * 0.65));
+    const c = [0, 1, 2].map((k) => mid.reduce((s, p) => s + p[k], 0) / mid.length / 255);
+    if (c[0] + c[1] + c[2] > 0.004) this.onFloor(new Color().setRGB(c[0], c[1], c[2], "srgb"));
   }
   private pass(m: ShaderMaterial, to: WebGLRenderTarget | null) {
     this.quad.material = m;

@@ -1,11 +1,11 @@
-/* written on the bare floor, in the shade: no patch of sun runs through the letters */
+/* the corner of the floor the words are on lies in the shade, in the floor's own colour (tint.ts): no patch of sun runs through them */
 .sign::before {
   content: "";
   position: absolute;
   z-index: -1;
-  inset: -46px -60px -70px -90px;
-  background: radial-gradient(closest-side, var(--paint) 52%, transparent);
-  opacity: 0.9;
+  inset: -90px -45% calc(-26px - var(--foot, 96px)) -64px;
+  background: radial-gradient(farthest-side at 0 100%, var(--paint) 46%, color-mix(in srgb, var(--paint) 60%, transparent) 70%, transparent);
+  pointer-events: none;
 }
 .sign {
   position: absolute;
@@ -28,6 +28,7 @@
 .sign div {
   display: flex;
   gap: 10px;
+  width: max-content;
   margin-top: 20px;
 }
 .sign :is(a, button) {
@@ -43,6 +44,7 @@
   color: var(--ink);
   font: 650 16px/1 var(--font-show);
   text-decoration: none;
+  white-space: nowrap;
   border-radius: 99px;
   box-shadow: inset 0 0 0 2px currentColor;
   pointer-events: auto;
@@ -82,6 +84,10 @@
   }
 }
 @media (max-aspect-ratio: 115 / 100) {
+  .sign::before {
+    inset: -80px -22px calc(-18px - var(--foot, 96px));
+    background: linear-gradient(transparent, color-mix(in srgb, var(--paint) 80%, transparent) 34%, var(--paint) 60%);
+  }
   .sign {
     left: 22px;
     right: 22px;

@@ -1,5 +1,6 @@
 "use client";
 
+import { wear } from "./tint";
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { appForPath, type AppId } from "../os/apps";
@@ -124,6 +125,7 @@ export function RoomLayer() {
       made?.dispose();
       made = null;
       delete document.documentElement.dataset.room;
+      wear(null);
     };
     const fail = () => {
       quit();
@@ -206,6 +208,7 @@ export function RoomLayer() {
         };
         cv.addEventListener("webglcontextlost", lost);
         off.push(() => cv.removeEventListener("webglcontextlost", lost));
+        it.onFloor = wear;
         room.set(it);
         raf = requestAnimationFrame(loop);
       } catch (e) {

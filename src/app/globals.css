@@ -138,6 +138,17 @@
   --ui-blur: 12px; /* applied twice (chained) */
 }
 
+/* the room's colours run into one another */
+@property --paint {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #64a0d4;
+}
+@property --ink {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #0a1f4d;
+}
 html:is([data-sky="dusk"], [data-sky="dawn"]) {
   --paint: #a2453e;
   --ink: #fff3ee;

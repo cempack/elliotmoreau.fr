@@ -41,7 +41,41 @@ export function coat({ h, s }: { h: number; s: number }, phase: SkyPhase) {
   return light ? { wall, paint, ink: of(0.85, 0.965), inverse: of(Math.min(1, s + 0.1), 0.17) } : { wall, paint, ink: of(Math.min(1, s + 0.1), 0.1), inverse: of(0.8, 0.965) };
 }
 
-/** what's written on the room takes the scene's colours; null: the hour's own again */
+const lum = (c: Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+const ratio = (a: Color, b: Color) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+let light: boolean | null = null;
+
+/**
+ * What is written on the floor takes its colour from the floor as it was
+ * drawn (room.ts, onFloor), so that whatever the hour, the song or the country
+ * does to it, the shade under the words is the floor's own and the words can
+ * be read. null: the hour's own colours again (globals.css).
+ */
+export function wear(floor: Color | null) {
+  const st = document.documentElement.style;
+  const put = (name: string, v?: Color) => (v ? st.setProperty(name, `#${v.getHexString("srgb")}`) : st.removeProperty(name));
+  if (!floor) {
+    light = null;
+    for (const n of ["--paint", "--ink", "--ink-inverse"]) put(n);
+    return;
+  }
+  const hsl = { h: 0, s: 0, l: 0 };
+  floor.getHSL(hsl, "srgb");
+  const pale = new Color().setHSL(hsl.h, Math.min(0.9, hsl.s + 0.2), 0.965, "srgb");
+  const deep = new Color().setHSL(hsl.h, Math.min(0.75, hsl.s + 0.25), 0.11, "srgb");
+  const [p, d] = [ratio(pale, floor), ratio(deep, floor)];
+  // the two inks don't take turns when it's a close call
+  light = light == null ? p > d : light ? p > d * 0.8 : p > d * 1.25;
+  const ink = light ? pale : deep;
+  const paint = floor.clone();
+  // the shade makes up what's missing, a little at a time
+  for (let i = 0; i < 24 && ratio(ink, paint) < 5.2; i++) paint.lerp(light ? new Color(0, 0, 0) : new Color(1, 1, 1), 0.06);
+  put("--paint", paint);
+  put("--ink", ink);
+  put("--ink-inverse", light ? deep : pale);
+}
+
+/** without a room there is no floor to look at: the scene's colour, as worked out from the picture */
 export function inkWith(c: ReturnType<typeof coat> | null) {
   const st = document.documentElement.style;
   const put = (name: string, v?: Color) => (v ? st.setProperty(name, `#${v.getHexString("srgb")}`) : st.removeProperty(name));

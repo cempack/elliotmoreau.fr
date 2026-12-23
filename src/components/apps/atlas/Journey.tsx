@@ -133,7 +133,7 @@ export function Journey() {
   useEffect(() => {
     // home is home: the sky's own colour, and Toulouse in the window
     const c = place.home ? null : coat(hue(place.id), phase);
-    inkWith(c);
+    if (!room) inkWith(c);
     room?.dye(c?.wall ?? null);
     if (!room || !c) return void room?.visit(null);
     let dead = false;
@@ -148,7 +148,7 @@ export function Journey() {
       dead = true;
     };
   }, [room, place, phase]);
-  useEffect(() => () => inkWith(null), []);
+  useEffect(() => (room ? undefined : () => inkWith(null)), [room]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {

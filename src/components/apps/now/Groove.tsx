@@ -83,7 +83,6 @@ export function Groove(sources: Sources) {
       disc.current = null;
       room.bare(false);
       room.dye(null);
-      inkWith(null);
       give();
       setReady(false);
     };
@@ -104,14 +103,14 @@ export function Groove(sources: Sources) {
   useEffect(() => {
     if (!art) return;
     const c = coat(hueOf(art.canvas), phase);
-    inkWith(c);
-    room?.dye(c.wall);
-    if (!ready) return () => inkWith(null);
+    if (room) room.dye(c.wall);
+    else inkWith(c);
+    if (!ready) return;
     const last = shown.current;
     shown.current = art.at;
     disc.current?.put(art.canvas, last < 0 || last === art.at ? 0 : art.at > last ? 1 : -1);
   }, [art, phase, room, ready]);
-  useEffect(() => () => inkWith(null), []);
+  useEffect(() => (flat ? () => inkWith(null) : undefined), [flat]);
   useEffect(() => disc.current?.play(sounding || live_ || (on && heard.state === "waiting")), [sounding, live_, on, heard.state, ready]);
   useEffect(() => {
     if (!ready) return;
