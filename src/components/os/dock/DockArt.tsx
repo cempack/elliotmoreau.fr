@@ -10,16 +10,14 @@ const marks: Record<IconId, string> = {
   now: "M3 10V14M7.5 6V18M12 3V21M16.5 8V16M21 10V14",
   contact: "M3 5H21V19H3ZM3 6L12 13L21 6",
   terminal: "M4 5L11 12L4 19M13 19H21",
-  overview: "M3 4H10V20H3ZM14 4H21V10H14ZM14 14H21V20H14Z",
   admin: "M3 10H21V21H3ZM7 10V5H9V3H15V5H17V10M12 14V17",
-  more: "M4 12H5M11.5 12H12.5M19 12H20",
   spotlight: "M7 3H13V5H15V7H17V13H15V15H13V17H7V15H5V13H3V7H5V5H7ZM15 15L21 21",
 };
 
 export function DockArt({ app, size }: { app: IconId; size: number }) {
   return (
     <svg aria-hidden className="os-system-glyph" width={size} height={size} viewBox="0 0 24 24"
-      fill="none" stroke="currentColor" strokeWidth={app === "more" ? 3 : 1.8} strokeLinecap="square" strokeLinejoin="round">
+      fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="square" strokeLinejoin="round">
       <path d={marks[app]} />
     </svg>
   );

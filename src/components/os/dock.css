@@ -1,684 +1,472 @@
-/* ─────────────────────────── emOS · dock ───────────────────────────
-   Desktop: a glass shelf of pixel tiles that magnifies under the pointer.
-   Phone: an iOS-style tab bar. Both hold still through page transitions
-   and step aside politely for sheets and the on-screen keyboard.
+/* ─────────────────────────── emOS · the shelf ───────────────────────────
+   The Dock (dock/Shelf.tsx): an oak plank along the foot of the screen,
+   seen from a little above. From the top: the icons, standing on the
+   plank's top face, then its front edge with their names on it. The same
+   at every size; only the measures change. --dock-h (globals.css) is all
+   the room it takes, icons included. */
 
-   Geometry (desktop): 48px icons, 6px gaps, shelf padding 9/10/11, 8px
-   off the bottom edge → 76px = var(--dock-h). */
-
-/* ── desktop dock ─────────────────────────────────────────────────── */
-
-.os-dock {
+.shelf {
+  --edge: 28px;
+  --face: 20px;
+  --icon: 44px;
+  --slot: 88px;
+  /* under the front edge: what the home indicator needs */
+  --under: max(0px, calc(env(safe-area-inset-bottom, 0px) - 10px));
+  /* 0 up, 1 down to its edge */
+  --down: 0;
   position: fixed;
   z-index: 50;
-  inset-inline: 0;
-  bottom: 0;
-  width: max-content;
-  margin-inline: auto;
-  /* the gap under the shelf and a little side slack belong to the hover
-     zone, so skimming the screen edge doesn't drop the magnification */
-  padding: 0 12px 8px;
-  transition: transform 0.3s var(--ease-out-quint);
-}
-
-.os-dock-shelf {
-  position: relative;
-  padding: 9px 10px 11px;
-}
-
-/* the glass plate stretches (scaleX) by exactly what the icons gained;
-   the shadow lives here, the refracting material on the inset child */
-.os-dock-plate {
-  position: absolute;
-  inset: 0;
-  border-radius: 14px;
-  transform-origin: 50% 50%;
-  box-shadow:
-    0 22px 48px -20px rgb(0 0 0 / 0.75),
-    0 2px 8px -3px rgb(0 0 0 / 0.45);
-}
-.os-dock-glass,
-.os-dock-solid {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-}
-/* the shelf holds only icons: clear glass, so the lake shows through and
-   its rim visibly bends it (frosted where refraction isn't available) */
-.os-dock-glass {
-  --os-glass-tint: rgb(13 16 14 / 0.84);
-  --os-glass-border: rgb(196 206 194 / 0.3);
-}
-.os-dock-glass {
-  --os-glass-rim: 2px;
-}
-/* during a view transition the dock is captured on its own and its
-   backdrop goes blank: swap in a solid twin of the glass for those
-   frames so it never flashes clear */
-.os-dock-solid {
-  background: rgb(16 19 17 / 0.95);
-  box-shadow:
-    inset 0 1px 0 var(--glass-rim-strong),
-    inset 0 0 0 1px var(--hairline);
-  opacity: 0;
-}
-html:active-view-transition .os-dock-solid {
-  opacity: 1;
-}
-
-.os-dock-list {
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
-}
-
-.os-dock-item {
-  position: relative;
-  flex: none;
-  width: 48px;
-  height: 48px;
-}
-
-
-.os-dock-sep {
-  position: relative;
-  flex: none;
-  align-self: center;
-  width: 1px;
-  height: 34px;
-  margin-inline: 5px;
-  background: linear-gradient(transparent, rgb(255 255 255 / 0.24) 22%, rgb(255 255 255 / 0.24) 78%, transparent);
-}
-
-.os-dock-link {
-  display: block;
-  width: 48px;
-  height: 48px;
-  border-radius: 13px;
-  outline-offset: 4px;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.os-dock-icon {
-  display: block;
-  width: 48px;
-  height: 48px;
-  transform-origin: 50% 100%;
-}
-.os-dock-bounce,
-.os-dock-press {
-  display: block;
-  width: 48px;
-  height: 48px;
-}
-/* press lands on pointer-down, springs back on release */
-.os-dock-press {
-  transition:
-    transform 0.32s var(--ease-spring),
-    filter 0.32s ease-out;
-}
-.os-dock-link[data-pressed] .os-dock-press {
-  transform: scale(0.9);
-  filter: brightness(0.75);
-  transition-duration: 0.06s;
-}
-
-/* running / active indicator */
-.os-dock-dot {
-  position: absolute;
-  left: 50%;
-  bottom: -7px;
-  width: 14px;
-  height: 2px;
-  margin-left: -7px;
-  border-radius: 1px;
-  background: var(--color-signal);
-  opacity: 0;
-  transform: scale(0.2);
-  transition:
-    opacity 0.3s ease-out,
-    transform 0.5s var(--ease-out-quint);
+  inset: auto 0 0;
+  height: calc(var(--edge) + var(--under) + 5px + var(--icon));
   pointer-events: none;
-}
-.os-dock-dot[data-on] {
-  opacity: 1;
-  transform: none;
-}
-
-/* tooltip: a small glass pill that rides above the (magnified) icon */
-.os-dock-tipwrap {
-  position: absolute;
-  left: -64px;
-  right: -64px;
-  bottom: calc(100% + 12px);
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-}
-.os-dock-tip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 8px 7px 12px;
-  border-radius: 8px;
-  font: 520 13px/1 var(--font-sans);
-  color: var(--cream);
-  white-space: nowrap;
-  background: var(--night);
-  box-shadow: inset 0 0 0 1px var(--rule),0 6px 16px #08071850;
-  opacity: 0;
-  transform: translateY(5px) scale(0.94);
-  transform-origin: 50% 100%;
-  transition:
-    opacity 0.12s ease-out,
-    transform 0.24s var(--ease-out-quint);
-}
-.os-dock-kbd {
-  display: inline-grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
-  border-radius: 6px;
-  font: 500 12px/1 var(--font-mono);
-  color: var(--color-label-2);
-  background: rgb(255 255 255 / 0.06);
-  box-shadow: inset 0 0 0 1px var(--hairline);
-}
-@media (hover: hover) {
-  .os-dock-item:hover .os-dock-tip {
-    opacity: 1;
-    transform: none;
-  }
-}
-.os-dock-item:has(.os-dock-link:focus-visible) .os-dock-tip {
-  opacity: 1;
-  transform: none;
-}
-
-/* ── phone tab bar ────────────────────────────────────────────────── */
-
-/* iOS's floating tab bar: a glass capsule held off the screen's edges,
-   each app's icon with its name under it. The current tab sits on a soft
-   pill that slides from tab to tab; a press lights a fainter one under the
-   finger at once. A slim handle rides above the capsule: tap it, or swipe
-   up anywhere on the bar, for every open window. A window runs under it
-   to the screen's edge and pads its content clear of it (window.css).
-   --dock-h (globals.css) is the band it takes: 12px for the handle, the
-   62px capsule, then --os-tabbar-gap under it (the home indicator's
-   inset, less the part the capsule can share). */
-.os-tabbar {
-  display: none;
-  position: fixed;
-  z-index: 50;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 12px max(12px, env(safe-area-inset-right)) var(--os-tabbar-gap, 10px) max(12px, env(safe-area-inset-left));
-  transition: transform 0.34s var(--ease-out-quint);
-  /* a vertical swipe on the bar is ours (it shows the open windows), not a scroll */
-  touch-action: pan-x;
-}
-/* the scroll edge: while a window runs under the bar, its content fades
-   into the screen's bottom edge instead of showing round the capsule */
-.os-tabbar::before {
-  content: "";
-  position: absolute;
-  inset: -20px 0 0;
-  z-index: -1;
-  background: linear-gradient(
-    to bottom,
-    transparent,
-    color-mix(in srgb, var(--color-ink-950) 62%, transparent) 42%,
-    color-mix(in srgb, var(--color-ink-950) 88%, transparent)
-  );
-  opacity: 0;
-  transition: opacity 0.25s ease-out;
-  pointer-events: none;
-}
-body:has(.os-win) .os-tabbar::before {
-  opacity: 1;
-}
-.os-tabbar-list {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  height: 62px;
-  max-width: 30rem;
-  margin: 0 auto;
-  padding: 4px;
-  list-style: none;
-  border-radius: 31px;
-  transition:
-    transform 0.42s var(--ease-out-quint),
-    opacity 0.28s ease-out,
-    visibility 0s;
-  background: color-mix(in srgb, var(--color-ink-950) 70%, transparent);
-  backdrop-filter: blur(20px) saturate(1.6);
-  /* light catches the top edge; a hairline holds the shape over light
-     wallpaper; one soft shadow lifts it off the screen */
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.1),
-    inset 0 0 0 1px var(--hairline),
-    0 16px 32px -16px rgb(0 0 0 / 0.7),
-    0 2px 8px -2px rgb(0 0 0 / 0.35);
-}
-.os-tabbar-item {
-  display: flex;
-  min-width: 0;
-}
-.os-tabbar-link {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 2px;
-  border-radius: 999px;
-  outline-offset: -2px;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  -webkit-touch-callout: none;
   user-select: none;
+  -webkit-user-select: none;
+  translate: 0 calc(var(--down) * (var(--edge) + var(--under) + 6px));
+  transition: translate var(--k-move);
 }
-/* the press: a faint pill under the finger, there the moment it lands */
-.os-tabbar-link::before {
-  content: "";
+.shelf-top,
+.shelf-front {
   position: absolute;
+  inset-inline: 0;
+  pointer-events: auto;
+}
+.shelf-top {
+  bottom: calc(var(--edge) + var(--under));
+  height: var(--face);
+  /* the picture's own shadow at the back of the plank */
+  box-shadow:
+    inset 0 1px 0 rgb(255 226 176 / 0.55),
+    inset 0 -1px 0 rgb(40 18 10 / 0.35),
+    0 -7px 14px -4px rgb(24 12 14 / 0.4);
+}
+.shelf-front {
+  bottom: 0;
+  height: calc(var(--edge) + var(--under));
+}
+
+.shelf-list {
+  position: absolute;
+  /* over the tab once raised */
+  z-index: 1;
   inset: 0;
-  border-radius: inherit;
-  background: color-mix(in srgb, var(--color-label) 7%, transparent);
-  opacity: 0;
-  scale: 0.92;
-  transition:
-    opacity 0.28s ease-out,
-    scale 0.36s var(--ease-out-quint);
-}
-.os-tabbar-link[data-pressed]::before {
-  opacity: 1;
-  scale: 1;
-  transition-duration: 0.06s;
-}
-.os-tabbar-face {
-  position: relative;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  min-width: 0;
-  max-width: 100%;
-}
-/* the current app: a soft pill behind its icon and name, sliding to the
-   next tab on a spring (MobileTabBar's Lens) */
-.os-tabbar-lens {
-  position: absolute;
-  inset: 0;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--color-label) 12%, transparent);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
-}
-.os-tabbar-icon {
-  position: relative;
-}
-.os-tabbar-icon,
-.os-tabbar-press {
-  display: block;
-  width: 32px;
-  height: 32px;
-}
-.os-tabbar-press {
-  opacity: 0.8;
-  transition:
-    transform 0.32s var(--ease-spring),
-    opacity 0.2s ease-out;
-}
-.os-tabbar-label {
-  max-width: 100%;
-  overflow: hidden;
-  color: var(--color-label-2);
-  /* iOS-small: 11px, with the bit of tracking small text needs */
-  font: 500 0.6875rem/0.8125rem var(--font-sans);
-  letter-spacing: 0.012em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  transition: color 0.2s ease-out;
-}
-.os-tabbar-link[aria-current="page"] .os-tabbar-press {
-  opacity: 1;
-}
-.os-tabbar-link[aria-current="page"] .os-tabbar-label {
-  color: var(--color-label);
-  font-weight: 600;
-}
-/* press: the icon gives under the finger at once, its name lights with it */
-.os-tabbar-link[data-pressed] .os-tabbar-press {
-  transform: scale(0.88);
-  opacity: 1;
-  transition-duration: 0.06s;
-}
-.os-tabbar-link[data-pressed] .os-tabbar-label {
-  color: var(--color-label);
-  transition-duration: 0.06s;
-}
-
-/* ── breakpoint: the dock becomes the tab bar ─────────────────────── */
-
-@media (max-width: 767px) {
-  /* --dock-h for the tab bar lives in globals.css */
-  .os-dock {
-    display: none;
-  }
-  .os-tabbar {
-    display: block;
-  }
-  /* get out of the keyboard's way while typing */
-  .os-tabbar[data-kbd] {
-    transform: translateY(calc(100% + 24px));
-  }
-}
-
-/* ── short landscape screens (height < 500px) ─────────────────────
-   The dock compacts to 0.8 (icons ~38px, 61px in all; --dock-h follows in
-   globals.css). Tooltips counter-scale so their text stays 13px; on touch
-   each icon's target reaches over the gaps and the shelf padding (~43 ×
-   54px). The phone tab bar sets each icon beside its name, a 48px capsule. */
-@media (min-width: 768px) and (max-height: 500px) {
-  .os-dock {
-    scale: 0.8;
-    transform-origin: 50% 100%;
-  }
-  .os-dock-tipwrap {
-    scale: 1.25;
-    transform-origin: 50% 100%;
-  }
-}
-@media (min-width: 768px) and (max-height: 500px) and (pointer: coarse) {
-  .os-dock-link {
-    position: relative;
-  }
-  .os-dock-link::after {
-    content: "";
-    position: absolute;
-    inset: -9px -3px -11px;
-  }
-}
-@media (max-width: 767px) and (max-height: 500px) {
-  /* phones on their side: icon beside its name, one short capsule */
-  .os-tabbar {
-    padding-top: 8px;
-  }
-  .os-tabbar-list {
-    height: 48px;
-    max-width: 40rem;
-    border-radius: 24px;
-  }
-  .os-tabbar-face {
-    flex-direction: row;
-    gap: 8px;
-  }
-}
-
-/* a sheet covers the bottom of the screen: step aside under it */
-html[data-sheet] .os-dock {
-  transform: translateY(calc(100% + 24px));
-}
-html[data-sheet] .os-tabbar {
-  transform: translateY(calc(100% + 24px));
-}
-
-/* ── view transitions: persistent chrome holds still ─────────────── */
-
-/* Named only while a transition runs: an element with a
-   view-transition-name is a backdrop root, so a permanent name would
-   leave the glass inside it nothing to blur. While named, each bar is
-   captured on its own above the windows and updates live. Its glass has
-   nothing to blur then (a backdrop root sees only itself, and a group's
-   own backdrop-filter isn't applied over the snapshots), so for those
-   frames each turns almost solid: the dock swaps in its solid twin, the
-   tab bar's capsule thickens its tint. Over the dark windows below, the
-   change doesn't show; see-through glass over moving text would. */
-html:active-view-transition .os-dock {
-  view-transition-name: os-dock;
-}
-html:active-view-transition .os-tabbar {
-  view-transition-name: os-tabbar;
-}
-html:active-view-transition .os-tabbar-list {
-  background: color-mix(in srgb, var(--color-ink-950) 93%, transparent);
-}
-::view-transition-group(os-dock),
-::view-transition-group(os-tabbar) {
-  z-index: 50;
-  animation: none;
-}
-::view-transition-new(os-dock),
-::view-transition-new(os-tabbar) {
-  animation: none;
-}
-::view-transition-old(os-dock),
-::view-transition-old(os-tabbar) {
-  display: none;
-}
-
-/* ── More (phones): a solid sheet, readable over anything ──────────── */
-
-/* laid out like an iOS settings page: a title, then inset grouped lists
-   (the apps, then the tools), rows split by hairlines that start where
-   the text does */
-.em-sheet.os-more {
-  --sheet-radius: var(--radius-window);
-  background: var(--night);
-  border: 1px solid var(--rule);
-  border-bottom: 0;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-.os-more .em-sheet-content {
-  padding: 4px 16px calc(20px + env(safe-area-inset-bottom));
-}
-.os-more-title {
-  margin: 0 4px 14px;
-  color: var(--color-label);
-  font: 520 30px/1.15 EmPixel,monospace;
-  letter-spacing: -0.015em;
-}
-.os-more-list {
+  justify-content: center;
   margin: 0;
   padding: 0;
-  overflow: hidden;
-  border-radius: 14px;
-  background: var(--panel);
   list-style: none;
+  opacity: calc(1 - var(--down));
+  translate: 0 calc(var(--down) * 14px);
+  transition:
+    opacity var(--k-press),
+    translate var(--k-move);
 }
-.os-more-list + .os-more-list {
-  margin-top: 20px;
+.shelf-item {
+  display: flex;
+  width: var(--slot);
+  pointer-events: auto;
 }
-.os-more-list > li {
+.shelf-item--terminal {
+  margin-left: 26px;
+}
+.shelf-link {
   position: relative;
-}
-.os-more-list > li + li::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 70px;
-  height: 1px;
-  background: var(--hairline);
-  pointer-events: none;
-}
-.os-more-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   align-items: center;
-  gap: 14px;
-  width: 100%;
-  min-height: 64px;
-  padding: 10px 16px 10px 12px;
-  border: 0;
-  background: transparent;
-  color: var(--color-label);
-  font: inherit;
-  text-align: left;
+  min-width: 0;
+  color: var(--k-ink-on-wood);
+  cursor: pointer;
+  outline: none;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
-  transition: background-color 0.2s ease-out;
 }
-.os-more-row[aria-current="page"] {
-  background: color-mix(in srgb, var(--color-label) 5%, transparent);
+.shelf-icon {
+  position: relative;
+  display: block;
+  width: var(--icon);
+  height: calc(var(--icon) + 5px);
+  transition: scale var(--k-press);
+  transform-origin: 50% 90%;
 }
-/* press lands at once (no :active delay on iOS: the sheet listens for touches) */
-.os-more-row:active {
-  background: color-mix(in srgb, var(--color-label) 10%, transparent);
-  transition-duration: 0.04s;
+.shelf-link[data-pressed] .shelf-icon {
+  scale: 0.93;
 }
-.os-more-text {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.os-more-name {
-  font-size: 1.0625rem;
-  font-weight: 600;
-  line-height: 1.3;
-}
-/* a second line when it needs one, never cut mid-sentence */
-.os-more-hint {
-  display: -webkit-box;
-  overflow: hidden;
-  color: var(--color-label-2);
-  font-size: 0.875rem;
-  line-height: 1.35;
-  text-wrap: pretty;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
-.os-more-row .os-system-glyph { color:var(--accent); }
-
-/* ── preferences ──────────────────────────────────────────────────── */
-
-@media (prefers-reduced-motion: reduce) {
-  .os-dock,
-  .os-tabbar,
-  .os-dock-press,
-  .os-tabbar-press,
-  .os-dock-dot,
-  .os-dock-tip,
-  .os-tabbar-link::before,
-  .os-more-row {
-    transition-duration: 0.01s;
-  }
-  .os-dock-link[data-pressed] .os-dock-press,
-  .os-tabbar-link[data-pressed] .os-tabbar-press {
-    transform: none;
-  }
-  .os-tabbar-link::before {
-    scale: 1;
-  }
-  .os-tabbar-list,
-  .os-tabbar-handle {
-    transition-duration: 0.01s !important;
-  }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .os-dock-tip {
-    background: rgb(21 25 22 / 0.97);
-    backdrop-filter: none;
-  }
-  .os-tabbar-list {
-    background: var(--color-ink-900);
-    backdrop-filter: none;
-  }
-}
-
-@media (prefers-contrast: more) {
-  .os-dock-tip {
-    box-shadow: inset 0 0 0 1px var(--hairline);
-  }
-  .os-tabbar-list {
-    background: var(--color-ink-900);
-  }
-  .os-tabbar-lens {
-    box-shadow: inset 0 0 0 1px var(--hairline);
-  }
-  .os-dock-tip {
-    background: var(--color-ink-900);
-  }
-  .os-dock-sep {
-    background: var(--hairline);
-  }
-}
-
-@media (forced-colors: active) {
-  .os-dock-dot {
-    background: CanvasText;
-    box-shadow: none;
-  }
-  .os-dock-tip,
-  .os-tabbar-list,
-  .os-tabbar-lens,
-  .os-more-list {
-    border: 1px solid CanvasText;
-  }
-  .os-dock-sep {
-    background: CanvasText;
-  }
-}
-
-/* the tab bar's handle (like a phone's home indicator, above the
-   capsule): every open window. The pill sits in the bar's 12px top band;
-   its target reaches a little above it, never over the tabs' icons */
-.os-tabbar-handle {
+/* where it touches the wood: a dark line at its feet, a softer pool to the right */
+.shelf-shadow {
   position: absolute;
-  top: -8px;
-  left: 50%;
+  left: 2px;
+  right: -7px;
+  bottom: 0;
+  height: 13px;
+  background:
+    radial-gradient(50% 24% at 44% 48%, rgb(32 12 8 / 0.75), transparent),
+    radial-gradient(50% 50% at 54% 54%, rgb(32 12 8 / 0.5), transparent);
+}
+.shelf-hop {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--icon);
+}
+.shelf-model {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* each drawing ends a few pixels above its frame: put its feet down */
+  translate: 0 calc(var(--feet, 4) * var(--icon) / 88);
+}
+.shelf-model[data-model="home"] {
+  --feet: 5;
+}
+.shelf-model[data-model="atlas"] {
+  --feet: 8;
+}
+.shelf-model[data-model="now"] {
+  --feet: 6;
+}
+.shelf-model[data-model="terminal"] {
+  --feet: 13;
+}
+.shelf-model img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+/* under the pointer a model turns to show its other side, view by view */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .shelf-model {
+    background: var(--turn) 0 center / 1700% 100% no-repeat;
+    image-rendering: pixelated;
+    transition: background-position-x 230ms steps(16);
+  }
+  .shelf-model img {
+    visibility: hidden;
+  }
+  .shelf-link:is(:hover, :focus-visible) .shelf-model {
+    background-position-x: 100%;
+    transition-duration: 340ms;
+  }
+}
+
+/* the names, on the front edge */
+.shelf-name {
+  position: relative;
   display: grid;
-  justify-items: center;
-  align-items: start;
-  width: 5.5rem;
-  height: 22px;
-  padding-top: 12px;
-  translate: -50% 0;
-  touch-action: none;
-  -webkit-tap-highlight-color: transparent;
-  transition: translate 0.42s var(--ease-out-quint);
+  place-items: center;
+  height: var(--edge);
+  padding: 1px 7px 0;
+  font: 700 14px/1 var(--font-type), monospace;
+  white-space: nowrap;
+  text-shadow: 0 -1px 0 rgb(30 12 6 / 0.75);
 }
-.os-tabbar-handle > span {
-  width: 2.25rem;
-  height: 4px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--color-label) 46%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-ink-950) 20%, transparent);
+@media (hover: hover) {
+  .shelf-link:hover .shelf-name {
+    color: var(--k-brass-hi);
+  }
+}
+/* the open one: its name is on a card, slipped in a brass holder */
+.shelf-link:is([aria-current="page"], [aria-pressed="true"]) .shelf-name {
+  color: var(--k-ink);
+  text-shadow: none;
+}
+.shelf-link:is([aria-current="page"], [aria-pressed="true"]) .shelf-name::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 3px -1px 4px;
+  border: 2px solid;
+  border-color: var(--k-brass-hi) var(--k-brass) var(--k-brass-lo);
+  border-radius: 2px;
+  background: linear-gradient(#e2cfa6, var(--k-paper) 35%);
+  box-shadow: 0 1px 2px rgb(24 12 14 / 0.7);
+}
+.shelf-link:focus-visible .shelf-name {
+  outline: 3px solid #fff3dc;
+  outline-offset: -1px;
+  box-shadow: 0 0 0 5px #1c6fd1;
+}
+
+/* ── the dog, asleep at the end of the shelf ── */
+.shelf-dog {
+  position: absolute;
+  left: calc(50% - var(--slot) * 3.5 - 168px);
+  bottom: calc(var(--edge) + 1px);
+  width: 84px;
+  pointer-events: auto;
+  opacity: calc(1 - var(--down));
+  translate: 0 calc(var(--down) * 14px);
   transition:
-    width 0.2s var(--ease-out-quint),
-    background-color 0.2s;
+    opacity var(--k-press),
+    translate var(--k-move);
 }
-.os-tabbar-handle:active > span {
-  width: 2.75rem;
-  background: var(--color-label);
-  transition-duration: 0.06s;
+.shelf-dog::before {
+  content: "";
+  position: absolute;
+  inset: auto -8px -4px 0;
+  height: 12px;
+  background: radial-gradient(50% 50%, rgb(32 12 8 / 0.6), transparent);
 }
-.os-tabbar-handle:focus-visible {
-  outline: none;
+.shelf-dog svg {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: visible;
 }
-.os-tabbar-handle:focus-visible > span {
-  outline: 2px solid var(--color-signal);
-  outline-offset: 3px;
+.terrier-head {
+  transform: translateY(3px);
 }
-.os-tabbar[data-kbd] .os-tabbar-handle {
+.terrier-eye,
+.shelf-dog:hover .terrier-nap {
   display: none;
 }
-@media (max-height: 500px) {
-  .os-tabbar-handle {
-    top: -10px;
-    height: 18px;
-    padding-top: 11px;
+.shelf-dog:hover .terrier-eye {
+  display: block;
+}
+.shelf-dog:hover .terrier-head {
+  transform: none;
+}
+.terrier-tail {
+  transform-origin: 34px 15px;
+  transform: rotate(42deg);
+}
+.shelf-dog:hover .terrier-tail {
+  transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .terrier-head {
+    transition: transform 150ms steps(3);
   }
-  .os-tabbar-handle > span {
-    height: 3px;
+  .shelf-dog:hover .terrier-tail {
+    animation: terrier-wag 0.22s steps(4) infinite alternate;
+  }
+  @keyframes terrier-wag {
+    from {
+      transform: rotate(-18deg);
+    }
+    to {
+      transform: rotate(39deg);
+    }
+  }
+}
+@media (max-width: 1019px) {
+  .shelf-dog {
+    display: none;
+  }
+}
+
+/* ── the brass tab that brings the shelf back up ── */
+.shelf-pull {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--edge) + var(--under) + var(--face) - 8px);
+  display: none;
+  place-items: end center;
+  width: 96px;
+  height: 44px;
+  translate: -50% 0;
+  opacity: var(--down);
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity var(--k-press);
+}
+.shelf-pull span {
+  position: relative;
+  width: 58px;
+  height: 17px;
+  border-radius: 7px 7px 1px 1px;
+  background: linear-gradient(var(--k-brass-hi), var(--k-brass) 40%, var(--k-brass-lo));
+  box-shadow:
+    inset 0 1px 0 #fff6d4,
+    0 0 0 1px rgb(60 34 6 / 0.55),
+    0 2px 5px rgb(24 12 14 / 0.5);
+}
+.shelf-pull span::before {
+  content: "";
+  position: absolute;
+  left: calc(50% - 5px);
+  top: 7px;
+  width: 8px;
+  height: 8px;
+  border: solid #3a240c;
+  border-width: 2px 0 0 2px;
+  rotate: 45deg;
+}
+.shelf-pull:focus-visible {
+  outline: none;
+}
+.shelf-pull:focus-visible span {
+  outline: 3px solid #1c6fd1;
+  outline-offset: 2px;
+}
+
+/* ── going down ──
+   On a wide screen for whoever has something standing there; on a phone
+   held sideways for every app, since the screen is so short. */
+@media (min-width: 1024px) and (min-height: 501px) {
+  .shelf[data-low="foot"] .shelf-pull {
+    display: grid;
+  }
+  .shelf[data-low="foot"]:not([data-up], :has(:focus-visible)) {
+    --down: 1;
+  }
+}
+@media (max-height: 500px) {
+  .shelf[data-low] .shelf-pull {
+    display: grid;
+  }
+  .shelf[data-low]:not([data-up], :has(:focus-visible)) {
+    --down: 1;
+  }
+}
+@media (hover: hover) {
+  .shelf[data-low]:hover {
+    --down: 0 !important;
+    /* a pointer only passing over the edge doesn't raise it */
+    transition-delay: 70ms;
+  }
+}
+.shelf[data-low]:not([data-up], :hover, :has(:focus-visible)) :is(.shelf-list, .shelf-item, .shelf-dog) {
+  pointer-events: var(--low-events, auto);
+}
+@media (min-width: 1024px) and (min-height: 501px) {
+  .shelf[data-low="foot"] {
+    --low-events: none;
+  }
+}
+@media (max-height: 500px) {
+  .shelf[data-low] {
+    --low-events: none;
+  }
+}
+
+/* ── tablets ── */
+@media (max-width: 859px) {
+  .shelf {
+    --slot: 76px;
+  }
+}
+/* ── phones: six across the whole width ── */
+@media (max-width: 599px) {
+  .shelf {
+    --edge: 26px;
+    --slot: 16.666%;
+    --face: 24px;
+  }
+  .shelf-item--terminal {
+    display: none;
+  }
+  .shelf-name {
+    padding-inline: 4px;
+    font-size: 13px;
+    letter-spacing: -0.05em;
+  }
+}
+@media (max-width: 359px) {
+  .shelf-name {
+    padding-inline: 2px;
+    letter-spacing: -0.085em;
+  }
+}
+/* ── a phone held sideways: every name beside its icon, on the edge ── */
+@media (max-height: 500px) {
+  .shelf {
+    --edge: 40px;
+    --face: 8px;
+    --icon: 32px;
+    --slot: auto;
+    height: calc(var(--edge) + var(--under) + var(--face));
+    translate: 0 calc(var(--down) * (var(--edge) + var(--under)));
+  }
+  .shelf-list {
+    inset-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+    bottom: var(--under);
+    gap: 2px;
+  }
+  .shelf-item {
+    min-width: 48px;
+  }
+  .shelf-link {
+    flex-direction: row;
+    gap: 5px;
+    padding: 0 9px;
+  }
+  .shelf-icon {
+    height: 32px;
+    margin-top: -2px;
+  }
+  .shelf-shadow {
+    display: none;
+  }
+  .shelf-name {
+    height: 30px;
+    padding-inline: 5px;
+    font-size: 13px;
+  }
+  .shelf-item--terminal {
+    margin-left: 6px;
+  }
+  .shelf-dog {
+    display: none;
+  }
+  .shelf-pull {
+    bottom: calc(var(--edge) + var(--under) + var(--face) - 1px);
+    height: 36px;
+  }
+}
+@media (max-height: 500px) and (max-width: 739px) {
+  .shelf-item--terminal {
+    display: none;
+  }
+  .shelf-link {
+    padding: 0 5px;
+    gap: 2px;
+  }
+}
+
+/* ── stepping aside: the keyboard, a sheet, what hangs from the beam on a phone ── */
+@media (max-width: 767px), (max-height: 500px) {
+  .shelf[data-typing] {
+    translate: 0 calc(100% + 24px);
+  }
+}
+html[data-sheet] .shelf,
+body:has(.hang[data-low][data-down]) .shelf {
+  translate: 0 calc(100% + 24px);
+}
+
+/* ── page transitions: the shelf holds still ── */
+html:active-view-transition .shelf {
+  view-transition-name: os-dock;
+}
+::view-transition-group(os-dock) {
+  z-index: 50;
+  animation: none;
+}
+::view-transition-new(os-dock) {
+  animation: none;
+}
+::view-transition-old(os-dock) {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shelf,
+  .shelf-list,
+  .shelf-dog,
+  .shelf-pull,
+  .shelf-icon {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .shelf-link:is([aria-current="page"], [aria-pressed="true"]) .shelf-name {
+    outline: 2px solid CanvasText;
   }
 }

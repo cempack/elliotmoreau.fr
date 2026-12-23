@@ -15,7 +15,6 @@ import "@/components/room/theme.css";
 import "@/components/room/apps.css";
 import { MenuBar } from "./MenuBar";
 import { Dock } from "./Dock";
-import { WindowsOverview } from "./WindowsOverview";
 import { ListenCard } from "./listen/ListenCard";
 import { Intro } from "./Intro";
 import { ContextMenu } from "./context/ContextMenu";
@@ -27,7 +26,7 @@ import { ContentSync } from "@/lib/contentSync";
 
 /**
  * emOS: the persistent chrome around every app. Order matters for
- * stacking: the room (z0) → app content → the windows overview (z45) → dock/menu bar (z50) →
+ * stacking: the room (z0) → app content → dock/menu bar (z50) →
  * terminal → the right-click menu (z90) → intro (z100).
  */
 export function OSShell({ data, children }: { data: SiteData; children: React.ReactNode }) {
@@ -47,7 +46,6 @@ export function OSShell({ data, children }: { data: SiteData; children: React.Re
             <Backdrop />
             <MenuBar />
             <div className="os-stage relative z-10 flex min-h-svh flex-col overflow-x-clip">{children}</div>
-            <WindowsOverview />
             <Dock />
             <ListenCard />
             <Terminal />

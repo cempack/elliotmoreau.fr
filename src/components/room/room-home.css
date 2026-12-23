@@ -113,7 +113,7 @@
 .room-role {
   position: absolute;
   left: 24px;
-  bottom: 26px;
+  bottom: calc(var(--dock-h) + 14px);
   margin: 0;
   color: #fff3dc;
   font: 400 19px/1.2 EmPixel, var(--font-sans);
@@ -123,7 +123,7 @@
 .room-defrag {
   position: absolute;
   left: 24px;
-  bottom: 60px;
+  bottom: calc(var(--dock-h) + 48px);
   display: flex;
   align-items: center;
   gap: 12px;

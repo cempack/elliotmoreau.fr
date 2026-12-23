@@ -1,141 +1,14 @@
-import { useEffect, useRef } from "react";
-import Link from "next/link";
-import { useI18n } from "@/i18n/client";
-
-function useRoaming(home: boolean) {
-  const ref = useRef<HTMLAnchorElement>(null);
-  useEffect(() => {
-    const dog = ref.current!;
-    const shelf = dog.parentElement!;
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-    let timer: number;
-    let run: Animation | undefined;
-    let away = false;
-    let east = false;
-
-    function pause() {
-      if (run?.playState === "finished") return;
-      if (dog.matches(":hover, :focus-within") || document.hidden) {
-        run?.pause();
-      } else if (run?.playState === "paused") run.play();
-    }
-    function trot() {
-      if (document.hidden || dog.matches(":hover, :focus-within")) {
-        timer = window.setTimeout(trot, 1200);
-        return;
-      }
-      const { left, width } = shelf.getBoundingClientRect();
-      const lip = east ? width - dog.offsetLeft - dog.offsetWidth : dog.offsetLeft;
-      const distance = Math.round(left + lip - 18);
-      const jump = home && left > dog.offsetWidth + 72;
-      // The floor is alongside the dock. On small screens the whole walk stays on its rim.
-      const floor = jump ? shelf.offsetHeight - 8 : 0;
-      const stops = [[0, 0]];
-      if (jump) stops.push([lip, 0], [lip + 50, -16], [lip + 106, floor]);
-      stops.push([distance, floor]);
-      if (away) stops.reverse();
-      run?.cancel();
-      delete dog.dataset.alert;
-      dog.dataset.stride = east !== away ? "right" : "left";
-      run = dog.animate(
-        stops.map(([x, y]) => ({
-          transform: "translate3d(" + (east ? x : -x) + "px," + y + "px,0)",
-          offset: away ? 1 - x / distance : x / distance,
-        })),
-        { duration: distance * 4.5, fill: "forwards" },
-      );
-      run.onfinish = () => {
-        delete dog.dataset.stride;
-        away = !away;
-        if (away) dog.dataset.alert = "";
-        else if (jump) east = !east;
-        timer = window.setTimeout(trot, away ? 2700 : 16000);
-      };
-      pause();
-    }
-    function reset() {
-      window.clearTimeout(timer);
-      if (run) {
-        run.onfinish = null;
-        run.cancel();
-        run = undefined;
-      }
-      away = false;
-      east = false;
-      delete dog.dataset.stride;
-      delete dog.dataset.alert;
-      dog.hidden = false;
-      const room = shelf.getBoundingClientRect().left + dog.offsetLeft;
-      dog.hidden = !home && room < 110;
-      if (!reduced.matches && room >= 110) timer = window.setTimeout(trot, 3200);
-    }
-    const resize = new ResizeObserver(reset);
-    resize.observe(shelf);
-    window.addEventListener("resize", reset);
-    reduced.addEventListener("change", reset);
-    document.addEventListener("visibilitychange", pause);
-    const events = ["mouseenter", "mouseleave", "focus", "blur"];
-    events.forEach((event) => dog.addEventListener(event, pause));
-    return () => {
-      resize.disconnect();
-      window.removeEventListener("resize", reset);
-      reduced.removeEventListener("change", reset);
-      document.removeEventListener("visibilitychange", pause);
-      events.forEach((event) => dog.removeEventListener(event, pause));
-      window.clearTimeout(timer);
-      if (run) run.onfinish = null;
-      run?.cancel();
-      delete dog.dataset.stride;
-      delete dog.dataset.alert;
-    };
-  }, [home]);
-  return ref;
-}
-
-function Paws({ far = false }: { far?: boolean }) {
-  return (
-    <g fill={far ? "#cea998" : "#fff6dc"}>
-      {[16, 30].map((x, i) => (
-        <g key={x} transform={"translate(" + (x + (far ? 2 : 0)) + " 13)"}>
-          <g className={"terrier-paw" + (Boolean(i) === far ? "" : " opposite")}>
-            <path fill="#271b24" d="M-2 0H3V9H2V11H-4V8H-2Z" />
-            <path d="M-1 0H2V9H1V10H-3V9H-1Z" />
-          </g>
-        </g>
-      ))}
-    </g>
-  );
-}
-
-// One unit per pixel. The paws stay on the edge of the shelf when he looks up.
-export function Terrier({ home = true }: { home?: boolean }) {
-  const ref = useRoaming(home);
-  const { t, path } = useI18n();
+// One unit per pixel. Asleep on the shelf; a hand near him and he looks up.
+export function Terrier() {
   const ink = "#271b24",
     cream = "#fff6dc",
     shadow = "#cea998",
     tan = "#d67c34",
     brown = "#864124";
   return (
-    <Link
-      ref={ref}
-      data-home={home}
-      href={path("/now")}
-      aria-label={t.shell.apps.now}
-      className="desk-terrier"
-      transitionTypes={["app-open"]}
-    >
-      <svg viewBox="0 0 42 24" fill={ink} aria-hidden="true" shapeRendering="crispEdges">
+    <span className="shelf-dog" aria-hidden>
+      <svg viewBox="0 0 42 24" fill={ink} shapeRendering="crispEdges">
         <g className="terrier-sprite">
-          <g className="terrier-running">
-            <Paws far />
-            <path d="M12 6H21V5H32V6H35V8H37V15H34V17H14V15H12Z" />
-            <path fill={cream} d="M13 7H22V6H32V7H35V9H36V14H33V16H15V14H13Z" />
-            <path fill={tan} d="M26 6H32V7H35V9H36V14H34V12H31V10H28V9H26Z" />
-            <Paws />
-            <path fill="#fc5842" d="M15 7H19V12H17V14H15Z" />
-            <path fill="#ffcb52" d="M16 14H18V16H16Z" />
-          </g>
           <g className="terrier-rump">
             <g className="terrier-tail">
               <path d="M32 13h3v-1h1v-1h1V9h1V6h3v6h-1v2h-1v1h-1v1h-2v1h-4z" />
@@ -176,6 +49,6 @@ export function Terrier({ home = true }: { home?: boolean }) {
           </g>
         </g>
       </svg>
-    </Link>
+    </span>
   );
 }

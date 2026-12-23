@@ -3,14 +3,8 @@
 body
   :is(
     .os-win,
-    .os-menubar,
-    .os-menubar-panel,
     .os-toast-stack,
-    .os-ctx-layer,
     .os-picker,
-    .os-ov,
-    .os-dock,
-    .os-tabbar,
     .os-term,
     .os-off,
     .os-crash,
@@ -48,9 +42,6 @@ body
 }
 body
   :is(
-    .os-menubar-panel.glass-thick,
-    .os-toast.glass-thick,
-    .os-ctx,
     .os-picker,
     .app-admin-picker,
     .em-palette-panel,
@@ -58,7 +49,6 @@ body
     .os-crash,
     .app-nf-alert-glass,
     .os-term-win,
-    .em-sheet.os-more,
     .app-atlas-sheet-glass
   ) {
   background: var(--night);
@@ -71,54 +61,42 @@ body
 body :is(.app-atlas-sheet-glass, .app-nf-alert-glass) > .os-glass-pane {
   display: none;
 }
-body .os-menubar-panel[data-sheet],
-body .em-sheet.os-more,
 body .app-atlas-sheet-glass {
   border-radius: 16px 16px 0 0;
 }
 body
   :is(
-    .os-toast,
-    .os-ctx,
     .os-picker,
     .app-admin-picker,
-    .os-menubar-panel,
     .em-sheet,
     .em-palette,
     .postal-review
   ) {
   font-family: var(--font-sans);
 }
-body :is(.os-ctx-item, .os-picker-opt, .app-admin-picker-opt, .em-palette-option, .os-more-row) {
+body :is(.os-picker-opt, .app-admin-picker-opt, .em-palette-option) {
   border-radius: 7px;
 }
 body
   :is(
-    .os-ctx-item[data-active],
     .os-picker-opt[data-active],
     .app-admin-picker-opt[aria-selected="true"],
-    .os-more-row[aria-current="page"],
     .em-palette-hl
   ) {
   background: var(--highlight);
 }
 body
   :is(
-    .os-ctx-item[data-active],
     .os-picker-opt[aria-selected="true"],
     .app-admin-picker-opt[aria-selected="true"],
-    .os-more-row[aria-current="page"],
     .em-palette-option[aria-selected="true"]
   ) {
   color: var(--accent);
 }
 body
   :is(
-    .os-toast,
-    .os-ctx,
     .os-picker,
     .app-admin-picker,
-    .os-menubar-panel,
     .em-sheet,
     .em-palette,
     .postal-review,
@@ -128,18 +106,14 @@ body
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
-body :is(.os-menubar-panel, .os-toast, .os-win, .em-sheet, .os-crash, .app-nf, .em-palette) :is(h1, h2, h3) {
+body :is( .os-win, .em-sheet, .os-crash, .app-nf, .em-palette) :is(h1, h2, h3) {
   text-wrap: balance;
 }
-body :is(.os-menubar-panel, .os-toast, .os-win, .em-sheet, .os-crash, .app-nf, .em-palette) p {
+body :is( .os-win, .em-sheet, .os-crash, .app-nf, .em-palette) p {
   text-wrap: pretty;
 }
 body
   :is(
-    .os-week,
-    .os-toast-when,
-    .os-menubar-note-when,
-    .os-about-specs,
     .em-palette-count,
     .st-tip,
     .app-atlas-stats-list
@@ -147,7 +121,7 @@ body
   font-variant-numeric: tabular-nums;
 }
 body
-  :is(.os-menubar-panel, .os-toast, .em-sheet, .em-palette, .os-ctx, .os-picker, .app-admin-picker, .os-win)
+  :is( .em-sheet, .em-palette, .os-picker, .app-admin-picker, .os-win)
   ::selection {
   color: var(--night);
   background: var(--accent);
@@ -185,8 +159,7 @@ body .em-palette .em-palette-foot {
   background: var(--night);
   border-color: var(--rule);
 }
-body .em-palette :is(.em-palette-field, .em-palette-foot) kbd,
-body .os-ctx-kbd {
+body .em-palette :is(.em-palette-field, .em-palette-foot) kbd {
   background: var(--panel);
   border: 1px solid var(--rule);
   border-radius: 5px;
@@ -198,71 +171,7 @@ body .os-ctx-kbd {
 body .em-palette .em-palette-field kbd {
   background: var(--night);
 }
-body .os-ctx-item[data-active] .os-ctx-kbd {
-  color: var(--cream);
-}
-body .os-toast-icon {
-  border-radius: 7px;
-  box-shadow: none;
-  background: var(--panel);
-  color: var(--accent);
-}
-body .os-toast-title {
-  font: 600 14px/1.3 var(--font-sans);
-}
-body .os-toast-text {
-  line-height: 1.45;
-}
-body .os-toast-close {
-  box-shadow: none;
-}
-body .os-toast-close:hover {
-  background: var(--stage-light);
-  color: var(--cream);
-}
-body .os-menubar-panel :is(.os-menubar-note, .os-about-card summary) {
-  border-radius: 7px;
-}
-body .os-menubar-panel .os-menubar-note:hover {
-  background: var(--over);
-}
-body .os-menubar-panel .os-about-card summary {
-  padding-inline: 7px;
-}
-body .os-menubar-panel .os-about-card[open] summary {
-  color: var(--accent);
-}
-body .os-menubar-panel .os-about-specs {
-  background: var(--panel);
-  border-radius: 8px;
-  padding: 12px;
-  margin: 0 0 12px;
-}
-body .os-menubar-panel :is(.os-about-made, .os-menubar-nc-day, .os-about-row, .os-ticket-url) {
-  line-height: 1.45;
-}
-body .os-menubar-panel .os-menubar-note-title {
-  font: 560 14px/1.4 var(--font-sans);
-}
-body .os-menubar-panel :is(.os-menubar-note-sub, .os-menubar-tile-sub, .os-menubar-toggle-text) {
-  font: 450 13px/1.35 var(--font-sans);
-}
-body .os-menubar-panel .os-menubar-note-when {
-  font: 12px/1.4 var(--font-mono);
-}
-body .os-menubar-panel .os-menubar-note-main {
-  min-width: 0;
-}
-body .os-more :is(.os-more-hint, .os-more-name) {
-  line-height: 1.4;
-}
-body .os-more .os-more-title {
-  font:
-    normal 24px/1.35 EmPixel,
-    var(--font-sans);
-  color: var(--cream);
-}
-body :is(.os-dock-tip, .map-pin span, .app-atlas-globe-tip, .st-tip) {
+body :is(.map-pin span, .app-atlas-globe-tip, .st-tip) {
   border: var(--popup-edge);
   background: var(--field);
   color: var(--cream);

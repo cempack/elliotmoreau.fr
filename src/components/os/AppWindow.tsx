@@ -18,8 +18,6 @@ import { animateEnter, animateExit, dockIconCenter, enterGeometry, markKeyboardC
 import { getZoomPref, setZoomPref } from "./window/zoomPref";
 import { WinIcon } from "./window/WinIcon";
 import { PathBar, type Crumb } from "./window/PathBar";
-import { closeWorkspace } from "./workspaces";
-import { captureWindow } from "./windowShots";
 import { useContextMenu, useCopy } from "./context/ContextMenu";
 
 export { WinNav, WinNavItem } from "./window/WinNav";
@@ -110,18 +108,15 @@ export function AppWindow({
       // it flies into the Dock itself: no exit animation on top of that
       setThrown(true);
       blip("close");
-      // a throw is a close: its workspace leaves the bar too
-      closeWorkspace(app);
     },
     onClose: () => router.push(home, { scroll: false, transitionTypes: ["app-close"] }),
     target: () => dockIconCenter(app, appHref),
   });
 
   // What closing needs from the window, measured while it sits idle
-  // (after it opens, and after each scroll, resize, press or key) rather
+  // (after it opens, and after each scroll or resize) rather
   // than as it unmounts, where any read forces a layout of the half-built
-  // next page: where it sits, for the shrink into the Dock, and the
-  // overview's miniature of it as it was left.
+  // next page: where it sits, for the shrink into the Dock.
   const dirty = useRef(true);
   useEffect(() => {
     const el = winRef.current;
@@ -148,16 +143,10 @@ export function AppWindow({
         return;
       }
       setExitOrigin(el, app, appHref);
-      if (app !== "admin") captureWindow(app, el);
       dirty.current = false;
     };
     changed();
     const opts = { capture: true, passive: true };
-    // a press or a key may change what the miniature shows, not where the
-    // window sits: shoot again soon, but don't count it as a change (the
-    // close button is a press too, and would re-measure on the way out)
-    const presses = ["pointerup", "keyup"];
-    for (const type of presses) el.addEventListener(type, soon, opts);
     el.addEventListener("input", changed, opts);
     // the page scrolls the document, not the window: listen above it
     window.addEventListener("scroll", changed, opts);
@@ -165,7 +154,6 @@ export function AppWindow({
     const ro = new ResizeObserver(changed);
     ro.observe(el);
     return () => {
-      for (const type of presses) el.removeEventListener(type, soon, opts);
       el.removeEventListener("input", changed, opts);
       window.removeEventListener("scroll", changed, opts);
       window.removeEventListener("resize", changed, opts);
@@ -183,7 +171,6 @@ export function AppWindow({
     return () => {
       if (!dirty.current) return;
       setExitOrigin(el, app, appHref);
-      if (app !== "admin") captureWindow(app, el);
     };
   }, [app, appHref]);
 
@@ -216,7 +203,6 @@ export function AppWindow({
     onCloseClick(e);
     // a modified click opens the Desktop elsewhere and this window stays
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    closeWorkspace(app);
   };
 
   const toggleZoom = () => {
@@ -242,7 +228,6 @@ export function AppWindow({
         onSelect: () => {
           blip("close");
           if (keyboard) markKeyboardClose(app);
-          closeWorkspace(app);
           router.push(home, { scroll: false, transitionTypes: ["app-close"] });
         },
       },

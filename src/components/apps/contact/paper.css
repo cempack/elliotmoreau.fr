@@ -875,11 +875,7 @@ body:has(.tw[data-typing]) .os-win[data-app="contact"] .os-bare-tools {
     padding-right: 190px;
   }
 
-  /* the machine has the foot of the page: the Dock waits under its edge */
-  body:has(.tw[data-room]) .os-dock {
-    transition: translate 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  body:has(.tw[data-room]) .os-dock:not(:hover, :focus-within, :active) {
+    body:has(.tw[data-room]) .os-dock:not(:hover, :focus-within, :active) {
     translate: 0 100%;
   }
   body:has(.tw[data-room]) .os-dock::before {

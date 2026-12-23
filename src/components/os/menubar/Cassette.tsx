@@ -16,8 +16,8 @@ import { makeCassette, picturePixels, type Cassette3D, type LabelInfo, type Side
  * played, it is wound to the end. Side B is the artists on repeat lately.
  * Turn it over by dragging it round (1:1, thrown or let go to the nearer
  * side), a tap, Space/Enter or the switch under it ("This song" / "On
- * repeat"). Under the tape, the words in full: the title, the artist and
- * album, or the tracklist.
+ * repeat"). Under the tape, on a paper label, the words in full: the title,
+ * the artist and album, or the tracklist.
  *
  * Motion costs nothing between polls: the scene paints only when something
  * changes (the hubs step 5 to 12 times a second while it plays, only while the
@@ -74,11 +74,11 @@ function writeCounter(host: HTMLElement | null, s: number, roll: boolean) {
       ...mods.map((mod) => {
         const cell = document.createElement("span");
         if (!mod) {
-          cell.className = "os-tape-colon";
+          cell.className = "deck-colon";
           cell.textContent = ":";
           return cell;
         }
-        cell.className = "os-tape-drum";
+        cell.className = "deck-drum";
         const strip = document.createElement("span");
         strip.textContent = Array.from({ length: mod + 1 }, (_, i) => i % mod).join("\n");
         cell.append(strip);
@@ -134,17 +134,17 @@ export function Cassette({
   track,
   playing,
   status,
-  head,
-  foot,
+  state,
+  keys,
   labels,
 }: {
   track: TrackInfo | null;
   playing: boolean;
   status: SpotifyStatus | null;
-  /** the kicker, left of the counter */
-  head: React.ReactNode;
-  /** beside the side switch (Open in Spotify) */
-  foot?: React.ReactNode;
+  /** playing, paused, last played when: what the display says */
+  state: string;
+  /** beside the two sides (Listen, Spotify) */
+  keys?: React.ReactNode;
   labels: Labels;
 }) {
   const reduced = useReduced();
@@ -313,13 +313,13 @@ export function Cassette({
   };
 
   return (
-    <div className="os-tape-deck">
-      <div className="os-tape-head">
-        {head}
+    <>
+      <div className="deck-display k-screen k-pixel">
+        <span>{state}</span>
         {track && total > 0 && playing && (
-          <span className="os-tape-time tabular" aria-hidden>
-            <span ref={counterRef} className="os-tape-counter" />
-            <span className="os-tape-total">{mmss(total)}</span>
+          <span className="deck-time" aria-hidden>
+            <span ref={counterRef} className="deck-counter" />
+            <span>{mmss(total)}</span>
           </span>
         )}
       </div>
@@ -329,7 +329,7 @@ export function Cassette({
 
       <div
         ref={stage}
-        className="os-tape"
+        className="deck-tape"
         role="button"
         tabIndex={canFlip ? 0 : -1}
         aria-label={side === "A" ? labels.showB : labels.showA}
@@ -347,50 +347,45 @@ export function Cassette({
           }
         }}
       >
-        <canvas ref={canvasRef} className="os-tape-canvas" aria-hidden />
+        <canvas ref={canvasRef} aria-hidden />
       </div>
 
-      {/* the words in full, under the tape: both sides hold their place, so turning it never moves the panel */}
-      <div className="os-tape-words" aria-hidden>
-        <div className="os-tape-side" data-on={side === "A" || undefined} key={seed}>
-          {track && (
-            <>
-              <span className="os-tape-title">{track.title}</span>
-              <span className="os-tape-artist">
-                {track.artist}
-                {track.album && track.album !== track.title && <span className="os-tape-album"> · {track.album}</span>}
-              </span>
-            </>
+      {/* the words in full: both sides hold their place, so turning the tape never moves the deck */}
+      {track && (
+        <div className="deck-label k-paper" aria-hidden>
+          <div data-on={side === "A" || undefined}>
+            <b>{track.title}</b>
+            <span>
+              {track.artist}
+              {track.album && track.album !== track.title && `, ${track.album}`}
+            </span>
+          </div>
+          {canFlip && (
+            <div data-on={side === "B" || undefined}>
+              <span>{labels.repeat}</span>
+              <ol>
+                {artists.map((a) => (
+                  <li key={a.name}>{a.name}</li>
+                ))}
+              </ol>
+            </div>
           )}
         </div>
-        {canFlip && (
-          <div className="os-tape-side" data-on={side === "B" || undefined}>
-            <span className="os-tape-repeat">{labels.repeat}</span>
-            <ol className="os-tape-list">
-              {artists.map((a, i) => (
-                <li key={a.name}>
-                  <span className="os-tape-list-k">{i + 1}</span>
-                  <span className="os-tape-list-name">{a.name}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
-        )}
-      </div>
+      )}
 
-      <div className="os-tape-foot">
+      <div className="deck-keys">
         {canFlip && (
-          <div className="os-tape-sides" role="group" aria-label={labels.sides}>
-            <button type="button" aria-pressed={side === "A"} onClick={() => show("A")}>
+          <div role="group" aria-label={labels.sides}>
+            <button type="button" className="k-key" aria-pressed={side === "A"} onClick={() => show("A")}>
               {labels.sideA}
             </button>
-            <button type="button" aria-pressed={side === "B"} onClick={() => show("B")}>
+            <button type="button" className="k-key" aria-pressed={side === "B"} onClick={() => show("B")}>
               {labels.sideB}
             </button>
           </div>
         )}
-        {foot}
+        {keys && <div>{keys}</div>}
       </div>
-    </div>
+    </>
   );
 }

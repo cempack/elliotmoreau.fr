@@ -11,21 +11,20 @@ const warmed = new Set<string>();
 /** the shell's lazy pieces, warmed after the apps (their first open used to wait for them) */
 const CHUNKS: [string, () => Promise<unknown>][] = [
   ["spotlight", () => import("./SpotlightDialog")],
-  ["overview", () => import("./WindowsOverviewLayer")],
-  ["control", () => import("./menubar/ControlCenter")],
-  ["notifications", () => import("./menubar/Notifications")],
+  ["control", () => import("./menubar/Switchboard")],
+  ["notifications", () => import("./menubar/Calendar")],
   ["music", () => import("./menubar/Music")],
-  ["about", () => import("./menubar/About")],
+  ["about", () => import("./menubar/Leaflet")],
   ["placeart", () => import("@/components/apps/atlas/PixelMap")],
 ];
 
 /**
- * The shell's links don't prefetch as they appear (the Dock, the tab bar,
- * the menu bar and the desktop show every app at once, which used to pull
+ * The shell's links don't prefetch as they appear (the Dock and the desktop
+ * show every app at once, which used to pull
  * every route's code into the first seconds of a visit). Instead, a beat
  * after the page has loaded, while the main thread is idle, every other
- * app is warmed up, one per idle slot, then the panels' code (Spotlight,
- * Control Center, the notifications...), so opening any of them is
+ * app is warmed up, one per idle slot, then the code of Search and of what
+ * hangs from the beam, so opening any of them is
  * instant. The queue runs once per visit, whatever the navigations.
  * Skipped under Data Saver and on 2G/3G.
  */

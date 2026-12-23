@@ -1,22 +1,18 @@
 /* ─────────────────────────── the room's interface ───────────────────────────
    With the room behind the site, everything over it is made of what lies
-   around in it: paper with cut corners for whatever pops up, a strip of
-   card for the Dock, and each app on its own object. The classic desktop
+   around in it: paper with cut corners for whatever pops up, and each app
+   on its own object. The beam, the shelf and the menus have their own files. The classic desktop
    (no .room-layer) keeps its own look. */
 
 /* ── paper: every pop-up ── */
 body:has(.room-layer)
   :is(
-    .os-menubar-panel,
     .os-toast-stack,
-    .os-ctx-layer,
     .os-picker,
     .em-palette,
     .em-sheet,
     .app-admin-picker,
     .st-tip,
-    .os-dock,
-    .os-tabbar,
     .app-nf-alert,
     .os-win:not([data-app="admin"])
   ) {
@@ -39,84 +35,8 @@ body:has(.room-layer)
   --popup-radius: 14px;
   color-scheme: light;
 }
-body:has(.room-layer) :is(.os-menubar-panel.glass-thick, .os-ctx, .os-picker, .em-palette-panel, .os-toast.glass-thick, .app-admin-picker) {
+body:has(.room-layer) :is(.os-picker, .em-palette-panel, .app-admin-picker) {
   corner-shape: bevel;
-}
-
-/* ── the top bar: words on the wall, no bar ── */
-body:has(.room-layer) .os-menubar-bg {
-  background: linear-gradient(rgb(24 13 16 / 0.72), rgb(24 13 16 / 0));
-  box-shadow: none;
-  inset: 0 0 -26px;
-}
-body:has(.room-layer) :is(.os-menubar-tint, .os-menubar-edge) {
-  display: none;
-}
-body:has(.room-layer) .os-menubar-btn {
-  text-shadow: 0 1px 4px rgb(24 13 16 / 0.7);
-}
-
-/* ── the Dock: a strip of card with the same five things on it ── */
-body:has(.room-layer) .os-dock .os-dock-plate {
-  background: var(--night);
-  border: 0;
-  border-radius: 12px;
-  corner-shape: bevel;
-  box-shadow: 0 1px 1px #1c101240, 0 12px 26px #1c101266;
-}
-body:has(.room-layer) .os-dock .os-dock-plate > * {
-  display: none;
-}
-body:has(.room-layer) .os-dock .os-dock-shelf {
-  padding: 5px 9px 7px;
-}
-body:has(.room-layer) .os-dock :is(.os-dock-item, .os-dock-link, .os-dock-icon, .os-dock-bounce, .os-dock-press) {
-  width: 40px;
-  height: 40px;
-}
-body:has(.room-layer) .os-dock .os-dock-sep {
-  background: var(--rule);
-  height: 26px;
-}
-body:has(.room-layer) .os-dock .os-dock-dot {
-  bottom: -5px;
-  background: var(--accent);
-}
-
-/* each icon's name is written under it */
-@media (min-width: 768px) and (min-height: 501px) {
-  body:has(.room-layer) .os-dock :is(.os-dock-item, .os-dock-link) {
-    width: 66px;
-    height: 60px;
-  }
-  body:has(.room-layer) .os-dock .os-dock-link {
-    align-content: start;
-    padding-top: 1px;
-    border-radius: 6px;
-  }
-  body:has(.room-layer) .os-dock .os-dock-item > .os-dock-tipwrap {
-    inset: auto -8px 5px;
-  }
-  body:has(.room-layer) .os-dock .os-dock-item > .os-dock-tipwrap .os-dock-tip {
-    padding: 0;
-    border: 0;
-    background: none;
-    box-shadow: none;
-    font-size: 12px;
-    opacity: 1;
-    transform: none;
-  }
-  body:has(.room-layer) .os-dock :is([aria-current="page"], [aria-pressed="true"]) ~ .os-dock-tipwrap .os-dock-tip {
-    color: var(--accent);
-    font-weight: 650;
-  }
-  body:has(.room-layer) .os-dock .os-dock-item > .os-dock-dot,
-  body:has(.room-layer) .os-dock .os-dock-item > .os-dock-tipwrap .os-dock-kbd {
-    display: none;
-  }
-  body:has(.room-layer) .os-dock .os-dock-list {
-    align-items: center;
-  }
 }
 
 /* ── the apps ── */
@@ -322,48 +242,13 @@ body:has(.room-layer) .book-room > [class^="room"]:not(.shelf-head) {
   display: none;
 }
 
-/* the lamps, in Control Center */
-.os-menubar-cc .room-lamps {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-  padding: 6px 0;
-}
-.room-lamps button {
-  display: grid;
-  justify-items: center;
-  gap: 7px;
-  padding: 10px 2px 8px;
-  border-radius: 7px;
-  color: var(--quiet);
-  font: 500 12px/1.2 var(--font-sans);
-}
-.room-lamps button:hover {
-  background: var(--over);
-}
-.room-lamps i {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 2px solid currentColor;
-  transition: background 0.2s, box-shadow 0.2s;
-}
-.room-lamps button[aria-pressed="true"] {
-  color: var(--cream);
-}
-.room-lamps button[aria-pressed="true"] i {
-  background: #ffbf5e;
-  border-color: #c8671f;
-  box-shadow: 0 0 0 4px #ffbf5e4d;
-}
-
 /* the launcher dims the room rather than fogging it */
 body:has(.room-layer) .em-palette[data-visible]::backdrop {
   background: rgb(20 11 14 / 0.6);
   backdrop-filter: none;
 }
 
-/* phones: scenes run on under the tab bar instead of stopping short of it */
+/* phones: scenes run on under the Dock instead of stopping short of it */
 @media (max-width: 767px) {
   body:has(.room-layer) .os-win[data-app="work"] .os-win-main {
     background: #2a6f8c;
@@ -371,7 +256,7 @@ body:has(.room-layer) .em-palette[data-visible]::backdrop {
 }
 
 /* ── what still spoke in the old screen colours: open windows, and the 404 ── */
-body:has(.room-layer) :is(.os-ov, .app-nf) {
+body:has(.room-layer) :is(.app-nf) {
   --color-label: #2e2130;
   --color-label-2: #5d4348;
   --color-label-3: #6d504d;
@@ -382,13 +267,6 @@ body:has(.room-layer) :is(.os-ov, .app-nf) {
   --color-ink-900: #f5e9cf;
   --color-ink-800: #eadab8;
   --hairline: #2e213024;
-}
-body:has(.room-layer) .os-ov-shot > .os-win {
-  width: 100%;
-  margin: 0;
-}
-body:has(.room-layer) .os-ov {
-  background: rgb(24 13 16 / 0.4);
 }
 body:has(.room-layer) .app-nf-matrix {
   display: none;

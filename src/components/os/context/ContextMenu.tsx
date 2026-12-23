@@ -11,11 +11,14 @@ import { PixelGlyph, type Cells } from "@/components/glyphs";
 import { useSound } from "@/lib/sound";
 import { copyText } from "@/lib/clipboard";
 import { claimSurface, useSurfaceYield } from "../surface";
-import { openOverview } from "../overview";
 import { useTerminal } from "../Terminal";
 import { SKY_PHASES, skySound, useSky, type SkyMode } from "../sky";
 import { replayArrival } from "../menubar/util";
 import { stripLocale } from "@/i18n/config";
+import { loc } from "@/lib/content";
+import { room } from "@/components/room/stage";
+import { useSiteData } from "../SiteData";
+import { trail, type Stop } from "../trail";
 import { collect, shortcut, type MenuContext, type MenuItem, type MenuSection } from "./menu";
 
 export { useContextMenu, shortcut, type MenuItem, type MenuSection, type MenuContext } from "./menu";
@@ -57,6 +60,8 @@ const LEAVE = 130;
 /** a right button held from the click and released over an item picks it, once it has had time to be seen */
 const HOLD_PICK = 260;
 
+const LAMPS = ["lantern", "desk", "shelf", "neon"] as const;
+
 type Open = {
   id: number;
   x: number;
@@ -74,8 +79,8 @@ const EDITABLE = "input,textarea,select,[contenteditable]:not([contenteditable='
  * asks the elements under the pointer what they offer (useContextMenu, see
  * ./menu), adds what every page has (Copy for a selection, Open / Copy link
  * for a link) and closes with Search. Nothing registered there (the
- * Desktop, the menu bar) gets the OS's own menu: Search, the windows, the
- * Terminal, the sky, sound and language.
+ * room, the beam) gets the OS's own menu: the last places visited, the
+ * Terminal, the lamps, the sky, sound and language.
  *
  * The browser keeps its own menu where it serves better: in text fields
  * (spelling, paste), with Shift held, and on touch, where a long press
@@ -95,6 +100,7 @@ export function ContextMenu() {
   const sound = useSound();
   const menuBlip = sound.blip;
   const copy = useCopy();
+  const { posts, places } = useSiteData();
   const [menu, setMenu] = useState<Open | null>(null);
   const seq = useRef(0);
   const pointer = useRef("mouse");
@@ -116,17 +122,53 @@ export function ContextMenu() {
 
   const search: MenuItem = { label: c.search, shortcut: shortcut("K"), onSelect: () => palette.open() };
 
+  /** where you've been this visit, newest first: what "open windows" used to be for */
+  const been = (): MenuItem[] => {
+    const here = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    const name = (s: Stop) => {
+      if (!s.item) return t.dock.names[s.app as keyof typeof t.dock.names] ?? s.app;
+      if (s.app === "writing") return posts.find((p) => p.slug === s.item)?.title ?? s.item;
+      const place = s.app === "atlas" && places.find((p) => p.id === s.item);
+      return place ? loc(place.name, lang) : s.item;
+    };
+    const stops = trail.get().filter((s) => s.href !== here).slice(0, 6);
+    if (!stops.length) return [];
+    return [
+      {
+        label: c.been,
+        submenu: stops.map((s) => ({ label: name(s), onSelect: () => router.push(s.href, { transitionTypes: ["app-open"] }) })),
+      },
+    ];
+  };
+
+  /** the room's lamps, when there is a room to light */
+  const lamps = (): MenuItem[] => {
+    const r = room.get();
+    if (!r) return [];
+    return [
+      {
+        label: cc.lamps,
+        submenu: LAMPS.map((l) => ({
+          label: cc.lamp[l],
+          checked: r.isOn(l),
+          onSelect: () => sound.blip(r.toggle(l, !r.isOn(l)) ? "on" : "off"),
+        })),
+      },
+    ];
+  };
+
   /** what a right-click anywhere else gets: the OS's own menu */
   const osMenu = (): MenuSection[] => [
     {
       items: [
         search,
-        { label: c.overview, shortcut: shortcut("↑", "ctrl"), onSelect: openOverview },
+        ...been(),
         { label: term.open ? c.closeTerminal : c.terminal, onSelect: () => term.setOpen(!term.open) },
       ],
     },
     {
       items: [
+        ...lamps(),
         {
           label: cc.appearance,
           submenu: (["auto", ...SKY_PHASES] as SkyMode[]).map((m) => ({
@@ -178,7 +220,7 @@ export function ContextMenu() {
     const all = [...head, ...sections];
     if (final) return all;
     if (!all.length) return osMenu();
-    return [...all, { items: [search] }];
+    return [...all, { items: [...been(), search] }];
   };
 
   useEffect(() => {

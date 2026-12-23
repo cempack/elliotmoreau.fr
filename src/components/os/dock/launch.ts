@@ -27,7 +27,7 @@ export function bounce(el: Element | null | undefined, height = 16) {
   );
 }
 
-/** The visible icon for an app (desktop dock or mobile tab bar). */
+/** The visible icon for an app on the shelf. */
 export function visibleIcon(id: string) {
   const all = document.querySelectorAll<HTMLElement>(`[data-dock-launch="${id}"]`);
   for (const el of all) if (el.getClientRects().length) return el;
@@ -39,7 +39,7 @@ export function isPlainClick(e: React.MouseEvent) {
   return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 }
 
-/** Tapping the app you're already in glides back to its top (iOS tab bars). */
+/** Tapping the app you're already in glides back to its top. */
 export function scrollToTop() {
   scrollToY(0, !reducedMotion());
 }
