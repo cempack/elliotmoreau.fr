@@ -41,7 +41,8 @@ import type { Fixture, Host } from "./fixture";
 import { Machine, type Page } from "./machine";
 import type { RoomFile } from "./load";
 import { facing } from "../apps/work/frame";
-import { HOME, RUG, TOP } from "./rug";
+import { Gait, round, type Perch, type Stand } from "./gait";
+import { RUG, TOP } from "./rug";
 import { dress, glass, LightMix, picture, pictures, surface, type Shared } from "./surface";
 
 
@@ -147,17 +148,11 @@ const toward = (v: number, to: number, rate: number, dt: number) => v + (to - v)
 const ARM_IN = 0.72;
 const ARM_OVER = 0.38;
 
-/** Poupie naps a little further up the rug than where the model has them, clear of the Dock */
+/** Poupie naps a little further up the rug than where the model has her, clear of the Dock */
 const NAP = -0.3;
 
 /** how much of the paint each surface takes: the floor is a shade deeper, and so is the inside of the bookcase */
 const COAT: Record<string, number> = { floorpaint: 0.9, green: 1.25, greenin: 1.1 };
-
-/** where Poupie is when something else than the nap decides: their paws, which way they face, how squashed they are */
-export type Perch = { x: number; y: number; z: number; turn: number; squash: number; /** next to her usual size */ size?: number };
-
-/** a turn between −π and π */
-const round = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Room {
   readonly gl: WebGLRenderer;
@@ -743,12 +738,13 @@ export class Room {
     this.bow.set(0, 0, 0);
     this.lasts = 1.9;
     this.landing = 0;
+    this.gait.stand(null);
     this.pose = 1;
     this.upUntil = 4;
     this.stale = true;
   }
   /** her hop from the edge of the rug to her place, on a phone too */
-  private land(dt: number, by: number): Perch | null {
+  private land(dt: number, home: Stand): Perch | null {
     if (this.landing < 0) return null;
     this.landing += dt;
     const t = this.landing;
@@ -758,7 +754,7 @@ export class Room {
       this.landing = -1;
       return null;
     }
-    const [x, z] = [HOME.x + by, HOME.z];
+    const { x, z } = home;
     const from = { x: RUG.x + 0.98, z: RUG.z + 0.22 };
     return {
       x: from.x + (x - from.x) * smooth(k),
@@ -1102,50 +1098,78 @@ export class Room {
     if (!this.parts.has("dogsleep")) return false;
     return !this.perch && this.landing < 0 && this.hour.elevation < -8 && this.upUntil <= 0;
   }
+  private readonly gait = new Gait();
+  /** where Poupie is this very moment, on her way or not */
+  get stands(): Stand {
+    return this.gait.at ?? this.spots()[0];
+  }
+  /** her place on the rug, and where she naps; on a phone she waits by the desk, where the first view looks */
+  private spots(): [Stand, Stand] {
+    const by = upright(this.W / this.H) ? 1.42 : 0;
+    const e = this.joints.get("dog")?.pivot.elements;
+    const rest = { y: 0.012, turn: 0, squash: 1, size: 1 };
+    return [
+      { x: (e?.[12] ?? 0.1) + by, z: e?.[14] ?? 2.5, ...rest },
+      { x: 0.77 + by * 0.34, z: 2.68 + NAP, ...rest },
+    ];
+  }
+  /** called away: for a moment she stays where she was let go of, in case it's to somewhere else */
+  private lost = 0;
+  private left: Perch | null = null;
   private poupie(now: number, dt: number) {
     const j = (n: string) => this.joints.get(n);
     const head = j("doghead");
     const body = j("dog");
     if (!head || !body) return;
     this.upUntil -= dt;
-    // one pose folds away, then the other pops up in its place
-    const to = this.tired ? 0 : 1;
+    const [home, nap] = this.spots();
+    const { gait } = this;
+    const tired = this.tired;
     const was = this.pose;
-    this.pose = this.o.calm ? to : was + Math.sign(to - was) * Math.min(Math.abs(to - was), dt * 2.6);
-    const pop = (v: number) => (v <= 0 ? 0 : v >= 1 ? 1 : 1 - (1 - v) ** 3 * Math.cos(v * 9));
-    const up = pop(this.pose * 2 - 1);
-    const down = pop(1 - this.pose * 2);
-    // on a phone Poupie waits by the desk, where the first view looks
-    const by = upright(this.W / this.H) ? 1.42 : 0;
-    const place = (g: Group, v: number, x: number, z: number, dx: number, squash: number, dz = 0) => {
-      g.visible = v > 0.01;
-      g.scale.set(2 - Math.min(v, 1) > 1.6 ? 1.6 : 1 + (1 - v) * 0.3, Math.max(0.01, v) * squash, 1 + (1 - v) * 0.3);
-      g.position.set(x * (1 - g.scale.x) + dx, 0.012 * (1 - g.scale.y), z * (1 - g.scale.z) + dz);
-    };
-    place(this.awake, up, 0.1, 2.5, by, 1);
-    const on = this.perch ?? this.land(dt, by);
-    this.awake.rotation.y = on ? on.turn : 0;
-    if (on) {
+    if (!gait.at) {
+      gait.stand(tired ? nap : home);
+      if (this.landing < 0) this.pose = tired ? 0 : 1;
+    }
+    if (this.perch) this.lost = 0.12;
+    else this.lost -= dt;
+    const on = this.perch ?? this.land(dt, home) ?? (this.lost > 0 ? this.left : null);
+    this.left = on;
+    // tired, she goes to where she naps first, and only then curls up; and that is where she gets up again
+    const to = tired && (was < 1 || (!gait.busy && Math.hypot(gait.at!.x - nap.x, gait.at!.z - nap.z) < 0.02)) ? 0 : 1;
+    this.pose = this.o.calm ? +!tired : was + Math.sign(to - was) * Math.min(Math.abs(to - was), dt * 2.8);
+    if (this.o.calm) gait.stand(on ? { size: 1, ...on } : tired ? nap : home);
+    else if (this.pose > 0.72) gait.step(on ? { size: 1, ...on } : tired ? nap : home, dt);
+    const at = gait.at!;
+    // she stretches out of one pose into a crouch of the other, both as high at that moment
+    const up = this.pose * 2 - 1;
+    this.awake.visible = up >= 0;
+    this.curled.visible = up < 0;
+    const rise = up >= 1 ? 1 : to ? 1 - (1 - up) ** 3 * Math.cos(up * 7) : smooth(Math.max(0, up));
+    {
       const e = body.pivot.elements;
       const g = this.awake;
-      const k = Math.max(0.01, up) * on.squash;
-      g.scale.set(2 - k < 1.3 ? 2 - k : 1.3, k, 2 - k < 1.3 ? 2 - k : 1.3).multiplyScalar(on.size ?? 1);
+      const k = (0.5 + 0.5 * rise) * at.squash;
+      const wide = Math.min(1.22, 1 + (1 - k) * 0.6);
+      g.rotation.y = at.turn;
+      g.scale.set(wide, k, wide).multiplyScalar(at.size);
       const p = new Vector3(e[12], 0.012, e[14]).multiply(g.scale).applyEuler(g.rotation);
-      g.position.set(on.x - p.x, on.y - p.y, on.z - p.z);
+      g.position.set(at.x - p.x, at.y - p.y, at.z - p.z);
       g.updateMatrixWorld();
     }
-    place(this.curled, down, 0.78, 2.62, by * 0.34, 1 + Math.sin(now * 0.0014) * 0.018, NAP);
+    const by = home.x;
+    const curl = this.curled;
+    curl.scale.set(1, (1 + 0.22 * smooth(c01(this.pose * 2))) * (1 + Math.sin(now * 0.0014) * 0.018), 1);
+    curl.position.set(nap.x - 0.77, 0.012 * (1 - curl.scale.y), NAP);
+    if (gait.busy) this.gl.shadowMap.needsUpdate = true;
     if (was !== this.pose || this.by !== by) {
       this.gl.shadowMap.needsUpdate = true;
       this.by = by;
     }
     if (!this.awake.visible) return;
     // look where the visitor points, or at the visitor
-    const at = new Vector3().setFromMatrixPosition(head.pivot);
-    if (on) at.applyMatrix4(this.awake.matrixWorld);
-    else at.x += by;
+    const eyes = new Vector3().setFromMatrixPosition(head.pivot).applyMatrix4(this.awake.matrixWorld);
     const see = new Vector3(this.pointer.x, this.pointer.y, 0.6).unproject(this.camera);
-    see.sub(this.camera.position).normalize().multiplyScalar(at.distanceTo(this.camera.position) * 0.55).add(this.camera.position);
+    see.sub(this.camera.position).normalize().multiplyScalar(eyes.distanceTo(this.camera.position) * 0.55).add(this.camera.position);
     // what lights up is worth a look
     if (this.hot && !on) {
       const b = SPOTS[this.hot];
@@ -1156,14 +1180,14 @@ export class Room {
       see.copy(this.machine.planeAt);
       this.wag = Math.max(this.wag, 0.8);
     }
-    const d = see.sub(at).applyMatrix4(new Matrix4().extractRotation(on ? this.awake.matrixWorld.clone().multiply(head.pivot) : head.pivot).invert()).normalize();
+    const d = see.sub(eyes).applyMatrix4(new Matrix4().extractRotation(this.awake.matrixWorld.clone().multiply(head.pivot)).invert()).normalize();
     const yaw = Math.max(-1, Math.min(1, Math.atan2(d.x, d.z)));
     const pitch = Math.max(-0.1, Math.min(0.12, -Math.asin(Math.max(-1, Math.min(1, d.y)))));
     // (one angle that isn't a number, and her head would be gone for good)
     if (!Number.isFinite(this.gaze.x + this.gaze.y)) this.gaze.set(0, 0);
     if (!Number.isFinite(yaw + pitch)) return;
     // (never so far that only the back of the head shows)
-    this.gaze.x = toward(this.gaze.x, on ? Math.max(-1.25, Math.min(1.25, Math.max(-0.9 - round(on.turn), Math.min(0.9 - round(on.turn), yaw)))) : yaw, 5, dt);
+    this.gaze.x = toward(this.gaze.x, Math.max(-1.25, Math.min(1.25, Math.max(-0.9 - round(at.turn), Math.min(0.9 - round(at.turn), yaw)))), 5, dt);
     this.gaze.y = toward(this.gaze.y, pitch, 5, dt);
     const breath = Math.sin(now * 0.0026);
     // now and then the head tips to one side, the way dogs ask what you said
@@ -1193,7 +1217,7 @@ export class Room {
     tail?.turn.setFromEuler(new Euler(0, 0, Math.sin(now * (this.wag > 0.02 ? 0.024 : 0.005)) * (0.14 + this.wag * 0.5)));
     tail?.apply();
   }
-  private by = 0;
+  private by: number | null = null;
   /** someone said hello to the dog */
   pet() {
     this.wag = 1;
@@ -1360,7 +1384,8 @@ export class Room {
     heat.value = settle(heat.value, this.hot ? 1 : 0, 10);
 
     // Poupie and the globe never quite keep still: half as many pictures do for them
-    let ambient = this.at === "home" || !!this.perch;
+    let ambient = this.at === "home" || !!this.perch || (this.at === "blog" && !this.bared);
+    if (this.gait.busy || (this.pose > 0 && this.pose < 1) || this.lost > 0) ambient = moved = true;
     if (!calm && (ambient || this.travel < 1 || this.tagged !== this.at)) {
       // (coming straight to an app, there is no way there during which they would go)
       this.tagged = this.at;
@@ -1374,7 +1399,7 @@ export class Room {
     if (!moved && !(ambient && now - this.drawn > 30)) return false;
     // While the eye stands still, 30 pictures a second do for what plays in front of it;
     // the way somewhere has them all.
-    if (moved && !calm && now - this.drawn < 30 && this.travel >= 1 && this.panNow === this.pan && Math.abs(this.lean.x - this.pointer.x) + Math.abs(this.lean.y - this.pointer.y) < 0.02 && !this.machine.busy && !this.chase && !this.back && !rewriting) {
+    if (moved && !calm && now - this.drawn < 30 && this.travel >= 1 && this.panNow === this.pan && Math.abs(this.lean.x - this.pointer.x) + Math.abs(this.lean.y - this.pointer.y) < 0.02 && !this.machine.busy && !this.chase && !this.back && !rewriting && !this.gait.busy) {
       this.nudged = true;
       return false;
     }
@@ -1609,9 +1634,9 @@ export class Room {
 
   /** Poupie isn't always in the same spot */
   private basket(): readonly number[] {
-    const at = this.pose > 0.5 ? SPOTS.poupie : [0.48, 0.02, 2.4 + NAP, 1.06, 0.26, 2.96 + NAP];
-    const x = this.by * (this.pose > 0.5 ? 1 : 0.34);
-    return [at[0] + x, at[1], at[2], at[3] + x, at[4], at[5]];
+    const { x, y, z, size } = this.stands;
+    const [w, h, d] = this.pose > 0.5 ? [0.23, 0.48, 0.27] : [0.29, 0.24, 0.28];
+    return [x - w * size, y, z - d * size, x + w * size, y + h * size, z + d * size];
   }
 
   /** where something (or a box in the room) stands on screen, in CSS px; null when it's out of sight */

@@ -1,8 +1,8 @@
 import { BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Matrix3, Mesh, MeshStandardMaterial, SRGBColorSpace, Texture, type WebGLProgramParametersWithUniforms } from "three";
 import type { Fixture, Host } from "@/components/room/fixture";
-import type { Perch } from "@/components/room/room";
+import type { Perch, Stand } from "@/components/room/gait";
 import { c01, smooth } from "@/components/room/ease";
-import { HOME, lay, RUG, wool } from "@/components/room/rug";
+import { lay, RUG, wool } from "@/components/room/rug";
 import { dress } from "@/components/room/surface";
 
 /**
@@ -44,7 +44,7 @@ export class Disc implements Fixture {
 
   constructor(
     private readonly host: Host,
-    private readonly dog: { perch: Perch | null }
+    private readonly dog: { perch: Perch | null; readonly stands: Stand }
   ) {
     this.rug = host.part("rug");
     const rug = wool(host);
@@ -130,7 +130,11 @@ export class Disc implements Fixture {
     host.scene.add(this.mesh);
   }
 
+  /** where Poupie sets off from */
+  private from: Stand | null = null;
+
   show(on: boolean) {
+    if (on && !this.up) this.from = { ...this.dog.stands };
     this.up = on;
     if (this.host.calm) this.k = on ? 1 : 0;
     this.wake();
@@ -210,16 +214,16 @@ export class Disc implements Fixture {
     this.u.uTurn.value = this.spin;
 
     // the rider: up in the air while it's turned over
-    if (this.k > 0 && (this.up || this.dog.perch === this.mine)) {
+    if (this.k > 0 && this.up) {
       const a = 0.62 - this.spin;
       const hop = this.flip < 1 ? Math.sin(c01(this.flip * 1.08) * Math.PI) * 1.05 : changing ? Math.sin(k * Math.PI) * 0.3 : 0;
-      const seat = SEAT * k;
+      const { x, y, z, turn } = this.from!;
       this.dog.perch = this.mine = {
-        x: RUG.x + (HOME.x - RUG.x) * (1 - k) + Math.cos(a) * seat,
-        y: LOW + (THICK + 0.002) * k + hop + ripple,
-        z: RUG.z + Math.sin(a) * seat * 0.92,
+        x: x + (RUG.x + Math.cos(a) * SEAT - x) * k,
+        y: y + (LOW + THICK + 0.002 - y) * k + hop + ripple,
+        z: z + (RUG.z + Math.sin(a) * SEAT * 0.92 - z) * k,
         // looking out over the edge, then ahead when it goes behind
-        turn: Math.max(-0.9, Math.min(0.9, Math.cos(a) * 0.75)) * k,
+        turn: Math.max(-0.9, Math.min(0.9, Math.cos(a) * 0.75)) * k + turn * (1 - k),
         squash: this.flip < 1 ? 1.07 : 1 - 0.14 * Math.exp(-this.landed * 12) * Math.cos(this.landed * 20),
       };
     } else if (!this.up && this.dog.perch === this.mine) this.dog.perch = null;

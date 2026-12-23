@@ -27,7 +27,7 @@ import {
 } from "three";
 import { c01, smooth } from "@/components/room/ease";
 import type { Fixture, Host } from "@/components/room/fixture";
-import type { Perch } from "@/components/room/room";
+import type { Perch, Stand } from "@/components/room/gait";
 import { HOME, TOP } from "@/components/room/rug";
 import { FULL } from "@/lib/crystal";
 import { CLOTH, fitted, LENS, PANEL, rows, TALL, TRAY, upright, WIDE } from "./layout";
@@ -35,7 +35,7 @@ import { loadProjector } from "./model";
 import { beamFragment, beamVertex, clothFragment, dustFragment, dustVertex, flatVertex, poolFragment, slideFragment, slideVertex } from "./shaders";
 import { cast, PER_ROW, Sheet, type Cast, type Slide } from "./slides";
 
-type Theatre = { perch: Perch | null; dim(c: Color | null): void; gather(stage: "canvas"): () => void };
+type Theatre = { perch: Perch | null; readonly stands: Stand; dim(c: Color | null): void; gather(stage: "canvas"): () => void };
 
 /** seconds: the canvas coming down, a slide on its way to the machine, the lens finding its focus */
 const DOWN = 0.75;
@@ -232,6 +232,12 @@ export class Projector implements Fixture {
   show(on: boolean) {
     if (on === this.up) return;
     this.up = on;
+    if (on) {
+      // from wherever she is by now
+      const { x, y, z, turn } = this.room.stands;
+      this.paws.set(x, y, z);
+      this.turned = turn;
+    }
     this.t = this.host.calm ? 9 : 0;
     this.settle();
     this.leap(on ? new Vector3(this.place.x, TOP, this.place.z) : new Vector3(HOME.x, HOME.y, HOME.z));
@@ -431,14 +437,15 @@ export class Projector implements Fixture {
       this.paws.y += 0.36 * 4 * this.hop * (1 - this.hop);
     }
     this.turned = ease(this.turned, this.up ? this.place.turn : -0.2, 7);
-    if (this.up || this.room.perch === this.mine) this.room.perch = this.mine = { x: this.paws.x, y: this.paws.y, z: this.paws.z, turn: this.turned, squash: 1 + 0.08 * Math.sin(this.hop * Math.PI) };
+    // (let go of, she finds her own way home: room/gait.ts)
+    if (this.up) this.room.perch = this.mine = { x: this.paws.x, y: this.paws.y, z: this.paws.z, turn: this.turned, squash: 1 + 0.08 * Math.sin(this.hop * Math.PI) };
+    else if (this.room.perch === this.mine) this.room.perch = null;
 
     this.aim();
     this.beam.visible = this.dust.visible = this.lamp > 0 && down > 0.6;
     if (!this.up && k >= 1 && u.uUp.value < 0.004 && this.hop >= 1) {
       this.all.visible = false;
       this.showing = "";
-      if (this.room.perch === this.mine) this.room.perch = null;
       this.live = true;
     }
     const moves = this.live || (!calm && (this.up || this.all.visible));

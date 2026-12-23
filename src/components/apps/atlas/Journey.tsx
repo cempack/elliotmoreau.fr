@@ -221,15 +221,15 @@ export function Journey() {
   );
 }
 
-/** the stop Poupie has just come to, over their head */
+/** the stop Poupie has just come to, over her head */
 function Whereabouts({ name }: { name?: string }) {
   const room = useRoom();
   const el = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!room) return;
     return room.onFrame(() => {
-      const p = room.perch;
-      const b = p && el.current && room.rect([p.x - 0.12, p.y, p.z - 0.05, p.x + 0.12, p.y + 0.62 * (p.size ?? 1), p.z + 0.05]);
+      const p = room.stands;
+      const b = el.current && room.rect([p.x - 0.12, p.y, p.z - 0.05, p.x + 0.12, p.y + 0.62 * p.size, p.z + 0.05]);
       if (!b) return;
       // whole, also when Poupie stands near the edge
       const half = el.current!.firstElementChild ? (el.current!.firstElementChild as HTMLElement).offsetWidth / 2 + 10 : 0;

@@ -1,6 +1,6 @@
 import { Color } from "three";
 import type { Fixture, Host } from "@/components/room/fixture";
-import type { Perch } from "@/components/room/room";
+import type { Perch, Stand } from "@/components/room/gait";
 import { smooth } from "@/components/room/ease";
 import { blank, Columns, spotOf } from "@/components/room/columns";
 import { HOME, PX, RUG, TOP, wool } from "@/components/room/rug";
@@ -67,7 +67,7 @@ export class Country implements Fixture {
 
   constructor(
     private readonly host: Host,
-    private readonly dog: { perch: Perch | null }
+    private readonly dog: { perch: Perch | null; readonly stands: Stand }
   ) {
     this.ground = new Columns(host, {
       key: "country",
@@ -106,6 +106,12 @@ export class Country implements Fixture {
     this.far = this.reach = this.speed = 0;
     this.leg = this.goal = this.rest = 0;
     this.alone = true;
+    if (!this.up) {
+      // from wherever she is by now
+      const { x, y, z, size, turn } = this.dog.stands;
+      this.paws = { x, y, z, size };
+      this.turned = turn;
+    }
     this.up = !!d;
     if (this.road) {
       const a = along(this.road, 0);
@@ -231,13 +237,14 @@ export class Country implements Fixture {
     const pop = this.parked * (1 + 0.35 * Math.sin(this.parked * Math.PI));
     this.car.place(this.spot.x, this.spot.y, this.spot.z, this.turned, this.tilt, pop, this.rolled * this.facing, this.riding && !calm ? this.t : 0);
     const squash = this.hop < 1 ? 1 + 0.09 * Math.sin(this.hop * Math.PI) : 1 - bump;
-    if (this.up || this.dog.perch === this.mine) this.dog.perch = this.mine = { ...this.paws, turn: this.turned, squash };
+    // (let go of, she finds her own way home: room/gait.ts)
+    if (this.up) this.dog.perch = this.mine = { ...this.paws, turn: this.turned, squash };
+    else if (this.dog.perch === this.mine) this.dog.perch = null;
     this.host.gl.shadowMap.needsUpdate = true;
     if (!this.up && this.ground.settled && this.hop >= 1) {
       // flat again: the real rug takes over
       this.ground.mesh.visible = false;
       this.car.group.visible = false;
-      if (this.dog.perch === this.mine) this.dog.perch = null;
       this.live = true;
     }
     // the sea never lies still; a visitor who wants less movement has it frozen
