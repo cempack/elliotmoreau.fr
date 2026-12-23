@@ -1257,9 +1257,9 @@ export class Room {
         gl.readPixels(Math.min(w - n, Math.round((x + i * (tall ? 0.3 : 0.08)) * w)), Math.round(y * h), n, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
         for (let k = 0; k < n; k += 4) all.push([px[k * 4], px[k * 4 + 1], px[k * 4 + 2]]);
       }
-    // the middle one by brightness: a chair's leg or a patch of sun has no say
+    // the middle ones by brightness, on the shady side: a chair's leg or a patch of sun has no say
     all.sort((a, b) => a[0] + 2 * a[1] + a[2] - b[0] - 2 * b[1] - b[2]);
-    const mid = all.slice(Math.floor(all.length * 0.35), Math.ceil(all.length * 0.65));
+    const mid = all.slice(Math.floor(all.length * 0.22), Math.ceil(all.length * 0.5));
     const c = [0, 1, 2].map((k) => mid.reduce((s, p) => s + p[k], 0) / mid.length / 255);
     if (c[0] + c[1] + c[2] > 0.004) this.onFloor(new Color().setRGB(c[0], c[1], c[2], "srgb"));
   }

@@ -1,0 +1,217 @@
+/* ─────────────────────────── the screen ───────────────────────────
+   YouTube's player needs 200 px each way and nothing in front of any part of
+   it: the cloth is drawn around the picture, never over it. Until a song is
+   on, all of it is there but unseen, so that a player can get ready. */
+.screen {
+  --cloth: #f6f3ea;
+  --shade: #b9b3a6;
+  --bar: #3a2622;
+  position: fixed;
+  z-index: 44;
+  visibility: hidden;
+}
+.screen[data-on] {
+  visibility: visible;
+}
+html[data-sky="night"] .screen {
+  --cloth: #a9a7c4;
+  --shade: #6b688c;
+  --bar: #1a1220;
+}
+html:is([data-sky="dusk"], [data-sky="dawn"]) .screen {
+  --cloth: #f0d8c8;
+  --shade: #b98e80;
+}
+/* the cloth, the roller it comes out of, and the bar that keeps it straight */
+.screen-cloth {
+  position: absolute;
+  inset: -12px -12px -14px;
+  background: linear-gradient(var(--shade), var(--cloth) 9%, var(--cloth) 92%, var(--shade));
+  box-shadow: 0 26px 44px -16px rgb(0 0 0 / 0.5);
+}
+.screen-cloth::before,
+.screen-cloth::after {
+  content: "";
+  position: absolute;
+  left: -9px;
+  right: -9px;
+  height: 13px;
+  border-radius: 7px;
+  background: linear-gradient(color-mix(in srgb, var(--bar) 60%, #fff), var(--bar) 45%, color-mix(in srgb, var(--bar) 70%, #000));
+}
+.screen-cloth::before {
+  top: -9px;
+  box-shadow: 0 3px 6px rgb(0 0 0 / 0.25);
+}
+.screen-cloth::after {
+  bottom: -5px;
+  height: 9px;
+}
+/* two cords, up to the ceiling */
+.screen::before {
+  content: "";
+  position: absolute;
+  left: 9%;
+  right: 9%;
+  bottom: calc(100% + 18px);
+  height: 100vh;
+  border: solid var(--bar);
+  border-width: 0 2px;
+  pointer-events: none;
+}
+.screen-picture {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #0d0b10;
+}
+.screen-seat {
+  width: 100%;
+  height: 100%;
+}
+.screen-seat iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.screen-out {
+  display: grid;
+  height: 100%;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  padding: 16px;
+  color: #fff;
+  text-align: center;
+  font: 650 19px/1.25 var(--font-show);
+}
+.screen-out p {
+  margin: 0;
+  max-width: 22ch;
+  text-wrap: balance;
+}
+.screen-out a {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 20px;
+  border-radius: 99px;
+  color: #0d0b10;
+  background: #fff;
+  font-size: 16px;
+  text-decoration: none;
+}
+.screen-keys {
+  position: absolute;
+  left: calc(100% + 26px);
+  bottom: -18px;
+  display: grid;
+  gap: 8px;
+}
+.screen-keys button {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  color: var(--ink-inverse);
+  background: var(--ink);
+  cursor: pointer;
+  transition: scale 0.15s;
+}
+.screen-keys button:hover {
+  scale: 1.08;
+}
+.screen :is(button, a):focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* elsewhere on the site: a small picture in the corner, with its two keys */
+.screen[data-corner] {
+  width: 356px;
+  height: 200px;
+  right: 82px;
+  bottom: 24px;
+  touch-action: none;
+  cursor: grab;
+}
+.screen[data-corner]::before,
+.screen[data-corner] .screen-cloth::before,
+.screen[data-corner] .screen-cloth::after {
+  display: none;
+}
+.screen[data-corner] .screen-cloth {
+  inset: -7px -66px -7px -7px;
+  border-radius: 16px;
+  background: var(--paint);
+}
+.screen[data-corner] .screen-picture {
+  border-radius: 10px;
+}
+.screen[data-corner] .screen-keys {
+  left: calc(100% + 11px);
+  top: 0;
+  bottom: auto;
+}
+.screen[data-corner][data-left] {
+  right: auto;
+  left: 24px;
+}
+
+@media (max-aspect-ratio: 115 / 100) {
+  .screen:not([data-corner]) .screen-keys {
+    left: auto;
+    right: -4px;
+    top: calc(100% + 24px);
+    bottom: auto;
+  }
+}
+@media (max-width: 1240px) {
+  .screen[data-corner] {
+    bottom: calc(var(--foot, 96px) + 14px);
+  }
+}
+@media (max-width: 480px) {
+  .screen[data-corner] {
+    width: calc(100vw - 98px);
+    right: 80px;
+  }
+  .screen[data-corner][data-left] {
+    left: 18px;
+  }
+  /* what a scene says is at the bottom: there the picture stays at the top */
+  body:has(.scene) .screen[data-corner] {
+    top: 74px;
+    bottom: auto;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* it comes down on its cords, a little too far, and settles */
+  .screen[data-on]:not([data-corner]) {
+    animation: screen-down 0.52s cubic-bezier(0.3, 1.25, 0.45, 1);
+  }
+  .screen[data-on][data-corner] {
+    animation: screen-up 0.3s cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+}
+@keyframes screen-down {
+  from {
+    transform: translateY(calc(-100% - 100px));
+  }
+}
+@keyframes screen-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+@media print {
+  .screen {
+    display: none;
+  }
+}

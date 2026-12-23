@@ -65,11 +65,11 @@ export function wear(floor: Color | null) {
   const deep = new Color().setHSL(hsl.h, Math.min(0.75, hsl.s + 0.25), 0.11, "srgb");
   const [p, d] = [ratio(pale, floor), ratio(deep, floor)];
   // the two inks don't take turns when it's a close call
-  light = light == null ? p > d : light ? p > d * 0.8 : p > d * 1.25;
+  light = light == null ? p > d * 1.25 : light ? p > d * 0.8 : p > d * 1.25;
   const ink = light ? pale : deep;
   const paint = floor.clone();
   // the shade makes up what's missing, a little at a time
-  for (let i = 0; i < 24 && ratio(ink, paint) < 5.2; i++) paint.lerp(light ? new Color(0, 0, 0) : new Color(1, 1, 1), 0.06);
+  for (let i = 0; i < 24 && ratio(ink, paint) < 5.2; i++) paint.offsetHSL(0, 0, light ? -0.02 : 0.02);
   put("--paint", paint);
   put("--ink", ink);
   put("--ink-inverse", light ? deep : pale);

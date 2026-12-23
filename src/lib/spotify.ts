@@ -179,6 +179,9 @@ async function fetchDay(): Promise<DayTrack[] | null> {
     }));
 }
 
+/** the same, asked of Spotify now: for what runs in the background, outside of any request (src/server/listen) */
+export const freshDay = async () => (spotifyConfigured() ? fetchDay() : null);
+
 const cachedDay = unstable_cache(fetchDay, ["spotify-day-v3"], { revalidate: 120, tags: ["spotify"] });
 
 /** The last 50 plays with their times (Spotify keeps no more), newest first: the /now page's day. */

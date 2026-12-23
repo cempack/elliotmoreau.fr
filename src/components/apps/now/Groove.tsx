@@ -4,10 +4,11 @@ import "@/components/room/scene.css";
 import "@/components/room/sign.css";
 import "./groove.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Chevron } from "@/components/Out";
-import { listen as hear, playable, position, stop, toggle, type Song } from "@/components/os/listen/player";
+import { Chevron, Out } from "@/components/Out";
+import { listen as hear, playable, position, prepare, stop, toggle, type Song } from "@/components/os/listen/player";
+import { overRecord, screenSeat } from "@/components/os/listen/screenSeat";
 import { live } from "@/components/os/listen/live";
-import { useListening, useLive, useOffline } from "@/components/os/listen/useListening";
+import { useHeard, useListening, useLive, useOffline } from "@/components/os/listen/useListening";
 import { useSky } from "@/components/os/sky";
 import { overRug } from "@/components/room/rug";
 import { useRoom, useRoomStatus } from "@/components/room/stage";
@@ -69,7 +70,6 @@ export function Groove(sources: Sources) {
     if (!room) return;
     let gone = false;
     room.bare(true);
-    const give = room.seat("now", overRug, 0.9);
     void import("./disc").then(({ Disc }) => {
       if (gone) return;
       const d = room.fix("disc", (host) => new Disc(host, room));
@@ -83,10 +83,22 @@ export function Groove(sources: Sources) {
       disc.current = null;
       room.bare(false);
       room.dye(null);
-      give();
       setReady(false);
     };
   }, [room]);
+
+  /* ── the screen, and an eye that makes room for it ── */
+  const cinema = !!heard.song;
+  useEffect(() => room?.seat("now", (W, H) => overRug(W, H, undefined, cinema), cinema ? 0.55 : 0.9), [room, cinema]);
+  useEffect(() => {
+    const hang = () => screenSeat.set(overRecord(document.documentElement.clientWidth, window.innerHeight));
+    hang();
+    window.addEventListener("resize", hang);
+    return () => {
+      window.removeEventListener("resize", hang);
+      screenSeat.set(null);
+    };
+  }, []);
 
   const shown = useRef(-1);
   const song = songs[front];
@@ -142,6 +154,9 @@ export function Groove(sources: Sources) {
     else if (waiting) stop();
     else toggle();
   }, [record, on, waiting, songs, front, blip]);
+  // whoever reaches for it finds it ready
+  const here = useHeard(record?.url);
+  const reach = useCallback(() => prepare(songs[front]), [songs, front]);
   // when a song ends the next one goes on
   const followed = useRef<string | null>(null);
   useEffect(() => {
@@ -165,9 +180,9 @@ export function Groove(sources: Sources) {
 
   const hint = on ? heard.hint : null;
   const says =
-    on && offline && heard.state !== "playing" ? h.offline
-    : on && heard.state === "blocked" ? h.blocked
-    : hint ? h.why[hint]
+    // (the screen says it itself when nothing came)
+    on && (heard.state === "blocked" || (offline && heard.state !== "playing")) ? ""
+    : hint ? (hint === "missing" ? "" : h.why[hint])
     : waiting ? h.looking
     : live_ && !on ? h.onAir
     : on && heard.along ? h.along
@@ -182,12 +197,13 @@ export function Groove(sources: Sources) {
         aria-hidden
         onPointerDown={(e) => {
           swipe.current = e.clientX;
+          reach();
         }}
         onPointerUp={(e) => {
           const d = e.clientX - (swipe.current ?? e.clientX);
           swipe.current = null;
           if (Math.abs(d) > 40) turn(d < 0 ? 1 : -1);
-          else if (e.clientY > window.innerHeight * 0.45) play();
+          else if (e.clientY > window.innerHeight * 0.45 && here !== false) play();
         }}
       />
       {flat && art && <Flat art={art.canvas} on={sounding || live_} />}
@@ -196,9 +212,14 @@ export function Groove(sources: Sources) {
         <p>{record?.body ?? h.silenceBody}</p>
         {record && (
           <div>
-            {playable(record.url) && (
-              <button type="button" data-main onClick={play} aria-pressed={sounding} title={l.how}>
-                {says && live_ && !on ? <Beat /> : null}
+            {!playable(record.url) ? null : here === false && !on ? (
+              // nowhere to be heard on this site
+              <a data-main href={record.url} target="_blank" rel="noopener noreferrer">
+                Spotify <Out />
+              </a>
+            ) : (
+              <button type="button" data-main onClick={play} onPointerEnter={reach} onFocus={reach} aria-pressed={sounding}>
+                {live_ && !on ? <Beat /> : null}
                 {label}
               </button>
             )}
@@ -213,7 +234,7 @@ export function Groove(sources: Sources) {
         {says && (
           <small role="status">
             {says}
-            {on && heard.by === "tube" && (
+            {on && (
               <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">
                 YouTube
               </a>

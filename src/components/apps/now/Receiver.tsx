@@ -147,7 +147,6 @@ export function Receiver(sources: Sources) {
             {channel === 0 && playable(current?.url) && (
               <div className="rx-listen">
                 <ListenButton songs={songs} at={at} />
-                <small>{t.shell.listen.how}</small>
               </div>
             )}
             {progressBar && <progress aria-label="Spotify" max={duration} value={progress ?? 0} />}

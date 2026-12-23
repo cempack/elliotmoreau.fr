@@ -1,10 +1,12 @@
 import type { Song } from "./player";
 
-/** Something that can play a song in a page: YouTube's player or Spotify's. */
+/** Something that can play a song in a page. */
 export type Heard = "playing" | "paused" | "waiting" | "ended" | "tap" | "slow" | "missing" | "blocked";
 export type Engine = {
   /** `host`: where its frame goes; `from`: seconds into the song */
   play(song: Song, host: HTMLElement, from?: number): void;
+  /** gets ready to, without a sound */
+  prepare(song: Song, host: HTMLElement): void;
   pause(): void;
   resume(): void;
   seek(seconds: number): void;

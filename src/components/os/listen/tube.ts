@@ -7,10 +7,12 @@ import { PATIENCE, script, type Engine, type Tell } from "./engine";
  * everyone. It is used as it comes: visible, at least 200 px each way, with
  * nothing in front of it and none of its own controls taken away.
  *
- * Nothing is asked of YouTube before a visitor presses Listen, and the video
- * comes from its no-cookie address.
+ * Nothing is asked of YouTube before a visitor reaches for Listen (a pointer
+ * over it, a finger on the record), and the video comes from its no-cookie
+ * address.
  */
 type Player = {
+  cueVideoById(o: { videoId: string; startSeconds?: number }): void;
   loadVideoById(o: { videoId: string; startSeconds?: number }): void;
   playVideo(): void;
   pauseVideo(): void;
@@ -35,11 +37,32 @@ const [ENDED, PLAYING, PAUSED, BUFFERING] = [0, 1, 2, 3];
 /** by then it plays, unless an ad is on or a phone waits for a tap on the player itself */
 const LATE = 3600;
 
+/** what our server has already found, for every song Elliot played lately: asked for once, when Now or the music's menu opens */
+let book: Record<string, string[]> = {};
+let reading: Promise<void> | null = null;
+export const readBook = () =>
+  (reading ??= fetch("/api/listen/match")
+    .then(async (r) => {
+      if (!r.ok) throw new Error(`match: ${r.status}`);
+      book = ((await r.json()) as { songs: Record<string, string[]> }).songs;
+      // songs that came on since are in the next one
+      window.setTimeout(() => (reading = null), 90_000);
+    })
+    .catch(() => {
+      reading = null;
+    }));
+/** whether the song can be heard here, once that's known */
+export const inBook = (url: string | undefined) => {
+  const v = book[songId(url) ?? ""];
+  return v && v.length > 0;
+};
+
 /** the videos that are this song, best first; asked of our own server. Fails when nobody could be asked. */
 const answers = new Map<string, Promise<string[]>>();
 export function videosOf(url: string) {
   const id = songId(url);
   if (!id) return Promise.resolve([]);
+  if (book[id]?.length) return Promise.resolve(book[id]);
   const have = answers.get(id);
   if (have) return have;
   const ask = fetch(`/api/listen/match?song=${id}`, { signal: AbortSignal.timeout(20_000) }).then(async (r) => {
@@ -65,8 +88,12 @@ export function tube(tell: Tell): Engine {
   let ids: string[] = [];
   /** the video that was put in last */
   let shown = "";
+  /** and hasn't been started */
+  let still = false;
   let from = 0;
   let asked = 0;
+  /** the visitor has pressed; until then the video is only put in, and stays still */
+  let wanted = false;
 
   const watch = () => {
     window.clearTimeout(late);
@@ -82,10 +109,18 @@ export function tube(tell: Tell): Engine {
     // a player that is still loading takes the video on once it's there
     if (player && !ready) return;
     if (player) {
+      const same = shown === ids[0];
       shown = ids[0];
-      player.loadVideoById({ videoId: shown, startSeconds: start() });
+      if (!wanted) return void (same || player.cueVideoById({ videoId: shown }));
+      if (same && still) {
+        // it was waiting for this
+        if (from) player.seekTo(start(), true);
+        player.playVideo();
+      } else player.loadVideoById({ videoId: shown, startSeconds: start() });
+      still = false;
       return watch();
     }
+    still = true;
     const seat = document.createElement("div");
     host.replaceChildren(seat);
     shown = ids[0];
@@ -100,10 +135,7 @@ export function tube(tell: Tell): Engine {
           if (dead) return player?.destroy();
           window.clearTimeout(patience);
           ready = true;
-          if (shown !== ids[0]) return show(host);
-          if (from) player?.seekTo(start(), true);
-          player?.playVideo();
-          watch();
+          if (wanted || shown !== ids[0]) show(host);
         },
         onStateChange: ({ data }: { data: number }) => {
           if (data === PLAYING) {
@@ -118,8 +150,10 @@ export function tube(tell: Tell): Engine {
           tell("tap");
         },
         // gone, private, or not allowed on other sites: the next best one
-        onError: () => {
+        onError: ({ data }: { data: number }) => {
           if (shown !== ids[0]) return;
+          // 5: the film is there, but this browser couldn't play it
+          if (data === 5) return wanted ? tell("blocked") : undefined;
           ids = ids.slice(1);
           show(host);
         },
@@ -128,7 +162,18 @@ export function tube(tell: Tell): Engine {
   };
 
   return {
+    /** the player and the song's video are there before anyone presses, so that it starts at once */
+    async prepare(song, host) {
+      if (wanted || dead) return;
+      const mine = ++turn;
+      const found = await videosOf(song.url).catch(() => []);
+      if (dead || wanted || mine !== turn || !found.length) return;
+      ids = found;
+      await load().catch(() => {});
+      if (!dead && !wanted && mine === turn && window.YT) show(host);
+    },
     async play(song, host, at = 0) {
+      wanted = true;
       const mine = ++turn;
       from = at;
       asked = performance.now();

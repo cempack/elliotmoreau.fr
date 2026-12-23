@@ -1,6 +1,5 @@
 import type { Engine, Heard } from "./engine";
-import { clip } from "./clip";
-import { tube } from "./tube";
+import { inBook, tube } from "./tube";
 import { FAST, askLive, knowLive, live, watchLive } from "./live";
 import { NEAR, learn, shouldJump } from "./sync";
 
@@ -8,18 +7,13 @@ import { NEAR, learn, shouldJump } from "./sync";
  * Hearing what Elliot plays. One player for the whole site, so a song goes on
  * from one app to the next.
  *
- * Two ways to play it, behind the same functions:
- * - "tv": a small television whose screen is YouTube's own player, with the
- *   whole song for everyone. A song nobody can find there falls back to
- *   Spotify's player, on the same screen.
- * - "card": Spotify's player on a card by the Dock, as it was before.
+ * The whole song, from YouTube's own player, on a screen that comes down in
+ * the room (Screen.tsx).
  *
  * Listening to the song Elliot is playing right now means listening along:
  * from the same second, through every skip and pause. Any other song is a
  * record, and plays from its start.
  */
-export const SCREEN = "tv" as "tv" | "card";
-
 export type Song = { title: string; artist: string; url: string; cover?: string };
 export type Listening = {
   queue: Song[];
@@ -35,11 +29,9 @@ export type Listening = {
    * elliot: Elliot paused · soon: Elliot's next song hasn't started · gone: Elliot has stopped listening
    */
   hint: null | "tap" | "slow" | "stall" | "missing" | "elliot" | "soon" | "gone";
-  /** whose player is on the screen */
-  by: "tube" | "clip" | null;
 };
 
-const OFF: Listening = { queue: [], at: 0, state: "off", along: false, hint: null, by: null };
+const OFF: Listening = { queue: [], at: 0, state: "off", along: false, hint: null };
 let now = OFF;
 let engine: Engine | null = null;
 let host: HTMLElement | null = null;
@@ -75,7 +67,7 @@ export function inSight(yes: boolean) {
   sight = yes;
   if (yes) whenSeen.splice(0).forEach((f) => f());
 }
-const seen = () => new Promise<void>((f) => (sight || SCREEN === "card" ? f() : whenSeen.push(f)));
+const seen = () => new Promise<void>((f) => (sight ? f() : whenSeen.push(f)));
 
 /** the song that is in the player, which may still be the one before */
 let loaded = "";
@@ -98,18 +90,20 @@ async function start(from?: () => number) {
   if (loaded && loaded !== it.url) engine?.pause();
   await seen();
   if (mine !== turn || now.state === "off") return;
-  const by = SCREEN === "tv" ? "tube" : "clip";
-  if (now.by !== by || !engine) fit(by);
+  engine ??= fit();
   loaded = it.url;
   jumped = performance.now();
   settled = false;
-  engine!.play(it, host, from?.());
+  engine.play(it, host, from?.());
 }
-function fit(by: "tube" | "clip") {
-  engine?.close();
-  const made: Engine = by === "tube" ? tube((h) => engine === made && heard(h)) : clip((h) => engine === made && heard(h), SCREEN === "tv" ? 152 : 80);
-  engine = made;
-  set({ by });
+function fit() {
+  const made: Engine = tube((h) => engine === made && heard(h));
+  return made;
+}
+/** someone is about to press Listen: the player gets ready, unseen and silent */
+export function prepare(it: Song | undefined) {
+  if (now.state !== "off" || !host || !it || !playable(it.url)) return;
+  (engine ??= fit()).prepare(it, host);
 }
 /** plays on: from where Elliot is by now, or from where it was left */
 function goOn() {
@@ -162,8 +156,7 @@ function heard(h: Heard) {
   } else if (h === "tap" || h === "slow") {
     if (now.hint !== "elliot" && now.hint !== "gone") set({ state: "waiting", hint: h });
   } else if (h === "blocked") {
-    // Spotify's player, the last resort, didn't come either: what's left to say is that the song wasn't found
-    set(now.by === "clip" && SCREEN === "tv" ? { state: "waiting", hint: "missing" } : { state: "blocked", hint: null });
+    set({ state: "blocked", hint: null });
   } else if (h === "ended") {
     if (now.along) {
       soon = performance.now();
@@ -177,13 +170,8 @@ function heard(h: Heard) {
       set({ state: "paused", hint: null });
     }
   } else if (h === "missing") {
-    const it = song();
-    if (now.along || !it) return set({ state: "waiting", hint: "missing" });
-    if (rolling && now.at < now.queue.length - 1) return go(now.at + 1);
-    // not on YouTube, or nobody has written down where: Spotify's player has at least a part of it
-    fit("clip");
-    if (host) engine!.play(it, host);
-    set({ state: "waiting", hint: null });
+    if (!now.along && rolling && now.at < now.queue.length - 1) return go(now.at + 1);
+    set({ state: "waiting", hint: "missing" });
   }
 }
 
@@ -229,7 +217,7 @@ function tick() {
   const went = t ? (t.at - before.at) / Math.max(0.2, (when - before.when) / 1000) : 0;
   before = { at: t?.at ?? 0, when };
   const moves = went > 0.5 && went < 1.6;
-  if (now.by === "tube" && t && began) {
+  if (t && began) {
     // an ad, or a bad connection: what turns with the music stops with it
     still = went > 0.2 ? 0 : still + 1;
     if (now.state === "playing" && still >= 2) set({ state: "waiting", hint: "stall" });
@@ -327,22 +315,21 @@ export function listen(songs: Song[], at = 0) {
   measure = true;
   empty = 0;
   if (!ticking) ticking = window.setInterval(tick, 1000);
-  if (SCREEN === "tv") {
-    if (onAir(from.url)) {
-      set({ queue: [from], at: 0, state: "waiting", hint: null, along: true });
-      along(true);
-      return void start(there);
-    }
-    // pressed somewhere that doesn't follow Elliot's player: find out first
-    if (!live.known && !asked) {
-      asked = true;
-      set({ queue: [from], at: 0, state: "waiting", hint: null, along: false });
-      const mine = ++turn;
-      return void knowLive().then(() => mine === turn && listen(songs, at));
-    }
+  if (onAir(from.url)) {
+    set({ queue: [from], at: 0, state: "waiting", hint: null, along: true });
+    along(true);
+    return void start(there);
+  }
+  // pressed somewhere that doesn't follow Elliot's player: find out first
+  if (!live.known && !asked) {
+    asked = true;
+    set({ queue: [from], at: 0, state: "waiting", hint: null, along: false });
+    const mine = ++turn;
+    return void knowLive().then(() => mine === turn && listen(songs, at));
   }
   along(false);
-  const queue = songs.filter((s, i) => playable(s.url) && (i === at || s.url !== songs[i - 1]?.url));
+  // (what is known not to be there is passed over)
+  const queue = songs.filter((s, i) => i === at || (playable(s.url) && inBook(s.url) !== false && s.url !== songs[i - 1]?.url));
   set({ queue, at: queue.indexOf(from), state: "waiting", hint: null, along: false });
   void start();
 }

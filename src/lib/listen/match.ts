@@ -1,24 +1,19 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
-import { best, seconds, songId, videoId, type Video, type Wanted } from "./score";
-import { getDayTracks, getSpotifyStatus, getBeat } from "../spotify";
-import { FIXTURE_SPOTIFY, fixtureDay } from "../fixtures";
-import { sampleAllowed } from "../deploy";
+import { best, core, seconds, videoId, type Video, type Wanted } from "./score";
 
 /**
- * From a song Elliot played to its official video, on the server.
+ * From a song Elliot played to its official video, on the server. This only
+ * looks; src/server/listen does it ahead of time and keeps the answers.
  *
  * With YOUTUBE_API_KEY it asks YouTube itself (search.list, then videos.list
- * for lengths and whether other sites may show it): 100 searches a day, and
- * an answer is kept four weeks (YouTube allows 30 days). Without a key it
- * looks in two open databases where people have written the video down,
- * Wikidata and MusicBrainz, and has YouTube's public oEmbed say whether it
- * can be shown. That knows the well-known songs only.
+ * for lengths and whether other sites may show it): 100 searches a day.
+ * Without a key it looks in two open databases where people have written the
+ * video down, Wikidata and MusicBrainz, and has YouTube's public oEmbed say
+ * whether it can be shown. That knows the well-known songs only.
  */
 export type Pick = { id: string; /** its length, when known */ seconds?: number };
-type Song = Wanted & { isrc?: string; song: string };
+export type Song = Wanted & { isrc?: string; song: string };
 
-const DAY = 86_400_000;
 const AGENT = { "User-Agent": "turntable/1.0" };
 
 async function json<T>(url: string, init?: RequestInit): Promise<T> {
@@ -61,12 +56,33 @@ async function wikidata(w: Song): Promise<string[]> {
   return r.results.bindings.map((b) => b.v.value);
 }
 
+/** MusicBrainz answers one question a second, whoever asks; the others wait in line */
+let line: Promise<unknown> = Promise.resolve();
+function brainz<T>(path: string): Promise<T> {
+  const ask = () => json<T>(`https://musicbrainz.org/ws/2/${path}`, { headers: AGENT });
+  // it is often busy for a moment
+  const turn = line.then(() => ask().catch(() => new Promise((next) => setTimeout(next, 2500)).then(ask)));
+  line = turn.catch(() => {}).then(() => new Promise((next) => setTimeout(next, 1100)));
+  return turn;
+}
+type Rel = { url?: { resource?: string } };
+type Recording = { id: string; title?: string; length?: number | null; relations?: Rel[] };
+const filed = (list: Recording[] | undefined) => (list ?? []).flatMap((x) => x.relations ?? []).flatMap((x) => videoId(x.url?.resource ?? "") ?? []);
+
 /** MusicBrainz: the addresses filed under the recording */
-async function musicbrainz(w: Song): Promise<string[]> {
-  if (!w.isrc) return [];
-  type Rel = { url?: { resource?: string } };
-  const r = await json<{ recordings?: { relations?: Rel[] }[] }>(`https://musicbrainz.org/ws/2/isrc/${encodeURIComponent(w.isrc)}?inc=url-rels&fmt=json`, { headers: AGENT });
-  return (r.recordings ?? []).flatMap((x) => x.relations ?? []).flatMap((x) => videoId(x.url?.resource ?? "") ?? []);
+const musicbrainz = async (w: Song) => (w.isrc ? filed((await brainz<{ recordings?: Recording[] }>(`isrc/${encodeURIComponent(w.isrc)}?inc=url-rels&fmt=json`)).recordings) : []);
+
+/** and under the same recording as it's filed for other records and countries: slower, so only when there's time */
+async function elsewhere(w: Song): Promise<string[]> {
+  const q = `recording:${quoted(core(w.title))} AND artist:${quoted(w.artist.split(",")[0].trim())}`;
+  const { recordings = [] } = await brainz<{ recordings?: Recording[] }>(`recording?${new URLSearchParams({ query: q, limit: "25", fmt: "json" })}`);
+  const same = recordings.filter((r) => core(r.title ?? "") === core(w.title) && (!w.durationMs || !r.length || Math.abs(r.length - w.durationMs) < 6000)).slice(0, 6);
+  const ids: string[] = [];
+  for (const r of same) {
+    ids.push(...filed([await brainz<Recording>(`recording/${r.id}?inc=url-rels&fmt=json`)]));
+    if (ids.length) break;
+  }
+  return ids;
 }
 
 /** YouTube says by itself whether a video is there and may be shown elsewhere */
@@ -80,41 +96,23 @@ async function shown(id: string): Promise<Video | null> {
   }
 }
 
-async function open(w: Song): Promise<Video[]> {
-  const got = await Promise.allSettled([wikidata(w), musicbrainz(w)]);
-  // neither answered: that says nothing about the song, so it isn't remembered
-  if (got.every((g) => g.status === "rejected")) throw new Error("no database answered");
-  const ids = [...new Set(got.flatMap((g) => (g.status === "fulfilled" ? g.value : [])))].slice(0, 6);
-  if (key()) return details(ids);
-  return (await Promise.all(ids.map(shown))).filter((v) => v !== null);
-}
+/** `sure`: everyone who could know has answered, so an empty hand means there is none */
+export type Found = { picks: Pick[]; sure: boolean };
 
-/* ── one answer per song ── */
-const look = unstable_cache(
-  async (w: Song, _keyed: boolean, _day: number): Promise<{ picks: Pick[]; at: number }> => {
-    void _keyed;
-    void _day;
-    let found = key() ? best(w, await search(w).catch(() => [])) : [];
-    if (!found.length) found = best(w, await open(w));
-    return { picks: found.map(({ id, seconds }) => ({ id, seconds })), at: Date.now() };
-  },
-  ["listen-match-v1"],
-  { revalidate: 28 * 86_400 }
-);
-
-export async function match(w: Song): Promise<Pick[]> {
-  const keyed = !!key();
-  const first = await look(w, keyed, 0);
-  // not there yet: worth another look once a day
-  if (first.picks.length || Date.now() - first.at < DAY) return first.picks;
-  return (await look(w, keyed, Math.floor(Date.now() / DAY))).picks;
-}
-
-/** only what Elliot has just played can be asked for: nobody else gets to spend the day's searches */
-export async function playedSong(id: string): Promise<Song | null> {
-  const [status, day, beat] = await Promise.all([getSpotifyStatus().catch(() => null), getDayTracks().catch(() => null), getBeat().catch(() => null)]);
-  const sample = sampleAllowed() && !status;
-  const known = [beat?.track, status?.now, status?.recent, ...(day ?? []), ...(sample ? [FIXTURE_SPOTIFY.now, ...fixtureDay().tracks] : [])];
-  const t = known.find((k) => songId(k?.url) === id);
-  return t ? { song: id, title: t.title, artist: t.artist, durationMs: t.durationMs || undefined, isrc: t.isrc } : null;
+/** `patient`: nobody is waiting for the answer, so every way is tried */
+export async function find(w: Song, patient = false): Promise<Found> {
+  let sure = true;
+  const ask = <T>(p: Promise<T[]>) => p.catch(() => ((sure = false), [] as T[]));
+  const chosen = (videos: Video[]) => best(w, videos).map(({ id, seconds }) => ({ id, seconds }));
+  if (key()) {
+    const picks = chosen(await ask(search(w)));
+    if (picks.length) return { picks, sure };
+  }
+  const judged = async (ids: string[]) => {
+    const some = [...new Set(ids)].slice(0, 6);
+    return chosen(key() ? await ask(details(some)) : (await Promise.all(some.map(shown))).filter((v) => v !== null));
+  };
+  let picks = await judged((await Promise.all([ask(wikidata(w)), ask(musicbrainz(w))])).flat());
+  if (!picks.length && patient) picks = await judged(await ask(elsewhere(w)));
+  return { picks, sure };
 }
