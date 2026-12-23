@@ -1,7 +1,6 @@
 import "./book.css";
 import type { GhostPost } from "@/lib/ghost";
 import { clothOf, lettering, printOf } from "./cloth";
-import { primaryTag } from "./util";
 
 /**
  * A post's cover on the page: over the photo of the shelf, small beside its
@@ -12,7 +11,6 @@ export function Book({ post, band, small }: { post: Pick<GhostPost, "slug" | "ti
   const { size, lines } = lettering(post.title);
   return (
     <span className="bk" data-small={small || undefined} style={{ "--cloth": clothOf(post), "--size": size } as React.CSSProperties} aria-hidden>
-      <span className="bk-topic">{primaryTag(post)?.name}</span>
       <span className="bk-title">
         {lines.map((l, i) => (
           <span key={i}>{l}</span>

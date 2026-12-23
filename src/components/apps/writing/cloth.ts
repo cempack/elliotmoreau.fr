@@ -57,22 +57,27 @@ export const pictureOf = (post: Bound) => realImage(post) ?? printOf(post);
 const NARROW: Record<string, number> = { " ": 0.2, i: 0.22, l: 0.22, î: 0.22, ".": 0.22, ":": 0.22, "!": 0.22, "’": 0.27, ",": 0.27, "'": 0.27, "-": 0.33, "(": 0.37, ")": 0.37, I: 0.4, j: 0.5, a: 0.68, t: 0.68, à: 0.68, m: 0.77, w: 0.77, M: 0.77, W: 0.77, "«": 0.87, "»": 0.87, œ: 0.95 };
 const wide = (s: string) => Array.from(s).reduce((sum, c) => sum + (c === "\u200c" ? 0 : NARROW[c] ?? 0.59), 0);
 
-const [LINE, ROOM] = [400, 296];
+/** where the lettering starts, how wide a line may be, and how far down it may go before the picture */
+export const LETTERS = { x: 46, y: 54, wide: 416, tall: 351 };
+/** below this a small book's title can't be read on a phone: rather fewer words, the list has them all */
+const LEAST = 62;
 /** a title as large as its cover takes: the size, and its lines */
 export function lettering(title: string) {
   // (EmPixel joins f and i into something that reads as an A)
   const words = title.trim().replace(/f(?=[fil])/g, "f\u200c").split(/\s+/);
-  for (const size of [84, 76, 68, 60, 54, 48, 42]) {
-    const lines: string[] = [];
+  const longest = Math.max(...words.map(wide));
+  let [size, lines, most] = [LEAST, [title], 1];
+  for (size of [92, 84, 76, 68, LEAST, 54, 48, 42, 36]) {
+    if (longest * size > LETTERS.wide && size > 36) continue;
+    lines = [];
     for (const word of words) {
       const next = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
-      if (lines.length && wide(next) * size <= LINE) lines[lines.length - 1] = next;
+      if (lines.length && wide(next) * size <= LETTERS.wide) lines[lines.length - 1] = next;
       else lines.push(word);
     }
-    const fits = lines.every((l) => wide(l) * size <= LINE);
-    const most = Math.floor(ROOM / (size * 1.03));
-    if (fits && lines.length <= most) return { size, lines };
-    if (size === 42) return { size, lines: lines.length > most ? [...lines.slice(0, most - 1), `${lines[most - 1]}…`] : lines };
+    most = Math.floor(LETTERS.tall / (size * 1.03));
+    if (lines.length <= most) return { size, lines };
+    if (size <= LEAST) break;
   }
-  return { size: 42, lines: [title] };
+  return { size, lines: [...lines.slice(0, most - 1), `${lines[most - 1].replace(/[,;:]$/, "")}…`] };
 }

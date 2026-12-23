@@ -13,12 +13,13 @@ import { useToast } from "@/components/Toasts";
 import { useSiteData } from "@/components/os/SiteData";
 import { useContextMenu } from "@/components/os/context/ContextMenu";
 import { useRoomEffect } from "@/components/room/stage";
+import { useLowShelf } from "@/components/os/dock/low";
 import { WinIcon } from "@/components/os/window/WinIcon";
 import { Bookmark, Chevron, Out } from "@/components/Out";
 import { Book } from "./Book";
 import { useBookmarks } from "./bookmarks";
 import { clothOf, pictureOf } from "./cloth";
-import { arrive, takeDown } from "./hand";
+import { arrive, leave, takeDown } from "./hand";
 import { slotOf } from "./shelf";
 import { last, useShelfSeat } from "./shelfRoom";
 import { Slip } from "./Slip";
@@ -58,6 +59,8 @@ export function Reader({ post, html, newer, older, sample }: { post: GhostPost; 
 
   // its copy on the shelf is the one in your hands
   useShelfSeat();
+  // the Dock's icons don't stand on the text (a phone has the board there instead)
+  useLowShelf();
   const slot = slotOf(data.posts, post.slug);
   useRoomEffect((r) => {
     r.lend(slot);
@@ -65,14 +68,16 @@ export function Reader({ post, html, newer, older, sample }: { post: GhostPost; 
   }, [slot]);
   useLayoutEffect(() => {
     arrive(post.slug);
+    const leaf = page.current?.querySelector(".tome-page") ?? null;
     return () => {
+      leave(post.slug, leaf);
       Object.assign(last, { slug: post.slug, when: performance.now() });
     };
   }, [post.slug]);
 
   /* Where the reader is. Everything is measured once, and again when the page
      changes size (a picture arrives, a phone turns); scrolling only compares
-     numbers, moves the ribbon, and lets the chrome step aside. */
+     numbers and moves the ribbon. */
   useEffect(() => {
     const body = prose.current;
     const root = page.current;
@@ -80,11 +85,9 @@ export function Reader({ post, html, newer, older, sample }: { post: GhostPost; 
     const ribbons = Array.from(root.querySelectorAll<HTMLElement>("[data-ribbon]"));
     const heads = Array.from(body.querySelectorAll<HTMLElement>("h2[id], h3[id]")).filter((el) => el.textContent?.trim());
     queueMicrotask(() => setChapters(heads.map((el) => ({ id: el.id, title: el.textContent!.trim(), sub: el.tagName === "H3" }))));
-    const { dataset } = document.documentElement;
     let [top, height, tall] = [0, 1, 1];
     let tops: number[] = [];
     let pending = 0;
-    let before = window.scrollY;
     const look = () => {
       pending = 0;
       const y = window.scrollY;
@@ -92,14 +95,8 @@ export function Reader({ post, html, newer, older, sample }: { post: GhostPost; 
       ribbons.forEach((el) => el.style.setProperty("--read", part.toFixed(4)));
       setAt(tops.findLastIndex((v) => v <= y + tall * 0.3));
       setLeft(part >= 0.985 ? 0 : Math.max(1, Math.ceil(minutes * (1 - part))));
-      // (the menu bar's words are for the picture and the room, not for paper)
+      // (reading, only the page is left: the menu bar comes back at the top)
       root.toggleAttribute("data-under", y > 60);
-      // going down, only the page is left; the top, the end, and a turn back up bring the rest
-      if (y < 60 || y > top + height - tall * 0.6) delete dataset.reading;
-      else if (y > before + 6) dataset.reading = "";
-      else if (y < before - 24) delete dataset.reading;
-      else return;
-      before = y;
     };
     const soon = () => {
       pending ||= requestAnimationFrame(look);
@@ -120,7 +117,6 @@ export function Reader({ post, html, newer, older, sample }: { post: GhostPost; 
       ro.disconnect();
       window.removeEventListener("scroll", soon);
       window.removeEventListener("resize", measure);
-      delete dataset.reading;
     };
   }, [minutes]);
 
@@ -158,7 +154,7 @@ export function Reader({ post, html, newer, older, sample }: { post: GhostPost; 
     const keys = Array.from(prose.current?.querySelectorAll(".kg-code") ?? []).map((box) => {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "leaf-copy";
+      b.className = "tome-copy";
       b.textContent = w.copyCode;
       b.onclick = async () => {
         await navigator.clipboard.writeText(box.querySelector("pre")?.textContent ?? "").then(
@@ -218,7 +214,7 @@ export function Reader({ post, html, newer, older, sample }: { post: GhostPost; 
   })}`;
 
   const list = chapters.length > 1 && (
-    <ol className="leaf-chapters">
+    <ol className="tome-chapters">
       {chapters.map((c, i) => (
         <li key={c.id} data-sub={c.sub || undefined}>
           <a
@@ -241,15 +237,15 @@ export function Reader({ post, html, newer, older, sample }: { post: GhostPost; 
   const time = left ? fmt(w.minLeft, { n: left }) : w.theEnd;
 
   return (
-    <section ref={page} className="leaf" style={{ "--cloth": clothOf(post) } as React.CSSProperties} aria-labelledby="post-title">
-      <i className="leaf-dim" aria-hidden />
-      <div className="os-bare-tools leaf-out">
+    <section ref={page} className="tome" style={{ "--cloth": clothOf(post) } as React.CSSProperties} aria-labelledby="post-title">
+      <i className="tome-dim" aria-hidden />
+      <div className="os-bare-tools tome-out">
         <Link href={back} aria-label={w.closeBook} title={w.closeBook}>
           <WinIcon kind="close" />
         </Link>
       </div>
 
-      <aside className="leaf-facing">
+      <aside className="tome-facing">
         <div>
           <Link href={back} className="k-key">
             <Chevron back /> {w.shelf}
@@ -260,41 +256,41 @@ export function Reader({ post, html, newer, older, sample }: { post: GhostPost; 
               {list}
             </nav>
           )}
-          <p className="leaf-time">{time}</p>
-          <button type="button" className="k-key leaf-keep" aria-pressed={kept} onClick={ribbon}>
+          <p className="tome-time">{time}</p>
+          <button type="button" className="k-key tome-keep" aria-pressed={kept} onClick={ribbon}>
             <Bookmark saved={kept} /> {kept ? w.kept : w.keepShort}
           </button>
         </div>
       </aside>
       {/* sewn into the spine, and longer the further you are */}
-      <span className="leaf-ribbon" data-ribbon aria-hidden>
+      <span className="tome-ribbon" data-ribbon aria-hidden>
         <i />
       </span>
 
-      <article className="leaf-page" data-slug={post.slug}>
+      <article className="tome-page" data-slug={post.slug}>
         <header>
-          <div className="leaf-art" data-print={!realImage(post) || undefined}>
+          <div className="tome-art" data-print={!realImage(post) || undefined}>
             {/* a print of ours, or the post's own picture from the blog */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={pictureOf(post)} alt="" decoding="async" fetchPriority="high" />
           </div>
-          <p className="leaf-meta">
+          <p className="tome-meta">
             {tag && <span>{tag.name}</span>}
             <time dateTime={post.published_at}>{dateLong(w, post.published_at)}</time>
             <span>{fmt(w.minRead, { n: minutes })}</span>
           </p>
           <h1 id="post-title">{post.title}</h1>
-          {post.excerpt && <p className="leaf-dek">{post.excerpt}</p>}
+          {post.excerpt && <p className="tome-dek">{post.excerpt}</p>}
         </header>
         {post.slug === "pixel-font-spacing" && <Spacing />}
         {/* cleaned on the server (src/lib/postHtml.ts): an allowlist, no scripts or handlers */}
         <div ref={prose} className="prose" lang={lang === "fr" && sample ? "en" : undefined} dangerouslySetInnerHTML={{ __html: html }} />
 
-        <footer className="leaf-end">
+        <footer className="tome-end">
           <svg viewBox="0 0 23 5" width="69" height="15" shapeRendering="crispEdges" aria-hidden>
             <path d="M2 0h1v1h1v1h1v1H4v1H3v1H2V4H1V3H0V2h1V1h1zM11 0h1v1h1v1h1v1h-1v1h-1v1h-1V4h-1V3H9V2h1V1h1zM20 0h1v1h1v1h1v1h-1v1h-1v1h-1V4h-1V3h-1V2h1V1h1z" fill="currentColor" />
           </svg>
-          <div className="leaf-answer">
+          <div className="tome-answer">
             <p>{w.writeBackBody}</p>
             <Link href={reply} className="k-key" data-tone="red">
               {w.writeBackCta}
@@ -304,7 +300,7 @@ export function Reader({ post, html, newer, older, sample }: { post: GhostPost; 
             </button>
           </div>
           {(older || newer) && (
-            <nav className="leaf-next" aria-label={w.more}>
+            <nav className="tome-next" aria-label={w.more}>
               {[
                 { p: older, k: w.nextBook },
                 { p: newer, k: w.newer },
@@ -332,10 +328,10 @@ export function Reader({ post, html, newer, older, sample }: { post: GhostPost; 
           )}
           <Slip />
           {sample ? (
-            <p className="leaf-source">{w.sampleBody}</p>
+            <p className="tome-source">{w.sampleBody}</p>
           ) : (
             post.url && (
-              <p className="leaf-source">
+              <p className="tome-source">
                 <a href={post.url} target="_blank" rel="noopener" className="k-link" aria-label={fmt(w.onBlogLabel, { title: post.title })}>
                   {w.onBlog} <Out />
                 </a>
@@ -345,15 +341,15 @@ export function Reader({ post, html, newer, older, sample }: { post: GhostPost; 
         </footer>
       </article>
 
-      <div className="leaf-board">
-        <span className="leaf-line" data-ribbon aria-hidden>
+      <div className="tome-board">
+        <span className="tome-line" data-ribbon aria-hidden>
           <i />
         </span>
         <Link href={back} className="k-key">
           <Chevron back /> {w.shelf}
         </Link>
         {list ? (
-          <button type="button" className="leaf-where" popoverTarget="leaf-contents" aria-label={`${w.contents}: ${chapters[at]?.title ?? post.title}, ${time}`}>
+          <button type="button" className="tome-where" popoverTarget="tome-contents" aria-label={`${w.contents}: ${chapters[at]?.title ?? post.title}, ${time}`}>
             <span>
               <strong>{chapters[at]?.title ?? w.contents}</strong>
               <small>{time}</small>
@@ -363,18 +359,18 @@ export function Reader({ post, html, newer, older, sample }: { post: GhostPost; 
             </svg>
           </button>
         ) : (
-          <span className="leaf-where">
+          <span className="tome-where">
             <span>
               <small>{time}</small>
             </span>
           </span>
         )}
-        <button type="button" className="k-key leaf-mark" data-round aria-pressed={kept} aria-label={w.keep} onClick={ribbon}>
+        <button type="button" className="k-key tome-mark" data-round aria-pressed={kept} aria-label={w.keep} onClick={ribbon}>
           <Bookmark saved={kept} />
         </button>
       </div>
       {list && (
-        <div ref={contents} id="leaf-contents" popover="auto" className="leaf-contents" data-lenis-prevent>
+        <div ref={contents} id="tome-contents" popover="auto" className="tome-contents" data-lenis-prevent>
           <h2>{w.contents}</h2>
           <nav aria-label={w.contents}>{list}</nav>
         </div>

@@ -37,7 +37,7 @@ html[data-room] .lib[data-real] .lib-book .bk {
 }
 
 /* the photo under them lies where shelf.ts says */
-body:has(.lib) .room-photo {
+body:has(.lib, .tome) .room-photo {
   background-position: 35% 50%;
 }
 
@@ -85,6 +85,9 @@ body:has(.lib) .room-photo {
 .lib-card h2 {
   font: normal 30px/1.1 EmPixel, monospace;
   font-variant-ligatures: none;
+}
+.lib-card > header * {
+  white-space: nowrap;
 }
 .lib-card > header span,
 .lib-card small {
@@ -175,10 +178,10 @@ body:has(.lib) .room-photo {
   outline: 3px solid #1c6fd1;
   outline-offset: -1px;
 }
-.lib-card .slip {
+.lib-card .reserve {
   padding-top: 18px;
 }
-.lib-card ol + .slip {
+.lib-card ol + .reserve {
   border-top: 2px solid var(--k-red);
 }
 .lib-off {
@@ -224,7 +227,8 @@ body:has(.lib) .room-photo {
 }
 
 /* the card makes the entrance, not the window: a moving window would carry the covers' places along */
-body:has(.room-layer) .os-win.os-win:has(.lib) {
+body:has(.room-layer) .os-win.os-win:has(.lib),
+body:has(.room-layer) .os-win.os-win[data-bare]:has(.lib) .os-win-main {
   animation: none;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -237,6 +241,10 @@ body:has(.room-layer) .os-win.os-win:has(.lib) {
     opacity: 0;
     translate: var(--lib-from, 46px 0);
   }
+}
+
+html[data-sky="night"] .lib {
+  --k-paper-shade: rgb(128 84 46 / 0.28);
 }
 
 /* ── a phone held upright, or a tablet: the shelf, then the page ── */
@@ -257,7 +265,7 @@ body:has(.room-layer) .os-win.os-win:has(.lib) {
     bottom: auto;
     height: 100svh;
   }
-  body:has(.lib) .room-photo {
+  body:has(.lib, .tome) .room-photo {
     background-position: 50% 0;
   }
   .lib {
@@ -271,6 +279,21 @@ body:has(.room-layer) .os-win.os-win:has(.lib) {
   .lib::after {
     display: none;
   }
+  /* the Dock's things stand in the bookcase, not on the paper: it slides away behind them */
+  .lib::before {
+    content: "";
+    position: fixed;
+    z-index: 2;
+    inset: auto 0 0;
+    height: calc(var(--dock-h) + 10px);
+    background:
+      linear-gradient(rgb(24 10 6 / 0.62), rgb(24 10 6 / 0.12) 9px, transparent 60%, rgb(24 10 6 / 0.4)),
+      linear-gradient(#a97650, #7d5236),
+      url("/kit/oak.webp") 0 0 / 420px;
+    background-blend-mode: normal, multiply;
+    box-shadow: 0 -4px 0 #6d4228, 0 -5px 0 #c08a5c, 0 -12px 14px -4px rgb(24 12 14 / 0.45);
+    pointer-events: none;
+  }
   .lib-card {
     position: relative;
     top: auto;
@@ -280,7 +303,7 @@ body:has(.room-layer) .os-win.os-win:has(.lib) {
     max-width: 680px;
     max-height: none;
     margin-inline: auto;
-    padding: 16px max(20px, env(safe-area-inset-right)) calc(var(--dock-h) + 24px) max(20px, env(safe-area-inset-left));
+    padding: 16px max(20px, env(safe-area-inset-right)) calc(var(--dock-h) + 40px) max(20px, env(safe-area-inset-left));
     overflow: visible;
     background:
       linear-gradient(var(--k-paper-shade), var(--k-paper-shade)),
@@ -291,12 +314,14 @@ body:has(.room-layer) .os-win.os-win:has(.lib) {
   .lib-card h2 {
     font-size: 26px;
   }
+  /* (the count beside the name: the way out passes over the other end) */
   .lib-card > header {
-    padding-bottom: 7px;
+    justify-content: flex-start;
+    padding-bottom: 6px;
   }
   .lib-card li a {
     gap: 14px;
-    padding-block: 9px;
+    padding-block: 7px;
   }
   .lib-card > footer {
     margin-top: 18px;
@@ -311,9 +336,10 @@ body:has(.room-layer) .os-win.os-win:has(.lib) {
 /* a phone on its side */
 @media (max-height: 559px) and (min-aspect-ratio: 115 / 100) {
   .lib-card {
-    top: 0;
-    max-height: calc(100% - 4px);
-    padding: 14px 20px 4px;
+    position: fixed;
+    top: calc(var(--menubar-bottom) + 7px);
+    max-height: calc(100svh - var(--menubar-bottom) - var(--dock-h) - 15px);
+    padding: 14px 20px 0;
     background-image: linear-gradient(var(--k-paper-shade), var(--k-paper-shade)), linear-gradient(rgb(255 249 234 / 0.93), rgb(246 233 204 / 0.92)), url("/kit/paper.webp");
     background-position: 0 0;
     background-size: auto, auto, 256px;
@@ -322,15 +348,40 @@ body:has(.room-layer) .os-win.os-win:has(.lib) {
   .lib::after {
     display: none;
   }
+  .lib-card h2 {
+    font-size: 24px;
+  }
+  .lib-card li a {
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 14px;
+    padding-block: 8px;
+  }
+  .lib-card li strong {
+    font-size: 16px;
+  }
+  .lib-card small {
+    margin-top: 2px;
+  }
+  /* there is more below: the sheet turns away at its foot */
+  .lib-card::after {
+    content: "";
+    position: sticky;
+    bottom: 0;
+    display: block;
+    height: 22px;
+    margin: 0 -20px;
+    background: linear-gradient(transparent, rgb(92 52 20 / 0.3));
+    pointer-events: none;
+  }
   /* (the way out is on this corner) */
   .lib-card > header,
-  .slip[data-first] h3 {
+  .reserve[data-first] h3 {
     padding-right: 56px;
   }
   .lib-card > footer {
     margin-top: 2px;
   }
-  .lib-card .slip[data-first] {
+  .lib-card .reserve[data-first] {
     padding-top: 0;
   }
 }

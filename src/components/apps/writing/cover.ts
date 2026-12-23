@@ -1,4 +1,4 @@
-import { lettering } from "./cloth";
+import { LETTERS, lettering } from "./cloth";
 
 /**
  * A book's cover for the room, on a canvas of 500 by 700. Book.tsx draws the
@@ -32,7 +32,7 @@ async function board(cloth: string) {
   return { c, g };
 }
 
-export async function cover(o: { title: string; topic: string; cloth: string; art: string; /** what the paper band round the newest one says */ band?: string }) {
+export async function cover(o: { title: string; cloth: string; art: string; /** what the paper band round the newest one says */ band?: string }) {
   const [{ c, g }, im] = await Promise.all([board(o.cloth), image(o.art)]);
   if (im) {
     const s = Math.max(404 / im.width, 240 / im.height);
@@ -42,13 +42,10 @@ export async function cover(o: { title: string; topic: string; cloth: string; ar
   g.strokeStyle = GILT;
   g.lineWidth = 5;
   g.strokeRect(28, 28, 444, 644);
-  g.fillStyle = GILT;
-  g.font = `28px ${FONT}`;
-  g.fillText(o.topic, 52, 80);
   g.fillStyle = "#fff8ea";
   const { size, lines } = lettering(o.title);
   g.font = `${size}px ${FONT}`;
-  lines.forEach((l, i) => g.fillText(l, 52, 100 + (i + 0.8) * size * 1.03));
+  lines.forEach((l, i) => g.fillText(l, LETTERS.x, LETTERS.y + (i + 0.8) * size * 1.03));
   if (o.band) {
     g.fillStyle = "rgb(30 8 8 / 0.35)";
     g.fillRect(0, 634, 500, 7);

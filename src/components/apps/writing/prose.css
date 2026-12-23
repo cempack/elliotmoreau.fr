@@ -17,18 +17,13 @@
 }
 .prose > p:first-child::first-letter {
   float: left;
-  margin: 0.06em 0.12em 0 0;
-  font: normal 3.35em/0.84 EmPixel, monospace;
-  color: #a02d19;
+  margin: 0.05em 0.09em 0 0;
+  font: 600 3.5em/0.8 var(--font-book), Georgia, serif;
+  color: var(--rubric);
 }
 /* links to a chapter or a footnote stop with some air above them */
 .prose [id] {
   scroll-margin-top: 28px;
-}
-.prose :is(h2, h3, h4, h5, h6) {
-  text-wrap: balance;
-  /* (EmPixel's fi reads as an A) */
-  font-variant-ligatures: none;
 }
 .prose > h2 {
   margin-top: 2em;
@@ -42,6 +37,11 @@
   margin-top: 1.6em;
   font: 700 17px/1.35 var(--font-type), monospace;
 }
+.prose :is(h2, h3, h4, h5, h6) {
+  text-wrap: balance;
+  /* (EmPixel's fi reads as an A; after the fonts, which would set it back) */
+  font-variant-ligatures: none;
+}
 .prose > :is(h2, h3, h4, h5, h6) + * {
   margin-top: 0.6em;
 }
@@ -54,7 +54,7 @@
   text-underline-offset: 0.18em;
 }
 .prose a:hover {
-  color: #a02d19;
+  color: var(--rubric);
 }
 .prose ul,
 .prose ol {
@@ -147,7 +147,7 @@
   min-width: 100%;
   font-size: 15px;
 }
-.leaf-copy {
+.tome-copy {
   position: absolute;
   top: -14px;
   right: 14px;
@@ -161,7 +161,7 @@
   cursor: pointer;
 }
 /* a finger's worth around it */
-.leaf-copy::after {
+.tome-copy::after {
   content: "";
   position: absolute;
   inset: -8px;

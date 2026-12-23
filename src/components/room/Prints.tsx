@@ -8,7 +8,6 @@ import { usePlaces, useSiteData } from "../os/SiteData";
 import { appDef } from "../os/apps";
 import { clothOf, printOf } from "../apps/writing/cloth";
 import { HOLDS, SAID, standing } from "../apps/writing/shelf";
-import { primaryTag } from "../apps/writing/util";
 import { draft, useRoomEffect, writing } from "./stage";
 
 const EMPTY = { subject: "", body: "" };
@@ -49,7 +48,7 @@ export function Prints() {
         row.forEach(async (_, i) => {
           const p = out[i];
           const c = await (p
-            ? draw.cover({ title: p.title, topic: primaryTag(p)?.name ?? "", cloth: clothOf(p), art: printOf(p), band: i ? undefined : newest })
+            ? draw.cover({ title: p.title, cloth: clothOf(p), art: printOf(p), band: i ? undefined : newest })
             : draw.parcel(out.length ? next : first));
           if (!dead) r.show(`cover${i}`, printed(c));
         })

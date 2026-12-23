@@ -17,11 +17,11 @@ export function Slip({ first = false }: { first?: boolean }) {
   const ok = state === "done" || state === "exists";
   const bad = state === "invalid" || state === "error";
   return (
-    <form className="slip" onSubmit={submit} noValidate data-first={first || undefined} aria-labelledby={`${id}-t`}>
+    <form className="reserve" onSubmit={submit} noValidate data-first={first || undefined} aria-labelledby={`${id}-t`}>
       <h3 id={`${id}-t`}>{first ? w.slipFirst : w.slipNext}</h3>
       {!ok && <p>{first ? w.slipFirstBody : w.memberBody}</p>}
       {!ok && (
-        <div className="slip-row">
+        <div className="reserve-row">
           <label htmlFor={`${id}-e`} className="sr-only">
             {w.newsLabel}
           </label>
@@ -46,11 +46,11 @@ export function Slip({ first = false }: { first?: boolean }) {
         </div>
       )}
       {ok && (
-        <span className="slip-stamp" aria-hidden>
+        <span className="reserve-stamp" aria-hidden>
           {w.slipStamp}
         </span>
       )}
-      <p id={`${id}-s`} className="slip-said" data-bad={bad || undefined} aria-live="polite">
+      <p id={`${id}-s`} className="reserve-said" data-bad={bad || undefined} aria-live="polite">
         {state === "done" ? (first ? w.slipFirstDone : w.newsDone) : state === "exists" ? w.newsExists : state === "invalid" ? w.newsInvalid : state === "error" ? w.newsError : ""}
         {state === "error" && (
           <>

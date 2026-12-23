@@ -8,7 +8,7 @@ import type { GhostPost } from "@/lib/ghost";
 import { AppWindow } from "@/components/os/AppWindow";
 import { useSiteData } from "@/components/os/SiteData";
 import { useContextMenu, useCopy } from "@/components/os/context/ContextMenu";
-import { useRoom, useRoomEffect } from "@/components/room/stage";
+import { room, useRoom, useRoomEffect } from "@/components/room/stage";
 import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
 import { Bookmark, Out } from "@/components/Out";
@@ -92,28 +92,39 @@ export function Library({ catalog }: { catalog: GhostPost[] | null }) {
     });
   }, [r, n]);
   const slot = over ? slotOf(out, over) : null;
-  useRoomEffect((room) => {
-    room.pull(slot);
-    return () => room.pull(null);
+  useRoomEffect((it) => {
+    it.pull(slot);
+    return () => it.pull(null);
   }, [slot]);
 
   // coming back from a book: the list where it was, and the book returns to its place
   useLayoutEffect(() => {
-    letGo();
+    const from = justClosed();
+    if (!from) return letGo();
     const { list } = last;
-    if (justClosed() && list) requestAnimationFrame(() => window.scrollTo(0, list));
+    last.slug = "";
+    if (list) requestAnimationFrame(() => window.scrollTo({ top: list, behavior: "instant" }));
+    // on the shelf if it's in sight there, else beside its title in the list
+    const i = list > 40 ? null : slotOf(data.posts, from);
+    const row = Array.from(root.current?.querySelectorAll<HTMLElement>("ol a") ?? []).find((a) => a.dataset.post === from);
+    const place = i === null ? row : root.current?.querySelector<HTMLElement>(`[data-slot="${i}"]`);
+    place?.setAttribute("data-out", "");
+    const stands = () => {
+      place?.removeAttribute("data-out");
+      room.get()?.lend(null);
+    };
+    const cover = place?.querySelector(".bk");
+    if (!cover || !putBack(from, cover, () => cover, stands)) {
+      letGo();
+      stands();
+    }
+    // once, on arrival
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     if (!r) return;
-    const from = justClosed();
-    last.slug = "";
-    const i = from ? slotOf(data.posts, from) : null;
-    const place = i === null ? null : root.current?.querySelector(`[data-slot="${i}"]`);
-    if (!place) return r.lend(null);
-    r.lend(i);
-    putBack(place, () => r.lend(null));
-    // once, on arrival
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const from = root.current?.querySelector("[data-slot][data-out]");
+    r.lend(from ? Number(from.getAttribute("data-slot")) : null);
   }, [r]);
 
   const open = (p: GhostPost) => (e: React.MouseEvent<HTMLElement>) => {
@@ -132,7 +143,7 @@ export function Library({ catalog }: { catalog: GhostPost[] | null }) {
     onFocus: () => setOver(p.slug),
     onBlur: () => setOver(null),
   });
-  const reserve = () => root.current?.querySelector<HTMLElement>(".slip input")?.focus();
+  const reserve = () => root.current?.querySelector<HTMLElement>(".reserve input")?.focus();
 
   useContextMenu(root, ({ link }) => {
     const slug = link?.pathname.match(/\/blog\/([^/]+)\/?$/)?.[1];
@@ -188,7 +199,7 @@ export function Library({ catalog }: { catalog: GhostPost[] | null }) {
                 <Fragment key={p.slug}>
                   {posts.length >= MANY && !q && i > 0 && year(p) !== year(shown[i - 1]) && <li className="lib-year">{year(p)}</li>}
                   <li>
-                    <Link href={href(p)} onClick={open(p)} {...point(p)} aria-label={fmt(w.readLabel, { title: p.title })}>
+                    <Link href={href(p)} data-post={p.slug} onClick={open(p)} {...point(p)} aria-label={fmt(w.readLabel, { title: p.title })}>
                       <Book post={p} small band={p === posts[0] ? SAID[lang].newest : undefined} />
                       <span>
                         <strong>{p.title}</strong>

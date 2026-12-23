@@ -1,26 +1,26 @@
 /* ── the reservation slip ── */
-.slip {
+.reserve {
   position: relative;
   color: var(--k-ink);
   font: 16px/1.45 var(--font-type), monospace;
 }
-.slip h3 {
+.reserve h3 {
   font: 700 18px/1.25 var(--font-type), monospace;
 }
-.slip p {
+.reserve p {
   margin-top: 4px;
   font-size: 15px;
   color: var(--k-ink-2);
   text-wrap: pretty;
 }
-.slip-row {
+.reserve-row {
   display: flex;
   align-items: flex-end;
   gap: 14px;
   margin-top: 10px;
 }
 /* a line to write on */
-.slip input {
+.reserve input {
   flex: 1;
   min-width: 0;
   height: 44px;
@@ -33,27 +33,27 @@
   border-radius: 0;
   outline: none;
 }
-.slip input::placeholder {
+.reserve input::placeholder {
   color: #7a6256;
   opacity: 1;
 }
-.slip input:focus {
+.reserve input:focus {
   border-color: var(--k-blue);
   box-shadow: 0 1px 0 var(--k-blue);
 }
-.slip input[aria-invalid] {
+.reserve input[aria-invalid] {
   border-color: var(--k-red);
 }
-.slip .slip-said:empty {
+.reserve .reserve-said:empty {
   display: none;
 }
-.slip .slip-said {
+.reserve .reserve-said {
   margin-top: 12px;
 }
-.slip .slip-said[data-bad] {
+.reserve .reserve-said[data-bad] {
   color: #9c2a17;
 }
-.slip-stamp {
+.reserve-stamp {
   display: inline-block;
   margin: 12px 0 2px 2px;
   padding: 5px 12px 3px;
@@ -68,11 +68,11 @@
   opacity: 0.88;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .slip-stamp {
-    animation: slip-stamp 0.26s cubic-bezier(0.3, 0, 0.3, 1) both;
+  .reserve-stamp {
+    animation: reserve-stamp 0.26s cubic-bezier(0.3, 0, 0.3, 1) both;
   }
 }
-@keyframes slip-stamp {
+@keyframes reserve-stamp {
   from {
     opacity: 0;
     scale: 1.9;
@@ -84,29 +84,29 @@
   }
 }
 /* before the first post it is the whole card */
-.slip[data-first] h3 {
+.reserve[data-first] h3 {
   font: normal 32px/1.1 EmPixel, monospace;
   font-variant-ligatures: none;
   text-wrap: balance;
 }
-.slip[data-first] p {
+.reserve[data-first] p {
   margin-top: 12px;
   font-size: 17px;
   line-height: 1.5;
 }
-.slip[data-first] .slip-row {
+.reserve[data-first] .reserve-row {
   margin-top: 18px;
 }
 @media (max-height: 559px) {
-  .slip[data-first] h3 {
+  .reserve[data-first] h3 {
     font-size: 21px;
   }
-  .slip[data-first] p {
+  .reserve[data-first] p {
     margin-top: 6px;
     font-size: 15px;
     line-height: 1.4;
   }
-  .slip[data-first] .slip-row {
+  .reserve[data-first] .reserve-row {
     margin-top: 6px;
   }
 }

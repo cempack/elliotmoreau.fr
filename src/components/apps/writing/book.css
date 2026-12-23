@@ -19,18 +19,10 @@
   inset: 5.1cqw;
   border: 1cqw solid #efd09a;
 }
-.bk-topic {
-  position: absolute;
-  left: 10.4cqw;
-  top: 11.2cqw;
-  font-size: 5.6cqw;
-  line-height: 1;
-  color: #efd09a;
-}
 .bk-title {
   position: absolute;
-  left: 10.4cqw;
-  top: 20cqw;
+  left: 9.2cqw;
+  top: 10.8cqw;
   font-size: calc(var(--size) * 0.2cqw);
   line-height: 1.03;
   white-space: nowrap;
@@ -60,7 +52,7 @@
 }
 
 /* the size of a stamp: the picture fills the cover */
-.bk[data-small] :is(.bk-topic, .bk-title) {
+.bk[data-small] .bk-title {
   display: none;
 }
 .bk[data-small]::before {
