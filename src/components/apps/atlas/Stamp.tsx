@@ -26,28 +26,23 @@ function visitLine(visited: string | undefined) {
  * A perforated postage stamp of the place's own sky, at the instant the
  * desktop is showing (the wallpaper's: now, or the phase pinned in
  * Control Center), painted on a canvas once and again each quarter hour
- * (stampArt.ts). `lg`: the place card's, its code and value printed in
+ * (stampArt.ts). Its code and value are printed in
  * the margin, and once the place has been visited (home included) the
  * postmark: a date-stamp with its name (home: today's date; a visit: its
  * date when the database has one) and three waves. A place on the list
- * stays mint. `sm`: the postcard's, the code alone. Perforations are a
- * CSS mask on a 12px (lg) or 8px grid; the drop shadow follows the cut.
+ * stays mint. Perforations are a CSS mask on a 12px grid; the drop shadow
+ * follows the cut.
  */
 export function Stamp({
   place,
-  size = "lg",
   value,
-  label,
   name,
   lang = "en",
   postmark = false,
 }: {
   place: PlaceRow;
-  size?: "lg" | "sm";
-  /** the value printed in the margin (lg, A–Z 0–9), e.g. "1 050 KM" */
+  /** the value printed in the margin (A–Z 0–9), e.g. "1 050 KM" */
   value?: string;
-  /** accessible name; omit for a decorative stamp */
-  label?: string;
   /** display name, for the postmark */
   name?: string;
   lang?: Locale;
@@ -61,7 +56,7 @@ export function Stamp({
   const cancelled = postmark && (place.home || place.status === "been");
   const shown = name ?? place.name.en;
   const code = isoOf(place);
-  const printed = size === "lg" ? (value ?? null) : null;
+  const printed = value ?? null;
 
   // paint at two CSS px a unit, whatever size the breakpoint gives it
   useEffect(() => {
@@ -102,11 +97,8 @@ export function Stamp({
   return (
     <span
       className="at-print"
-      data-size={size}
       data-tone={tone}
-      role={label ? "img" : undefined}
-      aria-label={label}
-      aria-hidden={label ? undefined : true}
+      aria-hidden
     >
       <span className="at-print-sheet">
         <span className="at-print-paper">

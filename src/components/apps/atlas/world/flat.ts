@@ -60,6 +60,8 @@ export class Flat implements Stage {
       this.box.style.height = `${(w * SHEET.h) / SHEET.w}px`;
       this.fence();
       const k = w / SHEET.w;
+      // (pins and strings are as thick from close by as from afar)
+      this.chart.style.setProperty("--near", String(this.at.zoom));
       this.chart.style.transform = `scale(${this.at.zoom}) translate(${-this.at.x * k}px, ${this.at.y * k}px)`;
     } else {
       cancelAnimationFrame(this.pending);

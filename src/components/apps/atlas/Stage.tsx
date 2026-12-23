@@ -74,6 +74,7 @@ export function Stage({
   }, []);
   const [fan, setFan] = useState<{ ids: string[]; x: number; y: number } | null>(null);
   const [close, setClose] = useState(false);
+  const closer = useRef(false);
   /** turned away from the place that's open */
   const [away, setAway] = useState(false);
   const fanRef = useRef<HTMLDivElement>(null);
@@ -103,6 +104,8 @@ export function Stage({
     const now = performance.now();
     const dt = Math.min(0.05, (now - before.current) / 1000);
     before.current = now;
+    const nearer = hand.zoomed(view) > 1.02;
+    if (nearer !== closer.current) setClose((closer.current = nearer));
     const spots = still() ? hand.spots() : [];
     shown.current = spots;
     const key = spots.map((s) => `${s.x.toFixed(1)},${s.y.toFixed(1)},${+s.on}`).join(";");
@@ -207,7 +210,6 @@ export function Stage({
     const el = grip.current;
     if (!el || !hand) return;
     const pick = (x: number, y: number, reach: number) => act.current.pick(x, y, reach);
-    const near = () => setClose(hand.zoomed(act.current.view) > 1.02);
     const down = new Map<number, { x: number; y: number }>();
     let from: { x: number; y: number; at: number } | null = null;
     let moved = false;
@@ -263,7 +265,6 @@ export function Stage({
         if (apart > 0 && now > 0) hand.nearer(now / apart, true);
         apart = now;
         hand.drag(dx / down.size, dy / down.size);
-        near();
         return;
       }
       trail.push({ x: e.clientX, y: e.clientY, at: e.timeStamp });
@@ -300,7 +301,6 @@ export function Stage({
         else if (other) act.current.onView(other);
         else if (e.timeStamp - tapped < 340) {
           hand.nearer(1.7);
-          setClose(true);
           tapped = 0;
         } else tapped = e.timeStamp;
       }
@@ -308,7 +308,6 @@ export function Stage({
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       hand.nearer(Math.exp(-Math.max(-60, Math.min(60, e.deltaMode ? e.deltaY * 18 : e.deltaY)) * (e.ctrlKey ? 0.012 : 0.004)));
-      near();
     };
     let hot: HTMLElement | undefined;
     const over = (e: PointerEvent) => {
@@ -343,7 +342,6 @@ export function Stage({
   const step = (by: number) => {
     if (!hand) return;
     hand.nearer(by);
-    setClose(hand.zoomed(view) > 1.02);
     blip("zoom", { amount: by > 1 ? 0.6 : 0.3 });
   };
   const keys = (e: React.KeyboardEvent) => {
@@ -365,7 +363,6 @@ export function Stage({
     setWas(`${view}|${chosen}|${faced}`);
     setFan(null);
     setAway(false);
-    setClose((hand?.zoomed(view) ?? 1) > 1.02);
   }
   useEffect(() => {
     if (!fan) return;
@@ -434,7 +431,6 @@ export function Stage({
             aria-label={a.whole}
             onClick={() => {
               hand?.whole();
-              setClose(false);
               blip("zoom", { amount: 0 });
             }}
           >

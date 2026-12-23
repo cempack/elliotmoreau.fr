@@ -508,7 +508,9 @@ export class World implements Fixture, Stage {
   /** all of the row, or none of it: where there's little height it would only peep out from behind the label */
   private showCards() {
     if (!this.cards) return;
-    const on = this.view !== "map" || this.zone.h >= 340;
+    const close = this.zoom.map > 1.15 && this.zoomTo.map > 1.15 && this.zoom.map === this.zoomTo.map;
+    const on = this.view !== "map" || (this.zone.h >= 340 && !close);
+    if (on === this.cards.mesh.visible) return;
     for (const k of ["mesh", "shade", "pins"] as const) this.cards[k].visible = on;
   }
   private takeCards() {
@@ -992,6 +994,7 @@ export class World implements Fixture, Stage {
     const size = this.pop <= 0 ? 0.001 : 1 - (1 - this.pop) ** 3 * Math.cos(this.pop * 9);
     this.mark.scale.setScalar(size / Math.sqrt(this.zoom.globe));
     for (const v of ["globe", "map", "land"] as const) this.zoom[v] = ease(this.zoom[v], this.zoomTo[v], 0.002);
+    this.showCards();
     if (!this.held) {
       this.pan.x = ease(this.pan.x, this.aim.x, 0.0004);
       this.pan.y = ease(this.pan.y, this.aim.y, 0.0004);

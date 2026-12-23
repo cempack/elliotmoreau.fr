@@ -33,11 +33,11 @@ function Chart() {
       {/* eslint-disable-next-line @next/next/no-img-element -- one size, already small */}
       <img src="/studio/chart.webp" alt="" draggable={false} />
       <svg viewBox={`0 0 ${SHEET.w} ${SHEET.h}`} aria-hidden>
-        {ordered.map((p) => p !== home && p.status === "been" && <path key={p.id} d={`M${at(home)}L${at(p)}`} strokeWidth="2" />)}
+        {ordered.map((p) => p !== home && p.status === "been" && <path key={p.id} d={`M${at(home)}L${at(p)}`} />)}
         {ordered.map((p) => (
           <g key={p.id}>
-            <path d={`M${at(p)}h0`} style={{ stroke: "#2e2130" }} strokeWidth="12" />
-            <path d={`M${at(p)}h0`} style={{ stroke: p === home ? "#eab64a" : p.status === "been" ? "#d8412b" : "#f7efdc" }} strokeWidth="8" />
+            <path d={`M${at(p)}h0`} />
+            <path d={`M${at(p)}h0`} style={{ stroke: p === home ? "#eab64a" : p.status === "been" ? "#d8412b" : "#f7efdc" }} />
           </g>
         ))}
       </svg>

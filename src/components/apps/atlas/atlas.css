@@ -93,8 +93,8 @@ html[data-room] body:has(.at[data-wait]) .room-canvas {
   cursor: grabbing;
 }
 .at-grip:focus-visible {
-  outline: 3px solid var(--k-brass-hi);
-  outline-offset: -6px;
+  outline: 2px solid rgb(255 230 166 / 0.7);
+  outline-offset: -12px;
 }
 .at-near {
   grid-area: stage;
@@ -146,9 +146,13 @@ html[data-room] body:has(.at[data-wait]) .room-canvas {
   top: 0;
   display: block;
   padding: 7px 13px 6px 24px;
+  max-width: 210px;
   color: var(--k-ink);
   font: 700 14px/17px var(--font-type), monospace;
   white-space: nowrap;
+  overflow: clip;
+  overflow-clip-margin: 4px;
+  text-overflow: ellipsis;
 }
 /* the card, and under it the same card in shadow */
 .at-flag > b::before,
@@ -279,12 +283,14 @@ html[data-room] body:has(.at[data-wait]) .room-canvas {
 .at-facts > span {
   display: none;
 }
-/* (as much as fits in the hand: a long note scrolls) */
+/* (as much as fits in the hand: a long note scrolls, and fades out where it goes on) */
 .at-note {
   grid-area: more;
   align-self: start;
-  max-height: 4.4em;
+  max-height: calc(4.26em + 12px);
   margin-top: 9px;
+  padding-bottom: 12px;
+  mask: linear-gradient(#000 calc(100% - 12px), transparent);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -388,7 +394,7 @@ html[data-room] body:has(.at[data-wait]) .room-canvas {
   grid-area: steps;
   display: flex;
   gap: 12px;
-  margin-top: 11px;
+  margin-top: 2px;
 }
 .at-steps .k-key:not([data-round]) {
   flex: 1;
@@ -626,10 +632,15 @@ html[data-room] body:has(.at[data-wait]) .room-canvas {
   fill: none;
   stroke: #c1281b;
   stroke-linecap: round;
+  stroke-width: calc(2px / var(--near, 1));
   vector-effect: non-scaling-stroke;
 }
-.at-chart .at-dot {
-  stroke: var(--tone, #b3281a);
+.at-chart g path:first-child {
+  stroke: var(--k-ink);
+  stroke-width: calc(13px / var(--near, 1));
+}
+.at-chart g path:last-child {
+  stroke-width: calc(8px / var(--near, 1));
 }
 .at-slab {
   width: 100%;
@@ -666,6 +677,7 @@ html[data-room] body:has(.at[data-wait]) .room-canvas {
   }
   /* (hung from the same height whatever is on it: the tabs stay put) */
   .at-flag > b {
+    max-width: 300px;
     font: 700 15px/19px var(--font-type), monospace;
   }
   .at-side {
@@ -706,7 +718,7 @@ html[data-room] body:has(.at[data-wait]) .room-canvas {
     display: block;
   }
   .at-note {
-    max-height: 100%;
+    max-height: calc(100% - 20px);
     margin-top: 20px;
     padding-top: 18px;
     border-top: 1px dashed var(--k-rule);
@@ -743,7 +755,7 @@ html[data-room] body:has(.at[data-wait]) .room-canvas {
     bottom: 50%;
   }
   .at-steps {
-    margin-top: 20px;
+    margin-top: 10px;
   }
   .at-pass {
     flex: 0 1 760px;
@@ -760,7 +772,7 @@ html[data-room] body:has(.at[data-wait]) .room-canvas {
     justify-content: flex-end;
   }
   .at-card {
-    flex: 0 1 236px;
+    flex: 0 1 254px;
     min-height: 0;
   }
   .at-grip {
