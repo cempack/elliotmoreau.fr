@@ -23,7 +23,7 @@ const SHAPES = { "": [2064, 960], "-tall": [798, 1680] };
  * Some pages draw over their photo, so it's taken in the window they count on, at the density given last:
  * Atlas stands closer on a phone, the Blog lays its covers on it (apps/writing/shelf.ts), Now its records and keys (now/useStage.ts), on a phone's side too.
  */
-const OWN = { atlas: { "-tall": [399, 840, 2] }, blog: { "": [1484, 928, 1.4] }, now: { "-tall": [399, 840, 2], "-near": [740, 360, 2] } };
+const OWN = { home: { "-tall": [760, 1810] }, atlas: { "-tall": [399, 840, 2] }, blog: { "": [1484, 928, 1.4] }, now: { "-tall": [399, 840, 2], "-near": [740, 360, 2] } };
 const OUT = new URL("../../public/room/", import.meta.url).pathname;
 
 const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });

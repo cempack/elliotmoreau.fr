@@ -73,14 +73,6 @@
   bottom: auto;
   top: 38%;
 }
-/* what has arrived of the room, block by block */
-.room-waiting {
-  --w: 104px;
-  position: absolute;
-  left: 50%;
-  translate: -50% 0;
-  bottom: calc(var(--dock-h) + 18px);
-}
 .room-stops {
   display: none;
 }

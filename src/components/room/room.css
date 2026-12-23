@@ -70,6 +70,12 @@ html:is([data-sky="dusk"], [data-sky="dawn"]) .room-layer[data-place="contact"] 
 html[data-sky="night"] .room-layer[data-place="contact"] .room-photo {
   background-image: url("/room/still-contact-night.webp");
 }
+/* on a tall phone the camera keeps the room's width, and so does its photo */
+@media (max-aspect-ratio: 514 / 1000) {
+  .room-layer[data-place="home"] .room-photo {
+    background-size: 100% auto;
+  }
+}
 @media (max-aspect-ratio: 115 / 100) {
   .room-layer[data-place="home"] .room-photo {
     background-image: url("/room/still-home-day-tall.webp");

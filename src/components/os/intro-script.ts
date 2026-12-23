@@ -28,8 +28,8 @@ const DAY_ISH = 20 * 3600e3;
 const WEEK = 7 * 24 * 3600e3;
 
 // Escape or a tap should work even before the first React effect runs.
-// Gate takes ownership of input as soon as the 3D renderer is ready.
-export const INTRO_SCRIPT = `try{var d=document.documentElement,p=location.pathname,n=Date.now(),S=sessionStorage,s=S.getItem("em-intro"),y=0;if(s==="1"){s=""+n;S.setItem("em-intro",s)}if(S.getItem("em-boot")){S.removeItem("em-boot");y=1}else if(!s||n-s>${SIX_HOURS}){var a=JSON.parse(localStorage.getItem("${ARRIVALS}")||"null"),k=d.dataset.sky||"day";y=!a||a.v!=="${RELEASE}"||(n-(a.last||0)>${DAY_ISH}&&n-(a[k]||0)>${WEEK})}if(!y)d.dataset.intro="done";else if(p==="/"||p==="/fr"||p==="/fr/")d.dataset.introUp="first"}catch(e){}
+// Opening.tsx takes ownership of input as soon as it hydrates.
+export const INTRO_SCRIPT = `try{var d=document.documentElement,p=location.pathname,n=Date.now(),S=sessionStorage,s=S.getItem("em-intro"),y=0,o=new URLSearchParams(location.search).get("opening");if(s==="1"){s=""+n;S.setItem("em-intro",s)}if(o==="neon"||o==="zoom"){S.setItem("em-opening",o);y=1}else if(S.getItem("em-boot")){S.removeItem("em-boot");y=1}else if(!s||n-s>${SIX_HOURS}){var a=JSON.parse(localStorage.getItem("${ARRIVALS}")||"null"),k=d.dataset.sky||"day";y=!a||a.v!=="${RELEASE}"||(n-(a.last||0)>${DAY_ISH}&&n-(a[k]||0)>${WEEK})}if(!y)d.dataset.intro="done";else if(p==="/"||p==="/fr"||p==="/fr/")d.dataset.introUp="first"}catch(e){}
 ;(() => {
   const root = document.documentElement;
   if (!root.dataset.introUp || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -47,7 +47,7 @@ export const INTRO_SCRIPT = `try{var d=document.documentElement,p=location.pathn
   addEventListener("keydown",skip,options);
   addEventListener("pointerdown",skip,options);
   addEventListener("em:gate-ready",()=>controller.abort(),options);
-  setTimeout(()=>controller.abort(),6000);
+  setTimeout(()=>controller.abort(),60000);
 })();`;
 
 /** the arrival has played: this tab has seen it, and so has this device, in this light */

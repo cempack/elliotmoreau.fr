@@ -7,7 +7,7 @@ import { useListening } from "../os/listen/useListening";
 import { usePlaces, useSiteData } from "../os/SiteData";
 import { clothOf, printOf } from "../apps/writing/cloth";
 import { HOLDS, SAID, standing } from "../apps/writing/shelf";
-import { draft, useRoomEffect, writing } from "./stage";
+import { draft, hold, useRoomEffect, writing } from "./stage";
 
 const EMPTY = { subject: "", body: "" };
 
@@ -32,7 +32,7 @@ export function Prints() {
     (r) => {
       let dead = false;
       const sweep = (books: Parameters<typeof r.shelve>[0]) =>
-        void import("../apps/writing/shelf3d").then(({ makeShelf }) => !dead && r.fix("shelf", makeShelf).stand(books));
+        void hold(import("../apps/writing/shelf3d").then(({ makeShelf }) => !dead && r.fix("shelf", makeShelf).stand(books)));
       // the photos of the Blog are taken without books: the page lays today's over them (scripts/room/stills.mjs)
       if (r.at === "blog" && sessionStorage.getItem("em-still")) {
         r.shelve([]);
@@ -43,15 +43,19 @@ export function Prints() {
       const books = row.map((b, i) => ({ ...b, cloth: out[i] ? clothOf(out[i]) : "#fffdf8" }));
       r.shelve(books);
       sweep(books);
-      Promise.all([import("./prints"), import("../apps/writing/cover")]).then(([{ printed }, draw]) =>
-        row.forEach(async (_, i) => {
-          const p = out[i];
-          const c = await (p
-            ? draw.cover({ title: p.title, cloth: clothOf(p), art: printOf(p), band: i ? undefined : newest })
-            : draw.blank(out.length || silent ? next : first));
-          if (!dead) r.show(`cover${i}`, printed(c));
-        })
-      );
+      hold(
+        Promise.all([import("./prints"), import("../apps/writing/cover")]).then(([{ printed }, draw]) =>
+          Promise.all(
+            row.map(async (_, i) => {
+              const p = out[i];
+              const c = await (p
+                ? draw.cover({ title: p.title, cloth: clothOf(p), art: printOf(p), band: i ? undefined : newest })
+                : draw.blank(out.length || silent ? next : first));
+              if (!dead) r.show(`cover${i}`, printed(c));
+            })
+          )
+        )
+      ).catch((e) => console.warn("The covers could not be drawn:", e));
       return () => {
         dead = true;
       };
@@ -71,11 +75,13 @@ export function Prints() {
   useRoomEffect(
     (r) => {
       let dead = false;
-      import("./prints")
-        .then(({ sleeve }) => sleeve(art, name, 256))
-        .then((tex) => {
-          if (tex && !dead) r.show("label", tex);
-        });
+      void hold(
+        import("./prints")
+          .then(({ sleeve }) => sleeve(art, name, 256))
+          .then((tex) => {
+            if (tex && !dead) r.show("label", tex);
+          })
+      );
       return () => {
         dead = true;
       };
@@ -87,12 +93,14 @@ export function Prints() {
     (r) => {
       if (busy) return;
       let dead = false;
-      import("./prints")
-        .then(({ letter }) => letter(typed.subject, typed.body, greeting))
-        .then((tex) => {
-          if (dead) return tex.dispose();
-          r.show("letter", tex);
-        });
+      void hold(
+        import("./prints")
+          .then(({ letter }) => letter(typed.subject, typed.body, greeting))
+          .then((tex) => {
+            if (dead) return tex.dispose();
+            r.show("letter", tex);
+          })
+      );
       return () => {
         dead = true;
       };
@@ -102,10 +110,11 @@ export function Prints() {
   const places = usePlaces();
   useRoomEffect(
     (r) => {
-      import("../apps/atlas/world/world")
-        .then(({ worldOf }) => worldOf(r.fix.bind(r)))
-        .then((w) => w.fill(places, lang, lang === "fr" ? "Le monde" : "The world"))
-        .catch((e) => console.warn("The globe could not be dressed:", e));
+      hold(
+        import("../apps/atlas/world/world")
+          .then(({ worldOf }) => worldOf(r.fix.bind(r)))
+          .then((w) => w.fill(places, lang, lang === "fr" ? "Le monde" : "The world"))
+      ).catch((e) => console.warn("The globe could not be dressed:", e));
     },
     [places, lang]
   );

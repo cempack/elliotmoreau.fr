@@ -58,12 +58,14 @@ function useRiseAfterIntro() {
     const onDone = (e: Event) => {
       if (!covered) return;
       covered = false;
+      // a long wait has brought it out already
+      if ((e as CustomEvent<{ out?: boolean }>).detail?.out) return;
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       for (const el of document.querySelectorAll<HTMLElement>("[data-os-dock]")) {
         if (!el.getClientRects().length) continue;
         el.animate([{ transform: "translateY(calc(100% + 24px))" }, { transform: "translateY(0)" }], {
           duration: 900,
-          // the gate says when its cover lifts (Gate.tsx); after the menu bar
+          // the gate says when its cover lifts (intro/Opening.tsx); after the menu bar
           delay: ((e as CustomEvent<{ delay?: number }>).detail?.delay ?? 0) + 380,
           easing: "cubic-bezier(0.22, 1, 0.36, 1)",
           fill: "backwards",

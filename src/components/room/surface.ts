@@ -185,14 +185,21 @@ const coming: Promise<Texture | null>[] = [];
 export async function pictures(progress: (part: number) => void) {
   const all = coming.splice(0);
   let n = 0;
-  const late = new Promise<null>((f) => window.setTimeout(() => f(null), 15000));
+  // on a slow line they take as long as they take: only a line that has gone quiet is given up on
+  let heard = performance.now();
+  let watch = 0;
+  const late = new Promise<null>((f) => {
+    watch = window.setInterval(() => performance.now() - heard > 15000 && f(null), 1000);
+  });
   const got = await Promise.all(
     all.map(async (p) => {
       const t = await Promise.race([p, late]);
+      heard = performance.now();
       progress(++n / all.length);
       return t;
     })
   );
+  window.clearInterval(watch);
   return got.filter((t) => t !== null);
 }
 
@@ -223,10 +230,21 @@ export function picture(url: string, o: { srgb?: boolean; wrap?: boolean; pixel?
   return t;
 }
 
+/** a picture that is needed later on, fetched along with the rest */
+export function ahead(url: string) {
+  const img = new Image();
+  img.src = url;
+  coming.push(
+    img.decode().then(
+      () => null,
+      () => null
+    )
+  );
+}
 /** one layer of light; a download that fails or hangs is asked for once more */
 export const loadLayer = async (url: string) => {
   const first = loader.loadAsync(url);
-  const hung = new Promise((_, no) => window.setTimeout(no, 12000));
+  const hung = new Promise((_, no) => window.setTimeout(no, 30000));
   const second = Promise.race([first, hung]).then(
     () => first,
     () => loader.loadAsync(`${url}?again`)
@@ -254,7 +272,8 @@ export function surface(file: RoomFile, name: string, base: string, mapped: bool
   // the printed discs lie on the keys: they win over the rim under them
   if (name === "keys") Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
   // (the bookcase is built into the wall and painted with it: its own wood no longer shows)
-  if (d.map && !name.startsWith("green")) m.map = picture(at(d.map), { ...o, srgb: true, pixel: !!d.pixel });
+  // (and the globe wears the drawn map, apps/atlas/world/print.ts)
+  if (d.map && !name.startsWith("green") && d.map !== "t-earth") m.map = picture(at(d.map), { ...o, srgb: true, pixel: !!d.pixel });
   if (d.normal) {
     m.normalMap = picture(at(d.normal), o);
     if (name === "brick") m.normalScale.setScalar(1.25);

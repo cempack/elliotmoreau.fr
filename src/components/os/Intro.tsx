@@ -6,8 +6,8 @@ import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { stripLocale } from "@/i18n/config";
 import { restartOS } from "./menubar/util";
+import { Opening } from "./intro/Opening";
 
-const Gate = dynamic(() => import("./intro/Gate"));
 const Off = dynamic(() => import("./intro/Off"));
 
 /** Restart emOS: back to the Desktop, into the boot. */
@@ -35,7 +35,7 @@ export function Intro() {
 
   return (
     <>
-      {boot && <Gate onDone={() => setBoot(false)} />}
+      {boot && <Opening onDone={() => setBoot(false)} />}
       {off && <Off />}
     </>
   );

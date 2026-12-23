@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start -p ${PORT:-3000}",
-    "lint": "eslint"
+    "lint": "eslint",
+    "opening": "node scripts/room/opening/build.mjs"
   },
   "dependencies": {
     "@simplewebauthn/browser": "^14.0.0",
