@@ -165,6 +165,16 @@ html:has(.adm-lock) {
   height: 100svh;
   min-height: 560px;
 }
+/* until it's painted: the hour's own sky, or the day's, from the picture the admin opens on */
+.adm-river {
+  background:
+    linear-gradient(#0a0f2e00 66%, #0a0f2e8c 0),
+    url("/desk/sky.webp") var(--at, 0%) 0 / 2400% 66% repeat-y var(--night-sky);
+  image-rendering: pixelated;
+}
+.adm-river[data-day] {
+  background-size: auto, 100% 66%;
+}
 .adm-river canvas {
   position: absolute;
   top: 0;
@@ -865,9 +875,39 @@ html:has(.adm-lock) {
 .adm-icon {
   flex: none;
 }
+/* a boat crossing, if it takes long enough to be noticed */
 .adm-loading {
-  padding: 14px 0;
-  color: var(--soft);
+  position: relative;
+  overflow: hidden;
+  width: 156px;
+  height: 58px;
+  opacity: 0;
+  animation: adm-in 0.2s 0.3s forwards;
+}
+.adm-loading::after {
+  position: absolute;
+  inset: auto 0 8px;
+  height: 4px;
+  background: linear-gradient(90deg, var(--press) 60%, #0000 0) 0 0 / 20px 2px repeat-x, linear-gradient(90deg, #0000 50%, var(--press) 0 80%, #0000 0) 0 2px / 26px 2px repeat-x;
+  content: "";
+}
+.adm-loading .adm-boat {
+  bottom: 11px;
+  left: 0;
+  animation: adm-crossing 1.9s linear infinite;
+}
+@keyframes adm-in {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes adm-crossing {
+  from {
+    transform: translateX(-28px);
+  }
+  to {
+    transform: translateX(158px);
+  }
 }
 .adm-notice {
   display: flex;
@@ -1388,6 +1428,7 @@ input.adm-input::-webkit-date-and-time-value {
     linear-gradient(#000 0 0) 50% / calc(100% - 7px) calc(100% - 7px) no-repeat;
 }
 .adm-stamp canvas {
+  background: url("/desk/sky.webp") var(--at) 0 / 2400% 100%;
   display: block;
   width: 100%;
   height: 100%;
@@ -2011,6 +2052,33 @@ input.adm-input::-webkit-date-and-time-value {
 .adm-rows .adm-row-main {
   flex: 1 1 11rem;
 }
+.adm-access {
+  gap: 4px;
+}
+.adm-access > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px 14px;
+}
+.adm-access .adm-row-sub {
+  overflow: visible;
+  white-space: normal;
+}
+.adm-access .adm-rename {
+  grid-column: 2 / -1;
+}
+.adm-access-keys {
+  display: flex;
+  gap: 8px;
+}
+@media (max-width: 639px) {
+  .adm-access-keys {
+    grid-column: 2;
+  }
+}
+.adm-access-art {
+  flex: none;
+}
 .adm-rename {
   display: flex;
   flex: 1;
@@ -2282,4 +2350,103 @@ input.adm-input::-webkit-date-and-time-value {
     background: Highlight;
     forced-color-adjust: none;
   }
+}
+
+/* ───────────── opening: a day of sky goes by (Dawn.tsx) ───────────── */
+
+.adm-dawn {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  overflow: hidden;
+}
+.adm-dawn[data-done] {
+  pointer-events: none;
+}
+.adm-dawn [data-stage] {
+  position: absolute;
+  inset: 0;
+  background: var(--night-sky);
+  transform-origin: 0 0;
+}
+.adm-dawn :is(.adm-dawn-sky, .adm-dawn-water) {
+  position: absolute;
+  overflow: hidden;
+  inset: 0 0 34%;
+}
+.adm-dawn .adm-dawn-water {
+  inset: 66% 0 0;
+}
+.adm-dawn-water::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#0a0f2e59, #0a0f2ecc);
+  content: "";
+}
+.adm-dawn [data-strip] {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 200%;
+  background: url("/desk/sky.webp") 0 0 / 50% 100% repeat-x;
+  image-rendering: pixelated;
+  /* still for as long as a quick opening takes */
+  animation: adm-hours 5s 0.35s linear infinite;
+  will-change: transform;
+}
+.adm-dawn-water [data-strip] {
+  rotate: x 180deg;
+}
+.adm-dawn-boat {
+  position: absolute;
+  top: 66%;
+  left: 50%;
+  width: 0;
+  height: 0;
+}
+.adm-dawn-boat .adm-boat {
+  top: -56px;
+  left: -39px;
+  width: 78px;
+  height: 66px;
+  animation: adm-bob 1.6s steps(3) infinite alternate;
+}
+@keyframes adm-hours {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes adm-bob {
+  to {
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .adm-dawn [data-strip],
+  .adm-dawn-boat .adm-boat,
+  .adm-loading .adm-boat {
+    animation: none;
+  }
+  .adm-loading .adm-boat {
+    left: 65px;
+  }
+}
+
+/* unlocking and locking: one river, two heights */
+.adm-swap :is(.adm-lock, .adm-page) > :is(.adm-day, .st-sky, .adm-river):first-child {
+  view-transition-name: adm-river;
+}
+/* what's written on it doesn't stretch with it */
+.adm-swap .adm-date {
+  view-transition-name: adm-date;
+}
+.adm-swap .adm-line {
+  view-transition-name: adm-line;
+}
+.adm-swap::view-transition-group(*) {
+  animation-duration: 0.38s;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.adm-swap::view-transition-old(adm-river),
+.adm-swap::view-transition-new(adm-river) {
+  height: 100%;
 }

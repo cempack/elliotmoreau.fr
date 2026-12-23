@@ -7,12 +7,13 @@ import {
   readAdminJson,
   registerOptions,
   registerVerify,
+  sessionStands,
 } from "@/server/auth";
 import { json } from "@/server/mail/http";
 
 /**
  * POST /api/admin/auth: signing in and out of the admin panel.
- * { op: "state" | "login.options" | "login.verify" | "register.options" |
+ * { op: "state" | "stands" | "login.options" | "login.verify" | "register.options" |
  *   "register.verify" | "logout", … } → { ok, … }. Same-origin JSON only;
  * errors stay generic.
  */
@@ -22,6 +23,7 @@ export async function POST(req: Request) {
   const body = await readAdminJson(req);
   if (body instanceof Response) return body;
   try {
+    if (body.op === "stands") return json({ ok: true, stands: await sessionStands() });
     const session = await currentSession();
     let res: { ok: boolean; error?: string } & Record<string, unknown>;
     switch (body.op) {

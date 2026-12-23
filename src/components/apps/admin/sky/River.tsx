@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { paint, type Painting } from "./paint";
+import { toulouse } from "./toulouse";
 
 /* ── one painter for the page, and the last few paintings kept ── */
 
@@ -65,6 +66,12 @@ export function order(p: Painting, show: (px: Uint32Array<ArrayBuffer>) => void)
   };
 }
 
+/** the painter's script fetched ahead of its first picture */
+export const wakePainter = () => void painter();
+
+/** an hour's place in a picture of the day a screen of which is one hour: sky.webp, until it's painted */
+export const skyAt = (ms: number) => `${(((toulouse(ms).hour - 0.5) / 23) * 100).toFixed(1)}%`;
+
 const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 /**
@@ -123,7 +130,7 @@ export function River({
   }, [size, from, to]);
 
   return (
-    <div ref={box} className="adm-river" data-tall={tall}>
+    <div ref={box} className="adm-river" data-tall={tall} data-day={to > from || undefined} style={to > from ? undefined : ({ "--at": skyAt(from) } as React.CSSProperties)}>
       <div className="adm-river-view" role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
         <canvas ref={canvas} />
       </div>
