@@ -98,9 +98,11 @@ export function AccessGroups({ first, until }: { first: Access; until: string })
                   <span className="adm-row-sub">{[browser, x.current ? "" : fill(s.lastSeen, { time: ago(x.lastSeenAt) })].filter(Boolean).join(", ")}</span>
                 </span>
                 {!x.current && (
-                  <Btn kind="danger" onClick={() => signOut(x, device === "Device" ? s.device : device)}>
-                    {s.signOut}
-                  </Btn>
+                  <span className="adm-access-keys">
+                    <Btn kind="danger" onClick={() => signOut(x, device === "Device" ? s.device : device)}>
+                      {s.signOut}
+                    </Btn>
+                  </span>
                 )}
               </li>
             );
@@ -153,22 +155,24 @@ export function AccessGroups({ first, until }: { first: Access; until: string })
                       {p.synced ? s.synced : s.thisDevice}, {p.lastUsedAt ? fill(s.lastUsed, { time: ago(p.lastUsedAt) }) : s.neverUsed}
                     </span>
                   </span>
-                  <Btn onClick={() => setRenaming({ id: p.id, name: p.name })}>{s.rename}</Btn>
-                  {!p.current && passkeys.length > 1 && (
-                    <Btn
-                      kind="danger"
-                      onClick={() =>
-                        setAsk({
-                          title: fill(s.askRemove, { name: p.name }),
-                          text: s.askRemoveKey,
-                          yes: s.revoke,
-                          run: () => run(rpc<Access>("passkey.revoke", { id: p.id })),
-                        })
-                      }
-                    >
-                      {s.revoke}
-                    </Btn>
-                  )}
+                  <span className="adm-access-keys">
+                    <Btn onClick={() => setRenaming({ id: p.id, name: p.name })}>{s.rename}</Btn>
+                    {!p.current && passkeys.length > 1 && (
+                      <Btn
+                        kind="danger"
+                        onClick={() =>
+                          setAsk({
+                            title: fill(s.askRemove, { name: p.name }),
+                            text: s.askRemoveKey,
+                            yes: s.revoke,
+                            run: () => run(rpc<Access>("passkey.revoke", { id: p.id })),
+                          })
+                        }
+                      >
+                        {s.revoke}
+                      </Btn>
+                    )}
+                  </span>
                 </>
               )}
             </li>

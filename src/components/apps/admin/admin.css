@@ -2056,7 +2056,25 @@ input.adm-input::-webkit-date-and-time-value {
   gap: 4px;
 }
 .adm-access > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 8px 14px;
+}
+.adm-access .adm-row-sub {
+  overflow: visible;
+  white-space: normal;
+}
+.adm-access .adm-rename {
+  grid-column: 2 / -1;
+}
+.adm-access-keys {
+  display: flex;
+  gap: 8px;
+}
+@media (max-width: 639px) {
+  .adm-access-keys {
+    grid-column: 2;
+  }
 }
 .adm-access-art {
   flex: none;
@@ -2416,6 +2434,13 @@ input.adm-input::-webkit-date-and-time-value {
 /* unlocking and locking: one river, two heights */
 .adm-swap :is(.adm-lock, .adm-page) > :is(.adm-day, .st-sky, .adm-river):first-child {
   view-transition-name: adm-river;
+}
+/* what's written on it doesn't stretch with it */
+.adm-swap .adm-date {
+  view-transition-name: adm-date;
+}
+.adm-swap .adm-line {
+  view-transition-name: adm-line;
 }
 .adm-swap::view-transition-group(*) {
   animation-duration: 0.38s;
