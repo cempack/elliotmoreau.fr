@@ -27,7 +27,22 @@ const REACH = 26;
  * right in front of it. Without 3D it's a list of the pictures.
  */
 export function Slideshow() {
-  const { repos } = useSiteData();
+  const { repos: listed, sources } = useSiteData();
+  // a page made before the pictures were found asks for them itself
+  const [found, setFound] = useState<Record<string, string> | null>(null);
+  const lacking = sources.repos === "live" && listed.some((r) => !r.preview);
+  useEffect(() => {
+    if (!lacking) return;
+    let gone = false;
+    fetch("/api/repos/pictures", { signal: AbortSignal.timeout(8000) })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null)
+      .then((j: { pictures: Record<string, string> } | null) => gone || setFound(j?.pictures ?? {}));
+    return () => {
+      gone = true;
+    };
+  }, [lacking]);
+  const repos = useMemo(() => listed.map((r) => (!r.preview && found?.[r.name] ? { ...r, preview: found[r.name] } : r)), [listed, found]);
   const { featuredRepo } = useLive();
   const { t, lang } = useI18n();
   const w = t.work;
@@ -52,14 +67,14 @@ export function Slideshow() {
   }, [repos, featuredRepo]);
   const repo = (where.repo ? all.find((r) => r.name.toLowerCase() === where.repo.toLowerCase()) : undefined) ?? all[0];
 
+  const some = all.length > 0;
   useEffect(() => {
-    if (!room || !all.length) return;
+    if (!room || !some) return;
     let gone = false;
     room.bare(true);
     void import("./projector/Projector").then(({ Projector }) => {
       if (gone) return;
       const it = room.fix("projector", (h) => new Projector(h, room));
-      it.fill(all.map((r) => ({ name: r.name, title: titleOf(r), src: r.preview ?? null })));
       it.show(true);
       machine.current = it;
       setRunning(true);
@@ -71,7 +86,7 @@ export function Slideshow() {
       room.bare(false);
       setRunning(false);
     };
-  }, [room, all]);
+  }, [room, some]);
 
   // (given back only when Projects closes: between two places in it the camera walks)
   const given = useRef<(() => void) | null>(null);
@@ -81,10 +96,14 @@ export function Slideshow() {
   }, [room, close]);
   useEffect(() => () => given.current?.(), [room]);
 
+  // (nothing on the canvas until it's known whether there is a picture)
+  const waiting = lacking && !found && !repo?.preview;
   useEffect(() => {
+    if (!running) return;
+    machine.current?.fill(all.map((r) => ({ name: r.name, title: titleOf(r), src: r.preview ?? null })));
     // (the photo shown while the room loads has the canvas empty: scripts/room/stills.mjs)
-    if (running && repo && !sessionStorage.getItem("em-still")) machine.current?.choose(repo.name);
-  }, [running, repo]);
+    if (repo && !waiting && !sessionStorage.getItem("em-still")) machine.current?.choose(repo.name);
+  }, [running, all, repo, waiting]);
 
   // the buttons follow the slides, and the canvas, they stand for
   useEffect(() => {
