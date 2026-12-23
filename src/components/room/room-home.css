@@ -18,7 +18,8 @@
   cursor: pointer;
 }
 /* before the live room: laid over the photo, which covers the window from its
-   middle (2064 by 960, or 798 by 1680 on a phone held upright) */
+   middle (2064 by 960, or 760 by 1810 on a phone held upright, where it keeps to
+   the width; room.css) */
 .room-home:not([data-live]) .room-spot {
   --photo-w: max(100vw, 100svh * 2.15);
   --photo-h: max(100svh, 100vw / 2.15);
@@ -33,12 +34,18 @@
 }
 @media (max-aspect-ratio: 115 / 100) {
   .room-home:not([data-live]) .room-spot {
-    --photo-w: max(100vw, 100svh * 0.475);
-    --photo-h: max(100svh, 100vw / 0.475);
+    --photo-w: max(100vw, 100svh * 0.42);
+    --photo-h: max(100svh, 100vw / 0.42);
     left: calc(50% + (var(--tx) - 0.5) * var(--photo-w));
     top: calc(50% + (var(--ty) - 0.5) * var(--photo-h));
     width: calc(var(--tw) * var(--photo-w));
     height: calc(var(--th) * var(--photo-h));
+  }
+}
+@media (max-aspect-ratio: 514 / 1000) {
+  .room-home:not([data-live]) .room-spot {
+    --photo-w: 100vw;
+    --photo-h: calc(100vw / 0.42);
   }
 }
 .room-spot:focus-visible::before {
