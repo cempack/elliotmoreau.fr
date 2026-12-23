@@ -160,8 +160,10 @@ export class Disc implements Fixture {
   played(v: number) {
     if (Math.abs(v - this.u.uPlayed.value) < 0.001) return;
     this.u.uPlayed.value = v;
-    this.wake();
+    this.live = true;
+    if (this.host.calm) this.host.redraw();
   }
+  private beat = 0;
   private wake() {
     this.live = true;
     this.host.redraw();
@@ -216,7 +218,8 @@ export class Disc implements Fixture {
       };
     } else if (!this.up && this.dog.perch === this.mine) this.dog.perch = null;
     const moves = changing || this.flip < 1 || this.landed < 0.6 || (!calm && (this.goal > 0 || Math.abs(this.speed) > 0.01));
-    if (moves) this.host.gl.shadowMap.needsUpdate = true;
+    // (while it only turns, slowly, the shadows can be a picture or two behind: they draw the whole room again)
+    if (changing || this.flip < 1 || this.landed < 0.6 || (moves && ++this.beat % 3 === 0)) this.host.gl.shadowMap.needsUpdate = true;
     const drew = moves || this.live;
     this.live = false;
     return drew;

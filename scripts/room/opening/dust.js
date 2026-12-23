@@ -107,8 +107,8 @@ void main(){
   vec3 hit = eye + dir*far;
   float left = 1. - ss(.55, .95, uQ);
   if (uFog) {
-    float sum = 0., st = far/18., j = noise(gl_FragCoord.xy + fract(uT*7.)*61.);
-    for (int i = 0; i < 18; i++) { vec3 p = eye + dir*(float(i) + j)*st; sum += beam(p)*exp(-p.z*.16)*(.75 + .25*sin(p.x*3. + p.y*2.3 - uT*.35 + sin(p.z*2.1 + uT*.2))); }
+    float sum = 0., st = far/20., j = noise(gl_FragCoord.xy);
+    for (int i = 0; i < 20; i++) { vec3 p = eye + dir*(float(i) + j)*st; sum += beam(p)*exp(-p.z*.16)*(.75 + .25*sin(p.x*3. + p.y*2.3 - uT*.35 + sin(p.z*2.1 + uT*.2))); }
     o = vec4(uWarm*sum*st*.115*uIn*left, 0.);
     return;
   }
@@ -138,6 +138,10 @@ void main(){
   c += (noise(gl_FragCoord.xy) - .5)/160.;
   o = vec4(c, 1.);
 }`;
+/** the light in the air is soft: drawn at a quarter of the size, where its 20 steps a point cost a sixteenth */
+const SOFT = 4;
+const SPREAD = `#version 300 es
+precision highp float; uniform sampler2D uSoft; uniform vec2 uRes; out vec4 o; void main(){ o = vec4(texture(uSoft, gl_FragCoord.xy/uRes).rgb, 0.); }`;
 const LAST = `#version 300 es
 precision highp float; uniform float uK; out vec4 o; void main(){ o = vec4(0., 0., 0., uK); }`;
 
@@ -165,10 +169,14 @@ export class Dust {
     this.end = -1;
     this.sharp = 1; // lowered where the machine can't keep up
     this.slow = 0;
+    this.half = false; // half the pictures do
     this.shape = o.w / o.h < 1.15 ? DATA.tall : DATA.wide;
     this.points = this.program(POINTS, GRAIN);
     this.air = this.program(WALL, AIR);
+    this.spread = this.program(WALL, SPREAD);
     this.last = this.program(WALL, LAST);
+    this.fine = !!gl.getExtension("EXT_color_buffer_float") || !!gl.getExtension("EXT_color_buffer_half_float");
+    gl.getExtension("OES_texture_half_float_linear");
     gl.bindVertexArray(gl.createVertexArray());
     this.size(o.w, o.h, o.ratio);
   }
@@ -209,41 +217,63 @@ export class Dust {
   }
   size(w, h, ratio) {
     [this.w, this.h, this.ratio] = [w, h, ratio];
-    // sharper than this shows no difference on dust
-    const r = Math.min(ratio, Math.sqrt(3e6 / (w * h))) * this.sharp;
+    // sharper than this shows no difference on dust, and the room is being put together at the same time
+    const r = Math.min(ratio, Math.sqrt(1.7e6 / (w * h))) * this.sharp;
     this.canvas.width = Math.round(w * r);
     this.canvas.height = Math.round(h * r);
     this.px = r;
+    this.soften();
     const D = this.shape;
     const k = D === DATA.tall && w / h < 0.514 ? w / D.w : Math.max(w / D.w, h / D.h);
     this.fit = [(D.w * k) / w, (D.h * k) / h, 0, 0];
     this.photo = [D.w * k * r, D.h * k * r];
   }
 
+  /** where the light in the air is drawn */
+  soften() {
+    const { gl } = this;
+    const [w, h] = (this.soft = [Math.ceil(this.canvas.width / SOFT), Math.ceil(this.canvas.height / SOFT)]);
+    this.haze ??= gl.createTexture();
+    this.into ??= gl.createFramebuffer();
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, this.haze);
+    if (this.fine) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    for (const s of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, s, gl.CLAMP_TO_EDGE);
+    for (const s of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, s, gl.LINEAR);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.into);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.haze, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
   /** nothing left to download */
   get near() {
     return this.ready || this.load >= 0.999;
   }
-  /** the dust settles as things arrive: softly, never ahead of them for long, never back */
+  /**
+   * The dust settles as things arrive: softly, never ahead of them for long, never back, and
+   * never faster than can be watched. With everything there at once that makes two seconds or so.
+   */
   follow(dt) {
     const known = !!this.grid;
     const to = this.near ? 1 : known ? this.load * 0.97 : 0;
     const gap = Math.max(0, to - this.q);
-    const want = known ? Math.min(this.quick ? 1.5 : 0.95, gap * (this.near ? 4 : 1.6) + (this.near ? 0.1 : 0)) : 0;
+    const want = known ? Math.min(this.quick ? 0.62 : 0.44, gap * (this.near ? 4 : 1.6) + (this.near ? 0.1 : 0)) : 0;
     this.pace += (want - this.pace) * (1 - Math.exp(-dt * (want > this.pace ? 6 : 3)));
     // while nothing comes a few grains still find their place, ever fewer
     const creep = known && !this.near ? 0.006 * Math.max(0, 1 - Math.max(0, this.q - to) / 0.03) : 0;
     this.q = Math.min(1, this.q + Math.max(this.pace, creep) * dt);
     if (known) this.has = Math.min(1, this.has + dt / 0.5);
   }
-  /** a machine that can't keep up gets fewer pixels, then fewer grains */
+  /** a machine that can't keep up gets fewer pixels and grains, then half the pictures (run.js) */
   keepUp(dt) {
-    this.slow = this.slow * 0.95 + dt * 0.05;
-    if (this.t > 1 && this.slow > 0.034 && this.sharp > 0.55) {
-      this.sharp *= 0.8;
-      this.slow = 0.02;
+    this.slow += (dt - this.slow) * 0.12;
+    if (this.t < 0.5 || this.slow < 0.024 || this.half) return;
+    if (this.sharp > 0.6) {
+      this.sharp *= 0.75;
       this.size(this.w, this.h, this.ratio);
-    }
+    } else this.half = true;
+    this.slow = 0.012;
   }
 
   use({ p, at }) {
@@ -274,6 +304,7 @@ export class Dust {
     set("uRes", "uniform2f", this.canvas.width, this.canvas.height);
     set("uMap", "uniform1i", 0);
     set("uPhoto", "uniform1i", 1);
+    set("uSoft", "uniform1i", 2);
     set("uKnown", "uniform1i", this.grid ? 1 : 0);
     set("uGrid", "uniform2iv", this.grid ?? [700, 500]);
     set("uShare", "uniform1f", (tall ? 0.2 : 0.3) * this.sharp);
@@ -308,7 +339,17 @@ export class Dust {
     }
     gl.disable(gl.DEPTH_TEST);
     if (this.q < 0.95) {
-      this.use(this.air)("uFog", "uniform1i", 1);
+      const set = this.use(this.air);
+      set("uFog", "uniform1i", 1);
+      set("uRes", "uniform2f", ...this.soft);
+      gl.disable(gl.BLEND);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.into);
+      gl.viewport(0, 0, ...this.soft);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+      gl.enable(gl.BLEND);
+      this.use(this.spread);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     // all settled and the room stands behind: this lets go of it (with no photo there is nothing to wait for)

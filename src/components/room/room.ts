@@ -191,7 +191,11 @@ export class Room {
   /** paints what is outside; kept here so it outlives a change of hour */
   view: import("./outside").Outside | null = null;
   /** called once each frame is drawn */
-  after: (() => void) | null = null;
+  private readonly after = new Set<() => void>();
+  /** the page follows what was just drawn */
+  tell() {
+    this.after.forEach((run) => run());
+  }
   private readonly pm: PMREMGenerator;
   private env: WebGLRenderTarget | null = null;
   private envDue = 0;
@@ -796,11 +800,10 @@ export class Room {
   private again = false;
   /** `run` after every frame; the function returned stops it */
   onFrame(run: () => void) {
-    this.after = run;
+    // (several at once: between two places, one is still leaving while the other lays itself out)
+    this.after.add(run);
     run();
-    return () => {
-      if (this.after === run) this.after = null;
-    };
+    return () => void this.after.delete(run);
   }
   setPainter(o: import("./outside").Outside) {
     this.view = o;
@@ -913,7 +916,7 @@ export class Room {
     this.crt.uniforms.uDay.value = h.weight.flat.x * (1 - out);
     // the lamp and the name on the wall would hang right in the picture: the one goes up, the other out of sight
     for (const m of this.parts.get("lantern") ?? []) m.position.y = out * 1.1;
-    for (const [n, list] of this.parts) if (n.startsWith("neon")) for (const m of list) m.visible = out < 0.6;
+    for (const [n, list] of this.parts) if (n.startsWith("neon")) for (const m of list) m.visible = out < 0.6 && !m.userData.away;
     // and Poupie sits in the light of the film
     for (const m of this.coat) m.color.setScalar(1 + 1.9 * out);
     this.exposure = (1.9 + (h.exposure - 1.9) * up) * (1 + 0.24 * this.tuned * (1 - h.evening));
@@ -1338,9 +1341,9 @@ export class Room {
     else if (this.spinning && this.at === "now") ambient = !calm;
     if (this.envDue && !this.fading && this.travel >= 1) moved = true;
     if (!moved && !(ambient && now - this.drawn > 30)) return false;
-    // While the eye stands still, 30 pictures a second do for what plays in front of it
-    // on a phone or a machine that has trouble keeping up; the way somewhere has them all.
-    if (moved && this.sparing && !calm && now - this.drawn < 30 && this.travel >= 1 && this.panNow === this.pan && !this.machine.busy && !this.chase && !this.back) {
+    // While the eye stands still, 30 pictures a second do for what plays in front of it;
+    // the way somewhere has them all.
+    if (moved && !calm && now - this.drawn < 30 && this.travel >= 1 && this.panNow === this.pan && Math.abs(this.lean.x - this.pointer.x) + Math.abs(this.lean.y - this.pointer.y) < 0.02 && !this.machine.busy && !this.chase && !this.back) {
       this.nudged = true;
       return false;
     }
@@ -1458,8 +1461,6 @@ export class Room {
   private tagged: Place | null = null;
   private fading = false;
   private drawn = 0;
-  /** half the pictures while nothing travels */
-  sparing = false;
   private draw() {
     const { gl, bloom } = this;
     gl.info.reset();

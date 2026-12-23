@@ -65,7 +65,7 @@ function clearFor(place: Place): Clear {
 /** sharpness, as a part of the best: a machine that can't keep up steps down */
 const SOFTER = [1, 0.8, 0.64, 0.5];
 /** more points than this and even a good laptop's fan starts */
-const MOST = 4.6e6;
+const MOST = 3.4e6;
 /** how the download divides, in weight: the room, its layers of light, then the pictures */
 const [BIN, LIGHT] = [0.72, 0.11];
 /** no longer than this for the last things the room wears, in ms */
@@ -172,7 +172,6 @@ export function RoomLayer() {
           const [w, h] = [cv.clientWidth, cv.clientHeight];
           const best = Math.min(window.devicePixelRatio || 1, small ? 1.6 : 2, Math.sqrt(MOST / Math.max(1, w * h)));
           it.size(w, h, Math.max(Math.min(best, 0.75), best * SOFTER[step]));
-          it.sparing = small || step > 0;
         };
         fit();
         it.light(Date.now());
@@ -182,7 +181,7 @@ export function RoomLayer() {
         // walk through the room already has the sharpness this machine can do.
         if (forced() !== "on") {
           const ms = it.trial(Date.now());
-          while (step < SOFTER.length - 1 && ms * SOFTER[step] ** 2 > 24) step++;
+          while (step < SOFTER.length - 1 && ms * SOFTER[step] ** 2 > 20) step++;
           if (step) fit();
         }
 
@@ -240,7 +239,7 @@ export function RoomLayer() {
           const gap = now - last;
           last = now;
           const drew = it.frame(now, Math.min(0.05, gap / 1000));
-          it.after?.();
+          it.tell();
           if (calm() || forced() === "on") return;
           if (drew) drawn = now;
           // (only half of them are drawn when nothing travels: the ones between count too)

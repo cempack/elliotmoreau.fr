@@ -16,6 +16,8 @@ function run(canvas, o, say) {
   let over = false;
   const loop = (now) => {
     if (over) return;
+    // 60 pictures a second at the most, whatever the screen asks for; half that where it's too much
+    if (last && now - last < (it.half ? 30 : 14)) return void next(loop);
     const dt = last ? Math.min(it.ready ? 0.25 : 0.12, (now - last) / 1000) : 0;
     last = now;
     const more = it.frame(dt);

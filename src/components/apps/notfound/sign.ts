@@ -65,7 +65,8 @@ export function makeSign(host: Host): Sign {
       glow = to;
       since = 0;
       group.visible = true;
-      for (const m of name) m.visible = false;
+      // (`away`: the room lights its name again with every change of light, room.ts)
+      for (const m of name) m.visible = !(m.userData.away = true);
       lamps.forEach((l, i) => {
         l.tries = host.calm ? 0 : 5 + i * 2;
         l.next = 120 + i * 260;
@@ -76,7 +77,7 @@ export function makeSign(host: Host): Sign {
     mend() {
       glow = null;
       group.visible = false;
-      for (const m of name) m.visible = true;
+      for (const m of name) m.visible = !(m.userData.away = false);
       host.redraw();
     },
     frame(now) {
