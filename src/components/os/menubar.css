@@ -704,6 +704,17 @@ html:active-view-transition .os-menubar {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* "In the countryside" is all there is to say: whole, or not at all where the bar is narrow */
+.os-menubar-away[data-countryside] .os-menubar-away-city {
+  max-width: none;
+  overflow: visible;
+  color: var(--cream);
+}
+@media (max-width: 1023px) {
+  .os-menubar-away[data-countryside] {
+    display: none;
+  }
+}
 .os-menubar-clock:has(.os-menubar-away) :is(.os-menubar-date, .bar-temp) {
   display: none;
 }
