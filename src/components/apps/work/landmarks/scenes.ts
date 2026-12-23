@@ -25,7 +25,7 @@ export function moor(): Landmark {
   while (still.has(3, foot, 8)) foot++;
   still.box(0, foot - 2, 5, 8, 6, 5, "#f8ebe3").box(3, foot - 2, 10, 2, 4, 1, "#6b3a2c").box(6, foot, 9, 1, 2, 1, "#ffc56a", 1).box(1, foot, 9, 1, 2, 1, "#ffc56a", 1);
   for (let j = 0; j < 4; j++) still.box(-1, foot + 4 + j, 4 + j, 10, 1, 7 - j * 2, j % 2 ? "#a3402f" : "#b84a36");
-  const moon = new Cubes().ball(0, 0, 0, 2.9, "#f4e7b8", 0.55, [1, 1, 0.4]);
+  const moon = new Cubes().ball(0, 0, 0, 3.3, "#f4e7b8", 0.55, [1, 1, 0.4]);
   const mist = (w: number) => new Cubes().box(-w, 0, 0, w * 2, 1, 1, "#e4ece6").box(-w + 3, 1, 0, w * 2 - 7, 1, 1, "#f3f7f4");
   return {
     still,

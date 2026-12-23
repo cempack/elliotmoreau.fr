@@ -53,7 +53,7 @@
   padding: 90px clamp(22px, 6vw, 90px) 130px;
   background: var(--paint);
 }
-.town[data-flat] .town .scene-ground {
+.town[data-flat] .scene-ground {
   display: none;
 }
 .town[data-flat] .town-lots {
@@ -75,4 +75,25 @@
   width: auto;
   max-width: 560px;
   margin-top: 40px;
+}
+/* on a phone the arrows go up next to the name, so the ways in have the whole row */
+@media (max-aspect-ratio: 115 / 100) {
+  .town:not([data-flat]) .sign h2 {
+    display: flex;
+    align-items: end;
+    min-height: 46px;
+    padding-right: 112px;
+  }
+  .town:not([data-flat]) .sign [data-round] {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+  .town:not([data-flat]) .sign [data-round]:nth-last-child(2) {
+    right: 56px;
+  }
+  .town .sign div {
+    flex-wrap: wrap;
+    width: auto;
+  }
 }
