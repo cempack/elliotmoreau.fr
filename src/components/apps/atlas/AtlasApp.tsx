@@ -9,11 +9,11 @@ import { useI18n } from "@/i18n/client";
 import type { PlaceRow } from "@/lib/content";
 import { useSound } from "@/lib/sound";
 import { useClassic } from "../home/deskMode";
-import { fill, fmtCoordsL } from "./fmt";
+import { Card, type Land } from "./Card";
+import { fill, fmtCoordsL, useKm } from "./fmt";
 import { Passport } from "./Passport";
 import { loadRelief, type ReliefData } from "./relief/load";
 import { Stage, type Named } from "./Stage";
-import { Tag, type Land } from "./Tag";
 import { tripStops } from "./terrain";
 import { useAtlas } from "./useAtlas";
 import type { Flat } from "./world/flat";
@@ -61,7 +61,7 @@ function address() {
 /**
  * Atlas (/atlas): the globe in the corner of the room, the map on the wall
  * behind it and the relief on the chest under the map. Nothing opens over
- * them but a luggage label about the place, and the passport with the list.
+ * them but a card about the place, and the passport with the list.
  * The place and the view are in the address (`/atlas#japan/map`).
  */
 export function AtlasApp() {
@@ -69,6 +69,7 @@ export function AtlasApp() {
   const { t, lang, path } = useI18n();
   const a = t.atlas;
   const { blip } = useSound();
+  const fmt = useKm();
   const live = useRoom();
   const status = useRoomStatus();
   const classic = useClassic();
@@ -96,29 +97,43 @@ export function AtlasApp() {
   const hand: Hand | null = flat ? paper : world;
 
   /* ── the address ── */
+  const mine = useRef("");
   const write = useCallback((to: string, v: View, push = false) => {
     try {
       const url = new URL(window.location.href);
       url.hash = v === "globe" ? to : `${to}/${v}`;
+      mine.current = url.href;
       window.history[push ? "pushState" : "replaceState"](window.history.state, "", url);
     } catch {}
   }, []);
-  const now = useRef({ id, view: seen });
+  const now = useRef({ id, view: seen, hand });
   useEffect(() => {
-    now.current = { id, view: seen };
-  }, [id, seen]);
+    now.current = { id, view: seen, hand };
+  }, [id, seen, hand]);
   useEffect(() => {
     const read = () => {
       const to = address();
       if (to.id === "spain" && !byId(to.id)) to.id = "canaries";
-      setId(byId(to.id) ? to.id : first);
+      const id = byId(to.id) ? to.id : first;
+      mine.current = window.location.href;
+      // (the same place again: it may have been turned away)
+      if (id === now.current.id) now.current.hand?.choose(id);
+      setId(id);
       setView(to.view);
+      setList(false);
       setStop(null);
     };
     if (window.location.hash) queueMicrotask(read);
     window.addEventListener("hashchange", read);
     window.addEventListener("popstate", read);
+    // Search changes the address through the router, which tells nobody
+    const path = window.location.pathname;
+    const watch = window.setInterval(() => {
+      if (window.location.href !== mine.current && window.location.pathname === path) read();
+    }, 250);
+    mine.current = window.location.href;
     return () => {
+      window.clearInterval(watch);
       window.removeEventListener("hashchange", read);
       window.removeEventListener("popstate", read);
     };
@@ -238,6 +253,7 @@ export function AtlasApp() {
   useEffect(() => {
     if (view === "land") (flat ? paper : world)?.put(ground ?? null, stops);
   }, [view, ground, stops, flat, paper, world]);
+  useEffect(() => hand?.whenPassed(setStop), [hand]);
   const toStop = (i: number | null) => {
     blip(i == null ? "zoom" : "pin");
     setStop(i);
@@ -246,9 +262,14 @@ export function AtlasApp() {
 
   /* ── names ── */
   const named = useMemo<Named[]>(() => {
-    if (view === "land") return stops.filter((s, i) => i === 0 || i < stops.length - 1 || s[1] !== stops[0][1]).map(([name], i) => ({ id: String(i), name, tone: "stop" }));
+    if (view === "land") {
+      if (!stops.length) return ground ? [{ id: "top", name: `${fmt(ground.top)} m`, tone: "stop" }] : [];
+      return stops.filter((s, i) => i === 0 || i < stops.length - 1 || s[1] !== stops[0][1]).map(([name], i) => ({ id: String(i), name: `${i + 1} ${name}`, tone: "stop" }));
+    }
     return ordered.map((p) => ({ id: p.id, name: p.name[lang], tone: p.home ? "home" : p.status }));
-  }, [view, stops, ordered, lang]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fmt follows the language
+  }, [view, stops, ground, ordered, lang]);
+  const still = useCallback(() => !live?.moving, [live]);
   const onFrame = useCallback(
     (run: () => void) => (flat ? paper?.onMove(run) : live?.onFrame(run)) ?? (() => {}),
     [flat, live, paper]
@@ -290,18 +311,23 @@ export function AtlasApp() {
           label={view === "land" ? fill(a.land, { place: name }) : a[view]}
           named={named}
           chosen={view === "land" ? (stop == null ? null : String(stop)) : place.id}
-          onPick={view === "land" ? (s) => toStop(Number(s)) : choose}
+          onPick={view === "land" ? (s) => s !== "top" && toStop(Number(s) === stop ? null : Number(s)) : choose}
+          onView={look}
+          still={still}
           onFrame={onFrame}
           recenter={{ label: fill(a.recenter, { place: name }), run: () => hand?.choose(place.id) }}
           busy={!hand || (view === "land" && land.state === "loading")}
         />
-        <nav className="at-views" aria-label={a.views.label}>
-          {VIEWS.filter((v) => !flat || v !== "globe").map((v) => (
-            <button key={v} type="button" className="k-key" aria-pressed={v === view} onClick={() => look(v)}>
-              {a.views[v]}
-            </button>
-          ))}
-        </nav>
+        <div className="at-side">
+          {!list && (
+            <nav className="at-views k-tabs" aria-label={a.views.label}>
+              {VIEWS.filter((v) => !flat || v !== "globe").map((v) => (
+                <button key={v} type="button" className="k-tab" aria-pressed={v === view} onClick={() => look(v)}>
+                  {a.views[v]}
+                </button>
+              ))}
+            </nav>
+          )}
         {list ? (
           <Passport
             selected={place.id}
@@ -313,7 +339,7 @@ export function AtlasApp() {
             }}
           />
         ) : (
-          <Tag
+          <Card
             place={place}
             home={home}
             i={at + 1}
@@ -340,6 +366,7 @@ export function AtlasApp() {
             }}
           />
         )}
+        </div>
       </div>
     </AppWindow>
   );

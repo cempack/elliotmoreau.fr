@@ -101,16 +101,16 @@ export function Stamp({
   const tone = place.home ? "home" : place.status;
   return (
     <span
-      className="app-atlas-stamp"
+      className="at-print"
       data-size={size}
       data-tone={tone}
       role={label ? "img" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
     >
-      <span className="app-atlas-stamp-sheet">
-        <span className="app-atlas-stamp-paper">
-          <canvas ref={ref} className="app-atlas-stamp-art" width={1} height={1} />
+      <span className="at-print-sheet">
+        <span className="at-print-paper">
+          <canvas ref={ref} className="at-print-art" width={1} height={1} />
         </span>
       </span>
     </span>
