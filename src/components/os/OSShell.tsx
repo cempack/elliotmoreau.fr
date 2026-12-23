@@ -21,6 +21,8 @@ import { ContextMenu } from "./context/ContextMenu";
 import { Beacon } from "./Beacon";
 import { IdlePrefetch } from "./IdlePrefetch";
 import { Suspense } from "react";
+import { usePathname } from "next/navigation";
+import { appForPath } from "./apps";
 import { TrailRecorder } from "./trail";
 import { ContentSync } from "@/lib/contentSync";
 
@@ -30,6 +32,13 @@ import { ContentSync } from "@/lib/contentSync";
  * terminal → the right-click menu (z90) → intro (z100).
  */
 export function OSShell({ data, children }: { data: SiteData; children: React.ReactNode }) {
+  // the admin is a page of its own: no room, bar or Dock to load (apps/admin/AdminApp.tsx)
+  if (appForPath(usePathname()).id === "admin")
+    return (
+      <SiteDataProvider data={data}>
+        <SkyProvider>{children}</SkyProvider>
+      </SiteDataProvider>
+    );
   return (
     <SiteDataProvider data={data}>
       <SkyProvider>

@@ -1,14 +1,20 @@
 "use client";
 
-import { useId } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { L10n } from "@/lib/content";
 import { useI18n } from "@/i18n/client";
 import { Picker } from "@/components/Picker";
+import { Chevron } from "@/components/Out";
+import { Icon } from "./icons";
+import { River } from "./sky/River";
+import { steady } from "./sky/toulouse";
+import { useNow } from "./sky/useNow";
 
 /**
- * The admin panel's form kit: labelled fields, EN/FR pairs, toggles,
- * segmented choices, and the save bar every section ends with. Plain
- * controlled inputs; errors arrive from the server by field name.
+ * The admin's parts. Three rules make a screen readable at a glance:
+ * indigo is pressed (filled, outlined or underlined), white is typed in or
+ * picked, and everything else is read. Plain controlled inputs; errors
+ * arrive from the server by field name.
  */
 
 export const fill = (s: string, vars: Record<string, string | number>) =>
@@ -21,58 +27,171 @@ export function useAgo() {
   return (at: string | number, now = Date.now()) => {
     const ms = now - (typeof at === "number" ? at : Date.parse(at));
     const abs = Math.abs(ms);
-    const v =
-      abs < 60_000
-        ? a.now
-        : abs < 3_600_000
-          ? fill(a.min, { n: Math.round(abs / 60_000) })
-          : abs < 86_400_000
-            ? fill(a.hour, { n: Math.round(abs / 3_600_000) })
-            : fill(a.day, { n: Math.round(abs / 86_400_000) });
-    if (ms >= 0 || v === a.now) return v;
-    // the future: "in 3 h" (drop the "ago" wording)
-    const n = abs < 3_600_000 ? `${Math.round(abs / 60_000)} min` : abs < 86_400_000 ? `${Math.round(abs / 3_600_000)} h` : `${Math.round(abs / 86_400_000)} d`;
-    return fill(a.in, { t: n });
+    if (abs < 60_000) return a.now;
+    const [n, past, unit] =
+      abs < 3_600_000
+        ? [Math.round(abs / 60_000), a.min, a.units.min]
+        : abs < 86_400_000
+          ? [Math.round(abs / 3_600_000), a.hour, a.units.hour]
+          : [Math.round(abs / 86_400_000), a.day, a.units.day];
+    return ms >= 0 ? fill(past, { n }) : fill(a.in, { t: `${n} ${unit}` });
   };
 }
 
-export function Section({ title, lede, children, actions }: { title: string; lede?: string; children: React.ReactNode; actions?: React.ReactNode }) {
+/* ───────────── a section's page ───────────── */
+
+/** the river as it is right now, across the top of every page that has no hour of its own */
+function NowRiver() {
+  return <River from={steady(useNow())} tall="strip" />;
+}
+
+export function Page({
+  title,
+  lede,
+  back,
+  actions,
+  sky,
+  children,
+}: {
+  /** left out where the picture above carries it */
+  title?: string;
+  lede?: string;
+  /** the way back to the list, on screens where the list and the item take turns */
+  back?: { label: string; onClick: () => void };
+  actions?: React.ReactNode;
+  /** what's across the top instead of the river as it is now */
+  sky?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
-    <section className="app-admin-section">
-      <header className="app-admin-section-head">
-        <div className="app-admin-section-titles">
-          <h2 className="app-admin-h2">{title}</h2>
-          {lede && <p className="app-admin-lede">{lede}</p>}
+    <div className="adm-page" data-back={back ? "" : undefined}>
+      {sky ?? <NowRiver />}
+      {back && (
+        <button type="button" className="adm-back" onClick={back.onClick}>
+          <Icon of="back" />
+          {back.label}
+        </button>
+      )}
+      <div className="adm-main">
+        {title && (
+          <header className="adm-head">
+            <h1 className="adm-title">{title}</h1>
+            {actions && <div className="adm-head-actions">{actions}</div>}
+          </header>
+        )}
+        <div className="adm-body">
+          {lede && <p className="adm-lede">{lede}</p>}
+          {children}
         </div>
-        {actions && <div className="app-admin-section-actions">{actions}</div>}
-      </header>
-      {children}
+      </div>
+    </div>
+  );
+}
+
+/** a part of a page: what it is on the left, its fields on the right (one above the other when it's narrow) */
+export function Group({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  const id = useId();
+  return (
+    <section className="adm-group" aria-labelledby={id}>
+      <div className="adm-group-head">
+        <h2 id={id} className="adm-h2">
+          {title}
+        </h2>
+        {hint && <p className="adm-hint">{hint}</p>}
+      </div>
+      <div className="adm-group-body">{children}</div>
     </section>
   );
 }
 
-/** a labelled card of settings: the label sits above it, like a settings list */
-export function Group({ title, children, hint }: { title: string; children: React.ReactNode; hint?: string }) {
-  const id = useId();
+/** the sign for "this needs you" */
+export const Warning = () => (
+  <svg className="adm-warning" viewBox="0 0 20 20" aria-hidden>
+    <path d="M10 2.6 18.2 17H1.8Z" />
+    <path d="M10 8v4M10 14.4v.1" />
+  </svg>
+);
+
+/** something to know before going on: what's wrong (warn: something isn't set up; bad: something failed), and what to do about it */
+export function Notice({
+  tone = "info",
+  title,
+  children,
+  action,
+}: {
+  tone?: "info" | "warn" | "bad";
+  title?: string;
+  children: React.ReactNode;
+  action?: React.ReactNode;
+}) {
   return (
-    <section className="app-admin-group" role="group" aria-labelledby={`${id}-t`}>
-      <h3 id={`${id}-t`} className="app-admin-legend">
-        {title}
-      </h3>
-      <div className="app-admin-group-card">
-        {hint && <p className="app-admin-hint">{hint}</p>}
-        <div className="app-admin-group-body">{children}</div>
+    <div className="adm-notice" data-tone={tone} role={tone === "bad" ? "alert" : "status"}>
+      {tone !== "info" && <Warning />}
+      <div className="adm-notice-text">
+        {title && <p className="adm-notice-title">{title}</p>}
+        <p>{children}</p>
       </div>
-    </section>
+      {action}
+    </div>
   );
 }
+
+export const Empty = ({ children, art }: { children: React.ReactNode; art?: string }) => (
+  <div className="adm-empty">
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    {art && <img src={`/desk/${art}.png`} alt="" width={88} height={88} />}
+    <p>{children}</p>
+  </div>
+);
+
+/** still loading, or it failed and can be tried again */
+export function Waiting({ error, onRetry, children }: { error?: string; onRetry: () => void; children?: React.ReactNode }) {
+  const { t } = useI18n();
+  if (error)
+    return (
+      <Notice tone="bad" action={<Btn onClick={onRetry}>{t.admin.lock.retry}</Btn>}>
+        {error}
+      </Notice>
+    );
+  return (
+    <p className="adm-loading" role="status">
+      {children ?? t.admin.common.loading}
+    </p>
+  );
+}
+
+/* ───────────── keys ───────────── */
+
+export function Btn({
+  children,
+  kind = "plain",
+  className = "",
+  ...rest
+}: { children: React.ReactNode; kind?: "plain" | "primary" | "danger" } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button type="button" className={`adm-key ${className}`} data-kind={kind} {...rest}>
+      {children}
+    </button>
+  );
+}
+
+/** a small arrow for moving something up or down its list */
+export function MoveBtn({ dir, ...rest }: { dir: "up" | "down" } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button type="button" className="adm-key adm-key-icon" data-dir={dir} {...rest}>
+      <Chevron />
+    </button>
+  );
+}
+
+/* ───────────── fields ───────────── */
 
 type FieldProps = {
   label: string;
   hint?: string;
   error?: string;
   wide?: boolean;
-  /** the card's title already says it: the label is for screen readers only */
+  /** what's above already says it: the label is for screen readers only */
   hideLabel?: boolean;
   children: (id: string, describedBy?: string) => React.ReactNode;
 };
@@ -81,13 +200,13 @@ export function Field({ label, hint, error, wide, hideLabel, children }: FieldPr
   const id = useId();
   const hintId = hint || error ? `${id}-d` : undefined;
   return (
-    <div className="app-admin-field" data-wide={wide || undefined} data-error={error ? "" : undefined}>
-      <label className={hideLabel ? "sr-only" : "app-admin-label"} htmlFor={id}>
+    <div className="adm-field" data-wide={wide || undefined}>
+      <label className={hideLabel ? "sr-only" : "adm-label"} htmlFor={id}>
         {label}
       </label>
       {children(id, hintId)}
       {(error || hint) && (
-        <p id={hintId} className={error ? "app-admin-error" : "app-admin-hint"}>
+        <p id={hintId} className={error ? "adm-error" : "adm-hint"}>
           {error || hint}
         </p>
       )}
@@ -103,8 +222,6 @@ export function Text({
   error,
   wide,
   type = "text",
-  placeholder,
-  disabled,
   mono,
   hideLabel,
   ...rest
@@ -116,9 +233,6 @@ export function Text({
   error?: string;
   wide?: boolean;
   hideLabel?: boolean;
-  type?: string;
-  placeholder?: string;
-  disabled?: boolean;
   mono?: boolean;
 } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange" | "value">) {
   return (
@@ -128,12 +242,10 @@ export function Text({
           id={id}
           aria-describedby={d}
           aria-invalid={error ? true : undefined}
-          className="app-admin-input"
+          className="adm-input"
           data-mono={mono || undefined}
           type={type}
           value={value}
-          placeholder={placeholder}
-          disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
           {...rest}
         />
@@ -142,60 +254,90 @@ export function Text({
   );
 }
 
-/** an English / French pair, side by side (stacked on phones) */
+/** a text field that grows with what's in it, so nothing typed is ever cut off */
+export function Area({
+  value,
+  onChange,
+  rows = 1,
+  single,
+  className = "",
+  ...rest
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  /** a line of its own: Enter doesn't add another */
+  single?: boolean;
+} & Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, "onChange" | "value">) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  // browsers without field-sizing: measured by hand
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || CSS.supports("field-sizing", "content")) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + 2}px`;
+  }, [value]);
+  return (
+    <textarea
+      ref={ref}
+      className={`adm-input adm-area ${className}`}
+      rows={rows}
+      style={{ "--rows": rows } as React.CSSProperties}
+      value={value}
+      onChange={(e) => onChange(single ? e.target.value.replace(/\n+/g, " ") : e.target.value)}
+      {...rest}
+      onKeyDown={(e) => {
+        if (single && e.key === "Enter") e.preventDefault();
+        rest.onKeyDown?.(e);
+      }}
+    />
+  );
+}
+
+/** an English / French pair, side by side (one above the other on phones) */
 export function Pair({
   label,
   value,
   onChange,
   hint,
   error,
-  area,
-  rows,
+  rows = 1,
+  hideLabel,
 }: {
   label: string;
   value: L10n | undefined;
   onChange: (v: L10n) => void;
   hint?: string;
   error?: string;
-  area?: boolean;
+  /** more than one: paragraphs, with line breaks */
   rows?: number;
+  hideLabel?: boolean;
 }) {
   const { t } = useI18n();
   const v = value ?? { en: "", fr: "" };
   const id = useId();
   return (
-    <div className="app-admin-field app-admin-pair" data-wide="" data-error={error ? "" : undefined} role="group" aria-labelledby={`${id}-l`}>
-      <span id={`${id}-l`} className="app-admin-label">
+    <div className="adm-field" data-wide="" role="group" aria-labelledby={`${id}-l`}>
+      <span id={`${id}-l`} className={hideLabel ? "sr-only" : "adm-label"}>
         {label}
       </span>
-      <div className="app-admin-pair-row">
+      <div className="adm-pair">
         {(["en", "fr"] as const).map((l) => (
-          <label key={l} className="app-admin-pair-cell">
-            <span className="app-admin-lang" aria-label={l === "en" ? t.admin.common.en : t.admin.common.fr}>
+          <label key={l} className="adm-pair-cell">
+            <span className="adm-lang" title={l === "en" ? t.admin.common.en : t.admin.common.fr}>
               {l.toUpperCase()}
             </span>
-            {area ? (
-              <textarea
-                className="app-admin-input app-admin-textarea"
-                rows={rows ?? 3}
-                value={v[l]}
-                lang={l}
-                aria-invalid={error ? true : undefined}
-                onChange={(e) => onChange({ ...v, [l]: e.target.value })}
-              />
-            ) : (
-              <input
-                className="app-admin-input"
-                value={v[l]}
-                lang={l}
-                aria-invalid={error ? true : undefined}
-                onChange={(e) => onChange({ ...v, [l]: e.target.value })}
-              />
-            )}
+            <Area
+              rows={rows}
+              single={rows === 1}
+              value={v[l]}
+              lang={l}
+              aria-invalid={error ? true : undefined}
+              onChange={(x) => onChange({ ...v, [l]: x })}
+            />
           </label>
         ))}
       </div>
-      {(error || hint) && <p className={error ? "app-admin-error" : "app-admin-hint"}>{error || hint}</p>}
+      {(error || hint) && <p className={error ? "adm-error" : "adm-hint"}>{error || hint}</p>}
     </div>
   );
 }
@@ -221,24 +363,39 @@ export function Select<T extends string>({
 }) {
   return (
     <Field label={label} hint={hint} error={error} wide={wide} hideLabel={hideLabel}>
-      {(id, d) => <Picker id={id} describedBy={d} invalid={!!error} value={value} options={options} onChange={onChange} />}
+      {(id, d) => (
+        <span className="adm-pick">
+          <Picker id={id} describedBy={d} invalid={!!error} value={value} options={options} onChange={onChange} />
+        </span>
+      )}
     </Field>
   );
 }
 
-export function Toggle({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
+export function Toggle({
+  label,
+  checked,
+  onChange,
+  hint,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  hint?: string;
+}) {
   return (
-    <label className="app-admin-toggle">
+    <label className="adm-toggle">
       <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      <span className="app-admin-switch" aria-hidden />
-      <span className="app-admin-toggle-text">
-        <span>{label}</span>
-        {hint && <span className="app-admin-hint">{hint}</span>}
+      <span className="adm-switch" aria-hidden />
+      <span className="adm-toggle-text">
+        {label}
+        {hint && <span className="adm-hint">{hint}</span>}
       </span>
     </label>
   );
 }
 
+/** one of a few, all in view */
 export function Segmented<T extends string>({
   label,
   value,
@@ -248,59 +405,210 @@ export function Segmented<T extends string>({
   label: string;
   value: T;
   onChange: (v: T) => void;
-  options: readonly { value: T; label: string }[];
+  options: readonly { value: T; label: string; short?: string }[];
 }) {
   const name = useId();
   return (
-    <div className="app-admin-seg" role="radiogroup" aria-label={label}>
+    <div className="adm-seg" role="radiogroup" aria-label={label}>
       {options.map((o) => (
-        <label key={o.value} className="app-admin-seg-opt" data-on={o.value === value || undefined}>
+        <label key={o.value} data-on={o.value === value || undefined}>
           <input type="radio" name={name} value={o.value} checked={o.value === value} onChange={() => onChange(o.value)} />
-          <span>{o.label}</span>
+          {o.short ? (
+            <>
+              <span className="adm-seg-long">{o.label}</span>
+              <span className="adm-seg-short" aria-hidden>
+                {o.short}
+              </span>
+            </>
+          ) : (
+            <span>{o.label}</span>
+          )}
         </label>
       ))}
     </div>
   );
 }
 
-export function Btn({
-  children,
-  kind = "plain",
-  ...rest
-}: { children: React.ReactNode; kind?: "plain" | "primary" | "danger" | "ghost" } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+/* ───────────── lists ───────────── */
+
+/**
+ * A short list edited in place: each thing is one line that opens into its
+ * fields, with its moves and its removal inside.
+ */
+export function Items<T>({
+  items,
+  onChange,
+  make,
+  addLabel,
+  title,
+  sub,
+  render,
+}: {
+  items: T[];
+  onChange: (items: T[]) => void;
+  make: () => T;
+  addLabel: string;
+  title: (item: T) => string;
+  sub?: (item: T) => string | undefined;
+  render: (item: T, set: (patch: Partial<T>) => void, i: number) => React.ReactNode;
+}) {
+  const { t } = useI18n();
+  const c = t.admin.common;
+  const [open, setOpen] = useState<number | null>(null);
+  const move = (i: number, j: number) => {
+    const next = [...items];
+    [next[i], next[j]] = [next[j], next[i]];
+    onChange(next);
+    setOpen(j);
+  };
   return (
-    <button type="button" className="app-admin-btn" data-kind={kind} {...rest}>
-      {children}
-    </button>
+    <div className="adm-items">
+      {items.length > 0 && (
+        <ol className="adm-list">
+          {items.map((item, i) => (
+            <li key={i} className="adm-item" data-open={open === i || undefined}>
+              <button type="button" className="adm-row" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>
+                <span className="adm-row-main">
+                  <span className="adm-row-title">{title(item) || t.admin.desk.untitled}</span>
+                  {sub?.(item) && <span className="adm-row-sub">{sub(item)}</span>}
+                </span>
+                <Chevron />
+              </button>
+              {open === i && (
+                <div className="adm-item-edit">
+                  {render(item, (patch) => onChange(items.map((x, k) => (k === i ? { ...x, ...patch } : x))), i)}
+                  <div className="adm-item-foot">
+                    <MoveBtn dir="up" aria-label={c.up} title={c.up} disabled={i === 0} onClick={() => move(i, i - 1)} />
+                    <MoveBtn dir="down" aria-label={c.down} title={c.down} disabled={i === items.length - 1} onClick={() => move(i, i + 1)} />
+                    <Btn
+                      kind="danger"
+                      onClick={() => {
+                        setOpen(null);
+                        onChange(items.filter((_, k) => k !== i));
+                      }}
+                    >
+                      {c.remove}
+                    </Btn>
+                  </div>
+                </div>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+      <Btn
+        onClick={() => {
+          onChange([...items, make()]);
+          setOpen(items.length);
+        }}
+      >
+        {addLabel}
+      </Btn>
+    </div>
   );
 }
 
-/** Revert / Save: a pill that floats up at the bottom of the window while there are changes */
+/* ───────────── asking, saving ───────────── */
+
+/** a question that has to be answered before something can't be taken back */
+export function Ask({
+  title,
+  text,
+  yes,
+  no,
+  danger = true,
+  onYes,
+  onNo,
+}: {
+  title: string;
+  text: string;
+  yes: string;
+  no: string;
+  danger?: boolean;
+  onYes: () => void;
+  onNo: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  useEffect(() => {
+    const d = ref.current;
+    if (d && !d.open) d.showModal();
+    return () => d?.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="adm-ask"
+      aria-labelledby={`${id}-t`}
+      aria-describedby={`${id}-d`}
+      onCancel={(e) => {
+        e.preventDefault();
+        onNo();
+      }}
+      onClick={(e) => e.target === e.currentTarget && onNo()}
+    >
+      <div>
+        <h2 id={`${id}-t`} className="adm-h2">
+          {title}
+        </h2>
+        <p id={`${id}-d`}>{text}</p>
+        <div className="adm-ask-keys">
+          <Btn onClick={onNo} autoFocus>
+            {no}
+          </Btn>
+          <Btn kind={danger ? "danger" : "primary"} onClick={onYes}>
+            {yes}
+          </Btn>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+/** Undo / Save, at the foot of the page while there's something to save. ⌘S saves too. */
 export function SaveBar({
   dirty,
   saving,
   onSave,
   onRevert,
   error,
+  disabled,
 }: {
   dirty: boolean;
   saving: boolean;
   onSave: () => void;
   onRevert: () => void;
   error?: string;
+  /** there are changes, but they can't be saved as they are */
+  disabled?: boolean;
 }) {
   const { t } = useI18n();
   const c = t.admin.common;
+  const can = dirty && !saving && !disabled;
+  const save = useRef(onSave);
+  useEffect(() => {
+    save.current = onSave;
+  });
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "s" || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      if (can) save.current();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [can]);
+  const shown = dirty || !!error;
   return (
-    <div className="app-admin-savebar" data-dirty={dirty || undefined} data-error={error ? "" : undefined}>
-      <div className="app-admin-savebar-pill">
-        <p className="app-admin-savebar-msg" role="status" aria-live="polite">
-          {error ? error : dirty ? c.unsaved : ""}
+    <div className="adm-save" data-shown={shown || undefined} inert={!shown}>
+      <div className="adm-save-bar">
+        <p role="status" aria-live="polite" data-error={error ? "" : undefined}>
+          {error || (dirty ? c.unsaved : "")}
         </p>
-        <Btn kind="ghost" onClick={onRevert} disabled={!dirty || saving}>
+        <Btn onClick={onRevert} disabled={!dirty || saving}>
           {c.revert}
         </Btn>
-        <Btn kind="primary" onClick={onSave} disabled={!dirty || saving}>
+        <Btn kind="primary" onClick={onSave} disabled={!can}>
           {saving ? c.saving : c.save}
         </Btn>
       </div>

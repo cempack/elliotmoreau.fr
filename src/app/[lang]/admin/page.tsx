@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { getNamespaces, hasLocale } from "@/i18n";
 import { I18nScope } from "@/i18n/client";
@@ -11,6 +11,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
   alternates: { canonical: null, languages: {} },
 };
+
+// the browser's own bars take the night over the river (admin.css, --night-sky)
+export const viewport: Viewport = { themeColor: "#0a0f2e", colorScheme: "light", viewportFit: "cover" };
 
 export default async function AdminPage({ params }: PageProps<"/[lang]/admin">) {
   const { lang } = await params;

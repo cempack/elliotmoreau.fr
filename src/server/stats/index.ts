@@ -160,6 +160,8 @@ export type Stats = {
   /** for a one-day range: per hour of today (Toulouse time), and of yesterday */
   hours?: (Bucket & { hour: number })[];
   previousHours?: (Bucket & { hour: number })[];
+  /** for a one-day range: how many visitors came for the first time in each hour (they add up to the day's visitors) */
+  arrivals?: number[];
   totals: Bucket;
   previous: Bucket;
   /** distinct visitors in the last five minutes, and the last page views of the last half hour */
@@ -300,6 +302,15 @@ export function getStats(range: StatsRange, filter: StatsFilter = {}, now = Date
     return Array.from({ length: 24 }, (_, hour) => ({ hour, ...(by.get(hour) ?? empty()) }));
   };
 
+  // each visitor once, at the hour of their first visit
+  const arrivalsOf = (vs: Visit[]) => {
+    const first = new Map<string, number>();
+    for (const v of vs) first.set(v.vid, Math.min(first.get(v.vid) ?? Infinity, v.start));
+    const out = new Array<number>(24).fill(0);
+    for (const at of first.values()) out[zonedHour(at).hour]++;
+    return out;
+  };
+
   // visitors by weekday and hour: each visitor once per cell
   const week = Array.from({ length: 7 * 24 }, () => new Set<string>());
   for (const v of visits) {
@@ -344,6 +355,7 @@ export function getStats(range: StatsRange, filter: StatsFilter = {}, now = Date
     previousDays: series(before, prevFrom),
     hours: range === 1 ? hourly(visits) : undefined,
     previousHours: range === 1 ? hourly(before) : undefined,
+    arrivals: range === 1 ? arrivalsOf(visits) : undefined,
     totals: totalOf(visits),
     previous: totalOf(before),
     live: liveCount,

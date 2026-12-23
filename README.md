@@ -206,6 +206,10 @@ src/
                          dashboard (visits, sources, a map, live, filters);
                          relief/ bakes the Atlas relief from Natural Earth outlines
                          (public domain) and AWS's open Terrain Tiles (Terrarium)
+  components/apps/admin/ the admin: a page of its own (no room, bar or Dock).
+                         admin.css holds its look as tokens; ui.tsx its parts;
+                         route.ts where you are (#mail/<letter>) and the guard over
+                         unsaved changes; its icons are printed by scripts/desk/admin.ts
   proxy.ts               EN unprefixed (rewrite to /en), FR at /fr, saved choice
   i18n/                  config, server getDict + appMetadata, client I18nProvider,
                          dict/<area>.ts (meta.ts = titles, descriptions, share cards),

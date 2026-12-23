@@ -12,11 +12,13 @@ import { isLand } from "@/components/apps/atlas/land";
 
 type View = { west: number; north: number; spanLon: number; spanLat: number };
 
-const SEA: [number, number, number] = [16, 19, 17];
-const SEA_GRID: [number, number, number] = [24, 29, 26];
-const LAND: [number, number, number] = [63, 72, 66];
-const LAND_HI: [number, number, number] = [86, 97, 89];
-const MARK = { home: "#b0cc86", been: "#e0bd6e", want: "#89b4a8", pin: "#e2786b" };
+// the world at night, under the same sky as the river
+const SEA: [number, number, number] = [16, 23, 66];
+const SEA_GRID: [number, number, number] = [28, 37, 89];
+const LAND: [number, number, number] = [58, 74, 146];
+const LAND_HI: [number, number, number] = [91, 108, 184];
+/** home is lit, been is white, still to go is a white ring, the pin being placed is the dawn's pink */
+const MARK = { home: "#ffcf7d", been: "#fffaf8", want: "#101742", pin: "#ff9d8a" };
 
 const WORLD: View = { west: -180, north: 90, spanLon: 360, spanLat: 180 };
 const round = (n: number) => Math.round(n * 100) / 100;
@@ -45,7 +47,7 @@ function paint(canvas: HTMLCanvasElement, view: View, places: readonly PlaceRow[
       // a lit northern edge on land, a faint graticule at sea
       const above = land && !isLand(lat + view.spanLat / H, lon);
       const onGrid =
-        Math.abs((lon / gridEvery) % 1) < view.spanLon / W / gridEvery || Math.abs((lat / gridEvery) % 1) < view.spanLat / H / gridEvery;
+        Math.abs((lon / gridEvery) % 1) < (2 * view.spanLon) / W / gridEvery || Math.abs((lat / gridEvery) % 1) < (2 * view.spanLat) / H / gridEvery;
       const c = land ? (above ? LAND_HI : LAND) : onGrid ? SEA_GRID : SEA;
       const i = (y * W + x) * 4;
       d[i] = c[0];
@@ -62,21 +64,32 @@ function paint(canvas: HTMLCanvasElement, view: View, places: readonly PlaceRow[
     if (dx > 360) dx -= 360;
     return { x: (dx / view.spanLon) * W, y: ((view.north - lat) / view.spanLat) * H };
   };
-  const s = Math.max(2, Math.round(W / 180));
-  for (const p of places) {
-    if (p.id === selected) continue;
-    const { x, y } = toXY(p.lat, p.lon);
-    if (x < -s || y < -s || x > W + s || y > H + s) continue;
-    ctx.fillStyle = p.home ? MARK.home : p.status === "been" ? MARK.been : MARK.want;
-    ctx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s);
-  }
+  const dot = (lat: number, lon: number, r: number, color: string) => {
+    const { x, y } = toXY(lat, lon);
+    if (x < -r || y < -r || x > W + r || y > H + r) return;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.lineWidth = r / 2.5;
+    ctx.strokeStyle = color === MARK.want ? MARK.been : "#101742";
+    ctx.stroke();
+  };
+  for (const p of places)
+    if (p.id !== selected) dot(p.lat, p.lon, W / 84, p.home ? MARK.home : p.status === "been" ? MARK.been : MARK.want);
+  // the one being placed: bigger, with a cross's arms to aim by
   if (pin) {
     const { x, y } = toXY(pin.lat, pin.lon);
-    const r = s * 2;
-    ctx.fillStyle = MARK.pin;
-    ctx.fillRect(Math.round(x) - r, Math.round(y), r * 2 + 1, 1);
-    ctx.fillRect(Math.round(x), Math.round(y) - r, 1, r * 2 + 1);
-    ctx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s + 1, s + 1);
+    const arm = W / 22;
+    ctx.beginPath();
+    ctx.moveTo(x - arm, y);
+    ctx.lineTo(x + arm, y);
+    ctx.moveTo(x, y - arm);
+    ctx.lineTo(x, y + arm);
+    ctx.lineWidth = W / 240;
+    ctx.strokeStyle = MARK.pin;
+    ctx.stroke();
+    dot(pin.lat, pin.lon, W / 56, MARK.pin);
   }
 }
 
@@ -102,7 +115,7 @@ export function WorldPicker({
     if (loupe.current && value) paint(loupe.current, loupeView(value.lat, value.lon), places, value, selected);
   }, [places, value, selected]);
 
-  const pick = (view: View) => (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const pick = (view: View) => (e: React.MouseEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const fx = clamp((e.clientX - r.left) / r.width, 0, 1);
     const fy = clamp((e.clientY - r.top) / r.height, 0, 1);
@@ -120,12 +133,12 @@ export function WorldPicker({
   };
 
   return (
-    <div className="app-admin-map">
+    <div className="adm-map">
       <canvas
         ref={world}
-        width={360}
-        height={180}
-        className="app-admin-map-world"
+        width={720}
+        height={360}
+        className="adm-map-world"
         role="slider"
         tabIndex={0}
         aria-label={label}
@@ -133,15 +146,15 @@ export function WorldPicker({
         aria-valuemax={180}
         aria-valuenow={value?.lon ?? 0}
         aria-valuetext={value ? `${value.lat}, ${value.lon}` : undefined}
-        onPointerDown={pick(WORLD)}
+        onClick={pick(WORLD)}
         onKeyDown={onKey(1)}
       />
       {lv && (
         <canvas
           ref={loupe}
-          width={240}
-          height={120}
-          className="app-admin-map-loupe"
+          width={720}
+          height={360}
+          className="adm-map-loupe"
           role="slider"
           tabIndex={0}
           aria-label={label}
@@ -149,7 +162,7 @@ export function WorldPicker({
           aria-valuemax={180}
           aria-valuenow={value?.lon ?? 0}
           aria-valuetext={value ? `${value.lat}, ${value.lon}` : undefined}
-          onPointerDown={pick(lv)}
+          onClick={pick(lv)}
           onKeyDown={onKey(0.05)}
         />
       )}

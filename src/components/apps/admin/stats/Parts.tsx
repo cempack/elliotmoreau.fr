@@ -1,85 +1,63 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import type { StatsRecent, StatsRow } from "../api";
+import { Hours } from "../sky/Day";
+import { River } from "../sky/River";
+import { Tide } from "../sky/Tide";
+import { midnight } from "../sky/toulouse";
 import { sourceHost, sourceName } from "./data";
 
-/* ───────────── when they come: weekday × hour ───────────── */
+const DAY = 86_400_000;
 
-type WeekStrings = { weekdays: string[]; weekdaysLong: string[]; fewer: string; more: string; tipVisitors: string; tipVisitorsOne: string; table: string; hour: string };
-
-/** five steps of the accent, from a faint wash to full; an empty hour stays the card's own tone */
-const STEPS = 5;
-const step = (v: number, max: number) => (v <= 0 ? 0 : Math.max(1, Math.ceil((v / max) * STEPS)));
+/* ───────────── when they come ───────────── */
 
 /**
- * Visitors by weekday and hour (Toulouse time) as a grid of cells, darker
- * where more came: the busy hours at a glance. Each cell gives its figure
- * on hover; the grid is also a table for screen readers.
+ * Visitors by the hour of the day (Toulouse time): the river across a
+ * whole day, each hour in its own light, as high as the visitors it brings.
  */
-export function WeekGrid({ week, fmt, s }: { week: number[]; fmt: (n: number) => string; s: WeekStrings }) {
+export function When({ week, day, fmt, s }: { week: number[]; day: string; fmt: (n: number) => string; s: { when: string; hour: string; visitors: string } }) {
   const id = useId();
-  const [hover, setHover] = useState<number | null>(null);
-  const max = Math.max(1, ...week);
-  const hm = (h: number) => `${String(h).padStart(2, "0")}:00`;
-  const tip = hover != null ? { day: s.weekdaysLong[Math.floor(hover / 24)], hour: hover % 24, v: week[hover] } : null;
+  const from = midnight(day);
+  const light = useCallback((u: number) => from + u * DAY, [from]);
+  const hours = Array.from({ length: 24 }, (_, h) => week.reduce((a, v, i) => (i % 24 === h ? a + v : a), 0));
+  const moments = hours.map((v, h) => ({ key: String(h), value: v, said: fmt(v), when: `${String(h).padStart(2, "0")}:00` }));
   return (
-    <div className="st-week">
-      <div className="st-week-grid" role="img" aria-describedby={`${id}-t`} onPointerLeave={() => setHover(null)}>
-        {s.weekdays.map((d, r) => (
-          <div key={d} className="st-week-row">
-            <span className="st-week-day">{d}</span>
-            {Array.from({ length: 24 }, (_, h) => {
-              const i = r * 24 + h;
-              return <span key={h} className="st-week-cell" data-step={step(week[i], max)} data-on={hover === i || undefined} onPointerEnter={() => setHover(i)} />;
-            })}
-          </div>
-        ))}
-        <div className="st-week-row st-week-hours" aria-hidden>
-          <span className="st-week-day" />
-          {Array.from({ length: 24 }, (_, h) => (
-            <span key={h} className="st-week-hour">
-              {h % 6 === 0 ? String(h).padStart(2, "0") : ""}
-            </span>
+    <div>
+      <River from={from} to={from + DAY} tall="part">
+        {({ w, h }) => <Tide w={w} h={h} moments={moments} rest={hours.indexOf(Math.max(...hours))} light={light} label={s.when} describedBy={id} />}
+      </River>
+      <Hours />
+      <Figures id={id} caption={s.when} heads={[s.hour, s.visitors]} rows={moments.map((m) => [m.when, m.said])} />
+    </div>
+  );
+}
+
+/** the figures behind a picture, for screen readers */
+export function Figures({ id, caption, heads, rows }: { id: string; caption: string; heads: string[]; rows: string[][] }) {
+  return (
+    <table id={id} className="sr-only">
+      <caption>{caption}</caption>
+      <thead>
+        <tr>
+          {heads.map((h) => (
+            <th key={h} scope="col">
+              {h}
+            </th>
           ))}
-        </div>
-      </div>
-      <div className="st-week-foot">
-        <span className="st-week-legend" aria-hidden>
-          {s.fewer}
-          {Array.from({ length: STEPS }, (_, k) => (
-            <span key={k} className="st-week-cell" data-step={k + 1} />
-          ))}
-          {s.more}
-        </span>
-        <span className="st-week-read" aria-live="polite">
-          {tip ? `${tip.day}, ${hm(tip.hour)}–${hm((tip.hour + 1) % 24)} · ${tip.v === 1 ? s.tipVisitorsOne : s.tipVisitors.replace("{n}", fmt(tip.v))}` : " "}
-        </span>
-      </div>
-      <table id={`${id}-t`} className="sr-only">
-        <caption>{s.table}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{s.hour}</th>
-            {s.weekdaysLong.map((d) => (
-              <th key={d} scope="col">
-                {d}
-              </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(([when, ...said]) => (
+          <tr key={when}>
+            <th scope="row">{when}</th>
+            {said.map((v, i) => (
+              <td key={i}>{v}</td>
             ))}
           </tr>
-        </thead>
-        <tbody>
-          {Array.from({ length: 24 }, (_, h) => (
-            <tr key={h}>
-              <th scope="row">{hm(h)}</th>
-              {s.weekdaysLong.map((d, r) => (
-                <td key={d}>{week[r * 24 + h]}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -108,7 +86,7 @@ export function SourceIcon({ source }: { source: string }) {
 export type RankKind = "page" | "source" | "plain";
 
 /**
- * A ranked list: each row its label, a wash for its share of the first
+ * A ranked list: each row its label, water for its share of the first
  * row, and its count. Rows are buttons: one shows only that page, source,
  * country…; the row that's already the filter is marked and lifts it.
  */
@@ -157,7 +135,15 @@ export function Ranked({
                 <span className="st-rank-label">{label(r.key)}</span>
               </button>
             </th>
-            <td className="st-rank-n">{fmt(r.visitors)}</td>
+            <td className="st-rank-n">
+              {fmt(r.visitors)}
+              {onPick && (
+                <svg className="st-rank-cue" viewBox="0 0 16 16" aria-hidden>
+                  {/* a funnel: only this one; a cross: all of them again */}
+                  <path d={active === r.key ? "M4 4l8 8M12 4l-8 8" : "M2.5 3.5h11L9.5 8.5v4l-3 1.5V8.5Z"} />
+                </svg>
+              )}
+            </td>
           </tr>
         ))}
       </tbody>
@@ -165,37 +151,21 @@ export function Ranked({
   );
 }
 
-/** text tabs over a card's list */
-export function Tabs<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label: string }) {
-  return (
-    <div className="st-tabs" role="tablist" aria-label={label}>
-      {options.map((o) => (
-        <button key={o.value} type="button" role="tab" aria-selected={o.value === value} className="st-tab" onClick={() => onChange(o.value)}>
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /* ───────────── right now ───────────── */
 
-type LiveStrings = { hereNow: string; liveNone: string; recent: string; recentNone: string; ago: { now: string; min: string }; from: string; direct: string };
+type LiveStrings = { recentNone: string; ago: { now: string; min: string }; from: string };
 
 /**
- * Who's here: how many in the last five minutes, then the last half
- * hour's pages as they were opened, newest first: when, which page, from
- * where, on what, and where that visit came from.
+ * The last half hour's pages as they were opened, newest first: when,
+ * which page, from where, on what, and where that visit came from.
  */
 export function Live({
-  live,
   recent,
   now,
   country,
   device,
   s,
 }: {
-  live: number;
   recent: StatsRecent[];
   now: number;
   country: (code: string) => string;
@@ -207,17 +177,7 @@ export function Live({
     return m < 1 ? s.ago.now : s.ago.min.replace("{n}", String(m));
   };
   return (
-    <div className="st-live">
-      <p className="st-live-count" aria-live="polite">
-        {live ? (
-          <>
-            <strong>{live}</strong> {s.hereNow}
-          </>
-        ) : (
-          <span className="st-live-none">{s.liveNone}</span>
-        )}
-      </p>
-      <p className="st-sub">{s.recent}</p>
+    <>
       {recent.length ? (
         <ol className="st-feed">
           {recent.slice(0, 6).map((r, i) => (
@@ -226,15 +186,15 @@ export function Live({
               <span className="st-feed-what">
                 <span className="st-feed-path">{r.path}</span>
                 <span className="st-feed-meta">
-                  {[r.country ? country(r.country) : null, device(r.device), r.ref ? s.from.replace("{source}", sourceName(r.ref)) : null].filter(Boolean).join(" · ")}
+                  {[r.country ? country(r.country) : null, device(r.device), r.ref ? s.from.replace("{source}", sourceName(r.ref)) : null].filter(Boolean).join(", ")}
                 </span>
               </span>
             </li>
           ))}
         </ol>
       ) : (
-        <p className="st-empty">{s.recentNone}</p>
+        <p className="adm-quiet">{s.recentNone}</p>
       )}
-    </div>
+    </>
   );
 }

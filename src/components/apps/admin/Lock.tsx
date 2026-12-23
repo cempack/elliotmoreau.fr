@@ -4,8 +4,11 @@ import { useState, useSyncExternalStore } from "react";
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
-import { AppIcon } from "@/components/os/icons";
 import { auth, type AuthState } from "./api";
+import { Day } from "./sky/Day";
+import { River } from "./sky/River";
+import { steady } from "./sky/toulouse";
+import { useNow } from "./sky/useNow";
 import { Btn, fill } from "./ui";
 
 type View = "locked" | "setup" | "recovery";
@@ -24,12 +27,38 @@ function ceremonyError(err: unknown): string {
   return "failed";
 }
 
+/** Whatever is asked before the admin opens, set into the river, which fills the page with today's sky. */
+export function Screen({ children }: { children: React.ReactNode }) {
+  const now = useNow();
+  return (
+    <main className="adm-lock">
+      <Day now={now} bare />
+      <div className="adm-door">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/desk/admin-system.png" alt="" width={66} height={66} />
+        {children}
+      </div>
+    </main>
+  );
+}
+
 /**
- * The locked window: one button and a passkey. First run (no passkey
- * anywhere) asks for the setup token instead; "Lost every device?" takes
- * a recovery code. A new key from setup shows its recovery codes once.
+ * Locked: one button and a passkey. First run (no passkey anywhere) asks
+ * for the setup token instead; a recovery code stands in when every device
+ * is lost. A new key from setup shows its recovery codes once.
  */
-export function Lock({ state, onUnlocked, onCodes }: { state: AuthState; onUnlocked: () => void; onCodes: (codes: string[]) => void }) {
+export function Lock({
+  state,
+  note,
+  onUnlocked,
+  onCodes,
+}: {
+  state: AuthState;
+  /** why it's locked, when it isn't the usual reason */
+  note?: string;
+  onUnlocked: () => void;
+  onCodes: (codes: string[]) => void;
+}) {
   const { t } = useI18n();
   const l = t.admin.lock;
   const { blip } = useSound();
@@ -90,97 +119,94 @@ export function Lock({ state, onUnlocked, onCodes }: { state: AuthState; onUnloc
     }
   };
 
-  const title = view === "setup" ? l.setupTitle : view === "recovery" ? l.recoveryTitle : l.locked;
+  // Enter unlocks straight away; under a thumb the ring would only look like a mistake
+  const [keyboard] = useState(() => !window.matchMedia("(pointer: coarse)").matches);
+  const to = (v: View) => {
+    setView(v);
+    setError("");
+  };
+  const problem = (
+    <p className="adm-error" role="alert">
+      {error}
+    </p>
+  );
 
   return (
-    <div className="app-admin-lock">
-      <div className="app-admin-lock-card">
-        <div className="app-admin-lock-key" data-busy={busy || undefined} aria-hidden>
-          <AppIcon app="admin" size={88} />
-        </div>
-        <h2 className="app-admin-lock-title">{title}</h2>
-
-        {!supported ? (
-          <p className="app-admin-lock-lede">{l.errors.unsupported}</p>
-        ) : view === "locked" ? (
-          <>
-            <p className="app-admin-lock-lede">{l.lede}</p>
-            <Btn kind="primary" onClick={unlock} disabled={busy} autoFocus>
-              {busy ? l.waiting : l.unlock}
-            </Btn>
-            <button type="button" className="app-admin-link" onClick={() => (setView("recovery"), setError(""))}>
-              {l.lost}
-            </button>
-          </>
-        ) : view === "setup" ? (
-          state.setupReady ? (
-            <form
-              className="app-admin-lock-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (token.trim()) register({ setupToken: token.trim() });
-              }}
-            >
-              <p className="app-admin-lock-lede">{l.setupLede}</p>
-              <label className="app-admin-label" htmlFor="admin-setup-token">
-                {l.setupToken}
-              </label>
-              <input
-                id="admin-setup-token"
-                className="app-admin-input"
-                data-mono=""
-                type="password"
-                autoComplete="off"
-                spellCheck={false}
-                value={token}
-                onChange={(e) => setToken(e.target.value)}
-                autoFocus
-              />
-              <Btn kind="primary" type="submit" disabled={busy || !token.trim()}>
-                {busy ? l.waiting : l.register}
-              </Btn>
-            </form>
-          ) : (
-            <p className="app-admin-lock-lede">{l.setupMissing}</p>
-          )
-        ) : (
+    <Screen>
+      {!supported ? (
+        <p>{l.errors.unsupported}</p>
+      ) : view === "locked" ? (
+        <>
+          {note && <p>{note}</p>}
+          <Btn kind="primary" onClick={unlock} disabled={busy} autoFocus={keyboard}>
+            {busy ? l.waiting : l.unlock}
+          </Btn>
+          {problem}
+          <button type="button" className="adm-link" onClick={() => to("recovery")}>
+            {l.lost}
+          </button>
+        </>
+      ) : view === "setup" ? (
+        state.setupReady ? (
           <form
-            className="app-admin-lock-form"
             onSubmit={(e) => {
               e.preventDefault();
-              if (code.trim()) register({ recoveryCode: code.trim() });
+              if (token.trim()) register({ setupToken: token.trim() });
             }}
           >
-            <p className="app-admin-lock-lede">{l.recoveryLede}</p>
-            <label className="app-admin-label" htmlFor="admin-recovery">
-              {l.recoveryCode}
-            </label>
+            <p id="adm-setup-d">{l.setupLede}</p>
             <input
-              id="admin-recovery"
-              className="app-admin-input"
+              className="adm-input"
               data-mono=""
+              type="password"
               autoComplete="off"
-              autoCapitalize="characters"
               spellCheck={false}
-              placeholder="XXXX-XXXX-XXXX"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
+              aria-label={l.setupToken}
+              aria-describedby="adm-setup-d"
+              placeholder={l.setupToken}
+              value={token}
+              onChange={(e) => setToken(e.target.value)}
               autoFocus
             />
-            <Btn kind="primary" type="submit" disabled={busy || !code.trim()}>
-              {busy ? l.waiting : l.useCode}
+            <Btn kind="primary" type="submit" disabled={busy || !token.trim()}>
+              {busy ? l.waiting : l.register}
             </Btn>
-            <button type="button" className="app-admin-link" onClick={() => (setView("locked"), setError(""))}>
-              {l.back}
-            </button>
+            {problem}
           </form>
-        )}
-
-        <p className="app-admin-lock-error" role="alert">
-          {error}
-        </p>
-      </div>
-    </div>
+        ) : (
+          <p>{l.setupMissing}</p>
+        )
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (code.trim()) register({ recoveryCode: code.trim() });
+          }}
+        >
+          <p id="adm-recovery-d">{l.recoveryLede}</p>
+          <input
+            className="adm-input"
+            data-mono=""
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            aria-label={l.recoveryCode}
+            aria-describedby="adm-recovery-d"
+            placeholder="XXXX-XXXX-XXXX"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            autoFocus
+          />
+          <Btn kind="primary" type="submit" disabled={busy || !code.trim()}>
+            {busy ? l.waiting : l.useCode}
+          </Btn>
+          {problem}
+          <button type="button" className="adm-link" onClick={() => to("locked")}>
+            {l.back}
+          </button>
+        </form>
+      )}
+    </Screen>
   );
 }
 
@@ -188,6 +214,7 @@ export function Lock({ state, onUnlocked, onCodes }: { state: AuthState; onUnloc
 export function Codes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
   const { t } = useI18n();
   const l = t.admin.lock;
+  const now = useNow();
   const [copied, setCopied] = useState(false);
   const text = codes.join("\n");
   const download = () => {
@@ -198,18 +225,19 @@ export function Codes({ codes, onDone }: { codes: string[]; onDone: () => void }
     URL.revokeObjectURL(a.href);
   };
   return (
-    <div className="app-admin-lock">
-      <div className="app-admin-lock-card app-admin-codes">
-        <h2 className="app-admin-lock-title">{l.codesTitle}</h2>
-        <p className="app-admin-lock-lede">{l.codesLede}</p>
-        <ol className="app-admin-codes-list">
+    <main className="adm-codes">
+      <River from={steady(now)} tall="strip" />
+      <div>
+        <h1 className="adm-title">{l.codesTitle}</h1>
+        <p>{l.codesLede}</p>
+        <ol>
           {codes.map((c) => (
             <li key={c}>
               <code>{c}</code>
             </li>
           ))}
         </ol>
-        <div className="app-admin-row">
+        <div className="adm-codes-keys">
           <Btn
             onClick={() =>
               navigator.clipboard
@@ -226,6 +254,6 @@ export function Codes({ codes, onDone }: { codes: string[]; onDone: () => void }
           </Btn>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

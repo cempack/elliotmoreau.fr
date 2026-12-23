@@ -170,6 +170,7 @@ export type Stats = {
   previousDays: (StatsBucket & { day: string })[];
   hours?: (StatsBucket & { hour: number })[];
   previousHours?: (StatsBucket & { hour: number })[];
+  arrivals?: number[];
   totals: StatsBucket;
   previous: StatsBucket;
   live: number;
