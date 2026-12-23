@@ -29,6 +29,12 @@ async function read(shape, [width, height], sky) {
   }, sky);
   await page.goto(base, { waitUntil: "commit" });
   await page.waitForFunction(() => window.emRoom && "room" in document.documentElement.dataset);
+  // the globe and the wall map get their print a little later
+  await page.waitForFunction(() => {
+    const worn = new Set();
+    window.emRoom.scene.traverse((m) => worn.add(m.material?.name));
+    return worn.has("atlas-globe") && worn.has("atlas-wall");
+  });
   await page.waitForTimeout(3500);
   const got = await page.evaluate(([W, H]) => {
     const R = window.emRoom;
