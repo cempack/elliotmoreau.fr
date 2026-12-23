@@ -185,8 +185,17 @@ html:has(.adm-lock) {
   content: "";
   pointer-events: none;
 }
+/* the figure and what it's compared with reach further down */
 .adm-river[data-tall="tide"]::after {
-  height: 240px;
+  height: 280px;
+  background: linear-gradient(#0a0f2ed9, #0a0f2eb8 60%, #0a0f2e00);
+}
+@media (min-width: 1024px) {
+  .adm-river[data-tall="tide"]::after {
+    background:
+      radial-gradient(520px 260px at 160px 120px, #0a0f2e80, #0a0f2e00),
+      linear-gradient(#0a0f2ed9, #0a0f2e99 45%, #0a0f2e00);
+  }
 }
 .adm-river-view ~ * {
   z-index: 1;
@@ -412,8 +421,12 @@ html:has(.adm-lock) {
   font-weight: 700;
   line-height: 1;
   pointer-events: none;
-  text-shadow: 0 0 6px var(--night-sky), 0 0 3px var(--night-sky);
   transform: translateX(-50%);
+}
+.adm-fleet b {
+  padding: 2px 5px 3px;
+  border-radius: 2px;
+  background: var(--night-sky);
 }
 .adm-fleet[data-before] {
   flex-direction: row-reverse;
@@ -479,6 +492,9 @@ html:has(.adm-lock) {
   }
   .adm-line:not([data-under]) {
     top: 0;
+  }
+  .adm-count {
+    top: calc(var(--safe-top) + 24px);
   }
 }
 @media (max-width: 699px) {
@@ -614,7 +630,7 @@ html:has(.adm-lock) {
   flex: 1;
   flex-direction: column;
   width: 100%;
-  max-width: 1760px;
+  max-width: 2000px;
   padding: 26px max(var(--adm-pad), env(safe-area-inset-right)) 56px max(var(--adm-pad), env(safe-area-inset-left));
 }
 .adm-head {
@@ -1567,6 +1583,9 @@ input.adm-input::-webkit-date-and-time-value {
   background: var(--paper);
 }
 @media (min-width: 1024px) {
+  .adm-letter > .adm-reply {
+    padding: 24px 40px 28px;
+  }
   .adm-letter {
     height: 100%;
     margin-top: -146px;
@@ -1728,6 +1747,7 @@ input.adm-input::-webkit-date-and-time-value {
     inset: auto 0 0;
     flex-wrap: nowrap;
     gap: 8px;
+    margin: 0;
     padding: 12px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
     background: var(--paper);
   }

@@ -52,6 +52,7 @@
 /* over the picture */
 @media (min-width: 1024px) {
   .st-controls .adm-seg {
+    justify-self: end;
     background: #0a0f2ec7;
     color: #fff;
     --focus: #fff;
