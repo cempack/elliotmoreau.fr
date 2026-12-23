@@ -1,4 +1,4 @@
-import type { AppId, PublicAppId } from "@/components/os/apps";
+import type { PublicAppId } from "@/components/os/apps";
 
 /**
  * Given the address that failed, what the visitor most likely meant: an

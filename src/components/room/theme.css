@@ -158,15 +158,6 @@ body:has(.room-layer) .os-win:not([data-app="admin"]) {
     translate: 0 80px;
   }
 }
-
-box-shadow:
-  0 0 0 1px #0a0709,
-  0 0 70px rgb(150 220 205 / 0.13);
-radial-gradient(
-        120% 90% at 30% -12%,
-        rgb(255 255 255 / 0.1),
-        transparent 46%
-      ),
 @media (prefers-reduced-motion: reduce) {
   body:has(.room-layer) .os-win:not([data-app="admin"]) {
     animation: none;
@@ -182,5 +173,3 @@ body:has(.room-layer) .os-win:not([data-zoomed]) .app-contact-tw {
     display: none;
   }
 }
-
-/* phones: scenes run on under the Dock instead of stopping short of it */
