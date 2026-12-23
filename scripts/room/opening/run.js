@@ -1,7 +1,14 @@
-/* global Opening, PICTURES */
+/* global Dust */
 /** Runs an opening on a canvas until it says it is over; returns the way to talk to it. */
 function run(canvas, o, say) {
-  const it = new Opening(canvas, o);
+  let it;
+  try {
+    it = new Dust(canvas, o);
+  } catch (e) {
+    console.warn("No opening:", e);
+    say("lost");
+    return () => {};
+  }
   const next = typeof requestAnimationFrame === "function" ? requestAnimationFrame : (f) => setTimeout(() => f(performance.now()), 16);
   let last = 0;
   let first = true;
@@ -21,27 +28,16 @@ function run(canvas, o, say) {
   };
   next(loop);
 
-  if (PICTURES) {
-    const hours = ["day", "dusk", "night"];
-    const mine = hours.includes(o.sky) ? o.sky : "dusk";
-    const kind = o.w / o.h < 1.15 ? "m" : "d";
-    const get = async (hour) => {
-      const three = await Promise.all(
-        [0, 1, 2].map(async (i) => createImageBitmap(await (await fetch(`${o.base}o-${kind}-${hour}-${i}.webp`)).blob()))
-      );
-      it.photos[hour] = three;
-    };
-    (async () => {
-      await get(mine);
-      // the other hours only for whoever has to wait
-      await new Promise((f) => setTimeout(f, 1500));
-      for (const h of hours) if (h !== mine && !it.ready && !o.spare) await get(h);
-    })().catch(() => say("lost"));
-  }
+  // where each grain belongs, and the photo of the hour (the page is loading that one already)
+  const exact = { premultiplyAlpha: "none", colorSpaceConversion: "none" };
+  const get = async (url) => createImageBitmap(await (await fetch(url)).blob(), exact);
+  Promise.all([get(o.map), get(o.photo)]).then(
+    (both) => over || it.give(...both),
+    () => {}
+  );
   return (m) => {
     if (m.stop) over = true;
     if (m.load != null) it.load = Math.max(it.load, m.load);
-    if (m.photo) it.photo = true;
     if (m.ready) it.ready = true;
     if (m.w) it.size(m.w, m.h, m.ratio);
   };

@@ -1,20 +1,17 @@
 /* ───────── coming in, while the room arrives (intro/Opening.tsx) ───────── */
 .opening {
-  /* the painted wall of the hour, until the line starts (scripts/room/opening/neon.js) */
-  background: #3f78b3;
+  /* the dark room of the hour, until the light comes in (scripts/room/opening/dust.js) */
+  background: #080b14;
   overflow: hidden;
   touch-action: none;
 }
 html:is([data-sky="dusk"], [data-sky="dawn"]) .opening {
-  background: #a5443d;
+  background: #0e0911;
 }
 html[data-sky="night"] .opening {
-  background: #262f70;
+  background: #05060f;
 }
-html .opening[data-show="zoom"] {
-  background: #0d4a46;
-}
-/* drawing: the photo of the room shows through wherever the paint is gone */
+/* drawing: the photo of the room shows through once this lets go */
 html .opening[data-on] {
   background: none;
 }

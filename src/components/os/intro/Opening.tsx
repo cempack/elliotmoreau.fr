@@ -95,7 +95,7 @@ export function Opening({ onDone }: { onDone: () => void }) {
     let quiet = 0;
     const ready = () => {
       window.clearTimeout(quiet);
-      show.tell({ photo: true, ready: true });
+      show.tell({ ready: true });
     };
     const heard = () => {
       show.tell({ load: PAGE_PART + loaded.get() * (1 - PAGE_PART) });

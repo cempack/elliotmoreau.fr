@@ -240,6 +240,8 @@ export function RoomLayer() {
         cv.addEventListener("webglcontextlost", lost);
         off.push(() => cv.removeEventListener("webglcontextlost", lost));
         it.onFloor = wear;
+        // (for scripts/room/opening/map.mjs, which measures it)
+        if (sessionStorage.getItem("em-still")) Object.assign(window, { emRoom: it });
         room.set(it);
         raf = requestAnimationFrame(loop);
       } catch (e) {

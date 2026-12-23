@@ -3,14 +3,14 @@
  * it (scripts/room/opening), so it keeps moving while the page unpacks the room. Opening.tsx takes
  * over once it hydrates, through `window.emShow`.
  *
- * `?opening=neon|zoom` picks one of the two and plays it, until Elliot has chosen.
+ * `?opening=dust` plays it again.
  */
 export type Said = "first" | "landing" | "done" | "lost";
 export type Show = {
   /** what it said last */
   said?: Said;
   hear?: (m: Said) => void;
-  tell: (m: { load?: number; photo?: true; ready?: true; stop?: true; w?: number; h?: number; ratio?: number }) => void;
+  tell: (m: { load?: number; ready?: true; stop?: true; w?: number; h?: number; ratio?: number }) => void;
 };
 declare global {
   interface Window {
@@ -27,22 +27,22 @@ export const SHARP = 2;
 export const openingScript = (base: string) => `(() => {
   const root = document.documentElement, box = document.currentScript.parentElement, canvas = box.querySelector("canvas");
   if (!root.dataset.introUp || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  let which = "neon", known = false;
+  let known = false;
   try {
-    which = sessionStorage.getItem("em-opening") || which;
     known = !!localStorage.getItem("em-arrivals");
     if (localStorage.getItem("em-classic-desktop") === "1") return;
   } catch {}
-  box.dataset.show = which;
-  const sky = root.dataset.sky || "day", w = innerWidth, h = innerHeight, spare = !!(navigator.connection && navigator.connection.saveData);
-  const o = {w, h, ratio: Math.min(devicePixelRatio || 1, ${SHARP}), sky, quick: known, spare, base: new URL("${base}", location.href).href};
+  const sky = root.dataset.sky || "day", w = innerWidth, h = innerHeight, shape = w / h < 1.15 ? "tall" : "wide";
+  const o = {w, h, ratio: Math.min(devicePixelRatio || 1, ${SHARP}), sky, quick: known,
+    map: new URL("${base}o-" + shape + "-" + (sky === "night" ? sky : "day") + ".webp", location.href).href,
+    photo: new URL("/room/still-home-" + (sky === "dawn" ? "dusk" : sky) + (shape === "tall" ? "-tall" : "") + ".webp", location.href).href};
   const show = window.emShow = {tell(m) { wait.push(m); }}, wait = [];
   const say = (m) => {
     show.said = m;
     if (m === "first") box.dataset.on = "";
     if (show.hear) show.hear(m);
   };
-  const file = "${base}o-" + which + ".js";
+  const file = "${base}o-dust.js";
   const up = (tell) => { show.tell = tell; wait.splice(0).forEach(tell); };
   if (canvas.transferControlToOffscreen && window.Worker) {
     const worker = window.emWorker || new Worker(file), off = canvas.transferControlToOffscreen();
@@ -58,9 +58,6 @@ export const openingScript = (base: string) => `(() => {
     s.onerror = () => say("lost");
     document.head.append(s);
   }
-  const photo = new Image();
-  photo.src = "/room/still-home-" + (sky === "dawn" ? "dusk" : sky) + (w / h <= 1.15 ? "-tall" : "") + ".webp";
-  photo.decode().then(() => show.tell({photo: true}), () => {});
   const timer = setInterval(() => {
     let n = 0;
     for (const e of performance.getEntriesByType("resource")) n += e.encodedBodySize || 0;
