@@ -230,7 +230,7 @@ export async function loadTiny(url: string) {
 export const tinyOf = (name: string) => (tiny.has(name) ? URL.createObjectURL(tiny.get(name)!) : null);
 
 /** the real pictures, one after the other, once the room is open; the small ones make way without a word */
-export async function refine(gl: WebGLRenderer, gone: () => boolean, put: () => void) {
+export async function refine(gl: WebGLRenderer, gone: () => boolean, put: () => void, gently = false) {
   const all = small.splice(0);
   const next = async () => {
     for (let x; (x = all.shift()); ) {
@@ -243,7 +243,7 @@ export async function refine(gl: WebGLRenderer, gone: () => boolean, put: () => 
       );
       if (gone()) return;
       if (!ok) continue;
-      await new Promise((f) => requestAnimationFrame(f));
+      await new Promise((f) => (gently ? window.setTimeout(f, 120) : requestAnimationFrame(f)));
       // (another size needs another place on the graphics card)
       x.t.dispose();
       x.t.image = img;
@@ -252,7 +252,7 @@ export async function refine(gl: WebGLRenderer, gone: () => boolean, put: () => 
       put();
     }
   };
-  await Promise.all([next(), next(), next()]);
+  await Promise.all(gently ? [next()] : [next(), next(), next()]);
 }
 
 /** every picture asked for so far, once it's here and unpacked; one that won't come is left out */

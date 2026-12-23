@@ -44,6 +44,13 @@ export function coat({ h, s }: { h: number; s: number }, phase: SkyPhase) {
 const lum = (c: Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 const ratio = (a: Color, b: Color) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
 let light: boolean | null = null;
+/** the floor the page was last dressed for */
+let worn: Color | null = null;
+const put = (name: string, v?: Color) => {
+  const st = document.documentElement.style;
+  if (v) st.setProperty(name, `#${v.getHexString("srgb")}`);
+  else st.removeProperty(name);
+};
 
 /**
  * What is written on the floor takes its colour from the floor as it was
@@ -52,13 +59,15 @@ let light: boolean | null = null;
  * be read. null: the hour's own colours again (globals.css).
  */
 export function wear(floor: Color | null) {
-  const st = document.documentElement.style;
-  const put = (name: string, v?: Color) => (v ? st.setProperty(name, `#${v.getHexString("srgb")}`) : st.removeProperty(name));
   if (!floor) {
+    worn = null;
     light = null;
     for (const n of ["--paint", "--ink", "--ink-inverse"]) put(n);
     return;
   }
+  // a new colour here has the browser restyle the whole page: only for one that can be told apart
+  if (worn && Math.abs(worn.r - floor.r) + Math.abs(worn.g - floor.g) + Math.abs(worn.b - floor.b) < 0.012) return;
+  worn = floor.clone();
   const hsl = { h: 0, s: 0, l: 0 };
   floor.getHSL(hsl, "srgb");
   const pale = new Color().setHSL(hsl.h, Math.min(0.9, hsl.s + 0.2), 0.965, "srgb");
@@ -77,8 +86,6 @@ export function wear(floor: Color | null) {
 
 /** without a room there is no floor to look at: the scene's colour, as worked out from the picture */
 export function inkWith(c: ReturnType<typeof coat> | null) {
-  const st = document.documentElement.style;
-  const put = (name: string, v?: Color) => (v ? st.setProperty(name, `#${v.getHexString("srgb")}`) : st.removeProperty(name));
   put("--paint", c?.paint);
   put("--ink", c?.ink);
   put("--ink-inverse", c?.inverse);

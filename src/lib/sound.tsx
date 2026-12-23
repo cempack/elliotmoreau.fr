@@ -17,9 +17,11 @@ type SoundCtx = {
 const Ctx = createContext<SoundCtx>({ muted: false, toggle: () => {}, blip: () => {} });
 
 /** after this long without a sound the context sleeps (an idle audio stream still costs battery) */
-const IDLE_MS = 20_000;
-/** a sound asked for longer ago than this (a slow wake, a slow load) is better left unplayed */
+const IDLE_MS = 45_000;
+/** a sound asked for longer ago than this (a slow load) is better left unplayed */
 const LATE_MS = 160;
+/** Safari takes its time to wake the speakers: a little late is better than never */
+const WAKE_MS = 650;
 /** how far a sound leans towards where it happened (0 centred, 1 hard left or right) */
 const SPREAD = 0.08;
 
@@ -44,7 +46,7 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
   const [muted, setMuted] = useState(false);
   // blip reads the ref, so a toggle → blip in the same tick sees the new state
   const mutedRef = useRef(false);
-  const audio = useRef<{ ctx: AudioContext; bus: import("./sfx").Bus | null } | null>(null);
+  const audio = useRef<{ ctx: AudioContext; bus: import("./sfx").Bus | null; plug: GainNode | null; since: number } | null>(null);
   const kit = useRef<Kit | null>(null);
   const loading = useRef<Promise<Kit | null> | null>(null);
   const gate = useRef(createGate());
@@ -91,13 +93,17 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
       if (!AC) return null;
       try {
         ambientAudio();
-        audio.current = { ctx: new AC({ latencyHint: "interactive" }), bus: null };
+        audio.current = { ctx: new AC({ latencyHint: "interactive" }), bus: null, plug: null, since: 0 };
       } catch {
         return null;
       }
     }
     const a = audio.current;
-    if (!a.bus && kit.current) a.bus = kit.current.makeBus(a.ctx);
+    if (!a.bus && kit.current) {
+      a.plug = a.ctx.createGain();
+      a.plug.connect(a.ctx.destination);
+      a.bus = kit.current.makeBus(a.ctx, a.plug);
+    }
     return a;
   }, []);
 
@@ -126,10 +132,11 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
         const k = kit.current;
         const bus = a?.bus;
         if (!a || !k || !bus) return;
+        const awake = a.ctx.state === "running";
         const go = () => {
           if (a !== audio.current || mutedRef.current || document.visibilityState === "hidden") return;
           // woken too late: better silent than out of step with what it was for
-          if (performance.now() - asked > LATE_MS) return;
+          if (performance.now() - asked > (awake ? LATE_MS : WAKE_MS)) return;
           const gain = gate.current(kind, a.ctx.currentTime);
           if (!gain) return;
           try {
@@ -137,7 +144,7 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
           } catch {}
           sleepLater();
         };
-        if (a.ctx.state === "running") go();
+        if (awake) go();
         else void a.ctx.resume().then(go, () => {});
       };
       if (kit.current) sound();
@@ -146,8 +153,7 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
     [ensure, load, sleepLater]
   );
 
-  // the first gesture loads the recipes and unlocks the context (autoplay
-  // policy). A touch's pointerdown doesn't count as one on iOS: its release does.
+  // a gesture loads the recipes and unlocks the context (autoplay policy). A touch's pointerdown doesn't count as one on iOS: its release does.
   useEffect(() => {
     const where = (e: PointerEvent) => (press.current = { x: e.clientX, t: performance.now() });
     window.addEventListener("pointerdown", where, { capture: true, passive: true });
@@ -160,24 +166,38 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
     const ric = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1));
     const later = window.setTimeout(() => ric(early, { timeout: 4000 }), 3000);
 
+    // Every gesture, not only the first: Safari puts the sound to sleep for a call,
+    // another tab or a locked screen, and only wakes it from inside a gesture.
     const events = ["pointerup", "touchend", "click", "keydown"] as const;
     const unlock = () => {
-      if (mutedRef.current) return;
+      if (mutedRef.current || audio.current?.ctx.state === "running") return;
       void load();
-      // inside the gesture itself (Safari won't let a later promise wake it)
-      const a = ensure();
+      let a = audio.current;
+      // asked before and still asleep: this one won't wake any more, a new one will
+      if (a && a.since && performance.now() - a.since > 1500) {
+        audio.current = null;
+        void a.ctx.close().catch(() => {});
+      }
+      a = ensure();
       if (!a) return;
-      const done = () => events.forEach((e) => window.removeEventListener(e, unlock, true));
-      if (a.ctx.state === "running") return done();
+      a.since ||= performance.now();
+      const it = a;
       void a.ctx.resume().then(() => {
-        done();
+        it.since = 0;
         sleepLater();
       }, () => {});
     };
+    // (one that has been awake before may be woken as the finger lands, a moment sooner)
+    const stir = () => {
+      const a = audio.current;
+      if (a && !a.since && a.bus && !mutedRef.current && a.ctx.state !== "running") void a.ctx.resume().then(sleepLater, () => {});
+    };
+    window.addEventListener("pointerdown", stir, { capture: true, passive: true });
     events.forEach((e) => window.addEventListener(e, unlock, { capture: true, passive: true }));
     return () => {
       window.removeEventListener("pointerdown", where, true);
       window.removeEventListener("pointerdown", early, true);
+      window.removeEventListener("pointerdown", stir, true);
       window.removeEventListener("keydown", early, true);
       window.clearTimeout(later);
       events.forEach((e) => window.removeEventListener(e, unlock, true));
@@ -189,11 +209,13 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
     const rest = () => {
       const a = audio.current;
       if (!a || (!mutedRef.current && document.visibilityState !== "hidden")) return;
-      // Suspending would freeze the tail and replay it on the next gesture.
-      audio.current = null;
+      // Asleep, not closed: Safari would want another gesture for a new one. What was
+      // still ringing is unplugged, or it would go on from there at the next sound.
+      a.plug?.disconnect();
+      a.bus = a.plug = null;
       gate.current = createGate();
       window.clearTimeout(idle.current);
-      void a.ctx.close().catch(() => {});
+      void a.ctx.suspend().catch(() => {});
     };
     document.addEventListener("visibilitychange", rest);
     rest();

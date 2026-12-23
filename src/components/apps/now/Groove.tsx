@@ -248,11 +248,11 @@ export function Groove(sources: Sources) {
 
 /** three bars, up and down: it's playing right now */
 const Beat = () => (
-  <svg className="groove-beat" viewBox="0 0 14 14" width="14" height="14" fill="currentColor" aria-hidden>
-    <rect x="1" y="2" width="3" height="12" />
-    <rect x="5.5" y="2" width="3" height="12" />
-    <rect x="10" y="2" width="3" height="12" />
-  </svg>
+  <span className="groove-beat" aria-hidden>
+    <i />
+    <i />
+    <i />
+  </span>
 );
 
 /** no 3D: the record, drawn */

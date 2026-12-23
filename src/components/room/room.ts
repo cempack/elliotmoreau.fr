@@ -385,11 +385,11 @@ export class Room {
          gl_FragColor = vec4(c/12.*.9 + texture2D(uAdd, vUv).rgb, 1.); }`
     );
     this.finish = pass(
-      { uTex: { value: null }, uBloom: { value: null }, uSeed: { value: 0 }, uAspect: { value: 1.6 } },
-      `uniform sampler2D uTex, uBloom; uniform float uSeed, uAspect; varying vec2 vUv;
+      { uTex: { value: null }, uBloom: { value: null }, uSeed: { value: 0 }, uAspect: { value: 1.6 }, uGlow: { value: this.o.small ? 0.19 : 0.16 } },
+      `uniform sampler2D uTex, uBloom; uniform float uSeed, uAspect, uGlow; varying vec2 vUv;
        float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
        void main(){
-         vec3 c = texture2D(uTex, vUv).rgb + texture2D(uBloom, vUv).rgb*.16;
+         vec3 c = texture2D(uTex, vUv).rgb + texture2D(uBloom, vUv).rgb*uGlow;
          vec2 q = (vUv - .5)*vec2(min(uAspect, 1.4), 1.);
          c *= 1. - dot(q, q)*.42;
          gl_FragColor = vec4(c, 1.);
@@ -579,7 +579,8 @@ export class Room {
     this.bloom.forEach((b) => b.dispose());
     const opt = { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, colorSpace: LinearSRGBColorSpace } as const;
     this.rt = new WebGLRenderTarget(W, H, { ...opt, samples: this.o.small ? 2 : 4 });
-    this.bloom = [1, 2, 3, 4, 5].map((k) => new WebGLRenderTarget(Math.max(2, W >> k), Math.max(2, H >> k), { ...opt, depthBuffer: false }));
+    // (a phone's glow starts at a quarter of the size: soft anyway, and a third of the work)
+    this.bloom = (this.o.small ? [2, 3, 4, 5] : [1, 2, 3, 4, 5]).map((k) => new WebGLRenderTarget(Math.max(2, W >> k), Math.max(2, H >> k), { ...opt, depthBuffer: false }));
     this.camera.aspect = w / h;
     this.finish.uniforms.uAspect.value = w / h;
     this.stale = true;
@@ -921,15 +922,26 @@ export class Room {
     this.shared.uMeanLight.value = mean;
     this.machine?.bright(2.5 - 1.32 * h.evening);
     this.mixDue = true;
-    if (this.wake >= 1) this.envDue = 1;
+    // reflections cost hundreds of draws. On a phone they are only made again for
+    // another hour or another lamp; what an app does to the light just dims them
+    const sign = this.o.small ? `${Math.round(h.exposure * 12)} ${Math.round(h.view * 12)} ${LAMPS.map((l) => +(this.lampOn[l] > 0.5)).join("")}` : "";
+    const more = mean / Math.max(0.01, this.lit.mean);
+    if (this.wake >= 1 && (!this.o.small || sign !== this.lit.sign || more > 2)) this.envDue = 1;
+    this.scene.environmentIntensity = this.o.small && this.lit.sign ? Math.min(2, more) : 1;
+    this.lit.next = { mean, sign };
     this.stale = true;
   }
   private mixDue = true;
+  private odd = false;
+  /** the light the reflections were made in: how much of it there was, and which */
+  private lit: { mean: number; sign: string; next?: { mean: number; sign: string } } = { mean: 1, sign: "" };
 
   private reflect() {
     const old = this.env;
     this.env = this.pm.fromScene(this.scene, 0, 0.05, 30, { size: this.o.small ? 128 : 256, position: this.shared.uBoxAt.value });
     this.scene.environment = this.env.texture;
+    this.scene.environmentIntensity = 1;
+    if (this.lit.next) this.lit = this.lit.next;
     old?.dispose();
   }
 
@@ -942,9 +954,12 @@ export class Room {
   private groove: number | null = null;
   /** where in the song the needle is, 0 to 1; null: nothing on, the arm on its rest */
   needle(at: number | null) {
+    if (at === this.groove) return;
     this.groove = at;
-    this.stale = true;
+    this.nudged = true;
   }
+  /** something small has moved: a picture, but the floor is the same */
+  private nudged = false;
   /** the receiver, this many times taller than the model's; the turntable stands on it */
   receiver(tall: number) {
     const amp = this.joints.get("amp");
@@ -1167,7 +1182,7 @@ export class Room {
     const calm = this.o.calm;
     if (!this.hour) return false;
     // what moved this time; nothing did: nothing is drawn, and the phone stays cool
-    let moved = this.stale || (this.wake < 1 && !this.fault) || this.travel < 1;
+    let moved = this.stale || this.nudged || (this.wake < 1 && !this.fault) || this.travel < 1;
     const settle = (v: number, to: number, rate: number, near = 0.001) => {
       if (v === to) return v;
       moved = true;
@@ -1323,10 +1338,17 @@ export class Room {
     else if (this.spinning && this.at === "now") ambient = !calm;
     if (this.envDue && !this.fading && this.travel >= 1) moved = true;
     if (!moved && !(ambient && now - this.drawn > 30)) return false;
+    // While the eye stands still, 30 pictures a second do for what plays in front of it
+    // on a phone or a machine that has trouble keeping up; the way somewhere has them all.
+    if (moved && this.sparing && !calm && now - this.drawn < 30 && this.travel >= 1 && this.panNow === this.pan && !this.machine.busy && !this.chase && !this.back) {
+      this.nudged = true;
+      return false;
+    }
+    this.nudged = false;
     this.drawn = now;
     this.draw();
     if (changed || this.stale || this.travel < 1) this.toned = false;
-    if (this.travel < 1 && this.wake >= 1 && !calm && now - this.asking > 90) {
+    if (this.travel < 1 && this.wake >= 1 && !calm && now - this.asking > (this.o.small ? 240 : 90)) {
       // on the way there the picture is of anything but floor: the paint tells, as dark as the floor last was
       this.asking = now;
       this.onFloor?.(this.paint.clone().multiply(this.shade));
@@ -1356,7 +1378,7 @@ export class Room {
       if (c.r > c.b) c.setRGB(c.r, c.g * 0.92, c.b * 0.7);
       return this.onFloor(c);
     }
-    const gl = this.gl.getContext();
+    const gl = this.gl.getContext() as WebGL2RenderingContext;
     const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight];
     const tall = w / h < 1.15;
     // upright, the rug lies right under the Dock and the bar is on the wall: the wall it is
@@ -1364,13 +1386,41 @@ export class Room {
     // a few short rows where the words are, and one where the Dock is; most of what's in them is floor
     const rows: number[][] = this.bared ? (tall ? [[0.05, 0.36], [0.05, 0.27], [0.05, 0.18]] : [[0.03, 0.4], [0.03, 0.31], [0.03, 0.22]]) : [[0.04, 0.05], [0.72, 0.05], [0.04, 0.1]];
     const n = 48;
-    const px = new Uint8Array(n * 4);
-    const all: number[][] = [];
-    for (const [x, y] of rows)
-      for (let i = 0; i < 3; i++) {
-        gl.readPixels(Math.min(w - n, Math.round((x + i * (tall ? 0.3 : 0.08)) * w)), Math.round(y * h), n, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-        for (let k = 0; k < n; k += 4) all.push([px[k * 4], px[k * 4 + 1], px[k * 4 + 2]]);
+    const span = Math.min(w, n + Math.round(2 * (tall ? 0.3 : 0.08) * w));
+    // one stretch per row, fetched without making the page wait for the graphics card
+    // (a wait of several pictures in Safari): the answer comes a moment later
+    const asked = ++this.askedFloor;
+    const from = this.at;
+    const pack = gl.createBuffer();
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack);
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, rows.length * span * 4, gl.STREAM_READ);
+    rows.forEach(([x, y], i) => gl.readPixels(Math.min(w - span, Math.round(x * w)), Math.round(y * h), span, 1, gl.RGBA, gl.UNSIGNED_BYTE, i * span * 4));
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    let tries = 0;
+    const look = () => {
+      if (gl.isContextLost()) return;
+      const there = !done || gl.clientWaitSync(done, 0, 0) !== gl.TIMEOUT_EXPIRED;
+      if (!there && ++tries < 40) return void window.setTimeout(look, 24);
+      const px = new Uint8Array(rows.length * span * 4);
+      if (there) {
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack);
+        gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px);
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
       }
+      gl.deleteSync(done);
+      gl.deleteBuffer(pack);
+      // (something newer was asked, or the eye has gone elsewhere)
+      if (there && asked === this.askedFloor && from === this.at) this.floorIs(px);
+    };
+    window.setTimeout(look, 16);
+  }
+  private askedFloor = 0;
+  private floorIs(px: Uint8Array) {
+    if (!this.onFloor) return;
+    const all: number[][] = [];
+    for (let k = 0; k < px.length; k += 16) all.push([px[k], px[k + 1], px[k + 2]]);
     // the middle ones by brightness, on the shady side: a chair's leg or a patch of sun has no say
     all.sort((a, b) => a[0] + 2 * a[1] + a[2] - b[0] - 2 * b[1] - b[2]);
     const mid = all.slice(Math.floor(all.length * 0.22), Math.ceil(all.length * 0.5));
@@ -1408,13 +1458,16 @@ export class Room {
   private tagged: Place | null = null;
   private fading = false;
   private drawn = 0;
+  /** half the pictures while nothing travels */
+  sparing = false;
   private draw() {
     const { gl, bloom } = this;
     gl.info.reset();
-    if (this.mixDue) {
+    // (on a phone, a light that is changing is worked out for every other picture)
+    if (this.mixDue && (!this.o.small || !this.fading || (this.odd = !this.odd))) {
       this.mix.run(gl);
       this.mixDue = false;
-    }
+    } else if (this.mixDue) this.again = true;
     // reflections follow the light once it has settled and the camera stands still: they cost several frames
     if (this.envDue && (this.unlit || (!this.fading && this.travel >= 1))) {
       this.unlit = false;
@@ -1427,7 +1480,8 @@ export class Room {
     let src: WebGLRenderTarget = this.rt;
     bloom.forEach((b, i) => {
       this.down.uniforms.uTex.value = src.texture;
-      this.down.uniforms.uPx.value.set(1 / src.width, 1 / src.height);
+      const far = src.width / b.width / 2;
+      this.down.uniforms.uPx.value.set(far / src.width, far / src.height);
       this.down.uniforms.uFirst.value = i ? 0 : 1;
       this.pass(this.down, b);
       src = b;
@@ -1501,6 +1555,25 @@ export class Room {
     await Promise.race([this.gl.compileAsync(this.scene, this.camera), new Promise((f) => window.setTimeout(f, 4000))]);
     this.machine.plane.visible = false;
     this.unlit = true;
+  }
+
+  /** how long one picture takes, in ms, from asking for it to having it: the quickest of three */
+  trial(ms: number) {
+    this.light(ms);
+    const gl = this.gl.getContext();
+    const px = new Uint8Array(4);
+    let best = Infinity;
+    for (let i = 0; i < 4; i++) {
+      const from = performance.now();
+      this.stale = true;
+      this.frame(from, 0.016);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      // (the first one still builds things)
+      if (i) best = Math.min(best, performance.now() - from);
+      // so slow that asking again would only add to it
+      if (i && best > 250) break;
+    }
+    return best;
   }
 
   dispose() {

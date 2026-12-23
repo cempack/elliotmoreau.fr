@@ -29,6 +29,7 @@ export class Sheet {
   readonly canvas: HTMLCanvasElement;
   readonly texture: CanvasTexture;
   private gone = false;
+  private due = 0;
   constructor(slides: Slide[], done: () => void) {
     const rows = Math.max(1, Math.ceil(slides.length / PER_ROW));
     this.canvas = Object.assign(document.createElement("canvas"), { width: PER_ROW * CELL, height: rows * CELL });
@@ -55,13 +56,19 @@ export class Sheet {
         g.clip();
         g.drawImage(p, wx + (ww - p.width * k) / 2, wy + (wh - p.height * k) / 2, p.width * k, p.height * k);
         g.restore();
-        t.needsUpdate = true;
-        done();
+        // several at a time: each time, the whole sheet goes to the graphics card
+        this.due ||= window.setTimeout(() => {
+          this.due = 0;
+          if (this.gone) return;
+          t.needsUpdate = true;
+          done();
+        }, 260);
       });
     });
   }
   dispose() {
     this.gone = true;
+    window.clearTimeout(this.due);
     this.texture.dispose();
   }
 }

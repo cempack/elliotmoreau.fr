@@ -62,8 +62,10 @@ function clearFor(place: Place): Clear {
   if (place === "home") return [0, 0, 1, wide ? 0.9 : 0.94];
   return share.get() ?? [0, 0, 1, 1];
 }
-/** sharpness, best first; a machine that can't keep up steps down */
-const RATIOS = [2, 1.6, 1.25, 1];
+/** sharpness, as a part of the best: a machine that can't keep up steps down */
+const SOFTER = [1, 0.8, 0.64, 0.5];
+/** more points than this and even a good laptop's fan starts */
+const MOST = 4.6e6;
 /** how the download divides, in weight: the room, its layers of light, then the pictures */
 const [BIN, LIGHT] = [0.72, 0.11];
 /** no longer than this for the last things the room wears, in ms */
@@ -72,37 +74,41 @@ const LAST = 12000;
 const BASE = process.env.ROOM_FILES ?? "/room/";
 
 /**
- * Watches how fast pictures follow each other while the room moves, and
- * says how sharp they should be. A phone saving its battery draws 30 a
- * second whatever we do: if softer pictures don't come any faster, the
- * sharp ones are back for good.
+ * Watches how fast pictures follow each other while the room is being drawn,
+ * and says how sharp they should be. A phone saving its battery draws 30 a
+ * second whatever we do: if softer pictures don't come any faster, the sharp
+ * ones are back, until things get clearly slower than that.
  */
 function keepUp() {
   let gaps: number[] = [];
+  let spent = 0;
   let before = 0;
-  let settled = false;
-  return (busy: boolean, gap: number, step: number): number | "photo" => {
-    if (!busy || gap > 400) {
-      if (gaps.length < 45) gaps = [];
-      return step;
-    }
+  /** as fast as it goes, as far as we know */
+  let floor = 22;
+  return (drawing: boolean, gap: number, step: number): number | "photo" => {
+    if (!drawing || gap > 700) return step;
     gaps.push(gap);
-    if (settled || gaps.length < 75) return step;
+    spent += gap;
+    // a second or so of drawing, however few pictures that was
+    if (spent < 1100 || gaps.length < 6) return step;
     // the middle one: a single hiccup says nothing
-    const mid = gaps.slice(15).sort((a, b) => a - b)[30];
+    const mid = gaps.sort((a, b) => a - b)[gaps.length >> 1];
     gaps = [];
+    spent = 0;
     if (before) {
-      const helped = mid < before * 0.86;
-      before = 0;
+      const helped = mid < before * 0.88;
       if (!helped) {
-        settled = true;
-        return mid > 110 ? "photo" : step - 1;
+        floor = Math.max(floor, before * 1.3);
+        before = 0;
+        return step - 1;
       }
+      before = 0;
     }
-    if (mid <= 23) return step;
-    if (step >= RATIOS.length - 1) {
-      settled = true;
-      return mid > 110 ? "photo" : step;
+    if (mid <= floor) return step;
+    if (step >= SOFTER.length - 1) {
+      if (mid > 180) return "photo";
+      floor = mid * 1.3;
+      return step;
     }
     before = mid;
     return step + 1;
@@ -160,16 +166,25 @@ export function RoomLayer() {
         // the globe's map (world/print.ts) comes with the rest, not after it
         ahead(`${BASE}t-world.webp`);
 
-        const best = Math.min(window.devicePixelRatio || 1, small ? 1.6 : 2);
-        let step = Math.max(0, RATIOS.findIndex((v) => v <= best));
+        let step = 0;
         const fit = () => {
           it.clear = clearFor(placeRef.current);
-          it.size(cv.clientWidth, cv.clientHeight, Math.min(best, RATIOS[step]));
+          const [w, h] = [cv.clientWidth, cv.clientHeight];
+          const best = Math.min(window.devicePixelRatio || 1, small ? 1.6 : 2, Math.sqrt(MOST / Math.max(1, w * h)));
+          it.size(w, h, Math.max(Math.min(best, 0.75), best * SOFTER[step]));
+          it.sparing = small || step > 0;
         };
         fit();
         it.light(Date.now());
         await it.ready((p) => loaded.set(BIN + LIGHT + p * (1 - BIN - LIGHT)), () => dead);
         if (dead) return;
+        // How long does one picture take here? Asked behind the photo, so the first
+        // walk through the room already has the sharpness this machine can do.
+        if (forced() !== "on") {
+          const ms = it.trial(Date.now());
+          while (step < SOFTER.length - 1 && ms * SOFTER[step] ** 2 > 24) step++;
+          if (step) fit();
+        }
 
         let timer = 0;
         const resized = () => {
@@ -200,7 +215,7 @@ export function RoomLayer() {
           document.documentElement.dataset.room = "";
           // the rest at leisure: the full-size pictures, and Poupie's other self
           window.setTimeout(() => {
-            void refine(it.gl, () => dead, () => void (it.stale = true));
+            void refine(it.gl, () => dead, () => void (it.stale = true), small);
             // (big screens see the light's own grain; phones have what they need)
             if (!small)
               Promise.all(file.groups.map((g) => loadLayer(`${BASE}l-${g}.webp`))).then(
@@ -214,6 +229,7 @@ export function RoomLayer() {
           }, 1200);
         };
         const pace = keepUp();
+        let drawn = 0;
         const loop = (now: number) => {
           raf = requestAnimationFrame(loop);
           if (document.hidden) return void (last = now);
@@ -226,7 +242,9 @@ export function RoomLayer() {
           const drew = it.frame(now, Math.min(0.05, gap / 1000));
           it.after?.();
           if (calm() || forced() === "on") return;
-          const to = pace(drew && it.busy, gap, step);
+          if (drew) drawn = now;
+          // (only half of them are drawn when nothing travels: the ones between count too)
+          const to = pace(status.get() === "on" && now - drawn < 60, gap, step);
           if (to === "photo") return fail();
           if (to !== step) {
             step = to;
