@@ -31,6 +31,8 @@ const en = {
     readDay: "on {day} at {time}",
     readLater: "when he’s back",
     awayChip: "Away",
+    countryside: "In the countryside, {time} in Toulouse.",
+    countrysideChip: "In the countryside",
   },
   overview: {
     label: "Open windows",
@@ -232,6 +234,7 @@ const en = {
       home: "Elliot is home in Toulouse.",
       away: "Elliot is away in {city}.",
       awayTime: "Elliot is away in {city}, {time} there.",
+      countryside: "Elliot is in the countryside.",
       reply: "When a message gets read",
       go: "Enter: {action}",
       actNc: "Notification Center",
@@ -326,6 +329,8 @@ const fr: typeof en = {
     readDay: "{day} à {time}",
     readLater: "à son retour",
     awayChip: "En voyage",
+    countryside: "À la campagne, {time} à Toulouse.",
+    countrysideChip: "À la campagne",
   },
   overview: {
     label: "Fenêtres ouvertes",
@@ -524,6 +529,7 @@ const fr: typeof en = {
       home: "Elliot est chez lui, à Toulouse.",
       away: "Elliot est en voyage à {city}.",
       awayTime: "Elliot est en voyage à {city}, {time} là-bas.",
+      countryside: "Elliot est à la campagne.",
       reply: "Quand un message est lu",
       go: "Entrée : {action}",
       actNc: "Centre de notifications",

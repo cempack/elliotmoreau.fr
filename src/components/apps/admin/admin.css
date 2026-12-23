@@ -1923,9 +1923,10 @@ input.adm-input::-webkit-date-and-time-value {
 /* two pictures to press: where I am */
 .adm-seg[data-art] {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-auto-columns: minmax(max-content, 1fr);
+  grid-auto-flow: column;
   width: 100%;
-  max-width: 340px;
+  max-width: 400px;
 }
 @media (max-width: 639px) {
   .adm-seg[data-art] {
@@ -1934,7 +1935,7 @@ input.adm-input::-webkit-date-and-time-value {
 }
 .adm-seg[data-art] label {
   gap: 4px;
-  padding: 12px 10px 10px;
+  padding: 12px 4px 10px;
 }
 .adm-seg[data-art] label:not([data-on]) img {
   opacity: 0.75;
@@ -1977,7 +1978,7 @@ input.adm-input::-webkit-date-and-time-value {
 }
 @media (min-width: 1240px) {
   .adm-today {
-    grid-template-columns: minmax(0, 600fr) minmax(0, 330fr) minmax(0, 300fr);
+    grid-template-columns: minmax(0, 600fr) minmax(0, 330fr) minmax(290px, 300fr);
     gap: 40px 72px;
   }
   .adm-today > section:first-child {
@@ -2088,22 +2089,6 @@ input.adm-input::-webkit-date-and-time-value {
 .adm-rename .adm-input {
   flex: 1 1 12rem;
 }
-.adm-log li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0 12px;
-  padding: 6px 0;
-}
-.adm-log strong {
-  color: var(--bad);
-}
-.adm-log :is(time, small) {
-  color: var(--soft);
-  font-size: 15px;
-}
-.adm-log small {
-  overflow-wrap: anywhere;
-}
 
 /* ───────────── asking, saving ───────────── */
 
@@ -2160,7 +2145,7 @@ input.adm-input::-webkit-date-and-time-value {
   --focus: #fff;
 }
 .adm-save-bar > p {
-  flex: 1 1 7rem;
+  flex: 1 1 5.5rem;
   font-weight: 600;
 }
 .adm-save-bar > p[data-error] {

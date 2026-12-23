@@ -1,6 +1,7 @@
 import {
   audit,
   listAudit,
+  refusedSignIns,
   listPasskeys,
   listSessions,
   recoveryLeft,
@@ -72,7 +73,11 @@ function write(action: string, detail: string, ctx: AdminCtx, fn: () => void) {
   return { saved: true };
 }
 
-const access = (ctx: AdminCtx) => ({ passkeys: listPasskeys(ctx.session.passkeyId), sessions: listSessions(ctx.session.idHash) });
+const access = (ctx: AdminCtx) => ({
+  passkeys: listPasskeys(ctx.session.passkeyId),
+  sessions: listSessions(ctx.session.idHash),
+  refused: refusedSignIns(),
+});
 
 function overview(ctx: AdminCtx) {
   const content = getSiteContent();
@@ -116,7 +121,7 @@ const OPS: Record<string, Handler> = {
   /** quick away from the terminal or the Status pane: a place id or a free city */
   "away.set": (ctx) => {
     const away = ctx.body.away as Status["away"];
-    const detail = away ? (away.placeId ?? away.city ?? "?") + (away.to ? ` until ${away.to}` : "") : "home";
+    const detail = away ? (away.countryside ? "countryside" : (away.placeId ?? away.city ?? "?")) + (away.to ? ` until ${away.to}` : "") : "home";
     return write("status.away", detail, ctx, () => setStatus({ away }));
   },
 
@@ -262,9 +267,6 @@ const OPS: Record<string, Handler> = {
     audit("recovery.regenerate", true, "", ctx.ip);
     return { codes };
   },
-  "audit.list": (ctx) => ({
-    entries: listAudit(100, typeof ctx.body.before === "number" ? ctx.body.before : undefined),
-  }),
   "site.refresh": (ctx) => {
     revalidateContent();
     audit("site.refresh", true, "", ctx.ip);

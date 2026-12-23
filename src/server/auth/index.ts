@@ -113,14 +113,20 @@ export function audit(action: string, ok = true, detail = "", ipHash = "") {
   }
 }
 
+/** sign-ins, recovery codes and setup tokens turned down in the last 30 days */
+export function refusedSignIns(): { count: number; last?: string } {
+  const row = db()
+    .prepare(`SELECT COUNT(*) AS count, MAX(at) AS last FROM admin_audit WHERE ok = 0 AND action IN ('signin', 'recovery.denied', 'setup.denied') AND at >= ?`)
+    .get(new Date(Date.now() - 30 * 24 * 60 * MIN).toISOString()) as { count: number; last: string | null };
+  return { count: row.count, ...(row.last && { last: row.last }) };
+}
+
 export type AuditRow = { id: number; at: string; action: string; ok: boolean; detail: string };
 
-export function listAudit(limit = 100, before?: number): AuditRow[] {
+export function listAudit(limit = 100): AuditRow[] {
   const rows = db()
-    .prepare(
-      `SELECT id, at, action, ok, detail FROM admin_audit WHERE (? IS NULL OR id < ?) ORDER BY id DESC LIMIT ?`
-    )
-    .all(before ?? null, before ?? null, Math.min(Math.max(limit, 1), 500)) as {
+    .prepare(`SELECT id, at, action, ok, detail FROM admin_audit ORDER BY id DESC LIMIT ?`)
+    .all(Math.min(Math.max(limit, 1), 500)) as {
     id: number;
     at: string;
     action: string;

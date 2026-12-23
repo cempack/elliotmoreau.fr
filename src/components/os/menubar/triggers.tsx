@@ -23,9 +23,15 @@ export function ClockTrigger({ time, day }: { time: string | null; day?: Day | n
         {now ? fmtShortDate(now, lang) : " "}
       </span>
       {day?.away && (
-        <span className="os-menubar-away">
-          <span className="os-menubar-away-k">{t.shell.day.awayChip}</span>
-          <span className="os-menubar-away-city">{day.away.city}</span>
+        <span className="os-menubar-away" data-countryside={day.away.countryside}>
+          {day.away.countryside ? (
+            <span className="os-menubar-away-city">{t.shell.day.countrysideChip}</span>
+          ) : (
+            <>
+              <span className="os-menubar-away-k">{t.shell.day.awayChip}</span>
+              <span className="os-menubar-away-city">{day.away.city}</span>
+            </>
+          )}
           {day.away.time && <time className="tabular">{day.away.time}</time>}
         </span>
       )}

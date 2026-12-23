@@ -1,17 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { useToast } from "@/components/Toasts";
 import { announceContentChange } from "@/lib/contentSync";
-import { rpc, type AuditRow, type Overview } from "../api";
+import { rpc, type Overview } from "../api";
 import { Codes } from "../Lock";
 import { useReason } from "../useSave";
-import { Ask, Btn, Group, Notice, Page, Waiting, fill, useAgo } from "../ui";
+import { Ask, Btn, Group, Notice, Page, fill, useAgo } from "../ui";
 import { AccessGroups } from "./Access";
 
 export function SystemPane({ data, onChanged }: { data: Overview; onChanged: () => void }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const s = t.admin.system;
   const c = t.admin.common;
   const ago = useAgo();
@@ -21,33 +21,8 @@ export function SystemPane({ data, onChanged }: { data: Overview; onChanged: () 
   const [ask, setAsk] = useState<{ title: string; text: string; yes: string; run: () => Promise<unknown> } | null>(null);
   const reason = useReason();
   const [codes, setCodes] = useState<string[] | null>(null);
-  const [audit, setAudit] = useState<AuditRow[] | null>(null);
-  const [auditFailed, setAuditFailed] = useState("");
-  const [more, setMore] = useState(false);
   const [msg, setMsg] = useState("");
   const title = t.shell.apps.admin;
-
-  const loadAudit = () =>
-    rpc<{ entries: AuditRow[] }>("audit.list").then((r) => {
-      if (!r.ok) return setAuditFailed(reason(r));
-      setAuditFailed("");
-      setAudit(r.entries);
-      setMore(r.entries.length === 100);
-    });
-  useEffect(() => {
-    loadAudit();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, and again on Try again
-  }, []);
-
-  const older = async () => {
-    const last = audit?.[audit.length - 1];
-    if (!last) return;
-    const r = await rpc<{ entries: AuditRow[] }>("audit.list", { before: last.id });
-    if (r.ok) {
-      setAudit((a) => [...(a ?? []), ...r.entries]);
-      setMore(r.entries.length === 100);
-    }
-  };
 
   const regenerate = async () => {
     const r = await rpc<{ codes: string[] }>("recovery.regenerate");
@@ -94,7 +69,6 @@ export function SystemPane({ data, onChanged }: { data: Overview; onChanged: () 
     [s.spotify, integ.spotify, state(integ.spotify)],
     [s.turnstile, integ.turnstile, state(integ.turnstile)],
   ];
-  const did = (action: string) => (s.actions as Record<string, string>)[action] ?? action;
 
   return (
     <Page title={s.title}>
@@ -123,30 +97,6 @@ export function SystemPane({ data, onChanged }: { data: Overview; onChanged: () 
           <Btn onClick={refresh}>{s.refresh}</Btn>
           <Btn onClick={exportBackup}>{s.export}</Btn>
         </div>
-      </Group>
-
-      <Group title={s.audit}>
-        {!audit ? (
-          <Waiting error={auditFailed} onRetry={loadAudit} />
-        ) : (
-          <>
-            <ol className="adm-log">
-              {audit.map((e) => (
-                <li key={e.id} data-ok={e.ok || undefined}>
-                  <span>
-                    {did(e.action)}
-                    {!e.ok && <strong> {s.didFail}</strong>}
-                  </span>
-                  <time dateTime={e.at} title={new Date(e.at).toLocaleString(lang)}>
-                    {ago(e.at)}
-                  </time>
-                  {e.detail && <small>{e.detail}</small>}
-                </li>
-              ))}
-            </ol>
-            {more && <Btn onClick={older}>{s.more}</Btn>}
-          </>
-        )}
       </Group>
 
       {ask && (
