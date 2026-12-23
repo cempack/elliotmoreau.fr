@@ -155,7 +155,8 @@ export function Waiting({ error, onRetry, children }: { error?: string; onRetry:
     );
   return (
     <p className="adm-loading" role="status">
-      {children ?? t.admin.common.loading}
+      <i className="adm-boat" />
+      <span className="sr-only">{children ?? t.admin.common.loading}</span>
     </p>
   );
 }

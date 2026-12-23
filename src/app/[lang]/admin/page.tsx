@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
+import { preload } from "react-dom";
 import { getNamespaces, hasLocale } from "@/i18n";
 import { I18nScope } from "@/i18n/client";
 import { AdminApp } from "@/components/apps/admin/AdminApp";
@@ -18,6 +19,8 @@ export const viewport: Viewport = { themeColor: "#0a0f2e", colorScheme: "light",
 export default async function AdminPage({ params }: PageProps<"/[lang]/admin">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
+  // what it opens on (Dawn.tsx)
+  preload("/desk/sky.webp", { as: "image", fetchPriority: "high" });
   return (
     <I18nScope dict={getNamespaces(lang, "admin")}>
       <AdminApp />

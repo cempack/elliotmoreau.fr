@@ -46,6 +46,9 @@ const read = () => {
   return here;
 };
 
+/** for what's worth fetching before the page is there */
+export const opensOnToday = () => parse(read()).pane === "overview";
+
 function moved() {
   const to = window.location.hash;
   if (to === here) return;

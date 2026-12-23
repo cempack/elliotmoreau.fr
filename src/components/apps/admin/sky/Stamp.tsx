@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { order } from "./River";
+import { order, skyAt } from "./River";
 import { steady } from "./toulouse";
 
 const W = 64;
@@ -13,13 +13,15 @@ export function Stamp({ at }: { at: number }) {
   const ms = steady(at);
   useEffect(
     () =>
-      order({ W, H, from: ms, to: ms }, (px) =>
-        canvas.current?.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(px.buffer), W, H), 0, 0),
-      ),
+      order({ W, H, from: ms, to: ms }, (px) => {
+        if (!canvas.current) return;
+        canvas.current.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(px.buffer), W, H), 0, 0);
+        canvas.current.dataset.painted = "";
+      }),
     [ms],
   );
   return (
-    <span className="adm-stamp" aria-hidden>
+    <span className="adm-stamp" aria-hidden style={{ "--at": skyAt(at) } as React.CSSProperties}>
       <canvas ref={canvas} width={W} height={H} />
     </span>
   );
