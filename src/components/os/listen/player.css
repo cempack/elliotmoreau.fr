@@ -1,192 +1,488 @@
-/* the sleeve, the vinyl half out of it, and the paper the credits are on */
+/* The sleeve in its corner, and what it says there; .player itself is only the
+   point everything hangs from: the bottom right, or the top left on phones. */
 .player {
-  --size: 82px;
-  --out: 38px;
-  /* paper, with a breath of the cover's own colour */
-  --paper: color-mix(in oklab, #fffdf8 84%, var(--hue, #ffc531));
+  --big: 200px;
+  --rest: 0.42;
+  /* the deep end of the cover's own colour */
+  --own: hsl(var(--hue, 260 40%) 13%);
   position: fixed;
-  z-index: 49;
-  top: calc(var(--safe-top) + 14px);
-  left: max(16px, env(safe-area-inset-left));
-  display: flex;
-  height: var(--size);
-  color: #0a1f4d;
-  filter: drop-shadow(0 6px 10px rgb(10 12 30 / 0.28));
+  /* (over the shade the Dock stands in) */
+  z-index: 51;
+  right: max(24px, env(safe-area-inset-right));
+  bottom: calc(12px + max(0px, env(safe-area-inset-bottom, 0px) - 10px));
+  width: 0;
+  height: 0;
+  color: var(--ink);
+  font-family: var(--font-show);
 }
-.player-sleeve {
-  position: relative;
-  z-index: 1;
-  flex: none;
-  width: calc(var(--size) + var(--out));
-  height: var(--size);
-  border-radius: 3px;
+html[data-ink="deep"] .player,
+html:not([data-ink])[data-sky="day"] .player {
+  --own: color-mix(in oklab, var(--paint) 45%, hsl(var(--hue, 260 40%) 78%));
 }
-.player-cover {
+
+.player-shade {
   position: absolute;
-  inset: 0 auto 0 0;
-  width: var(--size);
-  background: #2a2333 var(--art, none) 50% / cover;
-  border-radius: 2px;
-  /* card has a thickness, and a mouth where the vinyl comes out */
-  box-shadow:
-    inset 1px 1px 0 rgb(255 255 255 / 0.32),
-    inset -5px 0 6px -4px rgb(0 0 0 / 0.42),
-    1.5px 0 0 #efe9dc,
-    2.5px 0 3px rgb(0 0 0 / 0.5);
+  right: -40px;
+  bottom: -20px;
+  width: 460px;
+  height: 200px;
+  background: radial-gradient(farthest-side at 100% 100%, var(--paint) 55%, color-mix(in srgb, var(--paint) 60%, transparent) 76%, transparent);
+  pointer-events: none;
 }
-.player-vinyl {
-  position: absolute;
-  top: 2px;
-  left: calc(var(--out) - 1px);
-  width: calc(var(--size) - 4px);
-  height: calc(var(--size) - 4px);
-  border-radius: 50%;
-  background:
-    /* the light stays where it is while the record turns */
-    conic-gradient(from 24deg, transparent 0 8%, rgb(255 255 255 / 0.26) 13%, transparent 19% 58%, rgb(255 255 255 / 0.2) 64%, transparent 70%),
-    repeating-radial-gradient(#1c1722 0 1px, #0b0910 1px 2.5px);
-  box-shadow: 0 0 0 0.5px #000;
-}
-/* where the needle is, from the rim in */
-.player-vinyl::after {
+.player-shade::after {
   content: "";
   position: absolute;
-  inset: calc(2px + var(--heard, 0) * 24%);
-  border: 1.5px solid #ffc531;
+  right: 0;
+  bottom: 0;
+  /* as far as the Dock's last icon */
+  width: min(620px, calc(50vw - 200px));
+  height: 640px;
+  background: linear-gradient(to left, var(--own) 72%, transparent);
+  mask: linear-gradient(to top, #000 72%, transparent);
+  opacity: 0;
+  transition: opacity 0.28s;
+}
+.player[data-open] .player-shade::after {
+  opacity: 1;
+}
+
+/* the sleeve and its record, drawn at their full size and stood back */
+.player-object {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: calc(var(--big) * 1.62);
+  height: var(--big);
+  transform: translateX(calc(var(--big) * 0.2 * var(--rest))) scale(var(--rest));
+  transform-origin: 100% 100%;
+  pointer-events: none;
+}
+.player[data-open] .player-object {
+  transform: none;
+}
+.player-cover,
+.player-vinyl {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.player-cover {
+  inset: 0 auto 0 0;
+  width: var(--big);
+  background: linear-gradient(100deg, rgb(255 255 255 / 0.16), transparent 30%, rgb(0 0 0 / 0.14)), #2a2333 var(--art, none) 50% / cover;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.13),
+    inset 4px 0 5px -3px rgb(255 255 255 / 0.35),
+    inset -7px 0 8px -6px rgb(0 0 0 / 0.5),
+    0 14px 18px -6px rgb(0 0 0 / 0.5),
+    0 2px 4px rgb(0 0 0 / 0.4);
+}
+.player[data-home] .player-cover {
+  cursor: default;
+}
+.player[data-home] .player-object {
+  transform: translateX(calc(var(--big) * 0.62 * var(--rest))) scale(var(--rest));
+}
+.player-vinyl {
+  top: 3%;
+  left: calc(var(--big) * 0.66);
+  width: calc(var(--big) * 0.94);
+  height: calc(var(--big) * 0.94);
+  color: #1d1430;
+  /* the light stays where it is while the record turns */
+  background:
+    conic-gradient(from 20deg, transparent 0 8%, rgb(255 255 255 / 0.22) 13%, transparent 20% 55%, rgb(255 255 255 / 0.18) 63%, transparent 70%),
+    repeating-radial-gradient(#17131f 0 1px, #0b0911 1px 2.4px);
   border-radius: 50%;
+  box-shadow: 0 12px 16px -6px rgb(0 0 0 / 0.55);
+  transform: translateX(calc(var(--big) * -0.2));
+}
+.player[data-open] .player-vinyl {
+  transform: none;
+}
+/* on Now the vinyl is on the rug */
+.player[data-home] .player-vinyl {
+  visibility: hidden;
+  transform: translateX(calc(var(--big) * -0.6));
+}
+.player-vinyl::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(#ffc531 calc(var(--heard, 0) * 100%), rgb(255 255 255 / 0.13) 0);
+  border-radius: 50%;
+  mask: radial-gradient(closest-side, transparent calc(100% - var(--rim, 7px)), #000 calc(100% - var(--rim, 7px) + 0.6px));
+}
+.player[data-open] .player-vinyl::before {
+  --rim: 3px;
 }
 .player-vinyl i {
   position: absolute;
-  inset: 29%;
-  background: radial-gradient(#0b0910 0 7%, transparent 8%), #ffc531 var(--art, none) 50% / cover;
+  inset: 31%;
+  background: radial-gradient(#0b0911 0 6%, transparent 7%), #ffc531 var(--art, none) 50% / cover;
   border-radius: 50%;
 }
-.player-back {
-  display: grid;
-  grid-template: "song keys" 1fr "credit credit" 41px / minmax(0, 1fr) auto;
-  width: 334px;
-  margin-left: calc(var(--size) / -2);
-  padding: 0 6px 0 calc(var(--size) / 2 + 14px);
-  background: var(--paper);
-  border-radius: 0 6px 6px 0;
+/* the label is the button: it turns to face whoever comes close */
+.player-vinyl svg {
+  position: absolute;
+  inset: 31%;
+  width: 38%;
+  height: 38%;
+  padding: 10%;
+  background: #fffdf8;
+  border-radius: 50%;
+  opacity: 0;
+  scale: 0.6;
+  transition: opacity 0.16s, scale 0.3s cubic-bezier(0.2, 1.5, 0.4, 1);
 }
-.player-song {
+.player:is([data-open], [data-state="paused"], [data-state="blocked"]) .player-vinyl svg {
+  opacity: 1;
+  scale: 1;
+}
+.player[data-open] .player-vinyl:hover svg {
+  scale: 1.08;
+}
+.player[data-open] .player-vinyl:active svg {
+  scale: 0.94;
+}
+
+/* in its corner */
+.player-rest {
+  position: absolute;
+  right: calc(var(--big) * 1.42 * var(--rest) + 18px);
+  bottom: 0;
   display: grid;
   align-content: center;
-  font: 550 12px/1.2 var(--font-show);
+  justify-items: end;
+  gap: 8px;
+  height: calc(var(--big) * var(--rest));
 }
-.player-song b {
-  font-size: 15px;
-  font-weight: 800;
+.player b {
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
-.player-song > * {
+.player-rest > b {
+  max-width: clamp(116px, calc(50vw - 430px), 230px);
   overflow: hidden;
+  font-size: 17px;
+  line-height: 1.15;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.player-keys {
-  grid-area: keys;
-  display: flex;
+.player[data-home] .player-rest {
+  right: calc(var(--big) * var(--rest) + 18px);
 }
-.player-keys button {
+.player[data-home] .player-rest > b {
+  display: none;
+}
+.player-credit {
+  display: grid;
+  justify-items: inherit;
+  gap: 7px;
+}
+.player-credit small {
+  font: 550 10.5px/1.1 var(--font-show);
+  white-space: nowrap;
+}
+.player-apple {
+  position: relative;
+  display: block;
+  border-radius: 4px;
+}
+/* (a finger needs more than the logo's own height) */
+.player-apple::after {
+  content: "";
+  position: absolute;
+  inset: -8px -6px;
+}
+.player-apple img {
+  display: block;
+}
+.player-apple img[data-for="deep"],
+html[data-ink="deep"] .player-apple img[data-for="pale"],
+html:not([data-ink])[data-sky="day"] .player-apple img[data-for="pale"] {
+  display: none;
+}
+html[data-ink="deep"] .player-apple img[data-for="deep"],
+html:not([data-ink])[data-sky="day"] .player-apple img[data-for="deep"] {
+  display: block;
+}
+
+/* closer */
+.player-more {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--big) + 24px);
+  display: grid;
+  justify-items: end;
+  width: min(400px, 40vw);
+  text-align: right;
+}
+.player-more > b {
+  display: -webkit-box;
+  overflow: hidden;
+  padding-bottom: 0.12em;
+  font-size: clamp(28px, 3.1vw, 42px);
+  line-height: 1;
+  text-wrap: balance;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.player-more > span:not(.player-credit) {
+  margin-top: 6px;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.player-more p {
+  display: flex;
+  gap: 10px;
+  margin: 18px 0;
+}
+.player-more button {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 41px;
+  width: 46px;
+  height: 46px;
   padding: 0;
   color: inherit;
   background: none;
   border: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px currentColor;
   cursor: pointer;
   transition: scale 0.2s cubic-bezier(0.2, 1.5, 0.4, 1);
 }
-.player-keys button:hover {
-  scale: 1.18;
+.player-more button:hover {
+  color: var(--own);
+  background: var(--ink);
+  box-shadow: none;
 }
-.player-keys button:active {
-  scale: 0.9;
+.player-more button:active {
+  scale: 0.92;
+}
+.player-more .player-credit {
+  grid-auto-flow: column;
+  align-items: center;
+  gap: 14px;
+}
+.player-more .player-credit small {
+  order: -1;
+  font-size: 12px;
+}
+/* one of the two is there at a time */
+.player-more,
+.player-rest {
+  transition: opacity 0.2s, visibility 0.2s;
+}
+.player:not([data-open]) .player-more,
+.player[data-open] .player-rest {
+  visibility: hidden;
+  opacity: 0;
 }
 .player :is(a, button):focus-visible {
-  outline: 3px solid #0a1f4d;
-  outline-offset: -3px;
-  border-radius: 6px;
-}
-/* two lines beside Apple's two lines: set as one piece */
-.player-credit {
-  grid-area: credit;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  border-top: 1px solid rgb(10 31 77 / 0.2);
-  font: 600 10.5px/1.36 var(--font-show);
-  font-stretch: 88%;
-  white-space: nowrap;
-}
-.player-credit a,
-.player-credit img {
-  display: block;
-  flex: none;
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
 }
 
-/* on Now the vinyl is on the rug */
-.player-vinyl {
-  transition: translate 0.55s cubic-bezier(0.3, 1.1, 0.4, 1);
-}
-.player[data-home] .player-vinyl {
-  translate: calc(var(--out) * -1 + 1px) 0;
-}
-.player-back {
-  transition: translate 0.55s cubic-bezier(0.3, 1.1, 0.4, 1);
-}
-.player[data-home] .player-back {
-  translate: calc(var(--out) * -0.86) 0;
-}
-
-@media (max-width: 1279px) {
+@media (max-width: 1023px), (max-height: 559px) {
   .player {
-    --size: 46px;
-    --out: 15px;
-    top: calc(var(--safe-top) + 6px);
-    left: 6px;
+    --big: 170px;
+    --rest: 0.34;
+    z-index: 49;
+    inset: calc(var(--safe-top) + 10px) auto auto max(14px, env(safe-area-inset-left));
   }
-  .player-song {
+  .player-shade {
+    inset: calc(var(--safe-top) * -1 - 10px) auto auto calc(max(14px, env(safe-area-inset-left)) * -1);
+    width: 100vw;
+    height: calc(var(--safe-top) + 118px);
+    background: linear-gradient(var(--paint) 48%, color-mix(in srgb, var(--paint) 70%, transparent) 72%, transparent);
+  }
+  /* what's read scrolls by under it: a plain edge */
+  html:has(.tome) .player-shade {
+    height: calc(var(--safe-top) + 78px);
+    background: var(--paint);
+  }
+  .player-shade::after {
+    inset: 0 auto auto 0;
+    width: 100vw;
+    height: min(600px, 100vh);
+    background: var(--own);
+    mask: linear-gradient(#000 74%, transparent);
+  }
+  .player-object,
+  .player[data-home] .player-object {
+    inset: 0 auto auto 0;
+    transform: scale(var(--rest));
+    transform-origin: 0 0;
+  }
+  .player[data-open] .player-object {
+    transform: translateY(58px);
+  }
+  .player-rest {
+    inset: 0 auto auto calc(var(--big) * 1.42 * var(--rest) + 13px);
+    justify-items: start;
+    gap: 6px;
+  }
+  .player[data-home] .player-rest {
+    left: calc(var(--big) * var(--rest) + 13px);
+  }
+  .player-rest > b {
     display: none;
   }
-  .player-back {
-    grid-template: "credit keys" 1fr / auto auto;
-    width: auto;
-    margin-left: -20px;
-    padding: 0 2px 0 26px;
+  .player-rest small {
+    font-size: 10px;
   }
-  .player-credit {
-    display: grid;
-    align-content: center;
-    gap: 3px;
-    border: 0;
-    font-size: 9.6px;
-    font-stretch: 80%;
-    line-height: 1.1;
+  .player-more {
+    inset: calc(58px + var(--big) + 20px) auto auto 0;
+    justify-items: start;
+    width: calc(100vw - 28px);
+    text-align: left;
   }
-  .player-keys button {
-    width: 34px;
-    height: 46px;
+  .player-more > b {
+    font-size: clamp(28px, 8.4vw, 40px);
   }
-  /* pause, then close: there is room for two */
-  .player:not([data-state="paused"], [data-state="blocked"]) [data-key="close"],
-  .player:is([data-state="paused"], [data-state="blocked"]) [data-key="next"] {
-    display: none;
+  .player-more .player-credit small {
+    order: 0;
   }
 }
+/* there is just room for it beside the Dock */
+@media (min-width: 1024px) and (max-width: 1099px) {
+  .player {
+    right: 12px;
+  }
+}
+/* over an open book it lies on the endpaper, under the contents, never on the text */
+@media (min-width: 1024px) and (min-height: 560px) {
+  html:has(.tome) {
+    --side: clamp(290px, 27vw, 372px);
+  }
+  html:has(.tome) .player {
+    --own: hsl(var(--hue, 260 40%) 13%);
+    --ink: #fffdf8;
+    --off: 0 40px;
+    right: auto;
+    left: calc(50% - min(100vw - 176px, 1200px) / 2 + 24px);
+    bottom: 24px;
+  }
+  html:has(.tome) .player-shade {
+    right: auto;
+    left: -24px;
+    bottom: -24px;
+    width: var(--side);
+    background: none;
+  }
+  html:has(.tome) .player-shade::after {
+    width: 100%;
+    height: 620px;
+    background: var(--own);
+    mask: linear-gradient(to top, #000 78%, transparent);
+  }
+  html:has(.tome) .player-object {
+    --big: calc(var(--side) * 0.52);
+    --rest: 0.5;
+    right: auto;
+    left: 0;
+    transform: scale(var(--rest));
+    transform-origin: 0 100%;
+  }
+  html:has(.tome) .player[data-open] .player-object {
+    transform: none;
+  }
+  html:has(.tome) .player-rest {
+    right: auto;
+    left: calc(var(--side) * 0.52 * 0.5 * 1.42 + 14px);
+    justify-items: start;
+    height: calc(var(--side) * 0.52 * 0.5);
+  }
+  html:has(.tome) .player-rest > b {
+    display: none;
+  }
+  html:has(.tome) .player-more {
+    right: auto;
+    left: 0;
+    bottom: calc(var(--side) * 0.52 + 24px);
+    justify-items: start;
+    width: calc(var(--side) - 44px);
+    text-align: left;
+  }
+  html:has(.tome) .player-more .player-credit {
+    grid-auto-flow: row;
+    justify-items: start;
+    gap: 8px;
+  }
+  html:has(.tome) .player-more .player-credit small {
+    order: 0;
+  }
+  html:has(.tome) .player-apple img[data-for="pale"] {
+    display: block !important;
+  }
+  html:has(.tome) .player-apple img[data-for="deep"] {
+    display: none !important;
+  }
+  html[data-record] .tome-facing > div {
+    max-height: calc(100svh - 150px);
+    padding-bottom: 16px;
+  }
+}
+/* the way out of the book is under the strip */
+@media (max-width: 1023px), (max-height: 559px) {
+  html[data-record] .tome-out {
+    margin-top: 26px;
+  }
+  html[data-record] .tome-page {
+    margin-top: 0;
+    padding-top: calc(var(--safe-top) + 78px);
+  }
+}
+/* the corner's own buttons are beside it: the words take two lines */
+@media (max-width: 599px) {
+  .player-rest small span {
+    display: block;
+  }
+  .player-rest .player-credit {
+    gap: 5px;
+  }
+}
+@media (max-width: 384px) {
+  .player {
+    --rest: 0.3;
+    left: 10px;
+  }
+}
+/* a phone held sideways: side by side */
+@media (max-height: 500px) {
+  .player[data-open] .player-object {
+    transform: translateY(20px);
+  }
+  .player-more {
+    top: 14px;
+    left: calc(var(--big) * 1.62 + 26px);
+    width: calc(100vw - var(--big) * 1.62 - 60px);
+  }
+  .player-more > b {
+    max-width: calc(100% - 160px);
+    font-size: 26px;
+    -webkit-line-clamp: 2;
+  }
+  .player-more p {
+    margin: 12px 0;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .player {
-    animation: player-in 0.6s cubic-bezier(0.25, 1.15, 0.4, 1) backwards;
-  }
-  .player[data-state="off"] {
-    translate: 0 -140%;
-    transition: translate 0.32s cubic-bezier(0.6, 0, 0.9, 0.4);
-  }
+  .player-object,
   .player-vinyl {
-    animation: player-out 0.7s 0.25s cubic-bezier(0.3, 1.2, 0.4, 1) backwards;
+    transition: transform 0.42s cubic-bezier(0.22, 1.12, 0.36, 1), visibility 0.42s;
+  }
+  .player[data-open] .player-vinyl {
+    transition-delay: 0.05s;
+  }
+  .player[data-open] .player-more {
+    transition-delay: 0.1s;
   }
   .player-vinyl i {
     animation: player-turn 1.8s linear infinite paused;
@@ -194,15 +490,28 @@
   .player[data-state="playing"] .player-vinyl i {
     animation-play-state: running;
   }
+  /* the sleeve is laid down, then the record comes out of it */
+  .player {
+    animation: player-in 0.5s cubic-bezier(0.22, 1.12, 0.36, 1) backwards;
+  }
+  .player-object .player-vinyl {
+    animation: player-out 0.6s 0.28s cubic-bezier(0.22, 1.12, 0.36, 1) backwards;
+  }
+  .player[data-state="off"] {
+    opacity: 0;
+    translate: var(--off, 0 40px);
+    transition: translate 0.32s cubic-bezier(0.6, 0, 0.9, 0.4), opacity 0.32s;
+  }
 }
 @keyframes player-in {
   from {
-    translate: 0 -140%;
+    opacity: 0;
+    translate: var(--off, 0 40px);
   }
 }
 @keyframes player-out {
   from {
-    translate: calc(var(--out) * -1) 0;
+    transform: translateX(calc(var(--big) * -0.6));
   }
 }
 @keyframes player-turn {
@@ -210,23 +519,8 @@
     rotate: 360deg;
   }
 }
-
-/* what stands under that corner makes room */
-@media (min-width: 1280px) {
-  [data-record] .show[data-flat] {
-    padding-top: 122px;
-  }
-}
-@media (min-width: 1280px) and (min-height: 560px) {
-  [data-record] .tome {
-    margin-top: 110px;
-  }
-}
-@media (max-width: 384px) {
-  .player-keys button {
-    width: 31px;
-  }
-  [data-record] .corner > * {
-    width: 40px;
+@media (max-width: 1023px), (max-height: 559px) {
+  .player {
+    --off: 0 -40px;
   }
 }

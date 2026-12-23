@@ -51,6 +51,11 @@ const put = (name: string, v?: Color) => {
   if (v) st.setProperty(name, `#${v.getHexString("srgb")}`);
   else st.removeProperty(name);
 };
+/** dark writing or pale? For what comes in black or in white and in nothing between (Apple's logo) */
+const say = (deep: boolean | null) => {
+  if (deep == null) delete document.documentElement.dataset.ink;
+  else document.documentElement.dataset.ink = deep ? "deep" : "pale";
+};
 
 /**
  * What is written on the floor takes its colour from the floor as it was
@@ -63,6 +68,7 @@ export function wear(floor: Color | null) {
     worn = null;
     light = null;
     for (const n of ["--paint", "--ink", "--ink-inverse"]) put(n);
+    say(null);
     return;
   }
   // a new colour here has the browser restyle the whole page: only for one that can be told apart
@@ -82,6 +88,7 @@ export function wear(floor: Color | null) {
   put("--paint", paint);
   put("--ink", ink);
   put("--ink-inverse", light ? deep : pale);
+  say(!light);
 }
 
 /** without a room there is no floor to look at: the scene's colour, as worked out from the picture */
@@ -89,4 +96,5 @@ export function inkWith(c: ReturnType<typeof coat> | null) {
   put("--paint", c?.paint);
   put("--ink", c?.ink);
   put("--ink-inverse", c?.inverse);
+  say(c && lum(c.ink) < lum(c.paint));
 }
