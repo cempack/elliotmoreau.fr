@@ -1,7 +1,9 @@
 "use client";
 
 import type { Dict, Locale } from "@/i18n";
-import type { ThemeTokens } from "@/lib/theme";
+import { titleOf } from "@/components/apps/work/kind";
+import { colour } from "@/components/apps/work/skyline";
+import type { Where } from "@/components/apps/work/place";
 import type { SiteData } from "@/lib/data";
 import type { TrackInfo } from "@/lib/spotify";
 import type { SoundKind } from "@/lib/sound";
@@ -36,6 +38,8 @@ export type RunCtx = {
   notify: (text: string) => void;
   history: string[];
   navigate: (href: string) => void;
+  /** the old computer in Projects: put a disk in, or start one of its programs */
+  machine: (to: Partial<Where>) => void;
   close: () => void;
   exit: () => void;
   clear: () => void;
@@ -78,6 +82,8 @@ const APP_WORDS: Record<string, AppId> = {
   work: "work",
   projects: "work",
   projets: "work",
+  disks: "work",
+  disquettes: "work",
   repos: "work",
   blog: "writing",
   posts: "writing",
@@ -114,7 +120,14 @@ function resolveApp(arg: string): AppId | null {
 }
 
 const appDirs = () => APPS.filter((a) => a.id !== "home").map((a) => a.path.slice(1));
-const topRepos = (data: SiteData, n: number) => [...data.repos].sort((a, b) => b.stars - a.stars).slice(0, n);
+/** the order the disks stand in */
+const disks = (data: SiteData) => [...data.repos].sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || Date.parse(b.pushedAt) - Date.parse(a.pushedAt));
+const plain = (s: string) => fold(s).replace(/[^a-z0-9]+/g, "");
+/** a project by its repository's name or the one on its label */
+const findDisk = (ctx: RunCtx, name: string) => {
+  const want = plain(name);
+  return want ? ctx.data.repos.find((r) => plain(r.name) === want || plain(titleOf(r)) === want) : undefined;
+};
 
 /** What `ls` sees in each app directory. */
 function filesIn(ctx: RunCtx, all = false): { name: string; dir?: boolean; dim?: boolean }[] {
@@ -126,7 +139,7 @@ function filesIn(ctx: RunCtx, all = false): { name: string; dir?: boolean; dim?:
         ...(all ? [{ name: ".secrets" }, { name: ".zshrc" }] : []),
       ];
     case "work":
-      return topRepos(ctx.data, 12).map((r) => ({ name: r.name }));
+      return disks(ctx.data).map((r) => ({ name: r.name }));
     case "writing":
       return ctx.data.posts.slice(0, 12).map((p) => ({ name: `${p.slug}.md` }));
     case "atlas":
@@ -158,56 +171,34 @@ function openAdmin(ctx: RunCtx) {
 
 type HelpKey = keyof Dict["system"]["term"]["help"]["cmds"];
 type HelpRow = { cmd: string; label: string; key: HelpKey; fill?: boolean };
-/** `help`, in three groups: finding your way, the machine, the shell itself */
+/** `help`: what there is to see, then what the machine does */
 const HELP: { group: keyof Dict["system"]["term"]["help"]["groups"]; rows: HelpRow[] }[] = [
   {
     group: "explore",
     rows: [
-      { cmd: "whoami", label: "whoami", key: "whoami" },
-      { cmd: "ls", label: "ls", key: "ls" },
-      { cmd: "open", label: "open <app>", key: "open", fill: true },
       { cmd: "projects", label: "projects", key: "projects" },
+      { cmd: "city", label: "city", key: "city" },
       { cmd: "posts", label: "posts", key: "posts" },
       { cmd: "now", label: "now", key: "now" },
+      { cmd: "whoami", label: "whoami", key: "whoami" },
       { cmd: "contact", label: "contact", key: "contact" },
+      { cmd: "git log", label: "git log", key: "metro" },
+      { cmd: "git log --oneline", label: "git log --oneline", key: "git" },
     ],
   },
   {
     group: "system",
     rows: [
+      { cmd: "open", label: "open <name>", key: "open", fill: true },
+      { cmd: "ls", label: "ls", key: "ls" },
       { cmd: "neofetch", label: "neofetch", key: "neofetch" },
-      { cmd: "git log", label: "git log", key: "metro" },
-      { cmd: "git log --oneline", label: "git log --oneline", key: "git" },
-      { cmd: "theme", label: "theme", key: "theme" },
-      { cmd: "sky", label: "sky <phase>", key: "sky", fill: true },
-      { cmd: "lang", label: "lang <en|fr>", key: "lang", fill: true },
+      { cmd: "sky", label: "sky <hour>", key: "sky", fill: true },
       { cmd: "sound", label: "sound <on|off>", key: "sound", fill: true },
-      { cmd: "date", label: "date", key: "date" },
-    ],
-  },
-  {
-    group: "shell",
-    rows: [
-      { cmd: "help", label: "help", key: "help" },
-      { cmd: "history", label: "history", key: "history" },
-      { cmd: "echo", label: "echo <text>", key: "echo", fill: true },
+      { cmd: "lang", label: "lang <en|fr>", key: "lang", fill: true },
       { cmd: "clear", label: "clear", key: "clear" },
       { cmd: "exit", label: "exit", key: "exit" },
-      { cmd: "shutdown", label: "shutdown", key: "shutdown" },
-      { cmd: "moulinette", label: "moulinette", key: "moulinette" },
     ],
   },
-];
-
-/** the interface's roles, read from the live Dos Moos theme */
-const PALETTE: { name: string; token: keyof ThemeTokens; key: keyof Dict["system"]["term"]["theme"] }[] = [
-  { name: "ink", token: "ink950", key: "ink" },
-  { name: "paper", token: "label", key: "paper" },
-  { name: "signal", token: "signal", key: "signal" },
-  { name: "ion", token: "ion", key: "ion" },
-  { name: "lilac", token: "lilac", key: "lilac" },
-  { name: "ember", token: "ember", key: "ember" },
-  { name: "flare", token: "flare", key: "flare" },
 ];
 
 const SKY_WORDS: Record<string, SkyMode> = {
@@ -490,7 +481,11 @@ function catFile(file: string, ctx: RunCtx): Output {
           <p className="os-term-strong">{repo.name}</p>
           {repo.description && <p>{repo.description}</p>}
           <p className="os-term-dim">
-            ★ {repo.stars} · {repo.language || "-"} · <Ext href={repo.url}>{repo.url.replace(/^https?:\/\//, "")}</Ext>
+            {repo.language && `${repo.language} · `}
+            <Ext href={repo.url}>{repo.url.replace(/^https?:\/\//, "")}</Ext>
+          </p>
+          <p>
+            <Cmd value={`open ${repo.name}`} />
           </p>
         </div>
       );
@@ -535,21 +530,13 @@ const COW = (text: string) => {
   return ` ${bar}\n< ${line} >\n ${dash}\n        \\   ^__^\n         \\  (oo)\\_______\n            (__)\\       )\\/\\\n                ||----w |\n                ||     ||`;
 };
 
-const ENV: Record<string, string> = {
-  USER: "visitor",
-  HOME: "/home/elliot",
-  SHELL: "/bin/zsh",
-  EDITOR: "nvim",
-  OS: "emOS",
-};
-
 const COMMANDS: Command[] = [
   {
     name: "help",
     aliases: ["?", "man", "aide"],
     run: (_a, ctx) => {
       const t = ctx.d.system.term.help;
-      // one grid for all three groups, so the descriptions line up down the whole list
+      // one grid for both groups, so the descriptions line up down the whole list
       return (
         <div className="os-term-block">
           <div className="os-term-cmds">
@@ -572,7 +559,7 @@ const COMMANDS: Command[] = [
             ))}
           </div>
           <Line tone="dim">
-            {t.usage.charAt(0).toUpperCase() + t.usage.slice(1)}. {t.hidden}
+            {t.usage} {t.hidden}
           </Line>
         </div>
       );
@@ -603,8 +590,7 @@ const COMMANDS: Command[] = [
     name: "open",
     aliases: ["cd"],
     args: (ctx) => {
-      const base = [...appDirs(), "~"];
-      return ctx.cwd.id === "home" ? [...base, ...Object.keys(EXTERNAL)] : [...base, "..", ...Object.keys(EXTERNAL)];
+      return [...appDirs(), "~", ...ctx.data.repos.map((r) => r.name), ...Object.keys(EXTERNAL)];
     },
     run: (args, ctx, _rest, name) => {
       const t = ctx.d.system.term.open;
@@ -628,9 +614,18 @@ const COMMANDS: Command[] = [
         return <Line>{fill(t.opening, { app: ext.replace(/^https?:\/\//, "") })}</Line>;
       }
       const id = resolveApp(arg ?? "~");
+      const disk = !id && findDisk(ctx, args.join(" "));
+      if (disk) {
+        ctx.machine({ repo: disk.name });
+        return <Line>{fill(t.reading, { app: titleOf(disk) })}</Line>;
+      }
       if (!id) return <Line tone="err">{fill(t.unknown, { app: arg })}</Line>;
       const app = APPS.find((a) => a.id === id)!;
       const label = ctx.d.shell.apps[app.label];
+      if (app.id === "work") {
+        ctx.machine({ run: "disks" });
+        return <Line>{fill(t.opening, { app: label })}</Line>;
+      }
       if (app.id === ctx.cwd.id) return <Line tone="dim">{fill(t.already, { app: label })}</Line>;
       ctx.navigate(ctx.path(app.path));
       return <Line>{fill(t.opening, { app: label })}</Line>;
@@ -649,26 +644,33 @@ const COMMANDS: Command[] = [
     aliases: ["repos", "projets", "work"],
     run: (_a, ctx) => {
       const t = ctx.d.system.term.projects;
-      const repos = topRepos(ctx.data, 6);
+      const repos = disks(ctx.data);
       if (!repos.length) return <Line tone="dim">{t.empty}</Line>;
       return (
         <div className="os-term-block">
           <Head>{t.title}</Head>
-          <ul className="os-term-repos">
+          <ul className="os-term-disks">
             {repos.map((r) => (
               <li key={r.name}>
-                <span className="os-term-stars tabular">★ {r.stars}</span>
-                <Ext href={r.url} className="os-term-repo">
-                  {r.name}
-                </Ext>
-                <span className="os-term-lang">{r.language || "-"}</span>
-                {r.description && <span className="os-term-desc">{r.description}</span>}
+                <Cmd value={`open ${r.name}`}>
+                  <Swatch color={colour(r.language)} />
+                  {titleOf(r)}
+                </Cmd>
+                <span className="os-term-dim">{r.language}</span>
               </li>
             ))}
           </ul>
-          <Line tone="dim">{nodes(t.all, { cmd: <Cmd value="open work" /> })}</Line>
+          <Line tone="dim">{nodes(t.all, { cmd: <Cmd value="city" /> })}</Line>
         </div>
       );
+    },
+  },
+  {
+    name: "city",
+    aliases: ["ville"],
+    run: (_a, ctx) => {
+      ctx.machine({ run: "city" });
+      return <Line>{ctx.d.system.term.open.city}</Line>;
     },
   },
   {
@@ -761,35 +763,8 @@ const COMMANDS: Command[] = [
     },
   },
   {
-    name: "theme",
-    aliases: ["palette", "colors", "colours"],
-    run: (_a, ctx) => {
-      const t = ctx.d.system.term.theme;
-      const meta = ctx.data.theme.meta;
-      return (
-        <div className="os-term-block">
-          <Head>{meta.sha ? `${meta.name} · ${meta.sha.slice(0, 7)}` : meta.name}</Head>
-          <ul className="os-term-palette">
-            {PALETTE.map((p) => {
-              const hex = ctx.data.theme.tokens[p.token] as string;
-              return (
-                <li key={p.name}>
-                  <Swatch color={hex} size={14} />
-                  <span className="os-term-pal-name" style={{ color: p.name === "ink" ? undefined : hex }}>
-                    {p.name}
-                  </span>
-                  <span className="os-term-dim tabular">{hex}</span>
-                  <span className="os-term-pal-desc">{t[p.key]}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      );
-    },
-  },
-  {
     name: "date",
+    hidden: true,
     aliases: ["time", "heure"],
     run: (_a, ctx) => (
       <Line>
@@ -802,14 +777,8 @@ const COMMANDS: Command[] = [
     ),
   },
   {
-    name: "echo",
-    aliases: ["print", "say"],
-    run: (_a, _ctx, rest) => (
-      <p className="os-term-echo-out">{rest.replace(/\$(\w+)/g, (all, k: string) => ENV[k] ?? all) || " "}</p>
-    ),
-  },
-  {
     name: "history",
+    hidden: true,
     run: (_a, ctx) => {
       const h = ctx.history;
       if (!h.length) return <Line tone="dim">{ctx.d.system.term.history.empty}</Line>;
@@ -844,6 +813,7 @@ const COMMANDS: Command[] = [
   },
   {
     name: "sudo",
+    hidden: true,
     args: () => ["make me a sandwich"],
     run: (args, ctx, rest) => {
       const t = ctx.d.system.term.sudo;
@@ -904,6 +874,7 @@ const COMMANDS: Command[] = [
   {
     // Epitech's grading robot, run on this site
     name: "moulinette",
+    hidden: true,
     run: (_a, ctx) => {
       const t = ctx.d.system.term.moulinette;
       const pass = (i: number, text: string) => (
@@ -932,16 +903,6 @@ const COMMANDS: Command[] = [
     run: (_a, ctx) => <Line tone="err">{ctx.d.system.term.sudo.needSudo}</Line>,
   },
   {
-    name: "make",
-    hidden: true,
-    run: (_a, ctx, rest) =>
-      fold(rest) === "me a sandwich" ? (
-        <Line>{ctx.d.system.term.sudo.noSandwich}</Line>
-      ) : (
-        <Line tone="err">make: *** No targets specified and no makefile found. Stop.</Line>
-      ),
-  },
-  {
     name: "rm",
     hidden: true,
     run: (_a, ctx) => {
@@ -961,6 +922,7 @@ const COMMANDS: Command[] = [
   },
   {
     name: "shutdown",
+    hidden: true,
     aliases: ["poweroff", "halt"],
     run: (_a, ctx) => {
       ctx.sound.blip("shutdown");
@@ -986,11 +948,6 @@ const COMMANDS: Command[] = [
     run: (_a, ctx, rest) => <pre className="os-term-pre">{COW(rest.trim() || ctx.d.system.term.eggs.moo)}</pre>,
   },
   { name: "coffee", aliases: ["cafe", "brew"], hidden: true, run: (_a, ctx) => <Line>{ctx.d.system.term.eggs.coffee}</Line> },
-  {
-    name: "ping",
-    hidden: true,
-    run: (_a, ctx) => <Line>{fill(ctx.d.system.term.eggs.ping, { ms: 8 + Math.floor(Math.random() * 14) })}</Line>,
-  },
   {
     name: "hello",
     aliases: ["hi", "hey", "bonjour", "salut", "yo"],
@@ -1056,8 +1013,8 @@ const commonPrefix = (xs: string[]) =>
  * (fish style), `value` the completed line, `list` the candidates to print
  * when Tab can't decide.
  */
-export function complete(value: string, ctx: RunCtx): { ghost: string; value: string | null; list: string[] } {
-  const none = { ghost: "", value: null, list: [] };
+export function complete(value: string, ctx: RunCtx): { ghost: string; value: string | null; list: string[]; /** whole lines it could become, to tap */ offers: string[] } {
+  const none = { ghost: "", value: null, list: [], offers: [] };
   if (!value || /^\s/.test(value)) return none;
   const space = value.indexOf(" ");
   let base = "";
@@ -1076,13 +1033,14 @@ export function complete(value: string, ctx: RunCtx): { ghost: string; value: st
   const lower = token.toLowerCase();
   const matches = pool.filter((c) => c.toLowerCase().startsWith(lower) && c.length > 0);
   if (!matches.length) return none;
+  const offers = matches.slice(0, 12).map((x) => base + x);
   const first = matches[0];
   const ghost = first.length > token.length ? first.slice(token.length) : "";
   if (matches.length === 1) {
     const done = base + first + (needsArg(first) ? " " : "");
-    return { ghost, value: done === value ? null : done, list: [] };
+    return { ghost, value: done === value ? null : done, list: [], offers };
   }
   const prefix = commonPrefix(matches);
-  if (prefix.length > token.length) return { ghost, value: base + prefix, list: [] };
-  return { ghost, value: null, list: matches };
+  if (prefix.length > token.length) return { ghost, value: base + prefix, list: [], offers };
+  return { ghost, value: null, list: matches, offers };
 }

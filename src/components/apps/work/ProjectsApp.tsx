@@ -1,353 +1,363 @@
 "use client";
-import { Picker } from "@/components/Picker";
-import { Bookmark, Out, Chevron } from "@/components/Out";
 
-import "./work.css";
-import { useEffect, useMemo, useRef, useState } from "react";
+import "./pc.css";
+import "./screen.css";
+import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppWindow } from "@/components/os/AppWindow";
 import { useLive, useSiteData } from "@/components/os/SiteData";
+import { useContextMenu, useCopy, type MenuItem } from "@/components/os/context/ContextMenu";
+import { useRoom, useRoomStatus } from "@/components/room/stage";
+import { useMedia, useReduced } from "@/hooks/env";
 import { useI18n } from "@/i18n/client";
-
-import { CodeCity } from "./CodeCity";
+import type { RepoInfo } from "@/lib/github";
 import { useSound } from "@/lib/sound";
 import { SOCIALS } from "@/lib/socials";
-import { EmptyResults } from "../EmptyResults";
-import { ART_OFFLINE, PixelArt } from "./glyphs";
-import { actionOf, kindOf, shelves as toShelves, siteOf, titleOf } from "./kind";
-import { useContextMenu, useCopy, type MenuItem } from "@/components/os/context/ContextMenu";
+import { CodeCity } from "./CodeCity";
+import { Disks } from "./Disks";
+import { Floppy } from "./Floppy";
+import { facing, watching } from "./frame";
+import { Icon } from "./icons";
+import { actionOf, kindOf, siteOf, titleOf } from "./kind";
+import { fmt } from "./model";
+import { useWhere, visit, type Program } from "./place";
+import { Project } from "./Project";
+import type { Rack } from "./rack";
+import { preload } from "./repository";
+import { colour } from "./skyline";
+import { useKeyboardRoom } from "./useKeyboardRoom";
 
-import "./library.css";
-import { Inspector, Thumbnail } from "./ProjectArt";
-import { Portrait } from "./Portrait";
-import { layout } from "./skyline";
-import { plainOf } from "./kind";
-const key = "emos.projects.saved";
+const TerminalScreen = dynamic(() => import("@/components/os/terminal/View").then((m) => m.TerminalScreen), { ssr: false });
 
+const PROGRAMS: Program[] = ["disks", "city", "terminal"];
+
+/**
+ * Projects lives in the old computer. On a wide window its page lies on the
+ * glass of the one in the room, with a real rack of disks beside it; anywhere
+ * else the page brings an upright computer of its own (pc.css). A project is
+ * a disk: choosing one sends it into the drive, and the screen starts it.
+ */
 export function ProjectsApp() {
   const { repos } = useSiteData();
   const { featuredRepo } = useLive();
-  const { t, path, lang } = useI18n();
-  const w = t.work,
-    fr = lang === "fr";
+  const { t, path } = useI18n();
+  const w = t.work;
   const { blip } = useSound();
-  const copy = useCopy();
+  const router = useRouter();
+  const where = useWhere();
+  const room = useRoom();
+  const reduced = useReduced();
+  const roomy = useMedia("(min-width: 1024px) and (min-height: 560px)");
+  // no 3D here: the upright computer, on wide windows too
+  const upright = useRoomStatus() === "off";
+  const racked = useMedia("(min-width: 1280px) and (min-aspect-ratio: 3/2)") && !upright;
+  const root = useRef<HTMLDivElement>(null);
+  const rack = useRef<Rack | null>(null);
+  const [spots, setSpots] = useState<{ x: number; y: number; w: number; h: number }[]>([]);
+  const [ride, setRide] = useState<{ repo: RepoInfo; real: boolean } | null>(null);
   const [language, setLanguage] = useState("");
-  const rootRef = useRef<HTMLDivElement>(null);
-  const [picked, setPicked] = useState("");
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("");
-  const [view, setView] = useState(0);
-  const [alpha, setAlpha] = useState(false);
-  const [saved, setSaved] = useState<string[]>([]);
-  const shelves = useMemo(() => toShelves(repos), [repos]);
+  useKeyboardRoom(root);
+
   const all = useMemo(() => {
+    const first = featuredRepo?.toLowerCase();
     return [...repos].sort(
       (a, b) =>
-        Number(b.name.toLowerCase() === featuredRepo?.toLowerCase()) -
-          Number(a.name.toLowerCase() === featuredRepo?.toLowerCase()) ||
+        Number(b.name.toLowerCase() === first) - Number(a.name.toLowerCase() === first) ||
         (a.rank ?? Infinity) - (b.rank ?? Infinity) ||
-        Date.parse(b.pushedAt) - Date.parse(a.pushedAt),
+        Date.parse(b.pushedAt) - Date.parse(a.pushedAt)
     );
   }, [repos, featuredRepo]);
-  const lots = useMemo(() => layout(all), [all]);
-  const cats = [
-    { id: "", title: fr ? "Tous les projets" : "All projects", count: repos.length },
-    {
-      id: "saved",
-      title: fr ? "Favoris" : "Saved",
-      count: repos.filter((r) => saved.includes(r.name)).length,
-    },
-    ...shelves.map((s) => ({ id: s.kind, title: w.kinds[s.kind].group, count: s.repos.length })),
-  ];
-  const emptySaved = category === "saved" && !repos.some((r) => saved.includes(r.name));
-  const ordered = useMemo(() => {
-    const filtered = all.filter(
-      (r) =>
-        (!language || r.language === language) &&
-        (!category || (category === "saved" ? saved.includes(r.name) : kindOf(r) === category)) &&
-        [titleOf(r), r.language, r.name, plainOf(r, lang), w.kinds[kindOf(r)].group]
-          .join(" ")
-          .toLowerCase()
-          .includes(query.toLowerCase().trim()),
-    );
-    if (alpha) filtered.sort((a, b) => titleOf(a).localeCompare(titleOf(b), lang));
-    return filtered;
-  }, [all, alpha, language, lang, category, saved, query, w.kinds]);
+  const repo = where.repo ? all.find((r) => r.name.toLowerCase() === where.repo.toLowerCase()) : undefined;
+  // with the disks standing beside it the screen is free for the city
+  const run: Program = where.run || (racked ? "city" : "disks");
+  const at = repo ? "disk" : run;
+  const disk = useCallback((r: RepoInfo) => ({ name: r.name, title: titleOf(r), line: w.kinds[kindOf(r)].one, colour: colour(r.language) }), [w]);
+
+  /* ── the rack in the room ── */
   useEffect(() => {
-    const url = new URL(location.href);
-    const want = url.searchParams.get("repo")?.toLowerCase();
-    const id = setTimeout(() => {
-      try {
-        const names: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
-        if (Array.isArray(names)) setSaved(names.filter((n) => typeof n === "string"));
-      } catch {}
-      if (want) setPicked(repos.find((r) => r.name.toLowerCase() === want)?.name ?? "");
-    }, 0);
-    return () => clearTimeout(id);
-  }, [repos]);
+    if (!room || !roomy || !all.length) return;
+    let gone = false;
+    const place = () => setSpots(racked && rack.current ? rack.current.spots(window.innerWidth, window.innerHeight) : []);
+    void Promise.all([import("./rack"), document.fonts.load("42px EmPixel").catch(() => null)]).then(([m]) => {
+      if (gone) return;
+      const it = room.fix("disks", (h) => new m.Rack(h, room.tube));
+      it.fill(all.map(disk));
+      it.show(true);
+      rack.current = it;
+      const now = new URLSearchParams(location.search).get("repo")?.toLowerCase();
+      const held = now && all.find((r) => r.name.toLowerCase() === now);
+      it.hold(held ? disk(held) : null);
+      place();
+    });
+    window.addEventListener("resize", place);
+    return () => {
+      gone = true;
+      window.removeEventListener("resize", place);
+      rack.current?.show(false);
+      rack.current = null;
+      setSpots([]);
+    };
+  }, [room, roomy, racked, all, disk]);
+  // what's in the drive is what's on the screen, however the visitor got there
+  useEffect(() => {
+    if (!ride) rack.current?.hold(repo ? disk(repo) : null);
+  }, [repo, ride, disk]);
+
+  /* ── a disk's way to the drive ── */
+  const skip = useRef<((go?: boolean) => void) | null>(null);
+  const hurried = useRef(false);
+  /** the step before this one is ours, so Back is the way out */
+  const stepped = useRef(false);
   const pick = (name: string) => {
+    const r = all.find((x) => x.name === name);
+    if (!r || skip.current || r === repo) return;
+    preload(name);
+    const real = !!room && roomy && !!rack.current;
+    const timers: number[] = [];
+    const later = (ms: number, f: () => void) => timers.push(window.setTimeout(f, ms));
+    let undo = () => {};
+    const arrive = (go = true) => {
+      if (skip.current !== arrive) return;
+      skip.current = null;
+      timers.forEach((id) => window.clearTimeout(id));
+      undo();
+      setRide(null);
+      if (!go) return;
+      stepped.current = true;
+      visit({ repo: name });
+    };
+    skip.current = arrive;
+    hurried.current = false;
+    blip("lift");
+    if (reduced) {
+      blip("disk");
+      return arrive();
+    }
+    setRide({ repo: r, real });
+    if (!real) {
+      later(560, () => blip("disk"));
+      later(1080, arrive);
+      return;
+    }
+    const it = rack.current!;
+    void import("./rack").then(({ reading }) => {
+      if (skip.current !== arrive) return;
+      const shows = reading(titleOf(r), w.reading);
+      const before = room.screen(shows);
+      // back in front of the glass, and the page is there once the camera is
+      let homeward = false;
+      const back = () => {
+        if (homeward) return;
+        homeward = true;
+        room.seat("work", (W, H) => facing(room.tube, W, H));
+      };
+      const land = () => (room.moving ? later(40, land) : arrive());
+      room.bared = true;
+      room.seat("work", () => watching(room.tube));
+      undo = () => {
+        it.finish();
+        back();
+        room.bared = false;
+        room.screen(before);
+        shows.dispose();
+      };
+      void it.insert(disk(r)).then(() => {
+        if (skip.current !== arrive) return;
+        blip("disk");
+        later(hurried.current ? 0 : 340, () => {
+          back();
+          later(60, land);
+        });
+      });
+    });
+  };
+  useEffect(() => () => skip.current?.(false), []);
+  // whoever is in a hurry taps anywhere
+  useEffect(() => {
+    if (!ride) return;
+    const cut = (e: Event) => {
+      if ((e as KeyboardEvent).repeat || !skip.current) return;
+      e.preventDefault();
+      e.stopPropagation();
+      // in the room the disk is in at once and the camera comes straight back; a second tap doesn't wait for that either
+      if (ride.real && !hurried.current && rack.current) {
+        hurried.current = true;
+        rack.current.finish();
+      } else skip.current();
+    };
+    window.addEventListener("pointerdown", cut, true);
+    window.addEventListener("keydown", cut, true);
+    return () => {
+      window.removeEventListener("pointerdown", cut, true);
+      window.removeEventListener("keydown", cut, true);
+    };
+  }, [ride]);
+
+  /* ── from one thing to another ── */
+  const last = useRef<Program | "">("");
+  useEffect(() => {
+    if (!repo) last.current = where.run;
+  }, [repo, where.run]);
+  useEffect(() => {
+    const f = () => (stepped.current = false);
+    window.addEventListener("popstate", f);
+    return () => window.removeEventListener("popstate", f);
+  }, []);
+  const eject = useCallback(() => {
+    blip("tap");
+    if (stepped.current) history.back();
+    else visit({ run: last.current === "terminal" ? "" : last.current });
+  }, [blip]);
+  const start = (p: Program) => {
+    if (at === p) return;
     blip("select");
-    setPicked(name);
-    const url = new URL(location.href);
-    if (name) url.searchParams.set("repo", name);
-    else url.searchParams.delete("repo");
-    history.replaceState(history.state, "", url);
+    stepped.current = false;
+    visit({ run: p });
   };
-  const star = (name: string) => {
-    const on = saved.includes(name);
-    return (
-      <button
-        className="save-project"
-        type="button"
-        aria-label={(fr ? "Favori" : "Save") + " · " + titleOf(all.find((p) => p.name === name)!)}
-        aria-pressed={on}
-        onClick={() => {
-          const next = on ? saved.filter((n) => n !== name) : [...saved, name];
-          if (category === "saved" && picked === name && on) pick("");
-          setSaved(next);
-          try {
-            localStorage.setItem(key, JSON.stringify(next));
-          } catch {}
-          blip("toggle");
-        }}
-      >
-        <Bookmark saved={on} />
-      </button>
-    );
-  };
+  // the keyboard lands where the eye does: in the project, and back on its disk
+  const opened = useRef("");
+  useEffect(() => {
+    const now = repo?.name ?? "";
+    const was = opened.current;
+    opened.current = now;
+    if (now === was) return;
+    const to = now ? ".disk-page" : `.pc-prog:not([inert]) [data-repo="${CSS.escape(was)}"]`;
+    root.current?.querySelector<HTMLElement>(to)?.focus({ preventScroll: true });
+  }, [repo]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("dialog[open]")) return;
+      if (at === "terminal") return;
+      e.preventDefault();
+      if (repo) eject();
+      else router.push(path("/"), { scroll: false });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [at, repo, eject, router, path]);
+
   // right-click a project: show it, open what it is, its code, or a link to it
-  useContextMenu(rootRef, ({ target }) => {
-    const name = target.closest<HTMLElement>("button[data-repo]")?.dataset.repo;
-    const repo = name ? all.find((r) => r.name === name) : undefined;
-    if (!repo) return null;
+  const copy = useCopy();
+  useContextMenu(root, ({ target }) => {
+    const name = target.closest<HTMLElement>("[data-repo]")?.dataset.repo;
+    const r = name ? all.find((x) => x.name === name) : undefined;
+    if (!r) return null;
     const c = t.shell.context;
-    const action = actionOf(repo, kindOf(repo));
+    const action = actionOf(r, kindOf(r));
     const tab = (href: string) => () => window.open(href, "_blank", "noopener,noreferrer");
     const items: MenuItem[] = [
-      { label: c.showProject, onSelect: () => pick(repo.name) },
-      { label: w.actions[action], onSelect: tab(action === "code" ? repo.url : siteOf(repo)) },
+      { label: c.showProject, onSelect: () => pick(r.name) },
+      { label: w.actions[action], onSelect: tab(action === "code" ? r.url : siteOf(r)) },
     ];
-    if (action !== "code") items.push({ label: w.actions.code, onSelect: tab(repo.url) });
-    items.push({
-      label: c.copyLink,
-      onSelect: () =>
-        copy(`${window.location.origin}${path("/work")}?repo=${encodeURIComponent(repo.name)}`, c.linkCopied),
-    });
+    if (action !== "code") items.push({ label: w.actions.code, onSelect: tab(r.url) });
+    items.push({ label: c.copyLink, onSelect: () => copy(`${window.location.origin}${path("/work")}?repo=${encodeURIComponent(r.name)}`, c.linkCopied) });
     return { items };
   });
 
-  if (!repos.length) {
-    return (
-      <AppWindow app="work">
-        <div className="app-work app-work--empty">
-          <div className="app-work-offline">
-            <PixelArt
-              rows={ART_OFFLINE}
-              palette={{
-                a: "var(--color-ink-500)",
-                b: "var(--color-ink-700)",
-                c: "var(--color-label-3)",
-                d: "var(--color-label-3)",
-              }}
-              cell={6}
-            />
-            <h2 className="app-work-offline-title">{w.offlineTitle}</h2>
-            <p className="app-work-offline-body">{w.offlineBody}</p>
-            <a className="app-work-btn" href={SOCIALS.github} target="_blank" rel="noopener noreferrer">
-              {w.openProfile}
-              <Out />
-            </a>
-          </div>
-        </div>
-      </AppWindow>
-    );
-  }
-  const search = fr ? "Rechercher" : "Search projects";
-  const back = () => pick("");
-  const toolbar = (
-    <>
-      {picked ? (
-        <button className="studio-btn" onClick={back}>
-          <Chevron back /> {fr ? "Retour" : "Back"}
-        </button>
-      ) : (
-        <div className="studio-tabs">
-          {[fr ? "Ville" : "City", "Index", fr ? "Grille" : "Grid", fr ? "Favoris" : "Saved"].map(
-            (label, i) => (
-              <button
-                key={i}
-                aria-pressed={i === view}
-                onClick={() => {
-                  if (view !== i) blip("select");
-                  setView(i);
-                  setQuery("");
-                  setLanguage("");
-                  setCategory(i === 3 ? "saved" : "");
-                }}
-              >
-                {label}
-              </button>
-            ),
-          )}
-        </div>
-      )}
-    </>
-  );
-  const selected = all.find((r) => r.name === picked);
-  const opened = !!selected;
-
-  const detail = selected && (
-    <article key={selected.name} className="repo-pane" data-lenis-prevent>
-      <Inspector repo={selected} save={star(selected.name)} />
-    </article>
-  );
+  const inDrive = ride?.repo ?? repo;
   return (
-    <AppWindow app="work" toolbar={toolbar}>
-      <div
-        ref={rootRef}
-        className="project-library"
-        data-view={view === 2 ? 1 : 2}
-        data-open={opened}
-        onKeyDown={(e) => {
-          if (
-            (e.target as Element).closest("input,select,dialog,.app-work-machine") ||
-            e.defaultPrevented ||
-            e.metaKey ||
-            e.altKey ||
-            e.ctrlKey
-          )
-            return;
-          if (e.key === "Escape" && opened) {
-            e.stopPropagation();
-            back();
-            return;
-          }
-          if (
-            !ordered.length ||
-            !["ArrowUp", "ArrowDown"].includes(e.key) ||
-            !(e.target as Element).closest(".repo-index")
-          )
-            return;
-          e.preventDefault();
-          const next =
-            ordered[
-              (ordered.findIndex(
-                (r) => r.name === (e.target as HTMLElement).closest<HTMLElement>("[data-repo]")?.dataset.repo,
-              ) +
-                (e.key === "ArrowUp" ? -1 : 1) +
-                ordered.length) %
-                ordered.length
-            ];
-
-          rootRef.current
-            ?.querySelector<HTMLButtonElement>(`button[data-repo="${CSS.escape(next.name)}"]`)
-            ?.focus();
-        }}
-      >
-        {opened ? (
-          detail
-        ) : view === 0 ? (
-          <CodeCity
-            repos={ordered}
-            all={all}
-            pick={pick}
-            language={language}
-            filter={setLanguage}
-            query={query}
-            search={setQuery}
-          />
-        ) : (
-          <div className="repo-index">
-            <div className="repo-filters">
-              <label className="studio-input">
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 16 16"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  fill="none"
-                  aria-hidden
-                >
-                  <circle cx="7" cy="7" r="5" />
-                  <path d="M11 11l4 4" />
-                </svg>
-                <input
-                  aria-label={search}
-                  type="search"
-                  value={query}
-                  onChange={(e) => {
-                    if (picked) back();
-                    setQuery(e.target.value);
-                  }}
-                  placeholder={search}
-                />
-              </label>
-              <Picker
-                label={fr ? "Catégorie" : "Category"}
-                value={category}
-                onChange={(v) => {
-                  back();
-                  setCategory(v);
-                  if (view === 3) setView(1);
-                }}
-                options={cats.map((c) => ({ value: c.id, label: c.title, detail: String(c.count) }))}
-              />
-              <button
-                className="sort-projects"
-                aria-pressed={alpha}
-                onClick={() => setAlpha(!alpha)}
-                title={fr ? "Tri alphabétique" : "Sort alphabetically"}
-              >
-                A–Z
-              </button>
-            </div>
-            <div className="repo-items" data-lenis-prevent>
-              {ordered.map((r) => (
-                <div key={r.name} className="repo-row">
-                  <button data-repo={r.name} onClick={() => pick(r.name)}>
-                    {view === 2 ? (
-                      <Thumbnail repo={r}>
-                        <Portrait lots={lots} name={r.name} />
-                      </Thumbnail>
-                    ) : (
-                      <span className="repo-mini">
-                        <Portrait lots={lots} name={r.name} />
-                      </span>
-                    )}
-                    <span>
-                      <strong>{titleOf(r)}</strong>
-                      <small>
-                        {r.language || kindOf(r)}
-                        {r.stars > 0 && "　★ " + r.stars}
-                      </small>
-                      {view === 2 && <span className="repo-desc">{plainOf(r, lang)}</span>}
-                    </span>
-                    {view !== 2 && <span className="repo-desc">{plainOf(r, lang)}</span>}
-                  </button>
-                  {star(r.name)}
-                </div>
+    <AppWindow app="work" bare>
+      <div ref={root} className="pc" data-ride={ride ? (ride.real ? "real" : "page") : undefined} data-at={at} data-upright={upright || undefined}>
+        <div className="pc-case">
+          <div className="pc-glass">
+            <nav className="pc-bar" aria-label={w.programs}>
+              <span className="pc-brand" aria-hidden>
+                emOS
+              </span>
+              {PROGRAMS.map((p) => (
+                <button key={p} type="button" className="pc-tab" aria-current={at === p || (at === "disk" && p === "disks") ? "page" : undefined} onClick={() => (at === "disk" && p === "disks" ? eject() : start(p))}>
+                  <Icon name={at === "disk" && p === "disks" ? "left" : (({ disks: "disk", city: "city", terminal: "terminal" }) as const)[p]} />
+                  <span>{w[p]}</span>
+                </button>
               ))}
-              {!ordered.length && (
-                <EmptyResults
-                  kind="projects"
-                  saved={emptySaved}
-                  reset={() => {
-                    setQuery("");
-                    if (category !== "saved" || emptySaved) {
-                      setCategory("");
-                      if (view === 3) setView(1);
-                    }
-                  }}
-                />
+            </nav>
+            <div className="pc-screen">
+              {!all.length && at !== "terminal" ? (
+                <Offline />
+              ) : (
+                <>
+                  <div className="pc-prog" inert={at !== "disks" || undefined}>
+                    <Disks repos={all} pick={pick} language={language} filter={setLanguage} />
+                  </div>
+                  {at === "city" && (
+                    <div className="pc-prog">
+                      <CodeCity all={all} pick={pick} language={language} filter={setLanguage} />
+                    </div>
+                  )}
+                </>
+              )}
+              {at === "terminal" && (
+                <div className="pc-prog">
+                  <TerminalScreen />
+                </div>
+              )}
+              {repo && (
+                <div className="pc-prog">
+                  <Project key={repo.name} repo={repo} all={all} pick={pick} />
+                </div>
+              )}
+              {ride && !ride.real && (
+                <div className="pc-prog pc-reading" role="status">
+                  <p>{w.reading}</p>
+                  <strong>{titleOf(ride.repo)}</strong>
+                  <i aria-hidden />
+                </div>
               )}
             </div>
-            <a className="repo-profile" target="_blank" rel="noopener noreferrer" href={SOCIALS.github}>
-              <i /> Elliot Moreau <Out />
-            </a>
+            <i className="pc-scan" aria-hidden />
           </div>
+          <div className="pc-front">
+            <span className="pc-badge" aria-hidden>
+              emOS
+            </span>
+            <span className="pc-slot" aria-hidden>
+              {inDrive && <i key={inDrive.name} style={{ background: colour(inDrive.language) }} />}
+            </span>
+            <i className="pc-light" data-on={inDrive ? "" : undefined} data-busy={ride ? "" : undefined} aria-hidden />
+            <button type="button" className="pc-eject" disabled={!repo} onClick={eject} aria-label={w.eject}>
+              <Icon name="eject" />
+            </button>
+          </div>
+          {ride && !ride.real && (
+            <div className="pc-fly" aria-hidden>
+              <Floppy repo={ride.repo} />
+            </div>
+          )}
+        </div>
+        {spots.length > 0 && (
+          <nav className="pc-rack" aria-label={w.rack} onPointerLeave={() => rack.current?.hover(-1)}>
+            {spots.map((s, i) => (
+              <button
+                key={all[i].name}
+                type="button"
+                data-repo={all[i].name}
+                aria-label={fmt(w.openNamed, { title: titleOf(all[i]) })}
+                aria-current={all[i] === repo ? "true" : undefined}
+                style={{ left: s.x, top: s.y, width: s.w, height: s.h }}
+                onPointerEnter={() => rack.current?.hover(i)}
+                onFocus={() => rack.current?.hover(i)}
+                onBlur={() => rack.current?.hover(-1)}
+                onClick={() => pick(all[i].name)}
+              />
+            ))}
+          </nav>
         )}
       </div>
     </AppWindow>
+  );
+}
+
+function Offline() {
+  const w = useI18n().t.work;
+  return (
+    <div className="pc-prog pc-none">
+      <Icon name="disk" px={8} />
+      <h2>{w.offlineTitle}</h2>
+      <p>{w.offlineBody}</p>
+      <a className="pc-key" data-main href={SOCIALS.github} target="_blank" rel="noopener noreferrer">
+        {w.openProfile} <Icon name="out" />
+      </a>
+    </div>
   );
 }

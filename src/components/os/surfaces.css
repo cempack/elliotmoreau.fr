@@ -1,15 +1,6 @@
 /* Windows and portals share the desktop palette. Keep artwork, console
    ANSI output and the wallpaper independent of the UI colour mapping. */
-body
-  :is(
-    .os-win,
-    .os-picker,
-    .os-term,
-    .os-off,
-    .em-sheet,
-    .app-admin-picker,
-    .st-tip
-  ) {
+body :is(.os-win, .os-picker, .os-off, .em-sheet, .app-admin-picker, .st-tip) {
   --color-label: var(--cream);
   --color-label-2: var(--quiet);
   --color-label-3: var(--quiet);
@@ -36,7 +27,7 @@ body
   --radius-control: 7px;
   --radius-window: 14px;
 }
-body :is(.app-admin-picker, .postal-review, .os-term-win) {
+body :is(.app-admin-picker, .postal-review) {
   background: var(--night);
   color: var(--cream);
   border: var(--popup-edge);
@@ -77,20 +68,6 @@ body :is(.em-sheet, .app-admin-picker, .os-win) ::selection {
   background: var(--accent);
 }
 
-body .os-term-titlebar,
-body .os-term-sheethead {
-  background: var(--night);
-  border-color: var(--rule);
-}
-body .os-term-scroll {
-  background: var(--stage);
-}
-body .os-term .os-term-dim {
-  color: var(--quiet);
-}
-body :is(.os-term-win, .os-term-sheet) {
-  --color-ion: var(--sage);
-}
 @media (pointer: coarse) {
   body .app-admin-picker-opt {
     min-height: 44px;
@@ -122,9 +99,9 @@ body
     .app-contact-live-desc,
     .app-contact-sent-note,
     .app-contact-lead,
+    .app-atlas-note,
     .app-writing-empty-body,
-    .app-now-hint,
-    .repo-help
+    .app-now-hint
   ) {
   color: var(--quiet);
   font: 450 14px/1.5 var(--font-sans);

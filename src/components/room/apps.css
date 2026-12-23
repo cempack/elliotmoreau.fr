@@ -1,89 +1,13 @@
 /* ─────────────────────── the apps, each in its own material ───────────────────────
    All of them share the paper palette of theme.css. What differs is what the
-   thing they live on would really show: an old computer's desktop, a printed
+   thing they live on would really show: a printed
    chart, a letter, a record's sleeve. */
 
-body:has(.room-layer) .os-win:not([data-app="admin"], [data-app="work"]) .os-win-title {
-  font: 500 23px/1 EmPixel, var(--font-sans);
+body:has(.room-layer) .os-win:not([data-app="admin"]) .os-win-title {
+  font:
+    500 23px/1 EmPixel,
+    var(--font-sans);
   letter-spacing: -0.02em;
-}
-
-/* ── Projects: the old computer's own windows, square and black on cream ── */
-body:has(.room-layer) .os-win[data-app="work"] {
-  --night: #f3ead6;
-  --panel: #fbf5e6;
-  --cream: #1f1a24;
-  --accent: #b2391f;
-  --quiet: #5c5058;
-  --rule: #1f1a2430;
-  --field: #fffaf0;
-  --field-edge: #1f1a24;
-}
-body:has(.room-layer) .os-win[data-app="work"] .os-win-bar {
-  background:
-    linear-gradient(var(--night), var(--night)) 50% 50% / 100% 100% no-repeat;
-  border-bottom: 2px solid #1f1a24;
-}
-body:has(.room-layer) .os-win[data-app="work"] .os-win-title {
-  font: 500 26px/1 EmPixel, var(--font-sans);
-  letter-spacing: -0.02em;
-}
-/* pinstripes, as title bars had them then */
-@media (min-width: 1024px) {
-  body:has(.room-layer) .os-win[data-app="work"] .os-win-heading {
-    flex: 1;
-  }
-  body:has(.room-layer) .os-win[data-app="work"] .os-win-heading::after {
-    content: "";
-    flex: 1;
-    height: 19px;
-    margin-inline: 8px 22px;
-    background: repeating-linear-gradient(#1f1a24 0 1px, transparent 1px 3px);
-  }
-}
-body:has(.room-layer) .os-win[data-app="work"] .studio-tabs button {
-  font: 500 17px/1 EmPixel, var(--font-sans);
-  padding: 8px 11px;
-  border-radius: 0;
-}
-body:has(.room-layer) .os-win[data-app="work"] .studio-tabs button[aria-pressed="true"] {
-  background: #1f1a24;
-  color: #f3ead6;
-}
-body:has(.room-layer) .os-win[data-app="work"] .studio-tabs button[aria-pressed="true"]::after {
-  display: none;
-}
-body:has(.room-layer) .os-win[data-app="work"] :is(.studio-field, .studio-picker, .city-pick, .city-key, .studio-btn) {
-  border: 2px solid #1f1a24;
-  border-radius: 0;
-  box-shadow: 4px 4px 0 #1f1a2459;
-}
-body:has(.room-layer) .os-win[data-app="work"] :is(.studio-field, .studio-picker) {
-  box-shadow: 3px 3px 0 #1f1a2459;
-}
-body:has(.room-layer) .os-win[data-app="work"] .city-pick strong {
-  font: 500 25px/1.05 EmPixel, var(--font-sans);
-  color: var(--cream);
-}
-body:has(.room-layer) .os-win[data-app="work"] .city-open > span {
-  border-radius: 0;
-  font: 500 17px/1 EmPixel, var(--font-sans);
-  padding: 8px 13px;
-}
-body:has(.room-layer) .os-win[data-app="work"] .city-plane span {
-  background: #fbf5e6;
-  color: #1f1a24;
-  border: 2px solid #1f1a24;
-  border-radius: 0;
-  box-shadow: 3px 3px 0 #1f1a2459;
-  font: 500 17px/1 EmPixel, var(--font-sans);
-  bottom: calc(100% + 14px);
-  overflow: visible;
-}
-body:has(.room-layer) .os-win[data-app="work"] .city-plane button[aria-pressed="true"]::after {
-  top: -14px;
-  height: calc(14px + 8%);
-  border-left: 2px solid #1f1a24;
 }
 
 /* ── Now: the sleeve of the record that's on, on printed paper ── */
@@ -102,7 +26,9 @@ body:has(.room-layer) .rx-balcony::after {
 body:has(.room-layer) .rx-art {
   width: min(42cqw, 40cqh);
   border-radius: 0;
-  box-shadow: 0 1px 1px #2e213066, 0 14px 26px #2e213059;
+  box-shadow:
+    0 1px 1px #2e213066,
+    0 14px 26px #2e213059;
 }
 
 /* titles on paper don't need their night outline */
@@ -111,7 +37,3 @@ body:has(.room-layer) .shelf-head .scene-title {
   text-shadow: none;
 }
 /* Projects: hard corners all the way in */
-body:has(.room-layer) .os-win[data-app="work"] :is(.repo-filters label, .repo-filters input, .repo-filters .studio-picker) {
-  border-radius: 0;
-}
-

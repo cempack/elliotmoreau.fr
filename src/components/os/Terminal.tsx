@@ -1,9 +1,13 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { usePathname, useRouter } from "next/navigation";
+import { useClassic } from "../apps/home/deskMode";
+import { Whereabouts, useWhere, visit } from "../apps/work/place";
 import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
+import { appForPath } from "./apps";
 import { claimSurface, useSurfaceYield } from "./surface";
 
 const Welcome = dynamic(() => import("./terminal/Session").then((m) => m.Welcome), { ssr: false });
@@ -11,21 +15,17 @@ const LangHello = dynamic(() => import("./terminal/Session").then((m) => m.LangH
 const TerminalView = dynamic(() => import("./terminal/View"), { ssr: false });
 
 /**
- * CONTRACT (owner: boot/terminal agent)
- * Global Terminal app: a draggable glass terminal window that opens over
- * any page (dock icon, Spotlight, or the ` key). Interactive commands
- * (help, whoami, ls, cd/open <app>, cat now, projects, posts, contact,
- * copy email, sky <phase>, lang fr|en, sound on|off, clear, exit, neofetch,
- * sudo hire elliot …), history with ↑/↓, tab completion. Bilingual output.
+ * The Terminal is a program of the old computer in Projects
+ * (`/work?run=terminal`). Opened from the room (the shelf, Spotlight, the
+ * ` key) it takes the visitor to that computer, and closing it brings them
+ * back. Someone in the middle of something else, a letter or a post, keeps
+ * their place: a small screen comes down over it instead (terminal/View).
  *
- * `useTerminal()` → { open, setOpen, toggle }. Opening remembers what had
- * focus and hands it back on close. The session (scrollback + history)
- * outlives the window: close and reopen and it's all still there; `exit`
- * logs out. The dock's Terminal item is found by [data-dock-launch=
- * "terminal"] so the window can grow out of it and shrink back into it.
+ * `useTerminal()` → { open, setOpen, toggle }. The session (what was printed
+ * and typed) outlives both; `exit` starts it afresh.
  */
-type TerminalCtx = { open: boolean; setOpen: (v: boolean) => void; toggle: () => void };
-const Ctx = createContext<TerminalCtx>({ open: false, setOpen: () => {}, toggle: () => {} });
+type TerminalCtx = { open: boolean; /** as the small screen over another app */ over: boolean; setOpen: (v: boolean) => void; toggle: () => void };
+const Ctx = createContext<TerminalCtx>({ open: false, over: false, setOpen: () => {}, toggle: () => {} });
 export const useTerminal = () => useContext(Ctx);
 
 export type Entry = {
@@ -55,11 +55,6 @@ export function useTerminalSession() {
   return v;
 }
 
-export type WinRect = { x: number; y: number; w: number; h: number };
-type WindowCtx = { rect: WinRect | null; setRect: (r: WinRect) => void };
-const WindowContext = createContext<WindowCtx>({ rect: null, setRect: () => {} });
-export const useTerminalWindow = () => useContext(WindowContext);
-
 const HISTORY_KEY = "em-term-history";
 const LOGIN_KEY = "em-term-login";
 const RESUME_KEY = "em-term-resume";
@@ -80,13 +75,21 @@ function isEditable(el: Element | null) {
 }
 
 export function TerminalProvider({ children }: { children: React.ReactNode }) {
-  const { lang } = useI18n();
+  const { lang, path } = useI18n();
   const { blip } = useSound();
-  const [open, setOpenState] = useState(false);
+  const router = useRouter();
+  const app = appForPath(usePathname()).id;
+  const classic = useClassic();
+  const where = useWhere();
+  /** the small screen over another app */
+  const [over, setOver] = useState(false);
+  const running = app === "work" && where.run === "terminal" && !where.repo;
+  const open = over || running;
   const [entries, setEntries] = useState<Entry[]>([]);
   const [history, setHistory] = useState<string[]>([]);
-  const [rect, setRect] = useState<WinRect | null>(null);
   const openRef = useRef(false);
+  /** the visitor came to the computer for this alone: closing it takes them back */
+  const fromHome = useRef(false);
   const opener = useRef<HTMLElement | null>(null);
   const started = useRef(false);
   const nextId = useRef(0);
@@ -104,18 +107,34 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
     setEntries([{ id, cwd: "~", input: null, node: <Welcome last={last} /> }]);
   }, []);
 
+  useEffect(() => {
+    openRef.current = open;
+    if (open) queueMicrotask(begin);
+    else if (app === "work") fromHome.current = false;
+  }, [open, app, begin]);
+
   const setOpen = useCallback(
     (v: boolean) => {
       if (v === openRef.current) return;
-      openRef.current = v;
+      blip(v ? "open" : "close");
+      if (!v && !over) {
+        const back = fromHome.current;
+        fromHome.current = false;
+        if (back) router.push(path("/"), { scroll: false });
+        else visit({});
+        return;
+      }
+      if (v && app === "work") return visit({ run: "terminal" });
+      if (v && app === "home" && !classic) {
+        fromHome.current = true;
+        router.push(`${path("/work")}?run=terminal`, { scroll: false, transitionTypes: ["app-open"] });
+        return;
+      }
       if (v) {
         const a = document.activeElement;
         opener.current = a instanceof HTMLElement && a !== document.body ? a : null;
-        begin();
-        blip("open");
         claimSurface("terminal");
       } else {
-        blip("close");
         // hand focus back to whatever opened us, if focus is still ours
         const back = opener.current;
         opener.current = null;
@@ -123,17 +142,16 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
         const ours = !here || here === document.body || !!here.closest(".os-term");
         if (back?.isConnected && ours) requestAnimationFrame(() => back.focus({ preventScroll: true }));
       }
-      setOpenState(v);
+      setOver(v);
     },
-    [begin, blip]
+    [app, blip, classic, over, path, router]
   );
 
   const toggle = useCallback(() => setOpen(!openRef.current), [setOpen]);
 
-  // on a phone the Terminal is a sheet: a menu bar panel dropping down
-  // replaces it (on desktop it is a window, and menus open over windows)
+  // the small screen never shares the window with a menu
   useSurfaceYield("terminal", (id) => {
-    if (id === "menu" && openRef.current && window.matchMedia("(max-width: 767px)").matches) setOpen(false);
+    if (over && id === "menu") setOpen(false);
   });
 
   const clear = useCallback(() => setEntries([]), []);
@@ -188,7 +206,7 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
     return () => window.clearTimeout(id);
   }, [lang, setOpen, append]);
 
-  // ` (the key under Esc, whatever the layout) toggles, Quake-style
+  // ` (the key under Esc, whatever the layout) opens and closes it
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== "Backquote" && e.key !== "`") return;
@@ -206,25 +224,27 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [toggle]);
 
-  const value = useMemo(() => ({ open, setOpen, toggle }), [open, setOpen, toggle]);
+  const value = useMemo(() => ({ open, over, setOpen, toggle }), [open, over, setOpen, toggle]);
   const session = useMemo(
     () => ({ entries, history, append, clear, reset, remember, resumeAfterLangSwitch }),
     [entries, history, append, clear, reset, remember, resumeAfterLangSwitch]
   );
-  const win = useMemo(() => ({ rect, setRect }), [rect]);
 
   return (
     <Ctx.Provider value={value}>
       <SessionContext.Provider value={session}>
-        <WindowContext.Provider value={win}>{children}</WindowContext.Provider>
+        <Suspense>
+          <Whereabouts />
+        </Suspense>
+        {children}
       </SessionContext.Provider>
     </Ctx.Provider>
   );
 }
 
 export function Terminal() {
-  const { open } = useTerminal();
+  const { over } = useTerminal();
   const [mounted, setMounted] = useState(false);
-  if (open && !mounted) setMounted(true);
+  if (over && !mounted) setMounted(true);
   return mounted ? <TerminalView /> : null;
 }

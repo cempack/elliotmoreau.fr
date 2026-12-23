@@ -36,6 +36,7 @@ import { hourAt, type Hour } from "./hours";
 import type { Fixture, Host } from "./fixture";
 import { Machine, type Page } from "./machine";
 import type { RoomFile } from "./load";
+import { facing } from "../apps/work/frame";
 import { dress, glass, LightMix, picture, pictures, surface, type Shared } from "./surface";
 
 
@@ -530,7 +531,9 @@ export class Room {
   }
 
   /** the old computer's glass: its middle, and which way it faces */
-  private readonly tube = { at: new Vector3(2.1, 1.1, 0.62), out: new Vector3(0, 0, 1), w: 0.335, h: 0.25 };
+  readonly tube = { at: new Vector3(2.1, 1.1, 0.62), out: new Vector3(0, 0, 1) };
+  /** the page has moved off the glass: it shows its own picture again */
+  bared = false;
   private measureTube(g: BufferGeometry) {
     const p = g.getAttribute("position");
     const n = g.getAttribute("normal");
@@ -545,18 +548,6 @@ export class Room {
     out.normalize();
     // the glass was modelled inside out; it faces the visitor all the same
     if (out.z < 0) out.negate();
-  }
-
-  /**
-   * Where the glass lands on a wide window, in CSS px, when Projects runs
-   * on it: the same sums as theme.css, which puts the app there.
-   */
-  glass(): { x: number; y: number; w: number; h: number } {
-    const top = 52;
-    const roomH = this.H - 144;
-    const h = Math.min(roomH, (this.W - 220) / 1.34);
-    const w = h * 1.34;
-    return { x: (this.W - w) / 2, y: top + (roomH - h) / 2, w, h };
   }
 
   /** something new for the room, made once and then kept; `name` finds it again */
@@ -590,17 +581,7 @@ export class Room {
     const a = this.W / this.H;
     if (s.exact) return s;
     for (const [p, where] of this.seats) if (s === SHOTS[p]) return { ...s, ...where(this.W, this.H) };
-    if (s === SHOTS.work && this.W >= 1024 && this.H >= 560) {
-      // square to the glass, at the distance where it fills its place exactly
-      const g = this.glass();
-      const fov = 30;
-      const far = ((this.tube.h / g.h) * this.H) / (2 * Math.tan((fov * Math.PI) / 360));
-      const down = ((g.y + g.h / 2 - this.H / 2) / g.h) * this.tube.h;
-      const look = this.tube.at.clone();
-      look.y += down;
-      const eye = look.clone().addScaledVector(this.tube.out, far);
-      return { ...s, eye: eye.toArray(), look: look.toArray(), fov, lean: 0 };
-    }
+    if (s === SHOTS.work) return { ...s, ...facing(this.tube, this.W, this.H) };
     if (s === SHOTS.contact) return { ...s, ...this.machine.shot(this.W, this.H) };
     const home = s === SHOTS.home;
     // keep at least this much of the scene across
@@ -1134,6 +1115,7 @@ export class Room {
 
     // Projects takes over the old computer's screen once the camera is there
     this.crt.uniforms.uUsed.value = this.fault ? 2 : this.at === "work" && this.W >= 1024 ? smooth(Math.min(1, Math.max(0, this.travel * 4 - 2.6))) : 0;
+    this.crt.uniforms.uUsed.value = this.at === "work" && this.W >= 1024 && !this.bared ? smooth(Math.min(1, Math.max(0, this.travel * 4 - 2.6))) : 0;
     const heat = this.shared.uHot;
     heat.value = settle(heat.value, this.hot ? 1 : 0, 10);
 

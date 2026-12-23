@@ -1,5 +1,8 @@
 "use client";
 
+import { useFinePointer } from "@/hooks/env";
+import { visit } from "@/components/apps/work/place";
+import { Icon } from "@/components/apps/work/icons";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { rememberLocale, switchLocaleHref, useI18n } from "@/i18n/client";
@@ -7,34 +10,26 @@ import { useSiteData } from "@/components/os/SiteData";
 import { useSpotifyStatus } from "@/hooks/useSpotifyStatus";
 import { useToast } from "@/components/Toasts";
 import { useSound } from "@/lib/sound";
-import { DeskMark } from "../DeskMark";
 import { appForPath } from "../apps";
 import { useSky } from "../sky";
 import { rebootOS } from "../Intro";
 import { useTerminal, useTerminalSession, type Entry } from "../Terminal";
 import { SILENT, complete, cwdLabel, runCommand, type RunCtx } from "./commands";
-import { ActionsCtx, Prompt, fill, type Actions } from "./ui";
+import { ActionsCtx, Cmd, Prompt, fill, nodes, type Actions } from "./ui";
 import { termQueue } from "./queue";
 import { shortcut, useContextMenu } from "../context/ContextMenu";
 
-/** One-tap commands for the phone sheet, where typing is the slow path. */
-const CHIPS = ["help", "whoami", "projects", "posts", "now", "neofetch", "theme", "contact", "moulinette"];
+/** what to tap when nothing is typed yet: on a phone nobody types blind */
+const CHIPS = ["help", "projects", "posts", "now", "whoami", "contact", "git log", "neofetch", "clear"];
 
 /**
  * The live terminal: scrollback (an aria-live log) and the prompt line.
- * Shared by the desktop window and the phone sheet. The prompt draws its
+ * On the old computer's screen and on the small one alike. The prompt draws its
  * own block caret and a fish-style ghost completion over a real <input>,
  * both positioned in `ch` (JetBrains Mono is strictly monospaced).
  */
-export function Session({
-  mobile,
-  autoFocus,
-  onShake,
-}: {
-  mobile: boolean;
-  autoFocus: boolean;
-  onShake: () => void;
-}) {
+export function Session({ onShake }: { onShake: () => void }) {
+  const fine = useFinePointer();
   const term = useTerminal();
   const session = useTerminalSession();
   const { lang, t, path } = useI18n();
@@ -81,10 +76,14 @@ export function Session({
     notify,
     history: session.history,
     navigate: (href) => {
-      router.push(href, { transitionTypes: ["app-open"] });
-      // a launcher: the app it opened comes forward and the terminal tucks
-      // back into the Dock (its session stays; ` or the Dock brings it back)
-      window.setTimeout(() => term.setOpen(false), mobile ? 240 : 120);
+      // the small screen has done its job; on the old computer the page itself changes
+      if (term.over) term.setOpen(false);
+      window.setTimeout(() => router.push(href, { transitionTypes: ["app-open"] }), 160);
+    },
+    machine: (to) => {
+      if (app.id === "work") return void window.setTimeout(() => visit(to), 160);
+      const q = new URLSearchParams(Object.entries(to)).toString();
+      ctx.navigate(`${path("/work")}?${q}`);
     },
     close: () => term.setOpen(false),
     exit: () => session.reset(),
@@ -133,11 +132,18 @@ export function Session({
     });
   };
 
+  /** a suggestion for what's being typed: it runs once nothing more is needed */
+  const take = (offer: string) => {
+    const c = complete(offer, ctx);
+    if (c.value === `${offer} `) put(c.value);
+    else submit(offer);
+  };
+
   const actions = useRef<Actions>({ run: () => {}, fill: () => {} });
   useEffect(() => {
     actions.current.run = (cmd) => {
       submit(cmd);
-      if (!mobile) focusInput();
+      if (fine) focusInput();
     };
     actions.current.fill = put;
   });
@@ -157,22 +163,27 @@ export function Session({
   );
 
   // focus the prompt on open; on touch screens focus the window/sheet
-  // instead, so the keyboard doesn't jump up before anyone asked to type
+  // itself, so the keyboard doesn't jump up before anyone asked to type
   // (keyed on `open` too: reopening mid-exit revives this same instance)
   useEffect(() => {
     if (!term.open) return;
-    if (autoFocus) inputRef.current?.focus({ preventScroll: true });
+    if (fine) inputRef.current?.focus({ preventScroll: true });
     else scrollRef.current?.closest<HTMLElement>(".os-term")?.focus({ preventScroll: true });
-  }, [autoFocus, term.open]);
+  }, [fine, term.open]);
 
-  // newest output in view
+  // the newest output in view, from its first line when it's taller than the screen
   useLayoutEffect(() => {
     const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    const last = el?.querySelector(".os-term-entry:last-child");
+    if (!el || !last) return;
+    el.scrollTop = el.scrollHeight;
+    const over = last.getBoundingClientRect().top - el.getBoundingClientRect().top - 14;
+    if (over < 0) el.scrollTop += over;
   }, [session.entries]);
 
-  const comp = focused && !ranged && caret === value.length ? complete(value, ctx) : null;
-  const ghost = comp?.ghost ?? "";
+  const comp = !ranged && caret === value.length ? complete(value, ctx) : null;
+  const ghost = focused ? (comp?.ghost ?? "") : "";
+  const chips = value.trim() ? (comp?.offers ?? []) : CHIPS;
 
   const syncCaret = (el: HTMLInputElement) => {
     const start = el.selectionStart ?? el.value.length;
@@ -205,9 +216,35 @@ export function Session({
     });
   };
 
+  const tab = () => {
+    const c = complete(value, ctx);
+    if (c.value !== null) {
+      if (c.value !== value) sound.blip("complete");
+      put(c.value);
+    } else if (c.list.length) {
+      sound.blip("tick");
+      session.append({
+        cwd,
+        input: value,
+        node: (
+          <ul className="os-term-ls os-term-ls--hint">
+            {c.list.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+        ),
+      });
+    }
+  };
+
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     const el = e.currentTarget;
-    if (e.key === "ArrowUp") {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (value) put("");
+      else term.setOpen(false);
+    } else if (e.key === "ArrowUp") {
       e.preventDefault();
       recall(-1);
     } else if (e.key === "ArrowDown") {
@@ -216,24 +253,7 @@ export function Session({
     } else if (e.key === "Tab") {
       if (e.shiftKey || !value) return; // let focus move on an empty prompt
       e.preventDefault();
-      const c = complete(value, ctx);
-      if (c.value !== null) {
-        if (c.value !== value) sound.blip("complete");
-        put(c.value);
-      } else if (c.list.length) {
-        sound.blip("tick");
-        session.append({
-          cwd,
-          input: value,
-          node: (
-            <ul className="os-term-ls os-term-ls--hint">
-              {c.list.map((x) => (
-                <li key={x}>{x}</li>
-              ))}
-            </ul>
-          ),
-        });
-      }
+      tab();
     } else if (e.key === "ArrowRight" && ghost && el.selectionStart === value.length) {
       e.preventDefault();
       sound.blip("complete");
@@ -256,7 +276,6 @@ export function Session({
 
   // click anywhere in the scrollback (that isn't a link or a selection) to type
   const onBodyUp = (e: React.MouseEvent) => {
-    if (mobile) return;
     if ((e.target as HTMLElement).closest("a,button,input")) return;
     if (window.getSelection()?.isCollapsed === false) return;
     focusInput();
@@ -327,20 +346,29 @@ export function Session({
           </div>
         </div>
         <div className="os-term-dockline">
-          {mobile && (
-            <div
-              className="os-term-chips"
-              role="group"
-              aria-label={t.system.term.suggestions}
-              data-lenis-prevent
-            >
-              {CHIPS.map((c) => (
-                <button key={c} type="button" className="os-term-chip" onClick={() => submit(c)}>
+          {/* the keys a phone's keyboard lacks, then what could come next; a tap leaves that keyboard as it is */}
+          <div className="os-term-help-row" onPointerDown={(e) => e.preventDefault()}>
+            {!fine && (
+              <div className="os-term-keys" role="group" aria-label={t.system.term.keys}>
+                <button type="button" onClick={tab} disabled={!comp?.value && !comp?.list.length}>
+                  Tab
+                </button>
+                <button type="button" aria-label={t.system.term.before} onClick={() => recall(-1)} disabled={!session.history.length}>
+                  <Icon name="up" />
+                </button>
+                <button type="button" aria-label={t.system.term.after} onClick={() => recall(1)} disabled={hIdx === null}>
+                  <Icon name="down" />
+                </button>
+              </div>
+            )}
+            <div className="os-term-chips" role="group" aria-label={t.system.term.suggestions} data-lenis-prevent>
+              {chips.map((c) => (
+                <button key={c} type="button" onClick={() => (value.trim() ? take(c) : submit(c))}>
                   {c}
                 </button>
               ))}
             </div>
-          )}
+          </div>
           {line}
         </div>
       </div>
@@ -363,53 +391,20 @@ function EntryView({ entry }: { entry: Entry }) {
   );
 }
 
-/** First lines of a session: last login + how to start. */
+/** the first lines of a session: when you were last here, and how to start */
 export function Welcome({ last }: { last: string | null }) {
   const { lang, t } = useI18n();
   const s = t.system.term;
   const when =
     last &&
-    new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", {
-      timeZone: "Europe/Paris",
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(new Date(last));
-  const [before, after = ""] = s.welcome.split("{help}");
+    new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", { timeZone: "Europe/Paris", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(last));
   return (
     <div className="os-term-welcome">
-      <header>
-        <DeskMark size={48} />
-        <div>
-          <h2>
-            elliot<span>@</span>emOS
-          </h2>
-          {when && <p className="os-term-dim">{fill(s.lastLogin, { date: when })}</p>}
-        </div>
-      </header>
-      <ActionsCtx.Consumer>
-        {(actions) => (
-          <>
-            <div className="term-launch" role="group" aria-label={s.suggestions}>
-              {(["whoami", "projects", "posts", "now", "contact", "neofetch"] as const).map((command) => (
-                <button type="button" key={command} onClick={() => actions.run(command)}>
-                  <span>{command}</span>
-                  {s.help.cmds[command]}
-                </button>
-              ))}
-            </div>
-            <p>
-              {before}
-              <button type="button" className="os-term-cmdlink" onClick={() => actions.run("help")}>
-                help
-              </button>
-              {after}
-            </p>
-          </>
-        )}
-      </ActionsCtx.Consumer>
+      <h2>
+        elliot<span>@</span>emOS
+      </h2>
+      {when && <p className="os-term-dim">{fill(s.lastLogin, { date: when })}</p>}
+      <p>{nodes(s.welcome, { help: <Cmd value="help" />, projects: <Cmd value="projects" /> })}</p>
     </div>
   );
 }

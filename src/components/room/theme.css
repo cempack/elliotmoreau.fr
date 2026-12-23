@@ -159,57 +159,14 @@ body:has(.room-layer) .os-win:not([data-app="admin"]) {
   }
 }
 
-/* ── Projects runs on the old computer: the window is its glass ── */
-@media (min-width: 1024px) and (min-height: 560px) {
-  body:has(.room-layer) .os-win[data-app="work"]:not([data-zoomed]) {
-    /* same sums as Room.glass() */
-    flex: none;
-    --g-h: min(100svh - 144px, (100vw - 220px) / 1.34);
-    width: calc(var(--g-h) * 1.34);
-    height: var(--g-h);
-    margin: calc(52px + (100svh - 144px - var(--g-h)) / 2) auto 0;
-    border-radius: 34px / 30px;
-    animation: room-crt 0.36s steps(8) 0.78s both;
-    box-shadow:
-      0 0 0 1px #0a0709,
-      0 0 70px rgb(150 220 205 / 0.13);
-  }
-  body:has(.room-layer) .os-win[data-app="work"]:not([data-zoomed])::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 9;
-    pointer-events: none;
-    border-radius: inherit;
-    background:
-      radial-gradient(
+box-shadow:
+  0 0 0 1px #0a0709,
+  0 0 70px rgb(150 220 205 / 0.13);
+radial-gradient(
         120% 90% at 30% -12%,
         rgb(255 255 255 / 0.1),
         transparent 46%
       ),
-      repeating-linear-gradient(rgb(0 0 0 / 0.13) 0 1px, transparent 1px 3px);
-    box-shadow:
-      inset 0 0 90px rgb(4 3 8 / 0.55),
-      inset 0 0 14px rgb(4 3 8 / 0.8);
-  }
-}
-@keyframes room-crt {
-  0% {
-    opacity: 0;
-    clip-path: inset(49.6% 0 49.6% 0);
-    filter: brightness(4);
-  }
-  45% {
-    opacity: 1;
-    clip-path: inset(49% 0 49% 0);
-    filter: brightness(3);
-  }
-  100% {
-    clip-path: inset(0);
-    filter: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   body:has(.room-layer) .os-win:not([data-app="admin"]) {
     animation: none;
@@ -227,8 +184,3 @@ body:has(.room-layer) .os-win:not([data-zoomed]) .app-contact-tw {
 }
 
 /* phones: scenes run on under the Dock instead of stopping short of it */
-@media (max-width: 767px) {
-  body:has(.room-layer) .os-win[data-app="work"] .os-win-main {
-    background: #2a6f8c;
-  }
-}
