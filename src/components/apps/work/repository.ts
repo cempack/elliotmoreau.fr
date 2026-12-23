@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { RepoDetail, getReadme } from "@/lib/github";
+import type { RepoDetail, YearsInfo, getReadme } from "@/lib/github";
 
 /** What GitHub and the README say about one project, fetched when its disk goes in. */
 export type Doc = Awaited<ReturnType<typeof getReadme>>;
@@ -45,4 +45,24 @@ export function useRepository(name: string) {
     };
   }, [name]);
   return { doc, data };
+}
+
+let years: Promise<YearsInfo | null> | undefined;
+/** its commits, week by week for a year; nothing when GitHub hasn't counted them */
+export function useYear(name: string) {
+  const [all, setAll] = useState<YearsInfo | null>(null);
+  useEffect(() => {
+    let live = true;
+    years ??= fetch("/api/years")
+      .then(async (r) => (r.ok ? ((await r.json()).years as YearsInfo) : Promise.reject(new Error(String(r.status)))))
+      .catch(() => {
+        years = undefined;
+        return null;
+      });
+    void years.then((y) => live && setAll(y));
+    return () => {
+      live = false;
+    };
+  }, []);
+  return all?.ranges.find((r) => r.repo === name);
 }

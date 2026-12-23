@@ -562,10 +562,11 @@ export class Room {
   /**
    * An app says where the camera stands while it's open, in a window of this
    * size. Asked again whenever the window changes; call `seat` again to move
-   * within the place, and the function returned to give the place back.
+   * within the place (in so many seconds), and the function returned to give
+   * the place back.
    */
-  seat(p: Place, where: (W: number, H: number) => Partial<Shot>) {
-    if (this.at === p && this.travel > 0) this.depart(SHOTS[p], 0.8);
+  seat(p: Place, where: (W: number, H: number) => Partial<Shot>, lasts = 0.8) {
+    if (this.at === p && this.travel > 0) this.depart(SHOTS[p], lasts);
     this.seats.set(p, where);
     this.stale = true;
     return () => {
@@ -630,6 +631,8 @@ export class Room {
     this.travel = this.o.calm ? 1 : 0;
   }
   private leaning = 0.4;
+  /** how much of the tags is there */
+  private hung = 1;
   /** 0 in the dark with only the sign on, 1 once the hour's light is in */
   private wake = 1;
   /**
@@ -1114,8 +1117,7 @@ export class Room {
     if (this.shelf(dt)) moved = true;
 
     // Projects takes over the old computer's screen once the camera is there
-    this.crt.uniforms.uUsed.value = this.fault ? 2 : this.at === "work" && this.W >= 1024 ? smooth(Math.min(1, Math.max(0, this.travel * 4 - 2.6))) : 0;
-    this.crt.uniforms.uUsed.value = this.at === "work" && this.W >= 1024 && !this.bared ? smooth(Math.min(1, Math.max(0, this.travel * 4 - 2.6))) : 0;
+    this.crt.uniforms.uUsed.value = this.fault ? 2 : this.at === "work" && this.W >= 1024 && !this.bared ? smooth(Math.min(1, Math.max(0, this.travel * 4 - 2.6))) : 0;
     const heat = this.shared.uHot;
     heat.value = settle(heat.value, this.hot ? 1 : 0, 10);
 
@@ -1127,14 +1129,15 @@ export class Room {
       this.poupie(now, dt);
       // the tags hang from their strings and catch the draught from the window
       let n = 0;
+      // once an app is open the tags have done their job, and stay away while the camera moves about in it
+      this.hung = this.at === "home" ? (this.travel < 1 ? k : 1) : Math.min(this.hung, 1 - Math.min(1, k * 2));
       for (const [s, t] of this.tags) {
         const wind = Math.sin(now * 0.0011 + n * 1.7) * Math.sin(now * 0.00043 + n) * 0.35;
         t.speed += (-46 * t.at - 1.9 * t.speed + wind) * Math.min(dt, 0.033);
         t.at += t.speed * Math.min(dt, 0.033);
         const j = this.joints.get(`tag${s}`);
         j?.turn.setFromEuler(new Euler(t.at * 0.25, t.at * 0.6, t.at));
-        // once an app is open the tags have done their job
-        j?.scale.setScalar(Math.max(0.001, this.at === "home" ? (this.travel < 1 ? k : 1) : 1 - Math.min(1, k * 2)));
+        j?.scale.setScalar(Math.max(0.001, this.hung));
         j?.apply();
         n++;
       }

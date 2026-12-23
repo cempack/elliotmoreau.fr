@@ -18,10 +18,9 @@ import {
   TextureLoader,
   Vector3,
   type Material,
-  type Texture,
 } from "three";
 import type { Fixture, Host } from "../../room/fixture";
-import { axes, distance, frame, type Tube } from "./frame";
+import { axes, distance, frame, HELD, type Tube } from "./frame";
 
 /**
  * Projects' disks: an oak rack of them beside the old computer, one behind
@@ -31,7 +30,9 @@ import { axes, distance, frame, type Tube } from "./frame";
  * the page can lay its buttons over the labels with plain sums (`spots`).
  */
 
-export type Disk = { name: string; title: string; /** what it is, under the title */ line: string; colour: string };
+export type Disk = { name: string; title: string; /** what it is, under the title */ line: string; /** and in a sentence, on the ruled lines */ about: string; colour: string };
+/** the words on the two cards that stand among the disks */
+export type Cards = { /** where the disk in the drive was */ taken: string; /** at the back, when there are more than it holds */ more: string };
 
 /** a 3½-inch disk, in metres */
 const [WIDE, HIGH, THICK] = [0.09, 0.094, 0.0032];
@@ -43,63 +44,106 @@ const [ASIDE, FOOT] = [0.2875, -0.135];
 const DESK = 0.78;
 const SLOT = new Vector3(2.169, 0.829, 0.636);
 const LIGHT = new Vector3(2.2233, 0.813, 0.6475);
-/** the rack holds this many; the others are found on the screen */
-export const HELD = 11;
-/** seconds from the rack to the drive */
-const RIDE = 1.05;
+/** seconds from the rack to the drive, and when in that the drive catches the disk */
+const RIDE = 0.88;
+const CATCH = 0.93;
 
+const FACING = new Vector3(0, 0, 1);
 const c01 = (v: number) => Math.min(1, Math.max(0, v));
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const span = (t: number, a: number, b: number) => smooth(c01((t - a) / (b - a)));
 
-type Piece = { disk: Disk; mesh: Mesh; face: MeshStandardMaterial; home: Vector3; /** 0 in the rack, 1 in the drive */ at: number; up: number };
+/** how far in: slid most of the way, held a moment by the spring, then caught and dropped home */
+const pushed = (t: number) => (t < 0.55 ? 0.86 * smooth(t / 0.55) : t < 0.68 ? 0.86 + (t - 0.55) * 0.2 : t < 0.8 ? 0.886 + 0.15 * span(t, 0.68, 0.8) : 1.036 - 0.036 * span(t, 0.8, 1));
 
-/** a disk's front: the label it was given, the shutter, the two holes */
-function print(disk: Disk) {
-  const k = 5.34;
+type Card = { mesh: Mesh; face: MeshStandardMaterial; home: Vector3; draw: (g: Print) => void };
+type Piece = Card & { disk: Disk; /** 0 in the rack, 1 in the drive */ at: number; up: number; /** the card in its place while it's away */ slip: Card | null; out: number };
+
+/** something to print on: millimetres from the top left corner, letters on whole pixels */
+type Print = {
+  box(x: number, y: number, w: number, h: number, fill: string): void;
+  pixel(text: string, x: number, y: number, wide: number, fill: string): void;
+  type(text: string, x: number, y: number, wide: number, fill: string, lines?: number, lead?: number): void;
+};
+/**
+ * A face printed at the size it's seen: one point of the picture to one of
+ * the screen's (`k` in a millimetre, `ox` and `oy` where its corner falls
+ * between two of them), or the pixel font would blur.
+ */
+type Grain = { k: number; ox: number; oy: number; ratio: number };
+function print({ k, ox, oy, ratio }: Grain, draw: (p: Print) => void) {
   const c = document.createElement("canvas");
-  c.width = Math.round(WIDE * 1000 * k);
-  c.height = Math.round(HIGH * 1000 * k);
+  c.width = Math.ceil(WIDE * 1000 * k + 1);
+  c.height = Math.ceil(HIGH * 1000 * k + 1);
   const g = c.getContext("2d")!;
-  const box = (x: number, y: number, w: number, h: number, fill: string) => {
-    g.fillStyle = fill;
-    g.fillRect(x * k, y * k, w * k, h * k);
+  const typed = getComputedStyle(document.documentElement).getPropertyValue("--font-type").trim() || "Courier New";
+  g.textBaseline = "alphabetic";
+  const fit = (text: string, wide: number) => {
+    if (g.measureText(text).width <= wide) return text;
+    let t = text;
+    while (t.length > 2 && g.measureText(t + "…").width > wide) t = t.slice(0, -1).trimEnd();
+    return t + "…";
   };
-  box(0, 0, 90, 94, disk.colour);
-  // the plastic round the label is a little deeper than the label
-  box(5.4, 1.6, 79.2, 53, "#0002");
-  box(6, 2, 78, 52, "#f8edd3");
-  box(6, 14.6, 78, 1.1, disk.colour);
-  for (let y = 24; y < 52; y += 8) box(9, y, 72, 0.35, "#2e213040");
-  // the shutter, with the window the head reads through
-  box(20, 62, 48, 32, "#0003");
-  box(21, 62.6, 46, 31.4, "#c9c6bd");
-  box(21, 62.6, 46, 1, "#efece2");
-  box(50, 67, 10, 24, disk.colour);
-  box(50, 67, 10, 24, "#0005");
-  box(4, 85, 5, 5, "#1b1412");
-  g.fillStyle = "#2e2130";
-  g.textBaseline = "middle";
-  let size = 42;
-  const font = () => (g.font = `500 ${size}px EmPixel, monospace`);
-  font();
-  while (size > 33 && g.measureText(disk.title).width > 74 * k) {
-    size -= 3;
-    font();
-  }
-  let text = disk.title;
-  while (text.length > 3 && g.measureText(text).width > 74 * k) text = text.slice(0, -2).trimEnd() + "…";
-  g.fillText(text, 8.4 * k, 9 * k);
-  g.font = "500 30px EmPixel, monospace";
-  g.fillStyle = "#5a4145";
-  g.fillText(disk.line, 9 * k, 20.4 * k);
+  draw({
+    box(x, y, w, h, fill) {
+      g.fillStyle = fill;
+      g.fillRect(Math.round(ox + x * k), Math.round(oy + y * k), Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
+    },
+    // 11 to the em: as big as stays whole and fits, down to 16.5 px of the page
+    pixel(text, x, y, wide, fill) {
+      let n = Math.max(1, Math.round((k * 8.6) / 11));
+      const least = 1.5 * ratio;
+      const font = () => (g.font = `500 ${11 * n}px EmPixel, monospace`);
+      for (font(); n > least && g.measureText(text).width > wide * k; font()) n = Math.max(least, n - 1);
+      g.fillStyle = fill;
+      g.fillText(fit(text, wide * k), Math.round(ox + x * k), Math.round(oy + y * k + n * 4));
+    },
+    type(text, x, y, wide, fill, lines = 1, lead = 0) {
+      g.font = `400 ${Math.round(Math.max(13 * ratio, k * 5.6))}px ${typed}, monospace`;
+      g.fillStyle = fill;
+      const words = text.split(/\s+/);
+      for (let i = 0; i < lines && words.length; i++) {
+        let line = words.shift()!;
+        while (words.length && (i === lines - 1 || g.measureText(`${line} ${words[0]}`).width <= wide * k)) line += ` ${words.shift()}`;
+        g.fillText(fit(line, wide * k), Math.round(ox + x * k), Math.round(oy + (y + i * lead) * k));
+      }
+    },
+  });
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
   t.anisotropy = 4;
-  t.repeat.set(1 / WIDE, 1 / HIGH);
-  t.offset.set(0.5, 0.5);
+  t.repeat.set((k * 1000) / c.width, (k * 1000) / c.height);
+  t.offset.set(((WIDE / 2) * 1000 * k + ox) / c.width, 1 - ((HIGH / 2) * 1000 * k + oy) / c.height);
   return t;
 }
+
+/** a disk's front: the label it was given, the shutter, the two holes */
+const front = (d: Disk) => (p: Print) => {
+  p.box(0, 0, 90, 94, d.colour);
+  // the plastic round the label is a little deeper than the label
+  p.box(5.4, 1.6, 79.2, 53, "#0002");
+  p.box(6, 2, 78, 52, "#f8edd3");
+  p.box(6, 14.6, 78, 1.1, d.colour);
+  for (let y = 24.6; y < 52; y += 8) p.box(9, y, 72, 0.35, "#2e213040");
+  // the shutter, with the window the head reads through
+  p.box(20, 62, 48, 32, "#0003");
+  p.box(21, 62.6, 46, 31.4, "#c9c6bd");
+  p.box(21, 62.6, 46, 1, "#efece2");
+  p.box(50, 67, 10, 24, d.colour);
+  p.box(50, 67, 10, 24, "#0005");
+  p.box(4, 85, 5, 5, "#1b1412");
+  p.pixel(d.title, 8.6, 8.6, 73, "#2e2130");
+  p.type(d.about, 9, 22.8, 72, "#43303a", 3, 8);
+  p.type(d.line, 9, 50.6, 72, "#6a4c50");
+};
+/** a card of the same size, for what isn't a disk */
+const card = (title: string, line: string, fill: string) => (p: Print) => {
+  p.box(0, 0, 90, 94, "#8a5a24");
+  p.box(0.5, 0.5, 89, 93, fill);
+  p.pixel(title, 8.6, 8.6, 73, "#2e2130");
+  p.box(6, 14.6, 78, 0.5, "#2e213060");
+  p.type(line, 9, 22.8, 72, "#43303a");
+};
 
 export class Rack implements Fixture {
   private readonly root = new Group();
@@ -108,6 +152,9 @@ export class Rack implements Fixture {
   private readonly made: { dispose(): void }[] = [];
   private readonly wood: MeshStandardMaterial;
   private readonly lamp: Mesh<PlaneGeometry, MeshBasicMaterial>;
+  private rest: Card | null = null;
+  private cards: Cards = { taken: "", more: "" };
+  private grain: Grain = { k: 5.34, ox: 0, oy: 0, ratio: 2 };
   private readonly slot = new Vector3();
   private readonly flat = new Quaternion();
   private furniture: Group | null = null;
@@ -117,9 +164,9 @@ export class Rack implements Fixture {
   private out = 0;
   private shown = false;
   private inDrive: Piece | null = null;
-  private riding: { piece: Piece; t: number; done: () => void } | null = null;
+  private riding: { piece: Piece; t: number; done: (() => void) | null } | null = null;
   private reading = 0;
-  private hovered = -1;
+  private raised = "";
   private stirred = true;
 
   constructor(
@@ -173,32 +220,68 @@ export class Rack implements Fixture {
   }
 
   /** the disks to show, the first in front */
-  fill(disks: Disk[]) {
+  fill(disks: Disk[], cards: Cards) {
     const held = disks.slice(0, HELD);
+    this.cards = cards;
     if (held.length === this.count && held.every((d, i) => this.pieces[i]?.disk.name === d.name && this.pieces[i].disk.title === d.title)) return;
     this.pieces.splice(0).forEach((p) => this.scrap(p));
     this.inDrive = this.riding = null;
     this.count = held.length;
-    held.forEach((d, i) => this.make(d, new Vector3(ASIDE, FOOT + HIGH / 2 + i * STEP, -i * DEEP)));
-    this.build(Math.max(4, held.length));
+    held.forEach((d, i) => this.make(d, this.place(i)));
+    if (this.rest) this.drop(this.rest);
+    this.rest = disks.length > HELD ? this.stand(card(cards.more, "", "#efe0bd"), "#cdb98c", this.place(HELD)) : null;
+    this.build(Math.max(4, held.length + (this.rest ? 1 : 0)));
     this.settle();
   }
-  private make(disk: Disk, home: Vector3) {
-    const face = new MeshStandardMaterial({ map: print(disk), roughness: 0.55, emissive: 0xffffff, emissiveIntensity: 0.12 });
+  private place = (i: number) => new Vector3(ASIDE, FOOT + HIGH / 2 + i * STEP, -i * DEEP);
+  private stand(draw: Card["draw"], edge: string, home: Vector3): Card {
+    const face = new MeshStandardMaterial({ map: print(this.grain, draw), roughness: 0.55, emissive: 0xffffff, emissiveIntensity: 0.12 });
     face.emissiveMap = face.map;
-    const side = new MeshStandardMaterial({ color: disk.colour, roughness: 0.5 });
+    const side = new MeshStandardMaterial({ color: edge, roughness: 0.5 });
     side.color.multiplyScalar(0.72);
     const mesh = new Mesh(this.body, [face, side]);
+    mesh.position.copy(home);
     mesh.castShadow = mesh.receiveShadow = true;
     this.root.add(mesh);
-    const p: Piece = { disk, mesh, face, home, at: 0, up: 0 };
+    return { mesh, face, home, draw };
+  }
+  private make(disk: Disk, home: Vector3) {
+    const p: Piece = { ...this.stand(front(disk), disk.colour, home), disk, at: 0, up: 0, slip: null, out: 0 };
     this.pieces.push(p);
     return p;
   }
+  private drop(c: Card) {
+    this.root.remove(c.mesh);
+    c.face.map?.dispose();
+    (c.mesh.material as Material[]).forEach((m) => m.dispose());
+  }
   private scrap(p: Piece) {
-    this.root.remove(p.mesh);
-    p.face.map?.dispose();
-    (p.mesh.material as Material[]).forEach((m) => m.dispose());
+    this.drop(p);
+    if (p.slip) this.drop(p.slip);
+  }
+
+  /** the faces are printed for the size they have in this window */
+  fit(W: number, H: number) {
+    const f = frame(W, H);
+    const far = distance(H, f);
+    const ratio = this.h.gl.getPixelRatio();
+    const spots = this.spots(W, H);
+    const of = (z: number, s?: { x: number; y: number }): Grain => {
+      const part = (v = 0) => (v * ratio) % 1;
+      return { k: ((f.ppm * far) / (far - z) / 1000) * ratio, ox: part(s?.x), oy: part(s?.y), ratio };
+    };
+    this.grain = of(0);
+    const again = (c: Card, g: Grain) => {
+      c.face.map?.dispose();
+      c.face.map = c.face.emissiveMap = print(g, c.draw);
+    };
+    this.pieces.forEach((p, i) => {
+      const g = of(p.home.z, spots[i]);
+      again(p, g);
+      if (p.slip) again(p.slip, g);
+    });
+    if (this.rest) again(this.rest, of(this.rest.home.z, spots[this.count]));
+    this.stir();
   }
 
   /** the rack itself: two sides cut to the slope of the disks, on a little chest of drawers */
@@ -262,12 +345,14 @@ export class Rack implements Fixture {
     if (this.h.calm) this.out = on ? 1 : 0;
     this.stir();
   }
-  hover(i: number) {
-    this.hovered = i;
+  /** the one being pointed at, here or in the city, stands up out of the others */
+  raise(name: string) {
+    if (name === this.raised) return;
+    this.raised = name;
     this.stir();
   }
 
-  /** a disk goes into the drive; resolves once it's in, whatever happens on the way */
+  /** a disk goes into the drive; resolves as the drive catches it, whatever happens on the way */
   insert(disk: Disk): Promise<void> {
     this.finish();
     let piece = this.pieces.find((p) => p.disk.name === disk.name);
@@ -302,9 +387,9 @@ export class Rack implements Fixture {
     if (!r) return;
     this.riding = null;
     r.piece.at = 1;
-    this.reading = 1.1;
+    if (r.done) this.reading = 0.8;
     this.stir();
-    r.done();
+    r.done?.();
   }
   private stir() {
     this.stirred = true;
@@ -320,7 +405,7 @@ export class Rack implements Fixture {
       const k = far / (far - z);
       return [W / 2 + (mx + x * f.ppm - W / 2) * k, H / 2 + (my - y * f.ppm - H / 2) * k];
     };
-    return this.pieces.slice(0, this.count).map(({ home }, i) => {
+    return [...this.pieces.slice(0, this.count), ...(this.rest ? [this.rest] : [])].map(({ home }, i) => {
       const [x0, y0] = at(home.x - WIDE / 2, home.y + HIGH / 2, home.z);
       const [x1, y1] = at(home.x + WIDE / 2, i ? home.y + HIGH / 2 - STEP : home.y - HIGH / 2, home.z);
       return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
@@ -342,18 +427,25 @@ export class Rack implements Fixture {
       r.t += dt / RIDE;
       r.piece.at = Math.min(1, r.t);
       moved = true;
-      if (r.t >= 1) {
-        this.riding = null;
-        this.reading = 1.1;
-        r.done();
+      if (r.t >= CATCH && r.done) {
+        const { done } = r;
+        r.done = null;
+        this.reading = 0.8;
+        done();
       }
+      if (r.t >= 1) this.riding = null;
     }
-    for (const [i, p] of this.pieces.entries()) {
+    for (const p of this.pieces) {
       if (p !== this.inDrive && p.at > 0) {
-        p.at = this.h.calm ? 0 : Math.max(0, p.at - dt * 1.5);
+        p.at = this.h.calm ? 0 : Math.max(0, p.at - dt * 1.9);
         moved = true;
       }
-      const up = i === this.hovered && p.at === 0 ? 1 : 0;
+      const gone = p === this.inDrive && p.at > 0.3 && p.home.x < ASIDE + 0.1 ? 1 : 0;
+      if (p.out !== gone) {
+        p.out = this.h.calm ? gone : gone ? Math.min(1, p.out + dt * 4) : Math.max(0, p.out - dt * 6);
+        moved = true;
+      }
+      const up = p.disk.name === this.raised && p.at === 0 ? 1 : 0;
       if (p.up !== up) {
         p.up = this.h.calm || Math.abs(up - p.up) < 0.01 ? up : p.up + (up - p.up) * (1 - Math.exp(-16 * dt));
         moved = true;
@@ -389,56 +481,74 @@ export class Rack implements Fixture {
     for (const p of this.pieces) {
       const { mesh, home, at } = p;
       // up and out of the rack, over to the slot, and in
-      const lift = span(at, 0, 0.3);
-      const over = span(at, 0.16, 0.74);
-      const push = span(at, 0.72, 1);
-      const front = this.slot.z + HIGH / 2 + 0.03 - push * (HIGH - 0.006 + 0.03);
+      const lift = span(at, 0, 0.26);
+      const over = span(at, 0.13, 0.62);
+      const push = at > 0.62 ? pushed((at - 0.62) / 0.38) : 0;
+      const nose = this.slot.z + HIGH / 2 + 0.022 - push * (HIGH - 0.006 + 0.022);
       mesh.position.set(
         home.x + (this.slot.x - home.x) * over,
-        home.y + p.up * 0.006 + lift * 0.03 * (1 - over) + (this.slot.y + THICK / 2 - home.y) * over,
-        home.z + p.up * 0.004 + lift * 0.1 * (1 - over) + (front - home.z) * over
+        home.y + p.up * 0.011 + lift * 0.03 * (1 - over) + (this.slot.y + THICK / 2 - home.y) * over,
+        home.z + p.up * 0.004 + lift * 0.1 * (1 - over) + (nose - home.z) * over
       );
-      mesh.quaternion.identity().slerp(this.flat, over);
+      // it swings a little behind the hand that carries it
+      mesh.quaternion.setFromAxisAngle(FACING, Math.sin(Math.PI * over) * -0.16).slerp(this.flat, over);
+      p.face.emissiveIntensity = 0.12 + p.up * 0.16;
       mesh.visible = at > 0 || p.home.x < ASIDE + 0.1;
+      if (p.out > 0 && !p.slip) p.slip = this.stand(card(p.disk.title, this.cards.taken, "#ffc46b"), "#d99a3e", home);
+      if (p.slip) {
+        p.slip.mesh.visible = p.out > 0;
+        p.slip.mesh.position.y = home.y - (1 - smooth(p.out)) * STEP;
+        p.slip.face.emissiveIntensity = 0.34;
+      }
     }
-    this.lamp.visible = this.reading > 0 || !!this.inDrive;
+    this.lamp.visible = this.reading > 0 || (!!this.inDrive && this.inDrive.at >= CATCH);
     this.lamp.material.opacity = this.reading > 0 ? (Math.floor(now / 90) % 2 ? 1 : 0.15) : 0.5;
   }
 
   dispose() {
-    this.pieces.forEach((p) => {
-      p.face.map?.dispose();
-      (p.mesh.material as Material[]).forEach((m) => m.dispose());
-    });
+    this.pieces.forEach((p) => this.scrap(p));
+    if (this.rest) this.drop(this.rest);
     this.made.forEach((m) => m.dispose());
   }
 }
 
-/** what the glass shows while nobody looks at it straight: the machine reading a disk */
-export function reading(title: string, line: string): Texture {
+/**
+ * What the glass shows while the camera is away from it: a cursor waiting
+ * for a disk, then (`read`, 0 to 1) the machine going through it.
+ */
+export function readout(title: string, line: string) {
   const c = document.createElement("canvas");
   c.width = 640;
   c.height = 480;
   const g = c.getContext("2d")!;
-  g.fillStyle = "#12261f";
-  g.fillRect(0, 0, 640, 480);
-  g.fillStyle = "#ffc46b";
-  g.fillRect(0, 0, 640, 42);
-  g.fillStyle = "#12261f";
-  g.textBaseline = "middle";
-  g.font = "500 34px EmPixel, monospace";
-  g.fillText("emOS", 20, 22);
-  g.fillStyle = "#9beac0";
-  g.font = "500 30px EmPixel, monospace";
-  g.fillText(line, 40, 190, 560);
-  g.fillStyle = "#e2f5e4";
-  g.font = "500 48px EmPixel, monospace";
-  g.fillText(title, 40, 246, 560);
-  for (let i = 0; i < 14; i++) {
-    g.fillStyle = i < 9 ? "#ffc46b" : "#2c4f42";
-    g.fillRect(40 + i * 40, 300, 32, 18);
-  }
-  const t = new CanvasTexture(c);
-  t.colorSpace = SRGBColorSpace;
-  return t;
+  const texture = new CanvasTexture(c);
+  texture.colorSpace = SRGBColorSpace;
+  const read = (share: number) => {
+    g.fillStyle = "#12261f";
+    g.fillRect(0, 0, 640, 480);
+    g.fillStyle = "#ffc46b";
+    g.fillRect(0, 0, 640, 42);
+    g.fillStyle = "#12261f";
+    g.textBaseline = "middle";
+    g.font = "500 33px EmPixel, monospace";
+    g.fillText("emOS", 20, 22);
+    if (share < 0) {
+      g.fillStyle = "#ffc46b";
+      g.fillRect(40, 176, 16, 28);
+    } else {
+      g.fillStyle = "#9beac0";
+      g.fillText(line, 40, 190, 560);
+      g.fillStyle = "#e2f5e4";
+      g.font = "500 44px EmPixel, monospace";
+      g.fillText(title, 40, 246, 560);
+      for (let i = 0; i < BLOCKS; i++) {
+        g.fillStyle = i < share * BLOCKS ? "#ffc46b" : "#2c4f42";
+        g.fillRect(40 + i * 40, 300, 32, 18);
+      }
+    }
+    texture.needsUpdate = true;
+  };
+  read(-1);
+  return { texture, read };
 }
+export const BLOCKS = 14;
