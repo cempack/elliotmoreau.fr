@@ -9,8 +9,9 @@ import { icons, localStamp, useChannels, type Sources } from "./signals";
 import { RecordDeck } from "./RecordDeck";
 import { PixelCover } from "./Cover";
 import { ListenButton } from "@/components/os/listen/ListenButton";
-import { useListening } from "@/components/os/listen/useListening";
-import { playable } from "@/components/os/listen/player";
+import { Courtesy } from "@/components/os/listen/Courtesy";
+import { stop } from "@/components/os/listen/player";
+import { useExtract, useListening } from "@/components/os/listen/useListening";
 import { SkyStage } from "@/components/os/SkyStage";
 import "./receiver.css";
 
@@ -32,6 +33,8 @@ export function Receiver(sources: Sources) {
   const first = channel === 0 && at === 0;
   const live = first && playing;
   const heard = useListening();
+  const extract = useExtract(channel === 0 ? current?.url : undefined);
+  useEffect(() => stop, []);
   const mine = (s?: { url: string }) => channel === 0 && !!s && heard.state === "playing" && heard.song?.url === s.url;
   const songs = useMemo(() => channels[0].map((s) => ({ title: s.title, artist: s.body, url: s.url, cover: s.cover || s.image })), [channels]);
   const progress = useTrackProgress(track, playing, live);
@@ -144,9 +147,10 @@ export function Receiver(sources: Sources) {
                 )}
               </div>
             )}
-            {channel === 0 && playable(current?.url) && (
+            {channel === 0 && !!current && (
               <div className="rx-listen">
                 <ListenButton songs={songs} at={at} />
+                {!!extract && heard.song?.url === current.url && <Courtesy page={extract.page} />}
               </div>
             )}
             {progressBar && <progress aria-label="Spotify" max={duration} value={progress ?? 0} />}

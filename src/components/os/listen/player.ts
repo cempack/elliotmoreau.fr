@@ -1,45 +1,34 @@
-import type { Engine, Heard } from "./engine";
-import { inBook, tube } from "./tube";
-import { FAST, askLive, knowLive, live, watchLive } from "./live";
-import { NEAR, learn, shouldJump } from "./sync";
+import { inBook, lookUp } from "./book";
+import { Deck, type Heard } from "./deck";
 
 /**
- * Hearing what Elliot plays. One player for the whole site, so a song goes on
- * from one app to the next.
- *
- * The whole song, from YouTube's own player, on a screen that comes down in
- * the room (Screen.tsx).
- *
- * Listening to the song Elliot is playing right now means listening along:
- * from the same second, through every skip and pause. Any other song is a
- * record, and plays from its start.
+ * Hearing what Elliot plays: thirty seconds of each song, on the site's own
+ * turntable. One player for the whole site; when an extract is over the next
+ * record goes on.
  */
 export type Song = { title: string; artist: string; url: string; cover?: string };
 export type Listening = {
   queue: Song[];
   at: number;
-  /** waiting: asked for, but the song isn't moving · blocked: the player didn't load */
+  /** waiting: asked for, not heard yet · blocked: it didn't come */
   state: "off" | "waiting" | "playing" | "paused" | "blocked";
-  /** going along with what Elliot plays */
-  along: boolean;
-  /**
-   * why it's quiet:
-   * tap: the browser wants a tap on the screen itself · slow: it should have started, so an ad is on or it needs that tap
-   * stall: it stopped moving by itself · missing: nobody has the whole song
-   * elliot: Elliot paused · soon: Elliot's next song hasn't started · gone: Elliot has stopped listening
-   */
-  hint: null | "tap" | "slow" | "stall" | "missing" | "elliot" | "soon" | "gone";
 };
 
-const OFF: Listening = { queue: [], at: 0, state: "off", along: false, hint: null };
+const OFF: Listening = { queue: [], at: 0, state: "off" };
 let now = OFF;
-let engine: Engine | null = null;
-let host: HTMLElement | null = null;
+let deck: Deck | null = null;
+/** the needle is up between two records */
+let between = 0;
+/** the song came up by itself, so one that can't be played is passed over */
+let rolling = false;
 const listeners = new Set<() => void>();
+/** between two records, in ms: about as long as turning one over */
+const GAP = 700;
 
 function set(next: Partial<Listening>) {
   now = { ...now, ...next };
   listeners.forEach((l) => l());
+  session();
 }
 export const listening = {
   subscribe(l: () => void) {
@@ -51,339 +40,111 @@ export const listening = {
 };
 const song = (): Song | undefined => now.queue[now.at];
 
-/** only a song has a page Spotify can play: not a local file, nor a missing link */
-export const playable = (url: string | undefined) => !!url && /^https:\/\/open\.spotify\.com\/(intl-\w+\/)?track\/\w+/.test(url);
-/** where the visitor is in the song, in seconds; null until the player knows */
-export const position = () => (now.state === "off" || now.hint === "missing" || loaded !== song()?.url ? null : (engine?.time() ?? null));
-/** Elliot is playing this one as we speak */
-const onAir = (url: string | undefined) => !!url && !!live.get()?.playing && live.get()!.url === url;
+/** where the visitor is in the extract, in seconds; null when nothing is on */
+export const position = () => (now.state === "playing" || now.state === "paused" ? (deck?.time() ?? null) : null);
 
-/* ── playing ── */
-
-/** the screen is on and in sight: a player may not start before that */
-let sight = false;
-let whenSeen: (() => void)[] = [];
-export function inSight(yes: boolean) {
-  sight = yes;
-  if (yes) whenSeen.splice(0).forEach((f) => f());
-}
-const seen = () => new Promise<void>((f) => (sight ? f() : whenSeen.push(f)));
-
-/** the song that is in the player, which may still be the one before */
-let loaded = "";
-/** it has been heard since it was put in */
-let began = false;
-/** the visitor paused: that wins over what Elliot does */
-let byHand = false;
-/** this pause is ours, not the visitor's */
-let hushed = false;
-/** the song came up by itself, so one that can't be played is passed over */
-let rolling = false;
-let turn = 0;
-
-async function start(from?: () => number) {
-  const it = song();
-  if (!it || !host) return;
-  const mine = ++turn;
-  began = false;
-  // the song before stops now, not once this one has been found
-  if (loaded && loaded !== it.url) engine?.pause();
-  await seen();
-  if (mine !== turn || now.state === "off") return;
-  engine ??= fit();
-  loaded = it.url;
-  jumped = performance.now();
-  settled = false;
-  engine.play(it, host, from?.());
-}
-function fit() {
-  const made: Engine = tube((h) => engine === made && heard(h));
-  return made;
-}
-/** someone is about to press Listen: the player gets ready, unseen and silent */
-export function prepare(it: Song | undefined) {
-  if (now.state !== "off" || !host || !it || !playable(it.url)) return;
-  (engine ??= fit()).prepare(it, host);
-}
-/** plays on: from where Elliot is by now, or from where it was left */
-function goOn() {
-  byHand = hushed = false;
-  const same = loaded === song()?.url;
-  if (now.along && live.get()?.playing) {
-    if (same) jump();
-    else {
-      set({ state: "waiting", hint: null });
-      void start(there);
-    }
-  } else if (same) engine?.resume();
-  else {
-    set({ state: "waiting", hint: null });
-    void start();
-  }
-}
+const player = () => (deck ??= new Deck(heard));
 
 function heard(h: Heard) {
   if (now.state === "off") return;
   if (h === "playing") {
-    if (covered) {
-      hushed = true;
-      return engine?.pause();
-    }
-    if (now.hint === "elliot" || now.hint === "gone") {
-      // it was still loading when Elliot paused
-      if (!began || performance.now() - rested < 1200) {
-        began = true;
-        return engine?.pause();
-      }
-      // pressed on the screen itself while Elliot's own player rests: the visitor goes on alone
-      alone();
-    }
-    const back = byHand;
-    byHand = hushed = rolling = false;
-    if (loaded !== song()?.url) return goOn();
-    began = true;
-    if (now.state !== "playing") since = performance.now();
-    if (now.state !== "playing" || now.hint) set({ state: "playing", hint: null });
-    still = 0;
-    if (back && now.along && live.get()?.playing) jump();
-  } else if (h === "paused") {
-    // (YouTube also says so of a song that is only being put in)
-    if (!began || now.hint === "soon" || now.hint === "missing") return;
-    if (!hushed) byHand = true;
-    set({ state: "paused", hint: hushed ? now.hint : null });
-  } else if (h === "waiting") {
-    if (now.state !== "playing" && !began) set({ state: "waiting" });
-  } else if (h === "tap" || h === "slow") {
-    if (now.hint !== "elliot" && now.hint !== "gone") set({ state: "waiting", hint: h });
-  } else if (h === "blocked") {
-    set({ state: "blocked", hint: null });
-  } else if (h === "ended") {
-    if (now.along) {
-      soon = performance.now();
-      set({ state: "waiting", hint: "soon" });
-      askLive();
-    } else if (now.at < now.queue.length - 1) {
-      rolling = true;
-      go(now.at + 1);
-    } else {
-      byHand = true;
-      set({ state: "paused", hint: null });
-    }
-  } else if (h === "missing") {
-    if (!now.along && rolling && now.at < now.queue.length - 1) return go(now.at + 1);
-    set({ state: "waiting", hint: "missing" });
-  }
+    rolling = false;
+    if (now.state !== "playing") set({ state: "playing" });
+  } else if (h === "waiting") set({ state: "waiting" });
+  else if (h === "paused") set({ state: "paused" });
+  else if (h === "failed") {
+    if (rolling && now.at < now.queue.length - 1) return go(now.at + 1);
+    set({ state: "blocked" });
+  } else if (now.at < now.queue.length - 1) {
+    rolling = true;
+    set({ at: now.at + 1, state: "waiting" });
+    between = window.setTimeout(start, GAP);
+  } else stop();
 }
 
-/* ── every second, while something is on ── */
-let unwatch: (() => void) | null = null;
-let ticking = 0;
-let jumped = 0;
-/** how long a jump takes to be heard, in seconds; learnt as it goes */
-let lead = 0.9;
-/** when it last began to play, and whether that start has been checked */
-let since = 0;
-let settled = false;
-/** where the song was, and when, a second ago */
-let before = { at: 0, when: 0 };
-/** for how many seconds it hasn't moved */
-let still = 0;
-/** the last jump is still to be measured */
-let measure = false;
-/** when we paused because Elliot did, when the song ended, and since when nothing is on Elliot's player */
-let rested = 0;
-let soon = 0;
-let empty = 0;
-
-function along(yes: boolean) {
-  if (yes === !!unwatch) return;
-  if (yes) unwatch = watchLive(FAST);
-  else {
-    unwatch?.();
-    unwatch = null;
-  }
-}
-/** from here on it's the visitor's own record */
-function alone() {
-  along(false);
-  hushed = false;
-  set({ along: false, hint: null });
-}
-const there = () => live.at() + lead;
-
-function tick() {
-  const t = loaded === song()?.url ? engine?.time() : null;
-  const when = performance.now();
-  const went = t ? (t.at - before.at) / Math.max(0.2, (when - before.when) / 1000) : 0;
-  before = { at: t?.at ?? 0, when };
-  const moves = went > 0.5 && went < 1.6;
-  if (t && began) {
-    // an ad, or a bad connection: what turns with the music stops with it
-    still = went > 0.2 ? 0 : still + 1;
-    if (now.state === "playing" && still >= 2) set({ state: "waiting", hint: "stall" });
-    else if (now.state === "waiting" && now.hint === "stall" && moves) set({ state: "playing", hint: null });
-  }
-  if (now.along) follow(moves ? t : null);
-}
-
-/** `t`: where the visitor is, while the song moves */
-function follow(t: { at: number; of: number } | null | undefined) {
-  const b = live.get();
-  const clock = performance.now();
-  if (!b) {
-    // between two songs there may be nothing for a moment
-    if (!live.known) return;
-    empty ||= clock;
-    if (clock - empty > 6000) rest("gone");
-    return;
-  }
-  empty = 0;
-  if (b.url !== song()?.url) {
-    // Elliot put something else on; a song without a page can't be looked up
-    set({ queue: [{ title: b.track.title, artist: b.track.artist, url: b.url, cover: b.track.cover || b.track.image }], at: 0, hint: null });
-    // whoever paused is left in peace, with the new record in front
-    if (byHand) return set({ state: "paused" });
-    if (!b.playing) {
-      set({ state: "playing" });
-      return rest("elliot");
-    }
-    hushed = false;
-    set({ state: "waiting" });
-    if (playable(b.url)) return void start(there);
-    engine?.pause();
-    return set({ hint: "missing" });
-  }
-  if (now.state === "blocked" || now.hint === "missing" || byHand || covered) return;
-  if (now.hint === "soon") {
-    // the same song once more
-    if (b.playing && live.at() < 20) return goOn();
-    // the record is over and nothing follows it
-    if (clock - soon > (b.playing ? 25_000 : 5000)) rest("gone");
-    return;
-  }
-  if (!b.playing) return rest("elliot");
-  if (now.hint === "elliot" || now.hint === "gone") {
-    // (an answer from before may still say it plays, at its very end)
-    if (b.durationMs && live.at() > b.durationMs / 1000 - 3) return;
-    set({ state: "waiting", hint: null });
-    return goOn();
-  }
-  if (now.state !== "playing" || !t || clock - since < 1500) return;
-  const ago = (clock - jumped) / 1000;
-  if (ago < 3) return;
-  const off = t.at - live.at();
-  // a film with an opening scene, or another cut: near enough is all it can be
-  const exact = !b.durationMs || Math.abs(t.of - b.durationMs / 1000) < 3;
-  // it may have waited for a tap or for an ad: put that right at once
-  if (!settled) {
-    settled = true;
-    if (Math.abs(off) > (exact ? NEAR : 6)) return jump();
-  }
-  if (measure && Math.abs(off) < 6) {
-    measure = false;
-    if (Math.abs(off) > 0.5) lead = learn(lead, off);
-    if (Math.abs(off) <= NEAR) return;
-  }
-  if (shouldJump(off, ago, exact)) jump();
-}
-/** quiet, because Elliot is */
-function rest(why: "elliot" | "gone") {
-  if (byHand || now.state === "blocked" || now.hint === "missing" || now.hint === why) return;
-  // gone after a pause is the same pause
-  if (now.state !== "paused") {
-    hushed = true;
-    rested = performance.now();
-    engine?.pause();
-  }
-  set({ state: "paused", hint: why });
-}
-function jump() {
-  jumped = performance.now();
-  measure = true;
-  engine?.seek(there());
-  engine?.resume();
-}
-
-/* ── what the rest of the site calls ── */
-let asked = false;
-
-/** `songs`, from the one at `at`, one after the other; the one Elliot is playing now is followed instead */
-export function listen(songs: Song[], at = 0) {
-  const from = songs[at];
-  if (!playable(from?.url)) return;
-  byHand = hushed = rolling = false;
-  measure = true;
-  empty = 0;
-  if (!ticking) ticking = window.setInterval(tick, 1000);
-  if (onAir(from.url)) {
-    set({ queue: [from], at: 0, state: "waiting", hint: null, along: true });
-    along(true);
-    return void start(there);
-  }
-  // pressed somewhere that doesn't follow Elliot's player: find out first
-  if (!live.known && !asked) {
-    asked = true;
-    set({ queue: [from], at: 0, state: "waiting", hint: null, along: false });
-    const mine = ++turn;
-    return void knowLive().then(() => mine === turn && listen(songs, at));
-  }
-  along(false);
-  // (what is known not to be there is passed over)
-  const queue = songs.filter((s, i) => i === at || (playable(s.url) && inBook(s.url) !== false && s.url !== songs[i - 1]?.url));
-  set({ queue, at: queue.indexOf(from), state: "waiting", hint: null, along: false });
-  void start();
+/** (called from the press itself whenever the extract is known: an iPhone gives sound to nothing later) */
+function start() {
+  window.clearTimeout(between);
+  const it = song();
+  if (!it) return;
+  const x = inBook(it.url);
+  if (x) return player().play(x.src);
+  if (x === null) return heard("failed");
+  void lookUp(it.url).then(() => {
+    if (song() !== it || now.state !== "waiting") return;
+    const found = inBook(it.url);
+    if (found) player().play(found.src);
+    else heard("failed");
+  });
 }
 function go(at: number) {
   if (!now.queue[at]) return;
-  set({ at, state: "waiting", hint: null });
-  void start();
+  set({ at, state: "waiting" });
+  start();
+}
+
+/** someone is about to press Listen: the extract is fetched, unheard */
+export function prepare(it: Song | undefined) {
+  const x = now.state === "off" ? inBook(it?.url) : null;
+  if (x) player().prepare(x.src);
+}
+/** `songs`, from the one at `at`, one after the other; those that can't be heard are passed over */
+export function listen(songs: Song[], at = 0) {
+  const from = songs[at];
+  if (!from) return;
+  rolling = false;
+  const queue = songs.filter((s, i) => i === at || (!!inBook(s.url) && s.url !== songs[i - 1]?.url));
+  set({ queue, at: queue.indexOf(from), state: "waiting" });
+  start();
 }
 export const next = () => {
   rolling = false;
   go(now.at + 1);
 };
-/** pause, or go on: back to where Elliot is by now, not to where the visitor left */
 export function toggle() {
-  if (now.state === "blocked") {
-    set({ state: "waiting", hint: null });
-    void start(now.along ? there : undefined);
-  } else if (now.state === "playing" || (now.state === "waiting" && now.hint === "stall")) {
-    byHand = true;
-    engine?.pause();
-    set({ state: "paused", hint: null });
-  } else {
-    if (now.along && !live.get()?.playing) alone();
-    goOn();
-  }
+  if (now.state === "blocked") go(now.at);
+  else if (now.state === "playing") {
+    deck?.pause();
+    set({ state: "paused" });
+  } else if (now.state === "paused") {
+    set({ state: "waiting" });
+    deck?.resume();
+  } else stop();
 }
 export function stop() {
-  turn++;
-  whenSeen = [];
-  window.clearInterval(ticking);
-  ticking = 0;
-  along(false);
-  engine?.close();
-  engine = null;
-  loaded = "";
-  began = byHand = hushed = false;
-  host?.replaceChildren();
+  window.clearTimeout(between);
+  if (now.state === "off") return;
+  deck?.close();
   set(OFF);
 }
-/**
- * Something of ours covers the screen (a menu, a dialog): it may not play
- * unseen, so it waits, and goes on once it's in sight again.
- */
-let covered = false;
-export function cover(yes: boolean) {
-  if (yes === covered) return;
-  covered = yes;
-  if (yes) {
-    if (now.state !== "playing") return;
-    hushed = true;
-    engine?.pause();
-  } else if (hushed && now.state !== "off" && now.hint !== "elliot" && now.hint !== "gone") goOn();
-}
-/** where the frame goes; it stays there for as long as the site is open */
-export function seat(el: HTMLElement | null) {
-  host = el;
+
+/* ── the lock screen, and the keys of a keyboard or a headset ── */
+let named = "";
+function session() {
+  const m = typeof navigator === "undefined" ? undefined : navigator.mediaSession;
+  if (!m || typeof MediaMetadata === "undefined") return;
+  const it = song();
+  if (now.state === "off" || !it) {
+    m.metadata = null;
+    m.playbackState = "none";
+    named = "";
+    return;
+  }
+  m.playbackState = now.state === "paused" || now.state === "blocked" ? "paused" : "playing";
+  if (named === it.url) return;
+  named = it.url;
+  m.metadata = new MediaMetadata({ title: it.title, artist: it.artist, artwork: it.cover ? [{ src: it.cover }] : [] });
+  const keys: [MediaSessionAction, () => void][] = [
+    ["play", () => now.state === "paused" && toggle()],
+    ["pause", () => now.state === "playing" && toggle()],
+    ["nexttrack", next],
+    ["stop", stop],
+  ];
+  for (const [k, run] of keys) {
+    try {
+      m.setActionHandler(k, run);
+    } catch {
+      // not a key this browser knows
+    }
+  }
 }

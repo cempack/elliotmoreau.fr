@@ -25,7 +25,7 @@ const TASKS: BootTask[] = [
   { name: "mail", run: startMailSync },
   // letters stored but not yet emailed (a restart mid-send, Bridge down): sent now, then retried until they go
   { name: "outbox", run: startOutbox },
-  // the songs Elliot plays, found on YouTube before anyone presses Listen (no-op until Spotify is set up)
+  // an extract of each song Elliot plays, found before anyone presses Listen (no-op until Spotify is set up)
   { name: "listen", run: startListening },
 ];
 

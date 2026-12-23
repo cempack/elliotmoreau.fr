@@ -1,71 +1,64 @@
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { best, core, rate, seconds, songId, videoId } from "@/lib/listen/score";
-import { learn, shouldJump, steady, whereNow } from "@/components/os/listen/sync";
+import { apart, pick, query, rate, songId, type Listed } from "@/lib/listen/score";
+import { steady, whereNow } from "@/components/os/listen/sync";
 
-const song = { title: "Midnight City", artist: "M83", durationMs: 243_960 };
-const v = (title: string, channel: string, seconds?: number) => ({ id: title, title, channel, seconds });
+const has = (trackName: string, artistName: string, seconds: number, collectionName = "", more: Partial<Listed> = {}): Listed => ({
+  trackName,
+  artistName,
+  collectionName,
+  trackTimeMillis: seconds * 1000,
+  previewUrl: "https://audio-ssl.itunes.apple.com/x.m4a",
+  trackViewUrl: "https://music.apple.com/x",
+  ...more,
+});
 
-test("the upload as long as the recording wins over the film, and other takes are turned down", () => {
-  const got = best(song, [
-    v("M83 'Midnight City' Official video", "M83", 244 + 21),
-    v("Midnight City", "M83 - Topic", 244),
-    v("M83 - Midnight City (Live at KCRW)", "M83", 250),
-    v("M83 - Midnight City (Eric Prydz Remix)", "M83", 243),
-    v("Midnight City - M83 cover", "Someone", 244),
-    v("Midnight City", "Some fan", 244),
+test("of all the takes of a song, only the one Elliot played is it", () => {
+  const road = { title: "Telegraph Road", artist: "Dire Straits", album: "Love Over Gold (Remastered 1996)", durationMs: 858_000 };
+  const got = pick(road, [
+    has("Telegraph Road (Live)", "Dire Straits", 858, "Alchemy"),
+    // on stage, and only the record's name says so
+    has("Telegraph Road", "Dire Straits", 857, "Alchemy: Dire Straits Live"),
+    has("Telegraph Road", "Dire Strats", 858, "Tribute"),
+    has("Telegraph Road (Karaoke Version)", "Dire Straits", 858),
+    has("Telegraph Road", "Dire Straits", 858, "Love Over Gold"),
+    has("Telegraph Road", "Dire Straits", 800, "Money for Nothing"),
   ]);
-  assert.deepEqual(got.map((x) => x.channel), ["M83 - Topic", "M83"]);
+  assert.equal(got?.collectionName, "Love Over Gold");
 });
 
-test("the take that was played is the one looked for", () => {
-  assert.ok(rate({ title: "Alive (Live)", artist: "Daft Punk" }, v("Alive (Live)", "Daft Punk - Topic")) > 0);
-  assert.equal(rate({ title: "Alive", artist: "Daft Punk" }, v("Alive (Live)", "Daft Punk - Topic")), 0);
-  assert.ok(rate({ title: "Get Lucky (feat. Pharrell Williams) - Radio Edit", artist: "Daft Punk, Pharrell Williams", durationMs: 248_000 }, v("Daft Punk - Get Lucky (Official Audio) ft. Pharrell Williams", "Daft Punk", 249)) >= 30);
-  assert.ok(rate({ title: "La femme d’argent", artist: "Air" }, v("Air - La Femme d'Argent (Official Audio)", "Air")) >= 30);
-  assert.equal(rate({ title: "Air", artist: "Air" }, v("Weather today", "News")), 0);
-});
-
-test("somebody else's channel, somebody else's song and the wrong take are not it", () => {
-  const sexy = { title: "Sexy Boy", artist: "Air", durationMs: 298_000 };
-  assert.equal(rate(sexy, v("Sexy Boy", "Airbourne", 298)), 0);
-  assert.ok(rate(sexy, v("Air - Sexy Boy (Official Video)", "AirVEVO", 240)) >= 30);
-  // a whole concert, or an hour of it, isn't the song
-  assert.equal(rate(sexy, v("Air - Sexy Boy (Official Video)", "Air", 3600)), 0);
-  // the take from the stage was played: the one from the studio isn't it, however well it fits
+test("a take on stage, a remix and an edit are only themselves", () => {
   const stage = { title: "Alive - Live at Bercy", artist: "Daft Punk", durationMs: 300_000 };
-  assert.equal(rate(stage, v("Alive", "Daft Punk - Topic", 300)), 0);
-  assert.ok(rate(stage, v("Alive (Live at Bercy)", "Daft Punk - Topic", 300)) >= 30);
-  const remix = { title: "Midnight City - Eric Prydz Private Remix", artist: "M83, Eric Prydz", durationMs: 400_000 };
-  assert.equal(rate(remix, v("Midnight City", "M83 - Topic", 400)), 0);
-  assert.ok(rate(remix, v("Midnight City (Eric Prydz Private Remix)", "M83 - Topic", 401)) >= 30);
+  assert.equal(rate(stage, has("Alive", "Daft Punk", 300)), 0);
+  assert.ok(rate(stage, has("Alive (Live at Bercy)", "Daft Punk", 300)) > 0);
+  const remix = { title: "Midnight City - Eric Prydz Remix", artist: "M83, Eric Prydz", durationMs: 400_000 };
+  assert.equal(rate(remix, has("Midnight City", "M83", 400)), 0);
+  assert.ok(rate(remix, has("Midnight City (Eric Prydz Remix)", "M83", 401)) > 0);
+  assert.equal(rate({ title: "Alors On Danse", artist: "Stromae", durationMs: 206_000 }, has("Alors On Danse (Radio Edit)", "Stromae", 206)), 0);
 });
 
-test("French titles, two artists and a label's upload are found; without lengths the words decide", () => {
-  assert.ok(rate({ title: "Balance ton quoi", artist: "Angèle" }, v("Angèle - Balance Ton Quoi [CLIP OFFICIEL]", "Angèle VEVO")) >= 30);
-  assert.ok(rate({ title: "Alors On Danse - Radio Edit", artist: "Stromae", durationMs: 206_000 }, v("Stromae - Alors On Danse (Official Video)", "StromaeVEVO", 211)) >= 30);
-  assert.ok(rate({ title: "Fuel to Fire", artist: "Agnes Obel" }, v("Agnes Obel - Fuel To Fire (Official Audio)", "[PIAS]")) >= 30);
-  assert.ok(rate({ title: "Midnight", artist: "The Strokes" }, v("Midnight (Official Video)", "strokesVEVO")) >= 30);
-  // a fan's upload with the right words is still a fan's upload
-  assert.equal(rate({ title: "Balance ton quoi", artist: "Angèle" }, v("Angèle - Balance ton quoi (paroles)", "Paroles FR")), 0);
-  assert.deepEqual(best({ title: "Balance ton quoi", artist: "Angèle" }, []), []);
+test("no length, another length, no extract or another singer: not sure, so no", () => {
+  const boy = { title: "Sexy Boy", artist: "Air", durationMs: 298_000 };
+  assert.ok(rate(boy, has("Sexy Boy", "Air", 299)) > 0);
+  assert.equal(rate({ ...boy, durationMs: undefined }, has("Sexy Boy", "Air", 298)), 0);
+  assert.equal(rate(boy, has("Sexy Boy", "Air", 302)), 0);
+  assert.equal(rate(boy, has("Sexy Boy", "Air", 298, "", { previewUrl: undefined })), 0);
+  assert.equal(rate(boy, has("Sexy Boy", "Airbourne", 298)), 0);
+  assert.equal(pick(boy, []), null);
 });
 
-test("titles lose what a video leaves out, but never everything", () => {
-  assert.equal(core("Heroes - 2017 Remaster"), "heroes");
-  assert.equal(core("(I Can't Get No) Satisfaction - Mono Version"), "i cant get no satisfaction");
-  assert.equal(core("Déjà Vu (feat. JAY-Z)"), "deja vu");
-  assert.equal(core("(with you)"), "with you");
+test("remasters, guests, accents and small words don't stand in the way", () => {
+  assert.ok(rate({ title: "Heroes - 2017 Remaster", artist: "David Bowie", durationMs: 371_000 }, has("“Heroes” (2017 Remaster)", "David Bowie", 371)) > 0);
+  assert.ok(rate({ title: "Get Lucky (feat. Pharrell Williams)", artist: "Daft Punk, Pharrell Williams", durationMs: 369_000 }, has("Get Lucky", "Daft Punk & Pharrell Williams", 369)) > 0);
+  assert.ok(rate({ title: "La femme d’argent", artist: "Air", durationMs: 431_000 }, has("La Femme D'Argent", "AIR", 431)) > 0);
+  assert.deepEqual(apart("(I Can't Get No) Satisfaction - Mono Version").name, "i cant get no satisfaction");
+  assert.equal(apart("(with you)").name, "with you");
+  assert.equal(query({ title: "Déjà Vu (feat. JAY-Z)", artist: "Beyoncé, JAY-Z" }), "Beyoncé deja vu");
 });
 
-test("addresses and lengths are read in every form", () => {
-  for (const u of ["https://youtu.be/dX3k_QDnzHE?t=4", "https://www.youtube.com/watch?app=x&v=dX3k_QDnzHE", "https://www.youtube-nocookie.com/embed/dX3k_QDnzHE"]) assert.equal(videoId(u), "dX3k_QDnzHE");
-  assert.equal(videoId("https://vimeo.com/12"), undefined);
+test("a Spotify track's id is read from its address", () => {
   assert.equal(songId("https://open.spotify.com/intl-fr/track/1eyzqe2QqGZUmfcPZtrIyt?si=x"), "1eyzqe2QqGZUmfcPZtrIyt");
   assert.equal(songId("https://open.spotify.com/album/1"), undefined);
-  assert.equal(seconds("PT4M3S"), 243);
-  assert.equal(seconds("PT1H2S"), 3602);
-  assert.equal(seconds("soon"), undefined);
 });
 
 test("Elliot's place in the song moves with the server's clock, and stops with a pause or at the end", () => {
@@ -84,14 +77,80 @@ test("shaky answers settle on their middle, and a skip starts afresh", () => {
   assert.deepEqual(s, { starts: [40_000], start: 40_000 });
 });
 
-test("a small difference is left alone, a bigger one is put right once in a while, a skip at once", () => {
-  assert.equal(shouldJump(1.4, 60, true), false);
-  assert.equal(shouldJump(-3, 8, true), false);
-  assert.equal(shouldJump(-3, 25, true), true);
-  assert.equal(shouldJump(30, 5, true), true);
-  assert.equal(shouldJump(30, 2, true), false);
-  // a film with another length can't be followed to the second
-  assert.equal(shouldJump(12, 60, false), false);
-  assert.equal(shouldJump(40, 60, false), true);
-  assert.ok(learn(0.9, -1) > 0.9 && learn(0.9, 1) < 0.9 && learn(0.2, 3) === 0);
+/* ── the turntable, with a pretend <audio> ── */
+class Pretend extends EventTarget {
+  static one: Pretend;
+  src = "";
+  paused = true;
+  ended = false;
+  currentTime = 0;
+  duration = 30;
+  constructor() {
+    super();
+    Pretend.one = this;
+  }
+  play() {
+    this.paused = false;
+    if (this.src.includes("broken")) this.dispatchEvent(new Event("error"));
+    else this.dispatchEvent(new Event("playing"));
+    return Promise.resolve();
+  }
+  pause() {
+    if (this.paused) return;
+    this.paused = true;
+    this.dispatchEvent(new Event("pause"));
+  }
+  end() {
+    this.paused = this.ended = true;
+    this.dispatchEvent(new Event("pause"));
+    this.dispatchEvent(new Event("ended"));
+    this.ended = false;
+  }
+}
+
+test("a record is put on, paused and taken up again, and the next one follows", async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  const url = (c: string) => `https://open.spotify.com/track/${c.repeat(22)}`;
+  const x = (src: string) => ({ src, page: "https://music.apple.com/x" });
+  Object.assign(globalThis, {
+    window: globalThis,
+    Audio: Pretend,
+    fetch: async () => Response.json({ songs: { [url("a").slice(-22)]: x("a.m4a"), [url("b").slice(-22)]: null, [url("c").slice(-22)]: x("broken.m4a"), [url("d").slice(-22)]: x("d.m4a") } }),
+  });
+  const { readBook } = await import("@/components/os/listen/book");
+  const { listen, listening, position, stop, toggle } = await import("@/components/os/listen/player");
+  await readBook();
+  const songs = ["a", "b", "c", "d"].map((c) => ({ title: c, artist: "x", url: url(c) }));
+  const now = () => [listening.get().queue[listening.get().at]?.title, listening.get().state];
+
+  listen(songs);
+  assert.deepEqual(now(), ["a", "playing"]);
+  assert.deepEqual(position(), { at: 0, of: 30 });
+  // the one that can't be heard isn't in the pile
+  assert.deepEqual(listening.get().queue.map((s) => s.title), ["a", "c", "d"]);
+  toggle();
+  mock.timers.tick(400);
+  assert.deepEqual([...now(), Pretend.one.paused], ["a", "paused", true]);
+  toggle();
+  assert.deepEqual(now(), ["a", "playing"]);
+  // paused and taken up again before the needle was even off
+  toggle();
+  toggle();
+  mock.timers.tick(400);
+  assert.deepEqual([...now(), Pretend.one.paused], ["a", "playing", false]);
+
+  Pretend.one.end();
+  assert.deepEqual(now(), ["c", "waiting"]);
+  // it doesn't load: the one after goes on instead
+  mock.timers.tick(800);
+  assert.deepEqual(now(), ["d", "playing"]);
+  Pretend.one.end();
+  assert.deepEqual(now(), [undefined, "off"]);
+
+  listen(songs, 2);
+  assert.deepEqual(now(), ["c", "blocked"]);
+  stop();
+  mock.timers.tick(1000);
+  assert.equal(position(), null);
+  mock.timers.reset();
 });

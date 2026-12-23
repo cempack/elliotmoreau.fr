@@ -4,11 +4,12 @@ import "@/components/room/scene.css";
 import "@/components/room/sign.css";
 import "./groove.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Chevron, Out } from "@/components/Out";
-import { listen as hear, playable, position, prepare, stop, toggle, type Song } from "@/components/os/listen/player";
-import { overRecord, screenSeat } from "@/components/os/listen/screenSeat";
+import { Chevron } from "@/components/Out";
+import { Courtesy } from "@/components/os/listen/Courtesy";
+import { listen as hear, position, prepare, stop, toggle, type Song } from "@/components/os/listen/player";
+import { inBook } from "@/components/os/listen/book";
 import { live } from "@/components/os/listen/live";
-import { useHeard, useListening, useLive, useOffline } from "@/components/os/listen/useListening";
+import { useExtract, useListening, useLive, useOffline } from "@/components/os/listen/useListening";
 import { useSky } from "@/components/os/sky";
 import { overRug } from "@/components/room/rug";
 import { useRoom, useRoomStatus } from "@/components/room/stage";
@@ -24,8 +25,8 @@ const keyOf = (s?: Signal) => (s ? s.url || `${s.title} ${s.body}` : "");
 
 /**
  * Now: the rug is the record Elliot is playing, and the room takes the
- * colour of its cover. Turn it over for the song before; Listen plays the
- * whole song, from the same second when Elliot is listening to it too.
+ * colour of its cover. Turn it over for the song before; Listen puts the
+ * needle down on thirty seconds of it, and then on the next.
  */
 export function Groove(sources: Sources) {
   const { t } = useI18n();
@@ -87,18 +88,9 @@ export function Groove(sources: Sources) {
     };
   }, [room]);
 
-  /* ── the screen, and an eye that makes room for it ── */
-  const cinema = !!heard.song;
-  useEffect(() => room?.seat("now", (W, H) => overRug(W, H, undefined, cinema), cinema ? 0.55 : 0.9), [room, cinema]);
-  useEffect(() => {
-    const hang = () => screenSeat.set(overRecord(document.documentElement.clientWidth, window.innerHeight));
-    hang();
-    window.addEventListener("resize", hang);
-    return () => {
-      window.removeEventListener("resize", hang);
-      screenSeat.set(null);
-    };
-  }, []);
+  useEffect(() => room?.seat("now", (W, H) => overRug(W, H), 0.9), [room]);
+  // the record stays in the room when its visitor leaves
+  useEffect(() => stop, []);
 
   const shown = useRef(-1);
   const song = songs[front];
@@ -145,19 +137,24 @@ export function Groove(sources: Sources) {
       if (to === front) return;
       blip("flip");
       setAt(to);
+      // what's on the turntable is what's heard
+      if (!heard.song) return;
+      if (inBook(songs[to].url)) hear(songs, to);
+      else stop();
     },
-    [count, front, blip]
+    [count, front, blip, heard.song, songs]
   );
-  const waiting = on && heard.state === "waiting" && heard.hint !== "stall";
+  const waiting = on && heard.state === "waiting";
+  // the words Listen would be on aren't there for a song nobody can hear here
+  const here = useExtract(record?.url);
   const play = useCallback(() => {
-    if (!record || !playable(record.url)) return;
+    if (!on && !here) return;
     blip(on ? "toggle" : "seat");
     if (!on) hear(songs, front);
     else if (waiting) stop();
     else toggle();
-  }, [record, on, waiting, songs, front, blip]);
+  }, [here, on, waiting, songs, front, blip]);
   // whoever reaches for it finds it ready
-  const here = useHeard(record?.url);
   const reach = useCallback(() => prepare(songs[front]), [songs, front]);
   // when a song ends the next one goes on
   const followed = useRef<string | null>(null);
@@ -180,16 +177,13 @@ export function Groove(sources: Sources) {
   }, [turn]);
   const swipe = useRef<number | null>(null);
 
-  const hint = on ? heard.hint : null;
   const says =
-    // (the screen says it itself when nothing came)
-    on && (heard.state === "blocked" || (offline && heard.state !== "playing")) ? ""
-    : hint ? (hint === "missing" ? "" : h.why[hint])
+    on && heard.state !== "playing" && offline ? h.offline
+    : on && heard.state === "blocked" ? h.blocked
     : waiting ? h.looking
     : live_ && !on ? h.onAir
-    : on && heard.along ? h.along
     : "";
-  const label = sounding || hint === "stall" ? l.pause : waiting ? l.stop : on && heard.state === "blocked" ? l.retry : on ? l.resume : live_ ? h.join : l.listen;
+  const label = sounding ? l.pause : waiting ? l.stop : on && heard.state === "blocked" ? l.retry : on ? l.resume : l.listen;
 
   return (
     <section className="scene groove" data-flat={flat || undefined} aria-label={t.shell.apps.now}>
@@ -205,7 +199,7 @@ export function Groove(sources: Sources) {
           const d = e.clientX - (swipe.current ?? e.clientX);
           swipe.current = null;
           if (Math.abs(d) > 40) turn(d < 0 ? 1 : -1);
-          else if (e.clientY > window.innerHeight * 0.45 && here !== false) play();
+          else if (e.clientY > window.innerHeight * 0.45) play();
         }}
       />
       {flat && art && <Flat art={art.canvas} on={sounding || live_} />}
@@ -214,14 +208,8 @@ export function Groove(sources: Sources) {
         <p>{record?.body ?? h.silenceBody}</p>
         {record && (
           <div>
-            {!playable(record.url) ? null : here === false && !on ? (
-              // nowhere to be heard on this site
-              <a data-main href={record.url} target="_blank" rel="noopener noreferrer">
-                Spotify <Out />
-              </a>
-            ) : (
-              <button type="button" data-main onClick={play} onPointerEnter={reach} onFocus={reach} aria-pressed={sounding}>
-                {live_ && !on ? <Beat /> : null}
+            {(on || here !== null) && (
+              <button type="button" data-main data-unknown={(!on && !here) || undefined} onClick={play} onPointerEnter={reach} onFocus={reach} aria-pressed={sounding}>
                 {label}
               </button>
             )}
@@ -233,16 +221,11 @@ export function Groove(sources: Sources) {
             </button>
           </div>
         )}
-        {says && (
-          <small role="status">
-            {says}
-            {on && (
-              <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">
-                YouTube
-              </a>
-            )}
-          </small>
-        )}
+        <small role="status" data-late={waiting || undefined}>
+          {live_ && !on ? <Beat /> : null}
+          {says}
+        </small>
+        {on && here && <Courtesy page={here.page} />}
       </article>
     </section>
   );

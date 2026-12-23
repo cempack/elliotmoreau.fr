@@ -3,12 +3,12 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { listening } from "./player";
 import { SLOW, live, watchLive } from "./live";
-import { inBook, readBook } from "./tube";
+import { inBook, lookUp, readBook } from "./book";
 
 /** What the visitor is hearing on the site, if anything. */
 export function useListening() {
-  const { queue, at, state, along, hint } = useSyncExternalStore(listening.subscribe, listening.get, listening.server);
-  return { song: state === "off" ? null : (queue[at] ?? null), following: queue[at + 1] ?? null, state, along, hint };
+  const { queue, at, state } = useSyncExternalStore(listening.subscribe, listening.get, listening.server);
+  return { song: state === "off" ? null : (queue[at] ?? null), state };
 }
 
 /** What Elliot is playing this second, asked for while this is on the page; null until it's known, or when nothing is on. */
@@ -17,12 +17,18 @@ export function useLive() {
   return useSyncExternalStore(live.subscribe, live.get, live.server);
 }
 
-/** Whether a song can be heard here: true or false once our server's list has been read, undefined until then. */
-export function useHeard(url: string | undefined) {
+/** The song's extract; null when it can't be heard here, undefined until that's known. */
+export function useExtract(url: string | undefined) {
   const [, read] = useState(0);
   useEffect(() => {
     let gone = false;
-    void readBook().then(() => !gone && read((n) => n + 1));
+    const seen = () => void (gone || read((n) => n + 1));
+    void readBook().then(async () => {
+      seen();
+      if (!url || inBook(url) !== undefined) return;
+      await lookUp(url);
+      seen();
+    });
     return () => {
       gone = true;
     };

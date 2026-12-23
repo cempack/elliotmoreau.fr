@@ -2,8 +2,8 @@
 
 import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
-import { listen, playable, prepare, stop, toggle, type Song } from "./player";
-import { useHeard, useListening } from "./useListening";
+import { listen, prepare, stop, toggle, type Song } from "./player";
+import { useExtract, useListening } from "./useListening";
 
 /** Listen, then Pause: for the song at `at` in `songs`. */
 export function ListenButton({ songs, at = 0, className }: { songs: Song[]; at?: number; className?: string }) {
@@ -11,8 +11,8 @@ export function ListenButton({ songs, at = 0, className }: { songs: Song[]; at?:
   const { blip } = useSound();
   const { song, state } = useListening();
   const own = songs[at];
-  const here = useHeard(own?.url);
-  if (!playable(own?.url) || here === false) return null;
+  const here = useExtract(own?.url);
+  if (!own || !here) return null;
   const on = song?.url === own.url && state !== "blocked";
   const l = t.shell.listen;
   const label = !on ? l.listen : state === "playing" ? l.pause : state === "paused" ? l.resume : l.stop;

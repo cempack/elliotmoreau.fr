@@ -1,11 +1,22 @@
 /**
- * Which of YouTube's videos is this song? Titles there are written by hand,
- * so the length counts as much as the words: the right upload of a recording
- * is as long as the recording, to a second or two, and only that one can be
- * followed along with what Elliot hears.
+ * Is this the song? Apple's catalogue has the same title as an album take, on
+ * stage, remixed, sung by a tribute band: only the very recording Elliot
+ * played will do. So the names have to agree, the kind of take too, and the
+ * lengths to a couple of seconds. When in doubt it is not it.
  */
-export type Wanted = { title: string; artist: string; durationMs?: number };
-export type Video = { id: string; title: string; channel: string; /** its length, when known */ seconds?: number; description?: string };
+export type Wanted = { title: string; artist: string; album?: string; durationMs?: number };
+/** a song as Apple's Search API describes it */
+export type Listed = {
+  trackName?: string;
+  artistName?: string;
+  collectionName?: string;
+  trackTimeMillis?: number;
+  previewUrl?: string;
+  trackViewUrl?: string;
+  trackExplicitness?: string;
+};
+/** seconds two masterings of one recording may differ by */
+const CLOSE = 2.5;
 
 export const plain = (s: string) =>
   s
@@ -17,71 +28,65 @@ export const plain = (s: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
-/** the song's own name, without "feat. …", "- 2011 Remaster" or "(Radio Edit)" */
-export const core = (title: string) =>
-  plain(title.replace(/\s[-–]\s.*(remaster|version|edit|mix|mono|stereo|live).*$/i, "").replace(/[([](feat|ft|with|from|remaster|\d{4} remaster|radio edit|single version|album version).*?[)\]]/gi, "")) || plain(title);
+/** what comes after a song's own name: which take, which mastering, who else is on it */
+const ASIDE = /\b(re-?master\w*|version|edit|mix|remix\w*|mono|stereo|live|acoustic|acoustique|demo|instrumental|karaoke|bonus|session|unplugged|rework|dub|extended|sped up|slowed|a cappella|orchestral|take \d+|en public|en concert)\b/i;
+const GUEST = /^\s*(feat|ft|featuring|with|avec|from)\b/i;
+/** the ones that make it another recording */
+const TAKES: [string, RegExp][] = [
+  ["live", /\b(live|unplugged|en public|en concert|session)\b/i],
+  ["remix", /\b(remix\w*|rework|dub|(?!(stereo|mono|original|album|single)\b)\w+ mix)\b/i],
+  ["acoustic", /\bacousti\w+/i],
+  ["demo", /\bdemo\b/i],
+  ["instrumental", /\b(instrumental|karaoke|a cappella|orchestral)\b/i],
+  ["pace", /\b(sped up|slowed|extended)\b/i],
+  ["edit", /\b(radio|single|video)\s(edit|version|mix)\b|\bedit\b/i],
+];
 
-/** another take on the song, unless that's the one that was played */
-const OTHER = ["live", "cover", "remix", "karaoke", "instrumental", "nightcore", "slowed", "sped up", "8d", "reaction", "tutorial", "lesson", "acoustic", "mashup", "rehearsal", "extended", "1 hour", "10 hours", "loop", "drum cover", "guitar cover", "teaser", "trailer", "making of"];
-
-/** what an artist's own channel is called besides their name (=): Air's isn't Airbourne's */
-const OWN = /^=(vevo|official\w*|officiel\w*|music|musique|musicvideos?|band|tv|channel)?$/;
-
-const has = (text: string, words: string) => ` ${text} `.includes(` ${words} `);
-
-/** how sure it is that this is the song: 0 for no, 30 and up is worth playing */
-export function rate(want: Wanted, v: Video): number {
-  const title = plain(v.title);
-  const channel = plain(v.channel);
-  const full = plain(want.title);
-  const name = core(want.title);
-  if (!has(title, name)) return 0;
-  const artists = want.artist.split(",").map(plain).filter(Boolean);
-  const lead = artists[0] ?? "";
-  const topic = /\s-\s?topic$/i.test(v.channel.trim());
-  const joined = (s: string) => s.replace(/ /g, "");
-  const own = !!lead && [lead, lead.replace(/^the /, "")].some((l) => OWN.test(joined(channel).replace(joined(l), "=")));
-  const official = /\bofficial\b|\bofficiel\b/.test(title);
-  // its artist's own channel, YouTube's page of their records, or a label's upload that says so
-  if (!own && !(topic && artists.some((a) => has(channel, a))) && !(official && has(title, lead))) return 0;
-  // what is on the title besides the song and who plays it
-  const rest = artists.reduce((s, a) => s.replace(a, " "), ` ${title} `.replace(name, " "));
-  if (OTHER.some((w) => has(rest, w) && !has(full, w))) return 0;
-  // and the live one that was played isn't the one from the studio
-  if (OTHER.some((w) => has(full, w) && !has(title, w))) return 0;
-
-  let score = 20;
-  if (topic) score += 26;
-  else if (own) score += 14;
-  if (/\bofficial audio\b|\baudio officiel\b/.test(title)) score += 14;
-  else if (official) score += 6;
-  if (/\blyrics?\b|\bparoles\b|\bvisuali[sz]er\b/.test(title)) score -= 3;
-  if (want.durationMs && v.seconds) {
-    const off = Math.abs(v.seconds - want.durationMs / 1000);
-    if (off > 75) return 0;
-    score += off <= 2.5 ? 40 : off <= 6 ? 24 : off <= 15 ? 6 : -6;
+/** a title in two: the song's own name, and what is said about this take of it */
+export function apart(title: string) {
+  let aside = "";
+  let name = title.replace(/[([]([^)\]]*)[)\]]/g, (whole, inside: string) => {
+    if (!ASIDE.test(inside) && !GUEST.test(inside)) return whole;
+    aside += ` ${inside}`;
+    return " ";
+  });
+  const dash = name.search(/\s[-–]\s/);
+  if (dash > 0 && ASIDE.test(name.slice(dash))) {
+    aside += ` ${name.slice(dash)}`;
+    name = name.slice(0, dash);
   }
-  return score;
+  return { name: plain(name) || plain(title), aside };
+}
+const takes = (aside: string, album = "") => TAKES.filter(([kind, word]) => word.test(aside) || (kind === "live" && /\blive\b/i.test(album))).map(([kind]) => kind).join();
+
+const people = (s: string) => [plain(s), ...s.split(/,|&|\bfeat\.?|\bft\.?|\bet\b|\band\b|\bx\b/i).map(plain)].filter(Boolean);
+
+/** 0: not this recording, or not surely; the higher, the closer */
+export function rate(want: Wanted, r: Listed): number {
+  if (!r.previewUrl || !r.trackName || !r.artistName || !r.trackTimeMillis || !want.durationMs) return 0;
+  const [a, b] = [apart(want.title), apart(r.trackName)];
+  if (a.name !== b.name || takes(a.aside, want.album) !== takes(b.aside, r.collectionName)) return 0;
+  const lead = plain(want.artist.split(",")[0]);
+  if (!lead || !people(r.artistName).includes(lead)) return 0;
+  const off = Math.abs(r.trackTimeMillis - want.durationMs) / 1000;
+  if (off > CLOSE) return 0;
+  const album = apart(want.album ?? "").name;
+  return 10 - off * 2 + (album && apart(r.collectionName ?? "").name === album ? 3 : 0) - (r.trackExplicitness === "cleaned" ? 4 : 0);
 }
 
-/** the best few, best first */
-export const best = (want: Wanted, videos: Video[], keep = 3) =>
-  videos
-    .map((v) => ({ v, s: rate(want, v) }))
-    .filter((x) => x.s >= 30)
-    .sort((a, b) => b.s - a.s)
-    .slice(0, keep)
-    .map((x) => x.v);
-
-/** YouTube's lengths: PT4M3S */
-export function seconds(iso: string | undefined) {
-  const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(iso ?? "");
-  if (!m) return undefined;
-  const [d, h, min, s] = m.slice(1).map((n) => Number(n ?? 0));
-  return d * 86400 + h * 3600 + min * 60 + s;
+/** the one, or none */
+export function pick(want: Wanted, list: Listed[]): Listed | null {
+  let best: Listed | null = null;
+  let top = 0;
+  for (const r of list) {
+    const s = rate(want, r);
+    if (s > top) [best, top] = [r, s];
+  }
+  return best;
 }
 
-/** the id in any of the ways a YouTube address is written */
-export const videoId = (url: string) => /(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|v\/|shorts\/))([\w-]{11})/.exec(url)?.[1];
+/** what to look for: the name alone finds more takes to choose from than the whole title */
+export const query = (w: Wanted) => `${w.artist.split(",")[0].trim()} ${apart(w.title).name}`;
+
 /** the id in a Spotify track's address */
 export const songId = (url: string | undefined) => /^https:\/\/open\.spotify\.com\/(?:intl-\w+\/)?track\/(\w+)/.exec(url ?? "")?.[1];

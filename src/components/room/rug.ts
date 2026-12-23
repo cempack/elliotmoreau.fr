@@ -48,8 +48,8 @@ export function lay(rug: Mesh<BufferGeometry> | undefined): readonly [number, nu
   return [...row((i) => uv.getX(i)), ...row((i) => uv.getY(i))] as const as readonly [number, number, number, number, number, number];
 }
 
-/** where the eye stands to see what the rug has become; `x`: what a phone, which sees less of it, looks at; `under`: something hangs in the upper part of the window */
-export function overRug(W: number, H: number, x: number = RUG.x, under = false) {
+/** where the eye stands to see what the rug has become; `x`: what a phone, which sees less of it, looks at */
+export function overRug(W: number, H: number, x: number = RUG.x) {
   const a = W / H;
   type P = [number, number, number];
   if (a >= 1.15) {
@@ -59,6 +59,5 @@ export function overRug(W: number, H: number, x: number = RUG.x, under = false) 
     return { eye: [-0.42, 2.02, 7] as P, look: [-0.48, 2.02 - 4.7 * down, 2.3] as P, fov, lean: 0.5, gain: 1.08 };
   }
   const to = RUG.x + Math.max(-0.42, Math.min(0.42, (x - RUG.x) * 0.62));
-  if (under) return { eye: [to, 3, 7.6] as P, look: [to, 0.56, 2.9] as P, fov: Math.min(66, (Math.atan(1.46 / a / 5.2) * 360) / Math.PI), lean: 0.2, gain: 1.08 };
   return { eye: [to, 2.45, 6.4] as P, look: [to, 0.04, 3.02] as P, fov: Math.min(60, (Math.atan(1.06 / a / 4.2) * 360) / Math.PI), lean: 0.2, gain: 1.08 };
 }

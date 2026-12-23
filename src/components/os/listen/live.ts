@@ -4,8 +4,8 @@ import { steady, whereNow, type Beat } from "./sync";
 
 /**
  * What Elliot is playing this second. The menu bar's feed is up to a minute
- * old, which is fine for a title; following along needs the position too, so
- * whoever shows or plays it asks our server more often, and only while they do.
+ * old, which is fine for a title; the record in Now turns to the second, so
+ * while it's shown our server is asked more often.
  */
 export type Live = Beat & { track: TrackInfo };
 let beat: Live | null = null;
@@ -36,8 +36,8 @@ export const live = {
 
 async function ask() {
   if (busy) return;
-  // a hidden page has nobody to show it to, but it may still be playing along
-  if (document.hidden && !following()) return plan();
+  // a hidden page has nobody to show it to
+  if (document.hidden) return plan();
   busy = true;
   const sent = Date.now();
   try {
@@ -69,7 +69,6 @@ async function ask() {
     plan();
   }
 }
-const following = () => Math.min(...asks.values()) <= FAST;
 function plan() {
   window.clearTimeout(timer);
   if (!asks.size) return;
@@ -83,7 +82,6 @@ const back = () => {
   if (!document.hidden && asks.size && Date.now() > next - 2000) void ask();
 };
 
-export const FAST = 5000;
 export const SLOW = 12_000;
 /** keep asking, this often, until the function returned is called */
 export function watchLive(every: number) {
@@ -99,19 +97,3 @@ export function watchLive(every: number) {
     }
   };
 }
-/** ask right now */
-export const askLive = () => void ask();
-/** the first answer, or two seconds without one */
-export const knowLive = () =>
-  new Promise<void>((done) => {
-    if (known) return done();
-    const stop = watchLive(SLOW);
-    const over = () => {
-      window.clearTimeout(late);
-      un();
-      stop();
-      done();
-    };
-    const late = window.setTimeout(over, 2000);
-    const un = live.subscribe(over);
-  });

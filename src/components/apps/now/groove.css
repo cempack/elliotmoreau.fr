@@ -7,19 +7,20 @@
   margin-top: 14px;
   font: 600 15px/1.2 var(--font-show);
 }
-.groove .sign small a {
-  display: inline;
-  min-height: 0;
-  padding: 0;
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  box-shadow: none;
-  border-radius: 3px;
+.groove .sign small:empty {
+  display: none;
 }
-.groove .sign small a:hover {
-  color: inherit;
-  background: none;
+/* only someone who really waits is told so */
+.groove .sign small[data-late] {
+  animation: groove-late 0.2s 0.9s backwards;
+}
+@keyframes groove-late {
+  from {
+    opacity: 0;
+  }
+}
+.groove .sign [data-unknown] {
+  visibility: hidden;
 }
 .groove-beat {
   display: inline-flex;
@@ -54,8 +55,8 @@
 @media (max-aspect-ratio: 115 / 100) {
   .groove-record {
     right: 50%;
-    top: 34%;
-    width: 86vw;
+    top: 31%;
+    width: min(80vw, 46svh);
     translate: 50% -50%;
   }
 }

@@ -14,7 +14,6 @@ import "@/components/room/theme.css";
 import "@/components/room/apps.css";
 import { MenuBar } from "./MenuBar";
 import { Dock } from "./Dock";
-import { Screen } from "./listen/Screen";
 import { Intro } from "./Intro";
 import { ContextMenu } from "./context/ContextMenu";
 import { Beacon } from "./Beacon";
@@ -57,7 +56,6 @@ export function OSShell({ data, children }: { data: SiteData; children: React.Re
             <MenuBar />
             <div className="os-stage relative z-10 flex min-h-svh flex-col overflow-x-clip">{children}</div>
             <Dock />
-            <Screen />
             <Terminal />
             <ContextMenu />
             <Intro />

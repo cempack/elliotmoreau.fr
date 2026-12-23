@@ -9,6 +9,7 @@ const PIECES: Partial<Record<AppId, () => Promise<unknown>>> = {
     if (r) r.fix("projector", (h) => new Projector(h, r));
   },
   now: async () => {
+    void import("../os/listen/book").then((b) => b.readBook());
     const [{ Disc }] = await Promise.all([import("../apps/now/disc"), import("../apps/now/sleeves")]);
     const r = room.get();
     if (r) r.fix("disc", (h) => new Disc(h, r));

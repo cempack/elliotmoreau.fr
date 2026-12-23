@@ -133,7 +133,6 @@ the empty states locally.
 | --- | --- |
 | `GITHUB_TOKEN` | Projects + last push (higher rate limit, README screenshots) |
 | `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` / `SPOTIFY_REFRESH_TOKEN` | Now playing (top bar, Now app) |
-| `YOUTUBE_API_KEY` | Finds each song's official video for the television in Now (optional) |
 | `GHOST_API_URL` / `GHOST_CONTENT_KEY` | Latest posts (the Blog app, Desktop, Spotlight) |
 | `GHOST_ADMIN_KEY` | Newsletter subscribe (server-side only) |
 | `NEXT_PUBLIC_BLOG_URL` | Links out to the blog |
