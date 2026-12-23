@@ -32,6 +32,7 @@ function guard(t: Dict): Dict {
 }
 
 export function I18nProvider({ lang, dict, children }: { lang: Locale; dict: Dict; children: React.ReactNode }) {
+  if (typeof window !== "undefined" && location.search.includes("root")) throw new Error("root");
   const value = useMemo<I18n>(
     () => ({ lang, other: lang === "en" ? "fr" : "en", t: guard(dict), path: (p) => localePath(lang, p) }),
     [lang, dict]

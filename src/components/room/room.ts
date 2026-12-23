@@ -291,9 +291,9 @@ export class Room {
       uniforms: { uTex: { value: picture(`${process.env.ROOM_FILES ?? "/room/"}t-screen.webp`, { srgb: true }) }, uTime: this.shared.uTime, uDay: { value: 0 }, uUsed: { value: 0 } },
       vertexShader: "varying vec2 vUv; varying vec3 vN, vV; void main(){ vUv = uv; vec4 w = modelMatrix*vec4(position,1.); vN = normal; vV = cameraPosition - w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }",
       fragmentShader: `uniform sampler2D uTex; uniform float uTime, uDay, uUsed; varying vec2 vUv; varying vec3 vN, vV;
-        void main(){ vec3 c = texture2D(uTex, vUv).rgb*(1. - uUsed); float line = .9 + .1*sin(vUv.y*3.14159*2.*192.);
+        void main(){ vec3 c = texture2D(uTex, vUv).rgb*max(1. - uUsed, 0.); float line = .9 + .1*sin(vUv.y*3.14159*2.*192.);
           float y = fract(vUv.y + uTime*.11); float roll = smoothstep(0., .1, y)*(1. - smoothstep(.9, 1., y));
-          vec2 q = vUv - .5; c = (c*1.5 + vec3(.012,.03,.026))*line*(.96 + .04*roll)*(1. - dot(q,q)*.7);
+          vec2 q = vUv - .5; c = (c*1.5 + vec3(.012,.03,.026)*(uUsed > 1. ? .12 : 1.))*line*(.96 + .04*roll)*(1. - dot(q,q)*.7);
           // the window, faintly, across the bulge of the glass
           vec3 r = reflect(-normalize(vV), gl_FrontFacing ? normalize(vN) : -normalize(vN)); c += uDay*vec3(.7,.85,1.)*smoothstep(.55, 1., r.y*.6 - r.x*.8)*.03;
           gl_FragColor = vec4(c, 1.); }`,
@@ -579,7 +579,10 @@ export class Room {
     this.seats.set(p, where);
     this.stale = true;
     return () => {
-      if (this.seats.get(p) === where) this.seats.delete(p);
+      if (this.seats.get(p) !== where) return;
+      // back to the usual spot on foot, not in a jump
+      if (this.at === p && this.travel > 0) this.depart(SHOTS[p], 0.9);
+      this.seats.delete(p);
     };
   }
 
@@ -780,12 +783,12 @@ export class Room {
     return this.goal(l) > 0.5;
   }
   private auto(l: Lamp) {
-    if (this.fault) return l === "neon" ? this.o.calm ? 0.25 : this.lampOn.neon : 0;
     // the strip over the posts comes on for whoever walks up to the bookcase
     if (l === "shelf" && this.at === "blog") return 1;
     return l === "neon" ? 0.6 + 0.4 * this.hour.evening : this.hour.evening;
   }
   private goal(l: Lamp) {
+    if (this.fault) return l === "neon" ? this.lampOn.neon : 0;
     const h = this.hand[l];
     return h == null ? this.auto(l) : h ? 1 : 0;
   }
@@ -1090,17 +1093,19 @@ export class Room {
   }
 
   private fault = false;
-  /** the address leads nowhere: the lamps go out and the neon can't make contact */
-  short(on: boolean) {
+  /** a power cut: no lamp works, the hour's light barely gets in, and the sign gives off `glow`; over, the light comes back */
+  short(on: boolean, glow = 0) {
+    if (this.fault !== on) this.wake = on ? 0.25 : this.o.calm ? 1 : this.wake;
     this.fault = on;
-    this.stale = true;
+    this.lampOn.neon = glow;
+    this.relight();
   }
 
   frame(now: number, dt: number) {
     const calm = this.o.calm;
     if (!this.hour) return false;
     // what moved this time; nothing did: nothing is drawn, and the phone stays cool
-    let moved = this.stale || this.wake < 1 || this.travel < 1;
+    let moved = this.stale || (this.wake < 1 && !this.fault) || this.travel < 1;
     const settle = (v: number, to: number, rate: number, near = 0.001) => {
       if (v === to) return v;
       moved = true;
@@ -1123,11 +1128,7 @@ export class Room {
       this.browsing = calm || Math.abs(browsing - v) < 0.004 ? browsing : v;
       changed = true;
     }
-    if (this.fault && Math.random() < dt * 5) {
-      this.lampOn.neon = Math.random() < 0.3 ? 0.35 + Math.random() * 0.65 : 0.04;
-      changed = true;
-    }
-    if (this.wake < 1) {
+    if (this.wake < 1 && !this.fault) {
       this.wake = Math.min(1, this.wake + dt / 2.7);
       changed = true;
     }
@@ -1207,7 +1208,7 @@ export class Room {
     }
 
     // Projects takes over the old computer's screen once the camera is there
-    this.crt.uniforms.uUsed.value = this.at === "work" && this.W >= 1024 ? smooth(Math.min(1, Math.max(0, this.travel * 4 - 2.6))) : 0;
+    this.crt.uniforms.uUsed.value = this.fault ? 2 : this.at === "work" && this.W >= 1024 ? smooth(Math.min(1, Math.max(0, this.travel * 4 - 2.6))) : 0;
     const heat = this.shared.uHot;
     heat.value = settle(heat.value, this.hot ? 1 : 0, 10);
 

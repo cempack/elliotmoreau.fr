@@ -7,13 +7,10 @@
 /* ── paper: every pop-up ── */
 body:has(.room-layer)
   :is(
-    .os-toast-stack,
     .os-picker,
-    .em-palette,
     .em-sheet,
     .app-admin-picker,
     .st-tip,
-    .app-nf-alert,
     .os-win:not([data-app="admin"])
   ) {
   --night: #f5e9cf;
@@ -30,12 +27,13 @@ body:has(.room-layer)
   --danger: #a3241a;
   --highlight: #ad35211a;
   --over: #2e21300f;
-  --popup-shadow: 0 1px 1px #1c101240, 0 10px 18px #1c101238, 0 26px 50px #1c10124d;
+  --popup-shadow:
+    0 1px 1px #1c101240, 0 10px 18px #1c101238, 0 26px 50px #1c10124d;
   --popup-edge: 1px solid #fffaf0;
   --popup-radius: 14px;
   color-scheme: light;
 }
-body:has(.room-layer) :is(.os-picker, .em-palette-panel, .app-admin-picker) {
+body:has(.room-layer) .app-admin-picker {
   corner-shape: bevel;
 }
 
@@ -96,7 +94,9 @@ body:has(.room-layer) .os-win:not([data-app="admin"]) .os-win-light,
   color: #4b3638;
   background: #fffaf0;
   font: 580 14px var(--font-sans);
-  box-shadow: inset 0 0 0 1px #2e213038, inset 0 -2px 0 #2e21301f;
+  box-shadow:
+    inset 0 0 0 1px #2e213038,
+    inset 0 -2px 0 #2e21301f;
 }
 body:has(.room-layer) .os-win:not([data-app="admin"]) .os-win-lights {
   gap: 4px;
@@ -108,7 +108,9 @@ body:has(.room-layer) .os-win:not([data-app="admin"]) .os-win-light:hover,
 }
 body:has(.room-layer) .os-win:not([data-app="admin"]) .os-win-light:active,
 .os-bare-tools > :active {
-  box-shadow: inset 0 0 0 1px #2e213038, inset 0 2px 0 #2e213033;
+  box-shadow:
+    inset 0 0 0 1px #2e213038,
+    inset 0 2px 0 #2e213033;
 }
 .os-bare-tools {
   position: absolute;
@@ -120,7 +122,9 @@ body:has(.room-layer) .os-win:not([data-app="admin"]) .os-win-light:active,
   padding: 6px;
   border-radius: 9px;
   background: #f5e9cf;
-  box-shadow: 0 1px 1px #1c101240, 0 8px 16px #1c101259;
+  box-shadow:
+    0 1px 1px #1c101240,
+    0 8px 16px #1c101259;
   pointer-events: auto;
 }
 .os-bare-tools > :focus-visible {
@@ -179,7 +183,9 @@ body:has(.room-layer) .os-win[data-app="atlas"] {
     margin: calc(52px + (100svh - 144px - var(--g-h)) / 2) auto 0;
     border-radius: 34px / 30px;
     animation: room-crt 0.36s steps(8) 0.78s both;
-    box-shadow: 0 0 0 1px #0a0709, 0 0 70px rgb(150 220 205 / 0.13);
+    box-shadow:
+      0 0 0 1px #0a0709,
+      0 0 70px rgb(150 220 205 / 0.13);
   }
   body:has(.room-layer) .os-win[data-app="work"]:not([data-zoomed])::after {
     content: "";
@@ -189,7 +195,11 @@ body:has(.room-layer) .os-win[data-app="atlas"] {
     pointer-events: none;
     border-radius: inherit;
     background:
-      radial-gradient(120% 90% at 30% -12%, rgb(255 255 255 / 0.1), transparent 46%),
+      radial-gradient(
+        120% 90% at 30% -12%,
+        rgb(255 255 255 / 0.1),
+        transparent 46%
+      ),
       repeating-linear-gradient(rgb(0 0 0 / 0.13) 0 1px, transparent 1px 3px);
     box-shadow:
       inset 0 0 90px rgb(4 3 8 / 0.55),
@@ -229,42 +239,9 @@ body:has(.room-layer) .os-win:not([data-zoomed]) .app-contact-tw {
   }
 }
 
-
-/* the launcher dims the room rather than fogging it */
-body:has(.room-layer) .em-palette[data-visible]::backdrop {
-  background: rgb(20 11 14 / 0.6);
-  backdrop-filter: none;
-}
-
 /* phones: scenes run on under the Dock instead of stopping short of it */
 @media (max-width: 767px) {
   body:has(.room-layer) .os-win[data-app="work"] .os-win-main {
     background: #2a6f8c;
   }
-}
-
-/* ── what still spoke in the old screen colours: open windows, and the 404 ── */
-body:has(.room-layer) :is(.app-nf) {
-  --color-label: #2e2130;
-  --color-label-2: #5d4348;
-  --color-label-3: #6d504d;
-  --color-signal: #ad3521;
-  --color-signal-deep: #8c2817;
-  --color-ion: #2b6655;
-  --color-ink-950: #fffaf0;
-  --color-ink-900: #f5e9cf;
-  --color-ink-800: #eadab8;
-  --hairline: #2e213024;
-}
-body:has(.room-layer) .app-nf-matrix {
-  display: none;
-}
-body:has(.room-layer) .app-nf-alert .os-glass {
-  --os-glass-tint: #f5e9cf;
-}
-body:has(.room-layer) .app-nf-btn:not(.app-nf-btn--primary) {
-  background: #fffaf0;
-}
-body:has(.room-layer) .app-nf-btn:not(.app-nf-btn--primary):hover {
-  background: #eadab8;
 }

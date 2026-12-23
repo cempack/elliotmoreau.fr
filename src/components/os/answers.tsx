@@ -2,7 +2,8 @@
 
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
-import type { Command } from "@/components/ui/CommandPalette";
+import type { Card } from "@/components/ui/CommandPalette";
+import { norm } from "@/components/ui/search";
 import { useI18n } from "@/i18n/client";
 import { loc } from "@/lib/content";
 import { timeAgo } from "@/lib/format";
@@ -14,23 +15,15 @@ import { useSpotifyStatus } from "@/hooks/useSpotifyStatus";
 import { useSiteData } from "./SiteData";
 import { useElliotsDay } from "./menubar/day";
 import { fill } from "./menubar/util";
+import { PlaceArt } from "./PlaceArt";
 
 /**
- * Spotlight answers instead of only linking: "time" gives Toulouse's time
- * and the gap to yours, "playing" the track, "last push" the commit, a
- * place its distance and trip, "email" the address, "away" where Elliot
- * is, "reply" when a message gets read. Each answer has one action on
- * Enter. Words in English or French; no syntax.
+ * Answers instead of only links: "time" gives Toulouse's time and the gap
+ * to yours, "playing" the track, "last push" the commit, a place its
+ * distance and trip, "email" the address, "away" where Elliot is, "reply"
+ * when a message gets read. Each has one thing to do on Enter. Words in
+ * English or French; no syntax.
  */
-
-const norm = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .replace(/[^a-z0-9 ]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
 
 const asks = (q: string, words: string[]) => words.some((w) => q === w || q.startsWith(`${w} `) || (w.includes(" ") && q.includes(w)));
 
@@ -63,17 +56,7 @@ function offsetToToulouse(at: Date) {
   return Math.round((parts("Europe/Paris") - parts(undefined)) / 60_000);
 }
 
-function Answer({ title, detail, action, post, active }: { title: string; detail?: string; action: string; post: () => void; active: boolean }) {
-  return (
-    <button type="button" className="em-answer" data-active={active || undefined} onClick={post} tabIndex={-1}>
-      <span className="em-answer-title">{title}</span>
-      {detail && <span className="em-answer-detail">{detail}</span>}
-      <span className="em-answer-go">{action}</span>
-    </button>
-  );
-}
-
-export function useSpotlightAnswers() {
+export function useSearchAnswers() {
   const router = useRouter();
   const { t, lang, path } = useI18n();
   const { blip } = useSound();
@@ -87,39 +70,32 @@ export function useSpotlightAnswers() {
     const a = sp.answers;
     const home = data.places.find((p) => p.home);
 
-    const card = (id: string, title: string, detail: string | undefined, action: string, perform: () => void): Command => ({
-      id: `answer-${id}`,
-      group: sp.answer,
-      label: detail ? `${title}. ${detail}` : title,
-      option: function Opt({ active, post }) {
-        return <Answer title={title} detail={detail} action={fill(a.go, { action })} post={post} active={active} />;
-      },
-      perform,
-    });
+    const card = (id: string, label: string, body: string | undefined, go: string, perform: () => void, more?: Partial<Card>): Card => ({ id: `answer-${id}`, group: sp.answer, label, body, go, big: true, mark: "!", perform, ...more });
+    const { time, where, reply } = sp.questions;
 
-    return (query: string): Command[] => {
+    return (query: string): Card[] => {
       const q = norm(query);
       if (q.length < 2) return [];
       const now = new Date();
-      const out: Command[] = [];
+      const out: Card[] = [];
 
-      if (asks(q, ["time", "clock", "heure", "horloge", "what time", "quelle heure", "time in toulouse"])) {
+      if (asks(q, ["time", "clock", "heure", "horloge", "what time", "quelle heure", "time in toulouse", norm(time)])) {
         const off = offsetToToulouse(now);
         const you = new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
         const detail = off === 0 ? a.timeSame : fill(off > 0 ? a.timeAhead : a.timeBehind, { h: gap(off), you });
-        out.push(card("time", fill(a.time, { time: clockIn("Europe/Paris", now) }), detail, a.actNc, () => openPanel("notifications")));
+        out.push(card("time", fill(a.time, { time: clockIn("Europe/Paris", now) }), detail, sp.open, () => openPanel("notifications")));
       }
 
       const track = music.track;
       if (track && asks(q, ["playing", "music", "song", "track", "listening", "now playing", "musique", "chanson", "ecoute", "spotify", "morceau"])) {
         const detail = music.playing ? a.playing : track.playedAt ? fill(a.played, { ago: timeAgo(track.playedAt, lang) }) : undefined;
-        out.push(card("music", `${track.title} · ${track.artist}`, detail, a.actTrack, () => track.url && window.open(track.url, "_blank", "noopener,noreferrer")));
+        out.push(card("music", `${track.title}, ${track.artist}`, detail, sp.listen, () => track.url && window.open(track.url, "_blank", "noopener,noreferrer")));
       }
 
       const push = data.activity;
       if (push && asks(q, ["last push", "push", "commit", "git", "dernier push", "latest push", "code"])) {
         out.push(
-          card("push", push.message, fill(a.push, { repo: push.repo, ago: timeAgo(push.createdAt, lang) }), a.actRepo, () =>
+          card("push", push.message, fill(a.push, { repo: push.repo, ago: timeAgo(push.createdAt, lang) }), sp.open, () =>
             router.push(`${path("/work")}?repo=${encodeURIComponent(push.repo)}`, { transitionTypes: ["app-open"] } as never)
           )
         );
@@ -127,24 +103,24 @@ export function useSpotlightAnswers() {
 
       if (asks(q, ["email", "mail", "e mail", "contact", "courriel", "adresse", "address"])) {
         out.push(
-          card("email", SOCIALS.email, a.emailDo, a.actCopy, () => {
+          card("email", SOCIALS.email, a.emailDo, sp.copy, () => {
             navigator.clipboard?.writeText(SOCIALS.email).catch(() => {});
             blip("copy");
             notify(SOCIALS.email, t.shell.toast.copied);
-          })
+          }, { instead: "copy-email" })
         );
       }
 
-      if (asks(q, ["where", "away", "ou", "ou est", "voyage", "travel", "travelling", "traveling", "where is elliot"])) {
+      if (asks(q, ["where", "away", "ou", "ou est", "voyage", "travel", "travelling", "traveling", "where is elliot", norm(where)])) {
         const away = data.away;
         const city = away ? (away.place ? loc(away.place.name, lang) : (away.city ?? "")) : "";
         const tz = tzForAway(away);
         const title = !away ? a.home : tz ? fill(a.awayTime, { city, time: clockIn(tz, now) }) : fill(a.away, { city });
-        out.push(card("where", title, elliot?.sentence, a.actGlobe, () => router.push(`${path("/atlas")}${away?.placeId ? `#${away.placeId}` : ""}`, { transitionTypes: ["app-open"] } as never)));
+        out.push(card("where", title, elliot?.sentence, sp.go, () => router.push(`${path("/atlas")}${away?.placeId ? `#${away.placeId}` : ""}`, { transitionTypes: ["app-open"] } as never)));
       }
 
-      if (elliot && asks(q, ["reply", "when", "answer", "reponse", "repondre", "quand", "delai", "read"])) {
-        out.push(card("reply", a.reply, elliot.sentence, a.actMail, () => router.push(path("/contact"), { transitionTypes: ["app-open"] } as never)));
+      if (elliot && asks(q, ["reply", "when", "answer", "reponse", "repondre", "quand", "delai", "read", norm(reply)])) {
+        out.push(card("reply", a.reply, elliot.sentence, sp.write, () => router.push(path("/contact"), { transitionTypes: ["app-open"] } as never)));
       }
 
       // a place, by its name in either language or its id ("japan", "japon")
@@ -155,9 +131,11 @@ export function useSpotlightAnswers() {
           if (home) bits.push(fill(sp.kmFrom, { km: km(home, place).toLocaleString(lang === "fr" ? "fr-FR" : "en-GB") }));
           if (place.tripFrom && place.tripTo) bits.push(fill(sp.trip, { from: place.tripFrom, to: place.tripTo }));
           out.push(
-            card(`place-${place.id}`, loc(place.name, lang), bits.join(" · "), a.actGlobe, () =>
-              router.push(`${path("/atlas")}#${place.id}`, { transitionTypes: ["app-open"] } as never)
-            )
+            card(`place-${place.id}`, loc(place.name, lang), bits.join(" · "), sp.go, () => router.push(`${path("/atlas")}#${place.id}`, { transitionTypes: ["app-open"] } as never), {
+              instead: `place-${place.id}`,
+              mark: place.iso,
+              art: () => <PlaceArt place={place} />,
+            })
           );
         }
       }

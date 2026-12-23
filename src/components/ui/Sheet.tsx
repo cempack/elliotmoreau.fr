@@ -1,11 +1,13 @@
 "use client";
 
+import "./small.css";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { animate, m, useMotionValue, useTransform } from "motion/react";
 import { lenisRef } from "@/lib/lenisRef";
 import { project, rubberband, spring } from "@/lib/motion";
 import { useSound } from "@/lib/sound";
+import { useI18n } from "@/i18n/client";
 
 type Sample = { y: number; t: number };
 
@@ -89,6 +91,7 @@ function SheetBody({
   const draggedAt = useRef(-1);
   const scrim = useTransform(y, (v) => Math.max(0, 1 - v / Math.max(1, height.current)));
   const { blip } = useSound();
+  const { t } = useI18n();
 
   useLayoutEffect(() => {
     const prevFocus = document.activeElement as HTMLElement | null;
@@ -268,6 +271,11 @@ function SheetBody({
         }}
       >
         <div className="em-sheet-grabber" aria-hidden />
+        <button type="button" className="em-sheet-shut k-knob" aria-label={t.shell.dismiss} onClick={() => dismiss()}>
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+            <path d="m2 2 10 10M12 2 2 12" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+          </svg>
+        </button>
         <div className="em-sheet-content" data-sheet-scroll data-lenis-prevent>
           <DismissCtx.Provider value={dismiss}>{children}</DismissCtx.Provider>
         </div>

@@ -1,0 +1,207 @@
+/* ───────────────────────────── the small things ─────────────────────────────
+   What a page says in passing, all of it paper from the desk: a slip that
+   says what just happened (Toasts.tsx), a typed list to choose from
+   (Picker.tsx), a label beside a point, and the sheet of card that comes up
+   from the bottom of a phone (Sheet.tsx). */
+
+/* ── slips ── */
+.slips {
+  position: fixed;
+  z-index: 80;
+  left: max(20px, env(safe-area-inset-left));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(330px, calc(100vw - 40px));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+.slip {
+  --from: 0 70px;
+  pointer-events: auto;
+  filter: drop-shadow(0 1px 1px rgb(24 12 14 / 0.4)) drop-shadow(0 7px 9px rgb(24 12 14 / 0.42));
+  transition: opacity 0.18s, translate 0.18s ease-in;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .slip {
+    animation: slip-in 0.28s cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+}
+@keyframes slip-in {
+  from {
+    opacity: 0;
+    translate: var(--from);
+  }
+}
+.slip[data-gone] {
+  opacity: 0;
+  translate: var(--from);
+}
+/* torn off a roll: small teeth where it was cut */
+.slip-paper {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 48px;
+  align-content: center;
+  padding: 13px 16px 13px 20px;
+  text-align: left;
+  cursor: pointer;
+  font: 400 15px/1.35 var(--font-type), monospace;
+  overflow-wrap: anywhere;
+  rotate: -0.6deg;
+  mask:
+    radial-gradient(circle 4px at 0 50%, transparent 3.5px, #000 4.2px) 0 0 / 8px 9px repeat-y,
+    linear-gradient(#000 0 0) 8px 0 / calc(100% - 8px) 100% no-repeat;
+}
+.slip-paper strong {
+  font-weight: 700;
+}
+.slip-paper:focus-visible {
+  outline: 3px solid #1c6fd1;
+  outline-offset: -4px;
+}
+/* a phone: one at a time, over the top bar and nothing else */
+@media (max-width: 767px), (max-height: 500px) {
+  .slips {
+    left: 50%;
+    bottom: auto;
+    top: calc(env(safe-area-inset-top, 0px) + 4px);
+    width: min(420px, calc(100vw - 16px));
+    translate: -50% 0;
+  }
+  .slip {
+    --from: 0 -64px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .slip:nth-child(n + 2) {
+    display: none;
+  }
+  .slip-paper {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 10px;
+    padding: 6px 14px 5px 20px;
+    rotate: none;
+  }
+}
+
+/* ── a typed list ── */
+.os-picker.os-picker {
+  padding: 4px 0;
+  border: 0;
+  border-radius: 2px;
+  corner-shape: round;
+  color: var(--k-ink);
+  background:
+    linear-gradient(var(--k-paper-shade), var(--k-paper-shade)),
+    linear-gradient(#fff9eaf2, #f8edd3ed),
+    url("/kit/paper.webp") 0 0 / 256px;
+  box-shadow: inset 0 0 0 1px rgb(255 253 246 / 0.7), var(--k-drop);
+  font: 400 16px/1.3 var(--font-type), monospace;
+  color-scheme: light;
+}
+.os-picker-opt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 4px 14px 2px 12px;
+  cursor: pointer;
+}
+.os-picker-opt + .os-picker-opt {
+  box-shadow: inset 0 1px 0 rgb(31 82 136 / 0.16);
+}
+.os-picker-opt[data-active] {
+  background: rgb(194 58 36 / 0.11);
+}
+.os-picker-opt[aria-selected="true"] {
+  font-weight: 700;
+}
+.os-picker-check {
+  display: grid;
+  place-items: center;
+  flex: 0 0 14px;
+  color: var(--k-red);
+}
+.os-picker-label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.os-picker .os-picker-opt small {
+  color: var(--k-ink-2);
+  font: 400 14px/1.3 var(--font-type), monospace;
+  white-space: nowrap;
+}
+@media (pointer: coarse) {
+  .os-picker-opt {
+    min-height: 50px;
+  }
+}
+
+/* ── a label beside a point on a chart ── */
+.st-tip.st-tip {
+  border-radius: 1px;
+  color: var(--k-ink-2);
+  background: var(--k-paper);
+  box-shadow: 0 1px 2px rgb(24 12 14 / 0.5), 0 5px 10px -2px rgb(24 12 14 / 0.4);
+  font: 400 13px/1.4 var(--font-type), monospace;
+}
+.st-tip strong {
+  color: var(--k-ink);
+}
+
+/* ── a sheet of card, from the bottom of a phone ── */
+.em-sheet-root {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+}
+.em-sheet-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgb(20 11 14 / 0.6);
+}
+.em-sheet {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  width: min(720px, 100%);
+  max-height: 88svh;
+  color: var(--k-ink);
+  background: var(--k-paper);
+  box-shadow: inset 0 1px 0 #fffdf6, 0 -2px 3px rgb(24 12 14 / 0.4), 0 -18px 34px -8px rgb(24 12 14 / 0.5);
+  outline: none;
+  touch-action: none;
+}
+/* pulled up by its brass edge, or shut by the knob */
+.em-sheet-grabber {
+  flex: none;
+  width: 56px;
+  height: 6px;
+  margin: 10px auto 6px;
+  border-radius: 3px;
+  background: linear-gradient(var(--k-brass-hi), var(--k-brass) 45%, var(--k-brass-lo));
+  box-shadow: 0 1px 1px rgb(60 34 6 / 0.6);
+}
+.em-sheet > .em-sheet-shut {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  right: max(14px, env(safe-area-inset-right));
+}
+.em-sheet-content {
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 8px 24px calc(28px + env(safe-area-inset-bottom));
+}

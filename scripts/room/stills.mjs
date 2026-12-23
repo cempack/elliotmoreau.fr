@@ -3,8 +3,9 @@
  *
  * Photographs the live room for each place and light, for the first paint
  * and for whoever can't run it, and notes where its objects are on the
- * photo so the links work before (or without) the real thing. Needs the
- * site running and Playwright's Chromium.
+ * photo so the links work before (or without) the real thing. "404" is the
+ * room in a power cut, the same at any hour. Needs the site running and
+ * Playwright's Chromium.
  */
 import { createRequire } from "node:module";
 import { writeFileSync } from "node:fs";
@@ -14,7 +15,7 @@ const sharp = require("sharp");
 
 const BASE = process.argv[2] ?? "http://localhost:3000";
 const only = process.argv[3];
-const PLACES = { home: "/", work: "/work", blog: "/blog", now: "/now", atlas: "/atlas", contact: "/contact" };
+const PLACES = { home: "/", work: "/work", blog: "/blog", now: "/now", atlas: "/atlas", contact: "/contact", 404: "/404" };
 const SKIES = ["day", "dusk", "night"];
 /** wide enough for any desktop; tall for a phone held upright */
 const SHAPES = { "": [2064, 960], "-tall": [798, 1680] };
@@ -36,7 +37,7 @@ async function shoot({ place, shape, size: [width, height, deviceScaleFactor = 1
     sessionStorage.setItem("em-still", "1");
   });
   const page = await context.newPage();
-  for (const sky of SKIES) {
+  for (const sky of place === "404" ? ["night"] : SKIES) {
     await page.addInitScript((s) => localStorage.setItem("em-sky", s), sky);
     await page.goto(BASE + PLACES[place], { waitUntil: "load", timeout: 90000 });
     await page.waitForSelector("html[data-room]", { timeout: 120000 });
@@ -55,7 +56,7 @@ async function shoot({ place, shape, size: [width, height, deviceScaleFactor = 1
     await page.addStyleTag({ content: "body > *:not(:has(.room-layer)):not(.room-layer), .os-menubar, .os-dock, .os-tabbar, .os-stage, nextjs-portal { visibility: hidden !important }" });
     await page.waitForTimeout(200);
     const png = await page.screenshot();
-    await sharp(png).webp({ quality: shape ? 74 : 78, effort: 6 }).toFile(`${OUT}still-${place}-${sky}${shape}.webp`);
+    await sharp(png).webp({ quality: shape ? 74 : 78, effort: 6 }).toFile(`${OUT}still-${place}${place === "404" ? "" : `-${sky}`}${shape}.webp`);
   }
   await context.close();
   console.log(place + shape);

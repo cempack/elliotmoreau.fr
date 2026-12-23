@@ -14,7 +14,10 @@
   --base: calc(100svh - 84px - var(--w) * 0.6);
   position: relative;
   height: 100%;
-  font: 16px/24px var(--font-type), "Courier New", monospace;
+  font:
+    16px/24px var(--font-type),
+    "Courier New",
+    monospace;
   color: var(--ink);
   /* a cloth ribbon never prints quite sharp */
   text-shadow: 0 0 0.7px color-mix(in srgb, currentColor 55%, transparent);
@@ -76,7 +79,13 @@ body:has(.room-layer) .os-win.os-win[data-app="contact"]:has(.tw) {
     linear-gradient(#000 0 0) left / 6px 100%,
     linear-gradient(#000 0 0) right / 6px 100%;
   mask-repeat: no-repeat;
-  background: repeating-linear-gradient(135deg, #c23a2c 0 12px, transparent 0 24px, #2f5d9e 0 36px, transparent 0 48px);
+  background: repeating-linear-gradient(
+    135deg,
+    #c23a2c 0 12px,
+    transparent 0 24px,
+    #2f5d9e 0 36px,
+    transparent 0 48px
+  );
 }
 
 /* ── the index tabs ── */
@@ -232,7 +241,9 @@ html[data-sky="night"] .tw-tabs .k-tab:not([aria-current]) {
   flex: 1 1 auto;
   border-radius: 2px;
   color: var(--ink);
-  font: 700 13.5px/1 var(--font-type), monospace;
+  font:
+    700 13.5px/1 var(--font-type),
+    monospace;
   background: #fffaf0;
   box-shadow:
     0 0 0 1px #2e213026,
@@ -294,7 +305,9 @@ html[data-sky="night"] .tw-tabs .k-tab:not([aria-current]) {
   padding: 5px 10px 4px;
   color: var(--k-ink);
   background: #f8edd3;
-  font: 13px/17px var(--font-type), monospace;
+  font:
+    13px/17px var(--font-type),
+    monospace;
   text-shadow: none;
   box-shadow: 0 1px 2px rgb(24 12 14 / 0.5);
   rotate: -0.4deg;
@@ -375,7 +388,8 @@ html[data-sky="night"] .tw-tabs .k-tab:not([aria-current]) {
 .tw-air::before {
   background: #fffaf0;
   mask:
-    linear-gradient(#000 0 0) center / calc(100% - 5px) calc(100% - 5px) no-repeat,
+    linear-gradient(#000 0 0) center / calc(100% - 5px) calc(100% - 5px)
+      no-repeat,
     radial-gradient(circle 2.3px, #0000 96%, #000) -3.5px -3.5px / 7px 7px round;
 }
 .tw-air::after {
@@ -387,12 +401,16 @@ html[data-sky="night"] .tw-tabs .k-tab:not([aria-current]) {
 }
 .tw-air span {
   display: grid;
-  font: italic 700 12px/13px var(--font-type), monospace;
+  font:
+    italic 700 12px/13px var(--font-type),
+    monospace;
   text-transform: uppercase;
   text-align: left;
 }
 .tw-air b {
-  font: 700 19px/1 var(--font-type), monospace;
+  font:
+    700 19px/1 var(--font-type),
+    monospace;
 }
 .tw-foot .tw-air span,
 .tw-letter > .tw-air {
@@ -419,7 +437,14 @@ html[data-sky="night"] .tw-tabs .k-tab:not([aria-current]) {
 .tw-air:disabled {
   opacity: 0.7;
 }
-.tw :is(a:not(.k-tab, .k-key), .tw-ideas button, summary, .tw-air, .tw-word):focus-visible {
+.tw
+  :is(
+    a:not(.k-tab, .k-key),
+    .tw-ideas button,
+    summary,
+    .tw-air,
+    .tw-word
+  ):focus-visible {
   outline: 3px solid #1c6fd1;
   outline-offset: 3px;
 }
@@ -444,7 +469,9 @@ html[data-sky="night"] .tw-tabs .k-tab:not([aria-current]) {
 .tw .app-contact-title {
   margin: 0 0 12px;
   padding-top: 6px;
-  font: 700 25px/30px var(--font-type), monospace;
+  font:
+    700 25px/30px var(--font-type),
+    monospace;
   letter-spacing: 0;
   color: var(--red);
   outline: none;
@@ -483,7 +510,9 @@ html[data-sky="night"] .tw-tabs .k-tab:not([aria-current]) {
   opacity: 0.82;
   mix-blend-mode: multiply;
   rotate: -7deg;
-  font: 700 13px/1 var(--font-type), monospace;
+  font:
+    700 13px/1 var(--font-type),
+    monospace;
 }
 .tw[data-there] .tw-mark {
   animation: tw-mark 0.16s cubic-bezier(0.3, 0, 0.9, 0.4) 0.12s backwards;
@@ -566,12 +595,29 @@ html[data-sky="night"] .tw-tabs .k-tab:not([aria-current]) {
 }
 .tw .app-contact-sent[data-open] > .app-contact-sent-list,
 .tw .app-contact-sent:not([data-open]) > .app-contact-sent-pane,
-.tw :is(.app-contact-sent-lead, .app-contact-letter-env, .app-contact-msg-avatar) {
+.tw
+  :is(
+    .app-contact-sent-lead,
+    .app-contact-letter-env,
+    .app-contact-msg-avatar
+  ) {
   display: none;
 }
-.tw :is(.app-contact-eyebrow, .app-contact-sent-note, .app-contact-sent-pane .app-contact-sent-note, .app-contact-letter-meta, .app-contact-letter-state, .app-contact-msg-time, .app-contact-thread-wait, .app-contact-status) {
+.tw
+  :is(
+    .app-contact-eyebrow,
+    .app-contact-sent-note,
+    .app-contact-sent-pane .app-contact-sent-note,
+    .app-contact-letter-meta,
+    .app-contact-letter-state,
+    .app-contact-msg-time,
+    .app-contact-thread-wait,
+    .app-contact-status
+  ) {
   margin: 0;
-  font: 13.5px/20px var(--font-type), monospace;
+  font:
+    13.5px/20px var(--font-type),
+    monospace;
   letter-spacing: 0;
   text-transform: none;
   color: var(--faded);
@@ -593,7 +639,9 @@ html[data-sky="night"] .tw-tabs .k-tab:not([aria-current]) {
   gap: 0;
 }
 .tw :is(.app-contact-letter-subject, .app-contact-msg-from) {
-  font: 700 16px/24px var(--font-type), monospace;
+  font:
+    700 16px/24px var(--font-type),
+    monospace;
   letter-spacing: 0;
   color: var(--ink);
 }
@@ -626,7 +674,9 @@ html[data-sky="night"] .tw-tabs .k-tab:not([aria-current]) {
   border: 0;
   border-radius: 9px;
   color: var(--k-ink);
-  font: 700 15px/1.1 var(--font-type), monospace;
+  font:
+    700 15px/1.1 var(--font-type),
+    monospace;
   text-shadow: none;
   background: linear-gradient(#fffaf0, #eee5d2);
   box-shadow:
@@ -654,7 +704,9 @@ html[data-sky="night"] .tw-tabs .k-tab:not([aria-current]) {
   margin: 2px 2px 18px;
 }
 .tw .app-contact-thread-title {
-  font: 700 25px/30px var(--font-type), monospace;
+  font:
+    700 25px/30px var(--font-type),
+    monospace;
   letter-spacing: 0;
   color: var(--red);
 }
@@ -685,7 +737,9 @@ html[data-sky="night"] .tw-tabs .k-tab:not([aria-current]) {
 }
 .tw .app-contact-replybox-label {
   padding: 0;
-  font: 700 16px/24px var(--font-type), monospace;
+  font:
+    700 16px/24px var(--font-type),
+    monospace;
   color: var(--ink);
 }
 .tw .app-contact-replybox-text {
@@ -777,7 +831,10 @@ body:has(.tw[data-typing]) .os-win[data-app="contact"] .os-bare-tools {
   .tw {
     --w: clamp(540px, 62svh, 640px);
     --top: 98px;
-    --base: min(calc(100svh - 60px), max(calc(var(--top) + 380px), calc(100svh - 90px - var(--w) * 0.47)));
+    --base: min(
+      calc(100svh - 60px),
+      max(calc(var(--top) + 380px), calc(100svh - 90px - var(--w) * 0.47))
+    );
   }
   .tw-stand {
     clip-path: inset(-20px -60px 0);
@@ -811,7 +868,11 @@ body:has(.tw[data-typing]) .os-win[data-app="contact"] .os-bare-tools {
     overscroll-behavior: contain;
     padding: 6px 38px 24px;
     /* a line fades out well before it could touch the metal bar */
-    mask: linear-gradient(transparent, #000 8px calc(100% - 24px), transparent calc(100% - 2px));
+    mask: linear-gradient(
+      transparent,
+      #000 8px calc(100% - 24px),
+      transparent calc(100% - 2px)
+    );
   }
   .tw-line {
     height: 34px;
@@ -873,10 +934,6 @@ body:has(.tw[data-typing]) .os-win[data-app="contact"] .os-bare-tools {
   .tw-said h2:has(~ .tw-mark),
   .tw-said:has(.tw-mark) h2 + p {
     padding-right: 190px;
-  }
-
-    body:has(.tw[data-room]) .os-dock:not(:hover, :focus-within, :active) {
-    translate: 0 100%;
   }
 }
 
