@@ -1,5 +1,6 @@
 "use client";
 
+import "@/components/room/pill.css";
 import "./notfound.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -19,9 +20,8 @@ const LIGHT = 1000;
 
 /**
  * 404: a power cut. The room is dark whatever the hour, the neon that
- * spells the name spells 404, and by the light of it hangs a note with
- * what the address probably meant. The switch beside it brings the light
- * back and leads home: a plain link underneath, so it works before any
+ * spells the name spells 404, and under it is what the address probably
+ * meant. The switch brings the light back and leads home: a plain link underneath, so it works before any
  * script does. A photo of the dark room (room/still-404) stands there
  * from the first paint, with the sign already on it.
  *
@@ -98,43 +98,34 @@ export function NotFoundApp({ standalone = false }: {
 
   return (
     <div className="nf" data-lit={lit || undefined}>
-      <div className="nf-note k-paper">
-        <i className="nf-tape" aria-hidden />
-        <h1>
-          {s.title.split("{path}")[0]}
-          <bdi>{middleTruncate(command === "/" ? "/" : `/${command}`, 34)}</bdi>
-          {s.title.split("{path}")[1]}
-        </h1>
-        <p>{guess ? s.meant : s.body}</p>
-        <div className="nf-keys">
-          {guess && (
-            <a
-              className="k-key nf-guess"
-              data-tone="green"
-              href={guess.href}
-              onClick={(e) => {
-                if (standalone || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-                e.preventDefault();
-                router.push(guess.href, { transitionTypes: ["app-open"] } as never);
-              }}
-            >
-              <span>{guess.name}</span>
-            </a>
-          )}
-          <button type="button" className="k-key" onClick={palette.open}>
-            {s.search}
-          </button>
-        </div>
-      </div>
+      <h1>
+        {s.title.split("{path}")[0]}
+        <bdi>{middleTruncate(command === "/" ? "/" : `/${command}`, 34)}</bdi>
+        {s.title.split("{path}")[1]}
+      </h1>
       <a className="nf-switch" href={home} onClick={flip}>
-        <span className="nf-plate" aria-hidden>
-          <i />
-        </span>
-        <span className="k-label">
-          {s.light}
-          <small>{s.home}</small>
-        </span>
+        <i aria-hidden />
+        <span>{s.light}</span>
       </a>
+      <div className="nf-keys">
+        {guess && (
+          <a
+            className="pill nf-guess"
+            href={guess.href}
+            aria-label={`${s.meant} ${guess.name}`}
+            onClick={(e) => {
+              if (standalone || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+              e.preventDefault();
+              router.push(guess.href, { transitionTypes: ["app-open"] } as never);
+            }}
+          >
+            <span>{guess.name}?</span>
+          </a>
+        )}
+        <button type="button" className="pill" onClick={palette.open}>
+          {s.search}
+        </button>
+      </div>
     </div>
   );
 }

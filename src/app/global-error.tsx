@@ -26,7 +26,7 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
         <title>{fr ? "Un fusible a sauté · Elliot Moreau" : "A fuse blew · Elliot Moreau"}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </head>
-      <body style={{ display: "grid", minHeight: "100svh", margin: 0, padding: "16px 0", boxSizing: "border-box", background: "#1c1315", colorScheme: "light" }}>
+      <body style={{ display: "grid", minHeight: "100svh", margin: 0, padding: "16px 0", boxSizing: "border-box", background: "#0c0a1e", colorScheme: "light" }}>
         <main style={{ display: "grid", minWidth: 0 }}>
           <Fuse
             title={fr ? "Un fusible a sauté" : "A fuse blew"}

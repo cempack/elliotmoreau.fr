@@ -1,54 +1,54 @@
 "use client";
 
+import "@/components/room/scene.css";
+import "@/components/room/sign.css";
 import "./library.css";
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { GhostPost } from "@/lib/ghost";
-import { AppWindow } from "@/components/os/AppWindow";
+import { Chevron } from "@/components/Out";
 import { useSiteData } from "@/components/os/SiteData";
 import { useContextMenu, useCopy } from "@/components/os/context/ContextMenu";
 import { room, useRoom, useRoomEffect } from "@/components/room/stage";
 import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
-import { Bookmark } from "@/components/Out";
-import { Book, Parcel } from "./Book";
+import { Blank, Book } from "./Book";
+import { PixelGlyph } from "@/components/glyphs";
+import { G_LETTER } from "../contact/glyphs";
+import { G_FEED, G_LIST } from "./glyphs";
 import { letGo, putBack, takeDown } from "./hand";
 import { HOLDS, SAID, boxOf, onPhoto, slotOf } from "./shelf";
 import { justClosed, last, useShelfSeat } from "./shelfRoom";
-import { Slip } from "./Slip";
-import { useBookmarks } from "./bookmarks";
-import { BLOG_URL, RSS_URL, dateLong, fmt } from "./util";
+import { NextPost } from "./NextPost";
+import { RSS_URL, dateLong, fmt } from "./util";
 
 /** from how many posts a search box is worth its place */
 const MANY = 8;
-const year = (p: GhostPost) => p.published_at.slice(0, 4);
 
 /**
- * Blog: the bookcase itself. The newest posts stand on its lit shelf with
- * their covers out, the newest first, larger, in a red band; the card beside
- * it (under it on a phone, where it is the page that scrolls) lists every one
- * in the same order. A tap on either takes the book down and opens it.
+ * Blog: the bookcase itself. The newest posts stand on it with their covers
+ * out, the newest first and larger, with a blank one for the post to come.
+ * The one that leans out is named on the wall, as things are everywhere in
+ * the room; a tap on a book takes it down and opens it.
  */
 export function Library({ catalog }: { catalog: GhostPost[] | null }) {
   const data = useSiteData();
   const { t, path, lang } = useI18n();
   const w = t.writing;
   const { blip } = useSound();
-  const { saved } = useBookmarks();
   const copy = useCopy();
   const router = useRouter();
-  const [query, setQuery] = useState("");
-  const [over, setOver] = useState<string | null>(null);
   const posts = catalog?.length ? catalog : data.posts;
   const out = data.posts.slice(0, HOLDS);
   /** the blog didn't answer, so nobody can say what is on it */
   const silent = data.sources.posts === "none";
-  /** how many things stand on the shelf: the posts, and a parcel for the one to come */
+  /** how many things stand on the shelf: the posts, and a blank one for the next */
   const n = Math.min(HOLDS, out.length + 1);
   const href = (p: GhostPost) => path(`/blog/${encodeURIComponent(p.slug)}`);
-  const q = query.trim().toLowerCase();
-  const shown = q ? posts.filter((p) => [p.title, p.excerpt, p.plaintext, ...p.tags.map((x) => x.name)].join(" ").toLowerCase().includes(q)) : posts;
+  const [picked, pick] = useState(0);
+  const post = out[Math.min(picked, out.length - 1)] as GhostPost | undefined;
+  const [asking, ask] = useState(false);
 
   // a cover on the page for each book on the shelf: over the photo it is the book, over the room it is only its link
   const root = useRef<HTMLDivElement>(null);
@@ -90,28 +90,28 @@ export function Library({ catalog }: { catalog: GhostPost[] | null }) {
       });
     });
   }, [r, n]);
-  const slot = over ? slotOf(out, over) : null;
+  // the one that is named leans out of the row
+  const slot = post ? picked : null;
   useRoomEffect((it) => {
     it.pull(slot);
     return () => it.pull(null);
   }, [slot]);
 
-  // coming back from a book: the list where it was, and the book returns to its place
+  // coming back from a book: it returns to its place
   useLayoutEffect(() => {
     const from = justClosed();
     if (!from) return letGo();
     // everything is where it was, so nothing makes an entrance (only known here: the book closes after this first renders)
     root.current?.setAttribute("data-back", "");
-    const { list } = last;
     last.slug = "";
     // (now, and once more after the router, which may leave a long article's scroll behind)
-    const there = () => window.scrollTo({ top: list, behavior: "instant" });
-    there();
-    requestAnimationFrame(there);
-    // on the shelf if it's in sight there, else beside its title in the list
-    const i = list > 40 ? null : slotOf(data.posts, from);
-    const row = Array.from(root.current?.querySelectorAll<HTMLElement>("ol a") ?? []).find((a) => a.dataset.post === from);
-    const place = i === null ? row : root.current?.querySelector<HTMLElement>(`[data-slot="${i}"]`);
+    const top = () => window.scrollTo({ top: 0, behavior: "instant" });
+    top();
+    requestAnimationFrame(top);
+    const i = slotOf(data.posts, from);
+    // (it is also the one that's named)
+    if (i) queueMicrotask(() => pick(i));
+    const place = i === null ? null : root.current?.querySelector<HTMLElement>(`[data-slot="${i}"]`);
     place?.setAttribute("data-out", "");
     const stands = () => {
       place?.removeAttribute("data-out");
@@ -131,34 +131,24 @@ export function Library({ catalog }: { catalog: GhostPost[] | null }) {
     r.lend(from ? Number(from.getAttribute("data-slot")) : null);
   }, [r]);
 
-  const open = (p: GhostPost) => (e: React.MouseEvent<HTMLElement>) => {
+  const open = (p: GhostPost, e: React.MouseEvent<HTMLElement>) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
     const i = slotOf(out, p.slug);
-    // from the shelf if it can be seen there, else from the list
-    const stands = i === null || window.scrollY > 40 ? null : root.current?.querySelector(`[data-slot="${i}"]`);
+    // from the shelf if it stands there, else from the list
+    const stands = i === null ? null : root.current?.querySelector(`[data-slot="${i}"]`);
     if (!takeDown(p.slug, stands ?? e.currentTarget)) return e.preventDefault();
-    last.list = window.scrollY;
     blip("page");
     if (stands) r?.lend(i);
   };
-  const point = (p: GhostPost) => ({
-    onPointerEnter: (e: React.PointerEvent) => e.pointerType === "mouse" && setOver(p.slug),
-    onPointerLeave: () => setOver(null),
-    onFocus: () => setOver(p.slug),
-    onBlur: () => setOver(null),
-  });
-  // the parcel leans out, and the slip is ready to be filled in
-  const reserve = () => {
-    r?.pull(out.length);
-    window.setTimeout(() => r?.pull(null), 420);
+  const along = (by: number) => {
+    pick((picked + by + out.length) % out.length);
     blip("tap");
-    root.current?.querySelector<HTMLElement>(".reserve input")?.focus();
   };
 
   useContextMenu(root, ({ link }) => {
     const slug = link?.pathname.match(/\/blog\/([^/]+)\/?$/)?.[1];
-    const post = slug ? posts.find((p) => p.slug === decodeURIComponent(slug)) : undefined;
-    if (!link || !post) return null;
+    const it = slug ? posts.find((p) => p.slug === decodeURIComponent(slug)) : undefined;
+    if (!link || !it) return null;
     const c = t.shell.context;
     return {
       coversLink: true,
@@ -166,7 +156,7 @@ export function Library({ catalog }: { catalog: GhostPost[] | null }) {
         { label: w.read, onSelect: () => link.click() },
         { label: c.newTab, onSelect: () => window.open(link.href, "_blank", "noopener,noreferrer") },
         { label: c.copyLink, onSelect: () => copy(link.href, c.linkCopied) },
-        ...(post.url ? [{ label: c.blogPost, onSelect: () => window.open(post.url, "_blank", "noopener") }] : []),
+        ...(it.url ? [{ label: c.blogPost, onSelect: () => window.open(it.url, "_blank", "noopener") }] : []),
       ],
     };
   });
@@ -181,69 +171,95 @@ export function Library({ catalog }: { catalog: GhostPost[] | null }) {
   }, []);
 
   return (
-    <AppWindow app="writing" bare>
-      <div ref={root} className="lib" data-real={r ? "" : undefined}>
-        {out.map((p, i) => (
-          <Link key={p.slug} data-slot={i} className="lib-book" href={href(p)} aria-hidden tabIndex={-1} onClick={open(p)} {...point(p)}>
-            <Book post={p} band={i ? undefined : SAID[lang].newest} />
-          </Link>
-        ))}
-        {n > out.length && (
-          <button type="button" data-slot={out.length} className="lib-book" aria-hidden tabIndex={-1} onClick={reserve}>
-            <Parcel label={out.length || silent ? SAID[lang].next : SAID[lang].first} />
-          </button>
+    <section ref={root} className="scene lib" data-real={r ? "" : undefined} aria-label={t.shell.apps.writing}>
+      <h1 className="sr-only">{t.shell.apps.writing}</h1>
+      {out.map((p, i) => (
+        <Link
+          key={p.slug}
+          data-slot={i}
+          className="lib-book"
+          href={href(p)}
+          aria-label={fmt(w.readLabel, { title: p.title })}
+          onClick={(e) => open(p, e)}
+          onPointerEnter={(e) => e.pointerType === "mouse" && pick(i)}
+          onFocus={() => pick(i)}
+        >
+          <Book post={p} band={i ? undefined : SAID[lang].newest} />
+        </Link>
+      ))}
+      {n > out.length && (
+        <button type="button" data-slot={out.length} className="lib-book" aria-label={w.memberTitle} onClick={() => ask(true)}>
+          <Blank label={out.length || silent ? SAID[lang].next : SAID[lang].first} />
+        </button>
+      )}
+      <article className="sign lib-sign" aria-live="polite">
+        <h2>{asking ? w.memberTitle : (post?.title ?? (silent ? w.slipBare : w.slipFirst))}</h2>
+        {post && !asking && (
+          <p>
+            <time dateTime={post.published_at}>{dateLong(w, post.published_at)}</time>
+            <span>{fmt(w.minutes, { n: Math.max(1, post.reading_time || 1) })}</span>
+          </p>
         )}
-        <section className="lib-card" aria-label={w.list} data-lenis-prevent>
-          {posts.length > 0 && (
-            <header>
-              <h2>{w.card}</h2>
-              <span>{fmt(posts.length === 1 ? w.countOne : w.count, { n: posts.length })}</span>
-            </header>
-          )}
-          {posts.length >= MANY && (
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} aria-label={w.search} placeholder={`${w.search}…`} />
-          )}
-          {posts.length > 0 && (
-            <ol>
-              {shown.map((p, i) => (
-                <Fragment key={p.slug}>
-                  {posts.length >= MANY && !q && i > 0 && year(p) !== year(shown[i - 1]) && <li className="lib-year">{year(p)}</li>}
-                  <li>
-                    <Link href={href(p)} data-post={p.slug} onClick={open(p)} {...point(p)} aria-label={fmt(w.readLabel, { title: p.title })}>
-                      <Book post={p} small band={p === posts[0] ? SAID[lang].newest : undefined} />
-                      <span>
-                        <strong>{p.title}</strong>
-                        <small>
-                          <time dateTime={p.published_at}>{dateLong(w, p.published_at)}</time>
-                          <span>{fmt(w.minutes, { n: Math.max(1, p.reading_time || 1) })}</span>
-                          {saved.includes(p.slug) && <Bookmark saved />}
-                        </small>
-                        {posts.length < 3 && p.excerpt && <em>{p.excerpt}</em>}
-                      </span>
-                    </Link>
-                  </li>
-                </Fragment>
-              ))}
-              {!shown.length && <li className="lib-none">{w.noMatch}</li>}
-            </ol>
-          )}
-          <Slip alone={posts.length ? undefined : silent ? "bare" : "first"} />
-          <footer>
-            <a href={BLOG_URL} target="_blank" rel="noopener" className="k-link" aria-label={w.openBlog}>
-              blog.elliotmoreau.fr
+        {asking || !post ? (
+          <NextPost onClose={post ? () => ask(false) : undefined} />
+        ) : (
+          <div>
+            <Link href={href(post)} data-main onClick={(e) => open(post, e)}>
+              {w.read}
+            </Link>
+            {out.length > 1 && (
+              <>
+                <button type="button" data-round onClick={() => along(-1)} aria-label={w.newer}>
+                  <Chevron back />
+                </button>
+                <button type="button" data-round onClick={() => along(1)} aria-label={w.older}>
+                  <Chevron />
+                </button>
+              </>
+            )}
+            {posts.length > out.length && (
+              <button type="button" data-round popoverTarget="lib-all" aria-label={w.allPosts} title={w.allPosts}>
+                <PixelGlyph cells={G_LIST} size={21} />
+              </button>
+            )}
+            <button type="button" data-round onClick={() => ask(true)} aria-label={w.memberTitle} title={w.memberTitle}>
+              <PixelGlyph cells={G_LETTER} size={21} />
+            </button>
+            <a href={RSS_URL} data-round target="_blank" rel="noopener" aria-label={w.rss} title={w.rss}>
+              <PixelGlyph cells={G_FEED} size={21} />
             </a>
-            {/* a button the size they all were: 88 by 31 */}
-            <a href={RSS_URL} target="_blank" rel="noopener" className="lib-88x31" aria-label={w.rss}>
+          </div>
+        )}
+      </article>
+      {posts.length > out.length && <Everything posts={posts} href={href} open={open} />}
+    </section>
+  );
+}
+
+/** the posts that are no longer on the shelf too, once there are more than it holds */
+function Everything({ posts, href, open }: { posts: GhostPost[]; href: (p: GhostPost) => string; open: (p: GhostPost, e: React.MouseEvent<HTMLElement>) => void }) {
+  const w = useI18n().t.writing;
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const shown = q ? posts.filter((p) => [p.title, p.excerpt, p.plaintext, ...p.tags.map((x) => x.name)].join(" ").toLowerCase().includes(q)) : posts;
+  return (
+    <div id="lib-all" popover="auto" className="lib-all" data-lenis-prevent>
+      <h2>{w.allPosts}</h2>
+      {posts.length >= MANY && <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} aria-label={w.search} placeholder={`${w.search}…`} />}
+      <ol>
+        {shown.map((p) => (
+          <li key={p.slug}>
+            <Link href={href(p)} onClick={(e) => open(p, e)}>
+              <Book post={p} small />
               <span>
-                <svg viewBox="0 0 11 11" width="22" height="22" shapeRendering="crispEdges" aria-hidden>
-                  <path d="M1 8h2v2H1zM1 4h2v1h1v1h1v1h1v3H5V8H4V7H3V6H1zM1 1h3v1h2v1h1v1h1v1h1v2h1v3H9V7H8V5H7V4H6V3H4V2H1z" />
-                </svg>
-                RSS
+                <strong>{p.title}</strong>
+                <time dateTime={p.published_at}>{dateLong(w, p.published_at)}</time>
               </span>
-            </a>
-          </footer>
-        </section>
-      </div>
-    </AppWindow>
+            </Link>
+          </li>
+        ))}
+      </ol>
+      {!shown.length && <p>{w.noMatch}</p>}
+    </div>
   );
 }

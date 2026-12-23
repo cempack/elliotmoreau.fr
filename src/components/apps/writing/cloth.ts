@@ -29,18 +29,18 @@ export const prints: Record<ReturnType<typeof design>, string> = {
   clouds: "2-1",
 };
 
-/* lit well enough to stand out from the dark books around them */
+/* strong enough to stand on a wall of any hour's colour */
 const cloths: Record<ReturnType<typeof design>, string> = {
-  system: "#2b4a7a",
-  type: "#a03a4e",
-  coast: "#1f7078",
-  music: "#6a4090",
-  castle: "#8a5a26",
-  tent: "#2f7550",
-  valley: "#2f7550",
-  mountain: "#2f6396",
-  city: "#b04a35",
-  clouds: "#3b72ad",
+  system: "#16337a",
+  type: "#a8234a",
+  coast: "#0b6b6b",
+  music: "#5b2f96",
+  castle: "#8a4a10",
+  tent: "#1f6a42",
+  valley: "#1f6a42",
+  mountain: "#1d5b96",
+  city: "#b23a22",
+  clouds: "#2a63a8",
 };
 
 export const clothOf = (post: Pick<GhostPost, "slug" | "tags">) => cloths[design(post)];
@@ -53,21 +53,22 @@ export const pictureOf = (post: Bound) => realImage(post) ?? printOf(post);
    and on a canvas for the room (cover.ts). The lines are broken here, so that
    both say the same thing in the same places. */
 
-/** what a letter of EmPixel takes, in ems: nearly all of them are 0.59 */
-const NARROW: Record<string, number> = { " ": 0.2, i: 0.22, l: 0.22, î: 0.22, ".": 0.22, ":": 0.22, "!": 0.22, "’": 0.27, ",": 0.27, "'": 0.27, "-": 0.33, "(": 0.37, ")": 0.37, I: 0.4, j: 0.5, a: 0.68, t: 0.68, à: 0.68, m: 0.77, w: 0.77, M: 0.77, W: 0.77, "«": 0.87, "»": 0.87, œ: 0.95 };
-const wide = (s: string) => Array.from(s).reduce((sum, c) => sum + (c === "\u200c" ? 0 : NARROW[c] ?? 0.59), 0);
+/** what a letter takes, in ems, as the site's typeface sets it at this weight */
+const WIDTHS: Record<string, string> = { 0.2: "’'", 0.26: " .:!", 0.31: "iljI;îï\",", 0.38: "()“”", 0.48: "-", 0.54: "fLtF", 0.6: "zEZ17É/", 0.65: "ckvyKT23?ç045689", 0.77: "dgBCDGHOQSUVXYÇ«»AÀ", 0.84: "N&", 1: "mwMW", 1.13: "œ" };
+const LETTER = new Map(Object.entries(WIDTHS).flatMap(([w, all]) => Array.from(all, (c) => [c, Number(w)] as const)));
+/** (set a little tight, as on every sign) */
+const wide = (s: string) => Array.from(s).reduce((sum, c) => sum + (LETTER.get(c) ?? 0.68) - 0.02, 0);
 
 /** where the lettering starts, how wide a line may be, and how far down it may go before the picture */
-export const LETTERS = { x: 46, y: 54, wide: 416, tall: 351 };
-/** below this a small book's title can't be read on a phone: rather fewer words, the list has them all */
-const LEAST = 62;
+export const LETTERS = { x: 40, y: 44, wide: 424, tall: 312 };
+/** below this a small book's title can't be read on a phone: rather fewer words, the sign has them all */
+const LEAST = 54;
 /** a title as large as its cover takes: the size, and its lines */
 export function lettering(title: string) {
-  // (EmPixel joins f and i into something that reads as an A)
-  const words = title.trim().replace(/f(?=[fil])/g, "f\u200c").split(/\s+/);
+  const words = title.trim().split(/\s+/);
   const longest = Math.max(...words.map(wide));
   let [size, lines, most] = [LEAST, [title], 1];
-  for (size of [92, 84, 76, 68, LEAST, 54, 48, 42, 36]) {
+  for (size of [92, 84, 76, 68, 60, LEAST, 48, 42, 36]) {
     if (longest * size > LETTERS.wide && size > 36) continue;
     lines = [];
     for (const word of words) {
@@ -75,7 +76,7 @@ export function lettering(title: string) {
       if (lines.length && wide(next) * size <= LETTERS.wide) lines[lines.length - 1] = next;
       else lines.push(word);
     }
-    most = Math.floor(LETTERS.tall / (size * 1.03));
+    most = Math.floor(LETTERS.tall / size);
     if (lines.length <= most) return { size, lines };
     if (size <= LEAST) break;
   }

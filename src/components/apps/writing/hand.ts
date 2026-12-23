@@ -143,11 +143,7 @@ export function takeDown(slug: string, from: Element) {
     const i = Array.from(behind.querySelectorAll("[data-slot]")).indexOf(from);
     if (i >= 0) still.querySelectorAll("[data-slot]")[i]?.remove();
     root.prepend(still);
-    const [card, real] = [still, behind].map((el) => el.querySelector<HTMLElement>(".lib-card"));
-    if (card && real) {
-      card.scrollTop = real.scrollTop;
-      card.animate({ opacity: [1, 0], transform: ["none", "translateY(70px)"] }, { duration: 300, easing: "cubic-bezier(0.4, 0, 0.8, 0.6)", fill: "both" });
-    }
+    still.querySelector(".sign")?.animate({ opacity: [1, 0], transform: ["none", "translateY(24px)"] }, { duration: 260, easing: "cubic-bezier(0.4, 0, 0.8, 0.6)", fill: "both" });
   }
 
   const start = window.location.pathname;

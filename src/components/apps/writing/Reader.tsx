@@ -2,6 +2,7 @@
 
 import "./reader.css";
 import "./prose.css";
+import "@/components/room/pill.css";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -13,8 +14,9 @@ import { useToast } from "@/components/Toasts";
 import { useSiteData } from "@/components/os/SiteData";
 import { useContextMenu } from "@/components/os/context/ContextMenu";
 import { useRoomEffect } from "@/components/room/stage";
-import { useLowShelf } from "@/components/os/dock/low";
 import { WinIcon } from "@/components/os/window/WinIcon";
+import { PixelGlyph } from "@/components/glyphs";
+import { G_PEN } from "../contact/glyphs";
 import { Bookmark, Chevron, Out } from "@/components/Out";
 import { Book } from "./Book";
 import { useBookmarks } from "./bookmarks";
@@ -22,7 +24,7 @@ import { clothOf, pictureOf } from "./cloth";
 import { arrive, leave, takeDown } from "./hand";
 import { slotOf } from "./shelf";
 import { last, useShelfSeat } from "./shelfRoom";
-import { Slip } from "./Slip";
+import { NextPost } from "./NextPost";
 import { Spacing } from "./Spacing";
 import { dateLong, fmt, primaryTag, realImage } from "./util";
 
@@ -59,8 +61,6 @@ export function Reader({ post, html, newer, older, sample }: { post: GhostPost; 
 
   // its copy on the shelf is the one in your hands
   useShelfSeat();
-  // the Dock's icons don't stand on the text (a phone has the board there instead)
-  useLowShelf();
   const slot = slotOf(data.posts, post.slug);
   useRoomEffect((r) => {
     r.lend(slot);
@@ -247,7 +247,7 @@ export function Reader({ post, html, newer, older, sample }: { post: GhostPost; 
 
       <aside className="tome-facing">
         <div>
-          <Link href={back} className="k-key">
+          <Link href={back} className="pill">
             <Chevron back /> {w.shelf}
           </Link>
           {list && (
@@ -257,7 +257,7 @@ export function Reader({ post, html, newer, older, sample }: { post: GhostPost; 
             </nav>
           )}
           <p className="tome-time">{time}</p>
-          <button type="button" className="k-key tome-keep" aria-pressed={kept} onClick={ribbon}>
+          <button type="button" className="pill tome-keep" aria-pressed={kept} onClick={ribbon}>
             <Bookmark saved={kept} /> {kept ? w.kept : w.keepShort}
           </button>
         </div>
@@ -287,15 +287,12 @@ export function Reader({ post, html, newer, older, sample }: { post: GhostPost; 
         <div ref={prose} className="prose" lang={lang === "fr" && sample ? "en" : undefined} dangerouslySetInnerHTML={{ __html: html }} />
 
         <footer className="tome-end">
-          <svg viewBox="0 0 23 5" width="69" height="15" shapeRendering="crispEdges" aria-hidden>
-            <path d="M2 0h1v1h1v1h1v1H4v1H3v1H2V4H1V3H0V2h1V1h1zM11 0h1v1h1v1h1v1h-1v1h-1v1h-1V4h-1V3H9V2h1V1h1zM20 0h1v1h1v1h1v1h-1v1h-1v1h-1V4h-1V3h-1V2h1V1h1z" fill="currentColor" />
-          </svg>
           <div className="tome-answer">
-            <p>{w.writeBackBody}</p>
-            <Link href={reply} className="k-key" data-tone="red">
+            <Link href={reply} className="pill" data-main>
+              <PixelGlyph cells={G_PEN} size={14} />
               {w.writeBackCta}
             </Link>
-            <button type="button" className="k-key" onClick={share}>
+            <button type="button" className="pill" onClick={share}>
               {w.share}
             </button>
           </div>
@@ -326,13 +323,16 @@ export function Reader({ post, html, newer, older, sample }: { post: GhostPost; 
               )}
             </nav>
           )}
-          <Slip />
+          <section className="tome-post">
+            <h2>{w.memberTitle}</h2>
+            <NextPost />
+          </section>
           {sample ? (
             <p className="tome-source">{w.sampleBody}</p>
           ) : (
             post.url && (
               <p className="tome-source">
-                <a href={post.url} target="_blank" rel="noopener" className="k-link" aria-label={fmt(w.onBlogLabel, { title: post.title })}>
+                <a href={post.url} target="_blank" rel="noopener" aria-label={fmt(w.onBlogLabel, { title: post.title })}>
                   {w.onBlog} <Out />
                 </a>
               </p>
@@ -345,7 +345,7 @@ export function Reader({ post, html, newer, older, sample }: { post: GhostPost; 
         <span className="tome-line" data-ribbon aria-hidden>
           <i />
         </span>
-        <Link href={back} className="k-key">
+        <Link href={back} className="pill">
           <Chevron back /> {w.shelf}
         </Link>
         {list ? (
@@ -365,7 +365,7 @@ export function Reader({ post, html, newer, older, sample }: { post: GhostPost; 
             </span>
           </span>
         )}
-        <button type="button" className="k-key tome-mark" data-round aria-pressed={kept} aria-label={w.keep} onClick={ribbon}>
+        <button type="button" className="pill tome-mark" data-round aria-pressed={kept} aria-label={w.keep} onClick={ribbon}>
           <Bookmark saved={kept} />
         </button>
       </div>

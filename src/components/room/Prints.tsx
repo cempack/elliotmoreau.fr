@@ -25,7 +25,7 @@ export function Prints() {
   const name = song ? `${song.title} ${song.artist}` : track ? `${track.title} ${track.artist}` : "Elliot";
   const greeting = lang === "fr" ? "Cher Elliot," : "Dear Elliot,";
 
-  // the newest posts, covers out; where one is still to come, a book in brown paper
+  // the newest posts, covers out; where one is still to come, a book with a blank cover
   const { newest, first, next } = SAID[lang];
   const silent = data.sources.posts === "none";
   useRoomEffect(
@@ -40,7 +40,7 @@ export function Prints() {
       }
       const out = posts.slice(0, HOLDS);
       const row = standing(Math.min(HOLDS, out.length + 1));
-      const books = row.map((b, i) => ({ ...b, cloth: out[i] ? clothOf(out[i]) : "#9c7446" }));
+      const books = row.map((b, i) => ({ ...b, cloth: out[i] ? clothOf(out[i]) : "#fffdf8" }));
       r.shelve(books);
       sweep(books);
       Promise.all([import("./prints"), import("../apps/writing/cover")]).then(([{ printed }, draw]) =>
@@ -48,7 +48,7 @@ export function Prints() {
           const p = out[i];
           const c = await (p
             ? draw.cover({ title: p.title, cloth: clothOf(p), art: printOf(p), band: i ? undefined : newest })
-            : draw.parcel(out.length || silent ? next : first));
+            : draw.blank(out.length || silent ? next : first));
           if (!dead) r.show(`cover${i}`, printed(c));
         })
       );

@@ -13,8 +13,8 @@ export const HOLDS = 3;
 
 /** what's written on the books themselves, for the room as well as the page */
 export const SAID = {
-  en: { newest: "New", first: "Volume one", next: "Soon" },
-  fr: { newest: "Nouveau", first: "Premier tome", next: "Bientôt" },
+  en: { newest: "New", first: "Soon", next: "Soon" },
+  fr: { newest: "Nouveau", first: "Bientôt", next: "Bientôt" },
 };
 
 /** a book as it was modelled, and the shelf it stands on, in metres */
@@ -49,16 +49,12 @@ export const upright = (W: number, H: number) => W / H < 1.15;
 
 /** the view of the shelf in a window: pixels to the metre, the middle of the row, and the line the books stand on */
 export function view(W: number, H: number) {
-  // a phone: the row right across, under the menu bar. All in widths, so that a photo lines up with it too
-  if (upright(W, H)) return { scale: 1.2 * W, x: W / 2, y: 0.64 * W };
-  const free = W * 0.97 - cardWidth(W);
-  const [top, foot] = H < 560 ? [40, 62] : [46, 100];
-  const high = (H - top - foot) * (H < 560 ? 0.8 : 0.64);
-  const scale = Math.min((free * 0.84) / ROW, high / (BIG * TALL));
-  return { scale, x: free / 2, y: top + (H - top - foot) * 0.48 + (scale * BIG * TALL) / 2 };
+  // a phone: the row right across, over the sign. All in widths, so that a photo lines up with it too
+  if (upright(W, H)) return { scale: 1.17 * W, x: W / 2, y: 0.76 * W };
+  // on its side: the sign is on the left, the books on the right
+  if (H < 560) return { scale: Math.min((W * 0.6) / ROW, (H * 0.62) / (BIG * TALL)), x: W * 0.66, y: H * 0.8 };
+  return { scale: Math.min((W * 0.66) / ROW, (H * 0.49) / (BIG * TALL)), x: W * 0.52, y: H * 0.595 };
 }
-/** the card beside the shelf (library.css has the same sum) */
-const cardWidth = (W: number) => Math.min(470, Math.max(320, W * 0.32));
 
 /** where the camera stands for it, `clear` being what the room already does to make space (RoomLayer) */
 export function seat(W: number, H: number, clear: Clear) {
@@ -89,7 +85,7 @@ export function onPhoto(i: number, n: number, W: number, H: number) {
   const v = view(pw, ph);
   const { x, size } = standing(n)[i];
   const s = v.scale * k;
-  const left = (W - pw * k) * (tall ? 0.5 : 0.35);
+  const left = (W - pw * k) * 0.5;
   const top = (H - ph * k) * (tall ? 0 : 0.5);
   const [w, h] = [size * WIDE * s, size * TALL * s];
   return { x: left + v.x * k + (x - MIDDLE) * s - w / 2, y: top + v.y * k - h, w, h };

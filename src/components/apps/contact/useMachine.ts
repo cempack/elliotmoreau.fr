@@ -5,7 +5,7 @@ import { SHEET_L, SHEET_W } from "@/components/room/sheet";
 import { useRoom, writing } from "@/components/room/stage";
 import { useReduced } from "@/hooks/env";
 import { useSound } from "@/lib/sound";
-import { isWide, onPhoto, pageFor, type Page, type View } from "./place";
+import { onPhoto, pageFor, type Page, type View } from "./place";
 
 export type Field = HTMLInputElement | HTMLTextAreaElement;
 type El = React.RefObject<HTMLElement | null>;

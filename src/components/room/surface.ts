@@ -253,7 +253,8 @@ export function surface(file: RoomFile, name: string, base: string, mapped: bool
   const at = (n: string) => `${base}${n}${small && HALVED.has(n) ? "-s" : ""}.webp`;
   // the printed discs lie on the keys: they win over the rim under them
   if (name === "keys") Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
-  if (d.map) m.map = picture(at(d.map), { ...o, srgb: true, pixel: !!d.pixel });
+  // (the bookcase is built into the wall and painted with it: its own wood no longer shows)
+  if (d.map && !name.startsWith("green")) m.map = picture(at(d.map), { ...o, srgb: true, pixel: !!d.pixel });
   if (d.normal) {
     m.normalMap = picture(at(d.normal), o);
     if (name === "brick") m.normalScale.setScalar(1.25);

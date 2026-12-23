@@ -110,7 +110,7 @@
   }
 }
 /* only an arrow or a picture on it */
-.sign button[data-round] {
+.sign [data-round][data-round] {
   width: 46px;
   padding: 0;
 }

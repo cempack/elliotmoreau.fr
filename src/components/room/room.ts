@@ -137,6 +137,9 @@ const ARM_OVER = 0.38;
 /** Poupie naps a little further up the rug than where the model has them, clear of the Dock */
 const NAP = -0.3;
 
+/** how much of the paint each surface takes: the floor is a shade deeper, and so is the inside of the bookcase */
+const COAT: Record<string, number> = { floorpaint: 0.9, green: 1.25, greenin: 1.1 };
+
 /** where Poupie is when something else than the nap decides: their paws, which way they face, how squashed they are */
 export type Perch = { x: number; y: number; z: number; turn: number; squash: number };
 
@@ -410,7 +413,9 @@ export class Room {
       else if (p.mat === "neon" || p.mat === "lantern" || p.mat === "lampglow") m = this.glow[p.mat];
       else {
         m = materials.get(key) ?? surface(file, p.mat, o.base, p.mapped, this.mix, this.shared, aniso, o.small);
-        if (!materials.has(key) && (p.mat === "wallpaint" || p.mat === "floorpaint")) this.painted.push(m as MeshStandardMaterial);
+        if (!materials.has(key) && ["wallpaint", "floorpaint", "green", "greenin"].includes(p.mat)) {
+          this.painted.push(m as MeshStandardMaterial);
+        }
         materials.set(key, m);
       }
       const mesh = new Mesh(p.geometry, m);
@@ -818,7 +823,7 @@ export class Room {
     const { file, hour: h, weights, paint } = this;
     const up = smooth(this.wake);
     paint.copy(h.paint).lerp(this.worked, smooth(this.worn));
-    for (const m of this.painted) m.color.copy(paint).multiplyScalar(m.name === "floorpaint" ? 0.9 : 1);
+    for (const m of this.painted) m.color.copy(paint).multiplyScalar(COAT[m.name] ?? 1);
     // painted walls throw their colour back at everything else
     const lum = 0.3 * paint.r + 0.55 * paint.g + 0.15 * paint.b;
     const cast = (w: Vector3, k: number) => w.set(w.x * (1 + (paint.r / lum - 1) * k), w.y * (1 + (paint.g / lum - 1) * k), w.z * (1 + (paint.b / lum - 1) * k));
@@ -1244,6 +1249,8 @@ export class Room {
   onFloor: ((c: Color) => void) | null = null;
   private tone() {
     if (!this.onFloor) return;
+    // in front of the bookcase there are things all over: its own paint says it better
+    if (this.at === "blog") return this.onFloor(this.paint.clone().multiplyScalar(0.62));
     const gl = this.gl.getContext();
     const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight];
     const tall = w / h < 1.15;

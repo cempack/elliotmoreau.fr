@@ -16,7 +16,7 @@
 .hand-dim {
   position: absolute;
   inset: 0;
-  background: rgb(20 11 14 / 0.5);
+  background: rgb(8 12 44 / 0.45);
   will-change: opacity;
 }
 .hand-book {
@@ -29,15 +29,11 @@
 .hand-still {
   z-index: 0;
 }
-.hand .hand-still.lib::before,
-.hand .hand-still.lib::after {
-  display: none;
-}
 .hand-page,
 .hand-inside {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgb(90 58 28 / 0.3), transparent 9%), linear-gradient(var(--k-paper-shade), var(--k-paper-shade)), #faf0d9;
+  background: #fffdf8;
 }
 .hand-page {
   overflow: hidden;
@@ -56,7 +52,7 @@
 }
 .hand-film {
   aspect-ratio: 16 / 9;
-  background: #2b1e22;
+  background: #0a1f4d;
 }
 .hand-cover {
   position: absolute;
@@ -82,10 +78,10 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: rgb(36 16 8 / 0.12);
+  background: rgb(10 10 40 / 0.08);
 }
 html[data-sky="night"] .hand-cover .bk::after {
-  background: rgb(36 16 8 / 0.26);
+  background: rgb(10 10 40 / 0.2);
 }
 
 /* on the way out the copies are what's seen: of the list, which can still be tapped, and of the page, which isn't there yet */
