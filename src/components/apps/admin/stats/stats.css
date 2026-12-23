@@ -1,12 +1,12 @@
 /* ───────────── Stats (StatsPane.tsx) and Today's glance (Glance.tsx) ─────────────
    One ink for data, the computer's green, 7:1 on the paper. The period
-   before is a brown gray at 3.4:1. Text never wears the data's colour; a
+   before is a gray at 4:1. Text never wears the data's colour; a
    mark beside it carries the identity. */
 
 .st,
 .st-glance {
-  --st-ink: #1f5f54;
-  --st-prev: #8f7d74;
+  --st-ink: #17694f;
+  --st-prev: #857d82;
   /* the paper's own tone, for the rings that keep dots apart from lines */
   --st-ring: var(--panel);
 }
@@ -95,17 +95,17 @@
   background: var(--key);
   box-shadow:
     inset 0 0 0 1px var(--key-edge),
-    inset 0 -4px var(--key-shade);
+    0 1px 2px #211c221a;
   text-align: left;
 }
 @media (hover: hover) {
-  .st-kpi:hover {
-    background: #fff;
+  .st-kpi:not([aria-selected="true"]):hover {
+    background: var(--night);
   }
 }
 .st-kpi[aria-selected="true"] {
   background: var(--glass);
-  box-shadow: inset 0 3px 5px #0b231e80;
+  box-shadow: none;
   color: var(--glass-ink);
 }
 .st-kpi-label {
@@ -136,7 +136,7 @@
 }
 .st-kpi[aria-selected="true"] .st-kpi-delta,
 .st-kpi[aria-selected="true"] .st-kpi-delta > span {
-  color: #d6dfcb;
+  color: #dce7e2;
 }
 .st-kpis-note {
   color: var(--quiet);
@@ -198,7 +198,7 @@
   display: block;
 }
 .st-grid {
-  stroke: #2e21301f;
+  stroke: #211c221f;
   shape-rendering: crispEdges;
 }
 .st-tick {
@@ -236,7 +236,7 @@
   fill: var(--st-prev);
 }
 .st-cross {
-  stroke: #2e213066;
+  stroke: #211c2266;
   shape-rendering: crispEdges;
 }
 
@@ -314,12 +314,12 @@
   width: 100%;
   min-height: 8rem;
   border-radius: 8px;
-  background: #a9d0cf;
+  background: #d9e8ea;
 }
 .st-map-land {
   position: absolute;
   inset: 0;
-  color: #e8d3a2;
+  color: #a9bcae;
 }
 .st-map-dots {
   position: absolute;
@@ -327,11 +327,11 @@
 }
 .st-map-dot {
   fill: var(--st-ink);
-  stroke: #fffaf0;
+  stroke: #fff;
   stroke-width: 1.5;
 }
 .st-map-dots g[data-on] .st-map-dot {
-  fill: var(--accent);
+  fill: #a8431f;
 }
 .st-map-hit {
   fill: transparent;
@@ -351,7 +351,7 @@
 }
 .st-live-count strong {
   margin-right: 4px;
-  font: 400 40px/1 var(--pixel);
+  font: 700 34px/1.1 var(--font-sans);
 }
 .st-feed li {
   display: grid;
@@ -386,11 +386,11 @@
   font-size: 14.5px;
 }
 .st-rank tr {
-  --wash: #1f5f542b;
+  --wash: #17694f2b;
   background: linear-gradient(90deg, var(--wash) var(--w), transparent var(--w));
 }
 .st-rank tr[data-on] {
-  --wash: #1f5f5466;
+  --wash: #17694f66;
 }
 .st-rank th {
   width: 100%;
@@ -418,7 +418,7 @@
 .st-rank-label {
   overflow: hidden;
   text-decoration: underline;
-  text-decoration-color: #2e213055;
+  text-decoration-color: #211c2255;
   text-overflow: ellipsis;
   text-underline-offset: 3px;
   white-space: nowrap;
@@ -470,7 +470,7 @@
 .st-week-cell {
   aspect-ratio: 1;
   border-radius: 2px;
-  background: #2e213012;
+  background: #211c2212;
 }
 .st-week-cell[data-step="1"] {
   background: color-mix(in srgb, var(--st-ink) 24%, var(--st-ring));
@@ -537,7 +537,8 @@
   gap: 0 8px;
 }
 .st-glance-value strong {
-  font: 400 40px/1.1 var(--pixel);
+  font: 700 34px/1.2 var(--font-sans);
+  letter-spacing: -0.02em;
 }
 .st-glance-value span {
   margin-left: auto;

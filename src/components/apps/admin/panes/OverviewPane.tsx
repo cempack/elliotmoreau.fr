@@ -15,7 +15,7 @@ const OTHER = "__other";
 const SHOWN = 4;
 
 /**
- * Where the admin opens: Toulouse right now and what visitors are told,
+ * Where the admin opens: what visitors are told right now,
  * with the one switch that changes it (home, or away somewhere until a
  * date); then the letters still waiting for an answer, and today's
  * visitors.
@@ -59,15 +59,10 @@ export function OverviewPane({ data, onSaved }: { data: Overview; onSaved: () =>
   return (
     <Page title={o.title} wide>
       <section className="adm-now" aria-label={o.where}>
-        <div className="adm-view" aria-hidden />
-        <div className="adm-now-card">
-          <p className="adm-clock">
-            Toulouse <time>{time}</time>
-          </p>
-          <div className="adm-told">
-            <h2 className="adm-label">{o.visitorsSee}</h2>
-            <p aria-live="polite">{line}</p>
-          </div>
+        <div className="adm-told">
+          <h2 className="adm-label">{fill(o.visitorsSeeAt, { time })}</h2>
+          <p aria-live="polite">{line}</p>
+        </div>
           <Segmented
             label={o.where}
             value={away ? "away" : "home"}
@@ -77,7 +72,6 @@ export function OverviewPane({ data, onSaved }: { data: Overview; onSaved: () =>
               { value: "away", label: o.away },
             ]}
           />
-        </div>
         {trip && <p className="adm-hint adm-now-trip">{fill(o.trip, { place: trip })}</p>}
         {away && (
           <div className="adm-grid adm-now-away">

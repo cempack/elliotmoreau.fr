@@ -12,12 +12,11 @@ import { isLand } from "@/components/apps/atlas/land";
 
 type View = { west: number; north: number; spanLon: number; spanLat: number };
 
-// a printed chart, as in the Atlas
-const SEA: [number, number, number] = [169, 208, 207];
-const SEA_GRID: [number, number, number] = [148, 190, 191];
-const LAND: [number, number, number] = [226, 201, 150];
-const LAND_HI: [number, number, number] = [247, 230, 189];
-const MARK = { home: "#2e2130", been: "#2b6655", want: "#8d6a1f", pin: "#ad3521" };
+const SEA: [number, number, number] = [217, 232, 234];
+const SEA_GRID: [number, number, number] = [196, 215, 218];
+const LAND: [number, number, number] = [169, 188, 174];
+const LAND_HI: [number, number, number] = [190, 206, 194];
+const MARK = { home: "#a8431f", been: "#17694f", want: "#8a6410", pin: "#a3241a" };
 
 const WORLD: View = { west: -180, north: 90, spanLon: 360, spanLat: 180 };
 const round = (n: number) => Math.round(n * 100) / 100;

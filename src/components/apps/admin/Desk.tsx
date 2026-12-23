@@ -46,8 +46,7 @@ function Art({ of, size }: { of: View; size: number }) {
 }
 
 /**
- * The admin, signed in. The computer's green glass runs edge to edge, with
- * the sections on it; the section that's open is a sheet of paper on top.
+ * The admin, signed in: the sections, and the one that's open.
  * Wide: the sections stand on the left. Narrow: four tabs at the thumb,
  * the last one a page with everything, as icons.
  */
@@ -107,13 +106,13 @@ export function Desk({ onLock }: { onLock: () => void }) {
 
   const away = (
     <>
-      <Link href={path("/")} className="adm-glass-link">
+      <Link href={path("/")} className="adm-out">
         {a.desk.site}
       </Link>
-      <a href={switchLocaleHref(pathname, other)} className="adm-glass-link" lang={other} onClick={() => rememberLocale(other)}>
+      <a href={switchLocaleHref(pathname, other)} className="adm-out" lang={other} onClick={() => rememberLocale(other)}>
         {other === "fr" ? "Français" : "English"}
       </a>
-      <button type="button" className="adm-glass-link" onClick={onLock}>
+      <button type="button" className="adm-out" onClick={onLock}>
         {a.common.lock}
       </button>
     </>

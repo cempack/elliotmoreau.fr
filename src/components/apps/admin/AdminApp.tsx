@@ -11,9 +11,8 @@ import { hasUnsaved } from "./route";
 import { Btn } from "./ui";
 
 /**
- * Elliot's admin, on the room's old computer. Locked, it is the machine
- * itself with the question on its glass; a passkey opens it, and the glass
- * fills the page (Desk). A page of its own: no top bar, Dock or live room
+ * Elliot's admin. Locked, it asks for a passkey (Lock); open, it is the
+ * sections and the one that's picked (Desk). A page of its own: no top bar, Dock or live room
  * (OSShell), so it opens fast. Reached from the Terminal (`sudo -i`);
  * hidden everywhere else.
  */
@@ -70,7 +69,7 @@ export function AdminApp() {
     );
   if (!state)
     return (
-      <Screen busy={!failed}>
+      <Screen>
         <h1>{a.lock.locked}</h1>
         <p role="status">{failed ? a.lock.errors.unavailable : a.common.loading}</p>
         {failed && (

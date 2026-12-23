@@ -23,23 +23,14 @@ function ceremonyError(err: unknown): string {
   return "failed";
 }
 
-/**
- * The room's computer, close up, with whatever is asked on its glass. A
- * photo, not the live room: this has to open at once.
- */
-export function Screen({ busy, children }: { busy?: boolean; children: React.ReactNode }) {
+/** Whatever is asked before the admin opens, on a card over a photo of the room (not the live one: this has to open at once). */
+export function Screen({ children }: { children: React.ReactNode }) {
   return (
     <div className="adm-lock">
-      <div className="adm-photo" aria-hidden />
-      <div className="adm-glass" data-busy={busy || undefined}>
-        <p className="adm-glass-bar" aria-hidden>
-          emOS
-        </p>
-        <div className="adm-glass-body">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="adm-glass-art" src="/desk/admin-system.png" alt="" width={88} height={88} />
-          {children}
-        </div>
+      <div className="adm-door">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/desk/admin-system.png" alt="" width={72} height={72} />
+        {children}
       </div>
     </div>
   );
@@ -128,13 +119,13 @@ export function Lock({
     setError("");
   };
   const problem = (
-    <p className="adm-glass-error" role="alert">
+    <p className="adm-error" role="alert">
       {error}
     </p>
   );
 
   return (
-    <Screen busy={busy}>
+    <Screen>
       <h1>{title}</h1>
       {!supported ? (
         <p>{l.errors.unsupported}</p>
@@ -145,7 +136,7 @@ export function Lock({
             {busy ? l.waiting : l.unlock}
           </Btn>
           {problem}
-          <button type="button" className="adm-glass-link" onClick={() => to("recovery")}>
+          <button type="button" className="adm-link" onClick={() => to("recovery")}>
             {l.lost}
           </button>
         </>
@@ -204,7 +195,7 @@ export function Lock({
             {busy ? l.waiting : l.useCode}
           </Btn>
           {problem}
-          <button type="button" className="adm-glass-link" onClick={() => to("locked")}>
+          <button type="button" className="adm-link" onClick={() => to("locked")}>
             {l.back}
           </button>
         </form>
