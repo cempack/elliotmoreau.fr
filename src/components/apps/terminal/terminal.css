@@ -10,7 +10,7 @@
   translate: 0 -100%;
 }
 .code-line {
-  --type: min(clamp(60px, 8.2vw, 150px), calc((100vw - 150px) / var(--n) / 0.6));
+  --type: min(clamp(60px, 8.2vw, 150px), calc((100vw - 170px) / var(--n) / (0.12 + 0.52 * var(--wide))));
   position: absolute;
   z-index: 2;
   left: clamp(22px, 4vw, 64px);
@@ -20,6 +20,7 @@
   gap: calc(var(--type) * 0.07);
   height: clamp(60px, 8.2vw, 150px);
   font: 700 var(--type) / 1 var(--font-show);
+  font-stretch: calc(var(--wide) * 100%);
   letter-spacing: -0.03em;
 }
 .code-line label {
@@ -144,7 +145,7 @@
 }
 @media (max-aspect-ratio: 115 / 100) {
   .code-line {
-    --type: min(17vw, 92px, calc((100vw - 158px) / var(--n) / 0.6));
+    --type: min(17vw, 92px, calc((100vw - 158px) / var(--n) / (0.12 + 0.52 * var(--wide))));
     height: min(17vw, 92px);
     bottom: calc(var(--foot, 96px) + 16px);
   }

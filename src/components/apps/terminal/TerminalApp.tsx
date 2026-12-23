@@ -22,6 +22,24 @@ const LAMPS: Lamp[] = ["lantern", "shelf", "desk", "neon"];
 /** what it types by itself while nobody does ("": hello, which nothing answers to) */
 const SHOWN = ["poupie", "globe", "typewriter", "", "duck", "records", "croissant"];
 const narrow = () => window.innerWidth / window.innerHeight < 1.15;
+/**
+ * The camera, gone up to something along the line it is seen on from the
+ * usual place: what didn't hide it from there won't now. It stands above the
+ * words, to their right where there is room.
+ */
+function closer(b: readonly number[], W: number, H: number) {
+  const mid = [0, 1, 2].map((i) => (b[i] + b[i + 3]) / 2);
+  const from = [0.1, 1.72, 7.9].map((v, i) => v - mid[i]);
+  const far = Math.hypot(...from);
+  const [a, half] = [W / H, Math.tan((38 * Math.PI) / 360)];
+  const tall = a < 1.15;
+  const near = Math.max((b[4] - b[1]) / 0.42, (b[3] - b[0]) / ((tall ? 0.62 : 0.4) * a)) / 2 / half;
+  const d = Math.min(far * (tall ? 0.95 : 0.8), Math.max(1.7, near + (b[5] - b[2]) / 2));
+  const eye = from.map((v, i) => mid[i] + (v / far) * d) as [number, number, number];
+  const [x, y] = [(tall ? 0 : 0.22) * d * half * a, (tall ? 0.3 : 0.2) * d * half];
+  // (sideways and down with the eye too, so that it is still looked at along that line)
+  return { eye: [eye[0] - x, eye[1], eye[2]] as [number, number, number], look: [mid[0] - x, mid[1] - y, mid[2]] as [number, number, number], fov: 38, lean: 0.3 };
+}
 const thingBy = (id: string) => THINGS.find((t) => t.id === id)!;
 
 /**
@@ -63,6 +81,8 @@ export function TerminalApp() {
   const unknown = !!text && !thing && !order && text.trim().length > 1 && !promising(text);
   const said = unknown ? text.trim() : idle && !showing && ghosted === hint ? hint : "";
   const word = text || (over && !help ? nameOf(over, lang) : ghosted);
+  // a short word stands wide, a long one narrow: they all take about as much room
+  const wide = Math.max(0.82, Math.min(1.5, 1.86 - 0.09 * (idle ? hint : word).length));
 
   // the room goes into code as the Terminal opens, and comes out of it on the way to wherever is next
   const leaving = useRef<Thing | null>(null);
@@ -80,6 +100,12 @@ export function TerminalApp() {
     r?.name(named);
     if (r && named && narrow()) r.swing(named.view);
   }, [r, named]);
+  // what was typed is worth a closer look
+  const close = text ? (thing ?? null) : null;
+  useEffect(() => {
+    const box = close && r?.boxOf(close);
+    return box ? r!.seat("home", (W, H) => closer(box, W, H), 0.9) : undefined;
+  }, [r, close]);
   useEffect(() => {
     if (!r) return;
     const id = window.setTimeout(() => r.spell(said), said && text ? 420 : 0);
@@ -336,7 +362,7 @@ export function TerminalApp() {
     >
       <h1 className="sr-only">{w.label}</h1>
       {flat && <Flat named={named} said={said} phase={phase} />}
-      <div className="code-line" style={{ "--n": Math.max(4, word.length + 1) } as React.CSSProperties}>
+      <div className="code-line" style={{ "--n": Math.max(4, word.length + 1), "--wide": wide } as React.CSSProperties}>
         <label data-ghost={!text || undefined}>
           <span aria-hidden>{word}</span>
           <input

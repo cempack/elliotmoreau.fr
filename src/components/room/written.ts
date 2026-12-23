@@ -69,7 +69,9 @@ export class Written {
           float turned = uTurn*1.3 - distance(mid, uFoot)/far - h*.1;
           float real = (1. - here.a)*step(h, uThing);
           float coded = step(0., front)*(1. - real);
-          vec3 c = mix(here.rgb, there.rgb, coded) + texture2D(uBloom, vUv).rgb*uGlow*(1. - .5*coded);
+          // what's real has a light of its own: a black camera on a dark shelf has to be made out
+          float dim = 1. - smoothstep(0., .4, dot(here.rgb, vec3(.3, .59, .11)));
+          vec3 c = mix(here.rgb*(1. + 1.5*dim*real*uWave) + .012*real*uWave, there.rgb, coded) + texture2D(uBloom, vUv).rgb*uGlow*(1. - .5*coded);
           vec2 q = (vUv - .5)*vec2(min(uAspect, 1.4), 1.);
           c *= 1. - dot(q, q)*.42*(1. - coded);
           gl_FragColor = vec4(c, 1.);
@@ -84,7 +86,7 @@ export class Written {
             float k = .3 + .7*min(1., max(0., dot(abs(own - uPaint), vec3(1.)) - .05)*3.6 + max(0., lum - .5)*2.6);
             k *= mix(.55, 1., smoothstep(.02, .1, lum));
             // and so does everything behind the words
-            k *= mix(.12, 1., smoothstep(.08, .34, distance(at*vec2(1., 1.6), uFoot*vec2(1., 1.6))/far));
+            k *= mix(.1, 1., smoothstep(.09, .3, distance(at*vec2(.52, 1.5), uFoot*vec2(.52, 1.5))/far));
             float i = cell.y*uCols + cell.x;
             int ch = turned > 0. ? read(uNext, i) : read(uText, i);
             float edge = max(step(0., front)*(1. - smoothstep(0., .07, front))*step(uWave, .999), step(0., turned)*(1. - smoothstep(0., .05, turned))*step(.001, uTurn)*step(uTurn, .999));
@@ -93,8 +95,10 @@ export class Written {
             vec2 of = vec2(float(ch - (ch/${ACROSS})*${ACROSS}), float(ch/${ACROSS}) + (k > .42 ? ${DOWN}. : 0.));
             float ink = texelFetch(uGlyphs, ivec2(of*uCell + in_), 0).r;
             float ring = exp(-pow((distance(mid, uFoot)/far - uPulse*1.15)*16., 2.))*(1. - uPulse)*step(uPulse, .999);
-            vec3 back = mix(${INK}, p, .3*k + .1*ring);
-            vec3 front_ = mix(${INK}, min(p*(k > .42 ? 1.5 : 1.1) + .09*k, 1.), min(1., k*.95 + .07 + ring*.6));
+            // letters cover a third of their cell at most: lit as much more, or the room would be a dim one
+            float top = max(max(p.r, p.g), max(p.b, .02)); vec3 lit = p/top*min(1., pow(top, .6)*1.12);
+            vec3 back = mix(${INK}, p, .44*k + .1*ring);
+            vec3 front_ = mix(${INK}, min(lit + .06*k, 1.), min(1., k*.95 + .07 + ring*.6));
             front_ = mix(front_, vec3(1., .773, .192), edge);
             gl_FragColor.rgb = mix(back, front_, ink);
           }

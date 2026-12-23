@@ -1620,8 +1620,8 @@ export class Room {
     this.written?.thing(!!box, () => {
       this.shared.uReal.value = box ? 1 : 0;
       if (box) {
-        // (never the floor it stands on, nor the wall behind)
-        (this.shared.uRealMin.value as Vector3).set(box[0] - 0.012, Math.max(0.012, box[1] - 0.012), Math.max(0.012, box[2] - 0.012));
+        // (never the floor or the shelf it stands on, nor the wall behind)
+        (this.shared.uRealMin.value as Vector3).set(box[0] - 0.012, Math.max(0.012, box[1] + (t!.parts ? 0.004 : -0.012)), Math.max(0.012, box[2] - 0.012));
         (this.shared.uRealMax.value as Vector3).set(box[3] + 0.012, box[4] + 0.012, box[5] + 0.012);
       }
       const shine = new Set(t?.shines);
