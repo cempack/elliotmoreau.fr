@@ -56,8 +56,10 @@
   color: var(--accent);
   padding-block: 8px;
 }
-.rx-heading a:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .rx-heading a:hover {
+    text-decoration: underline;
+  }
 }
 .rx-balcony {
   position: relative;
@@ -230,8 +232,10 @@
   .rx-illustration {
     transition: background-position-x 420ms steps(16);
   }
-  .rx-illustration:hover {
-    background-position-x: 100%;
+  @media (hover: hover) {
+    .rx-illustration:hover {
+      background-position-x: 100%;
+    }
   }
 }
 .rx-history {
@@ -257,9 +261,11 @@
   padding: 10px clamp(10px, 1.7cqw, 26px);
   border-radius: 6px;
 }
-.rx-rail button:hover,
-.rx-controls .preset:hover {
-  background: #ffffff09;
+@media (hover: hover) {
+  .rx-rail button:hover,
+  .rx-controls .preset:hover {
+    background: #ffffff09;
+  }
 }
 .rx-rail button[aria-pressed="true"],
 .rx-controls .preset.live {
@@ -345,8 +351,10 @@
   font: 13px var(--font-mono);
   color: var(--quiet);
 }
-.rx-tuning button:enabled:hover {
-  color: var(--accent);
+@media (hover: hover) {
+  .rx-tuning button:enabled:hover {
+    color: var(--accent);
+  }
 }
 .rx-tuning button:disabled {
   opacity: 0.45;

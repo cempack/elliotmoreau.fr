@@ -55,7 +55,7 @@ export function IdlePrefetch() {
     if (conn?.saveData || /(^|-)(2g|3g)$/.test(conn?.effectiveType ?? "")) return;
     const queue: [string, () => unknown][] = [
       ...APPS.map((a): [string, () => unknown] => [`app:${path(a.path)}`, () => router.prefetch(path(a.path))]),
-      ...APPS.map((a): [string, () => unknown] => [`room:${a.id}`, () => warm(a.id)]),
+      ...APPS.map((a): [string, () => unknown] => [`room:${a.id}`, () => warm(a.id, true)]),
       ...CHUNKS.map(([k, load]): [string, () => unknown] => [`chunk:${k}`, () => load().catch(() => warmed.delete(`chunk:${k}`))]),
     ].filter(([k]) => !warmed.has(k));
     let handle = 0;

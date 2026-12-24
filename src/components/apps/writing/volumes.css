@@ -91,11 +91,15 @@
   transform: translateZ(56px) rotateY(-12deg);
   z-index: 2;
 }
-.book:hover {
-  translate: 0 -8px;
+@media (hover: hover) {
+  .book:hover {
+    translate: 0 -8px;
+  }
 }
-.book[data-active="true"]:hover {
-  transform: translateZ(70px) rotateY(-5deg);
+@media (hover: hover) {
+  .book[data-active="true"]:hover {
+    transform: translateZ(70px) rotateY(-5deg);
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .book {
@@ -218,8 +222,13 @@
   justify-self: end;
   padding: 10px 0;
 }
-.shelfdesk button:is([aria-pressed="true"], :hover) {
+.shelfdesk button[aria-pressed="true"] {
   color: var(--accent);
+}
+@media (hover: hover) {
+  .shelfdesk button:is([aria-pressed="true"], :hover) {
+    color: var(--accent);
+  }
 }
 .shelfdesk button:disabled {
   opacity: 0.3;
@@ -239,10 +248,12 @@
   color: var(--night);
   padding: 11px 22px;
 }
-.take-book:hover,
-.reader-reply a:hover,
-.os-win .app-writing-news-btn:hover {
-  background: var(--cream);
+@media (hover: hover) {
+  .take-book:hover,
+  .reader-reply a:hover,
+  .os-win .app-writing-news-btn:hover {
+    background: var(--cream);
+  }
 }
 @container (width<735px) {
   .shelf-head {

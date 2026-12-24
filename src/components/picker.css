@@ -6,8 +6,13 @@
   text-align: left;
   cursor: pointer;
 }
-.studio-picker:is(:hover, [data-open]) {
+.studio-picker[data-open] {
   border-color: var(--accent);
+}
+@media (hover: hover) {
+  .studio-picker:is(:hover, [data-open]) {
+    border-color: var(--accent);
+  }
 }
 .os-picker-value {
   flex: 1;

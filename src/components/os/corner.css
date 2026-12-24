@@ -22,8 +22,10 @@
   cursor: pointer;
   transition: scale 0.2s cubic-bezier(0.2, 1.5, 0.4, 1);
 }
-.corner > :hover {
-  scale: 1.16;
+@media (hover: hover) {
+  .corner > :hover {
+    scale: 1.16;
+  }
 }
 .corner > :active {
   scale: 0.92;

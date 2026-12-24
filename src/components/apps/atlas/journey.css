@@ -79,8 +79,10 @@
   background: #ff3b2f;
   scale: 1.35;
 }
-.journey-way button:hover::before {
-  scale: 1.35;
+@media (hover: hover) {
+  .journey-way button:hover::before {
+    scale: 1.35;
+  }
 }
 @media (pointer: coarse) {
   .sign .journey-way button {

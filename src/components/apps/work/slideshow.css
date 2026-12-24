@@ -86,14 +86,16 @@
     background: linear-gradient(transparent, color-mix(in srgb, var(--paint) 84%, transparent) 34%, color-mix(in srgb, var(--paint) 84%, transparent) 82%, transparent);
   }
   .show:not([data-flat]) .sign p {
+    min-height: 2.84em;
     -webkit-line-clamp: 2;
   }
+  /* beside the name's last line, counted from below: they don't move with how much is written */
   .show:not([data-flat]) .sign [data-round] {
     position: absolute;
-    top: 0;
     right: 0;
+    bottom: calc(46px + 16px + 45px + 10px);
   }
-  .show:not([data-flat]) .sign [data-round]:nth-last-child(2) {
+  .show:not([data-flat]) .sign [data-round]:first-child {
     right: 56px;
   }
 }

@@ -5,16 +5,24 @@ import { LIT } from "@/lib/crystal";
 const POINT = "varying vec2 vUv; varying vec3 vAt; void main(){ vUv = uv; vec4 w = modelMatrix*vec4(position,1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }";
 export const flatVertex = POINT;
 
-/** GLSL: the slide at `p`: a picture as it is, crystals as far as they have grown, under a lamp that leaves them their colour */
+/**
+ * GLSL: the slide at `p`: a picture as it is, crystals as far as they have
+ * grown, under a lamp that leaves them their colour. `past` is the one before
+ * it, on its way out: `uShift` goes from 0 to 1, and is 1 with only one there.
+ */
 const SLIDE = `
-uniform sampler2D uPic, uLie; uniform vec2 uGrow;
+uniform sampler2D uPic, uLie, uPic0, uLie0; uniform vec2 uGrow, uGrow0; uniform float uShift;
 ${LIT}
-vec3 slide(vec2 p, float lod){ vec3 c = textureLod(uPic, p, lod).rgb; return uGrow.x < 0. ? c : lit(c, textureLod(uLie, p, lod).rgb, uGrow)*.7; }`;
+vec3 slide(vec2 p, float lod){ vec3 c = textureLod(uPic, p, lod).rgb; return uGrow.x < 0. ? c : lit(c, textureLod(uLie, p, lod).rgb, uGrow)*.7; }
+vec3 past(vec2 p, float lod){ vec3 c = textureLod(uPic0, p, lod).rgb; return uGrow0.x < 0. ? c : lit(c, textureLod(uLie0, p, lod).rgb, uGrow0)*.7; }
+vec3 both(vec2 p, float lod){ vec3 c = slide(p, lod); return uShift < 1. ? mix(past(p, lod), c, uShift) : c; }`;
 
 /** the canvas: linen, and the picture on it as sharp as the lens is set. Poupie can walk through the beam. */
 export const clothFragment = `${SLIDE}
-uniform sampler2D uDog; uniform vec2 uSize, uCloth; uniform vec3 uRoom; uniform float uOn, uBlur, uTime; uniform vec3 uWalk;
+uniform sampler2D uDog; uniform vec2 uSize, uSize0, uCloth; uniform vec3 uRoom; uniform float uOn, uBlur, uTime, uWay; uniform vec3 uWalk;
 varying vec2 vUv;
+// how much of a point is on a slide of this size: its window has round corners, and its edge is as soft as the picture
+float window(vec2 at, vec2 size, float soft){ vec2 q = abs(at) - size*.5 + .035; return 1. - smoothstep(-soft, soft, length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .035); }
 float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
 void main(){
   vec2 at = (vUv - .5)*uCloth;
@@ -23,15 +31,17 @@ void main(){
   float weave = 1. + (min(thread.x, thread.y)*2. - .5)*.12*(1. - smoothstep(.12, .4, fwidth(at.x)*210.));
   float hem = smoothstep(0., .012, min(uCloth.x*.5 - abs(at.x), uCloth.y*.5 - abs(at.y)));
   vec3 c = uRoom*weave*(.72 + .28*hem);
-  // the slide's window has round corners, and its edge is as soft as the picture
-  vec2 q = abs(at) - uSize*.5 + .035;
-  float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .035;
-  float soft = .003 + uBlur*.012;
-  float in_ = 1. - smoothstep(-soft, soft, d);
-  if (in_ > 0. && uOn > 0.) {
-    vec2 p = at/uSize + .5;
+  // one slide pushes the other off the canvas
+  float across = uCloth.x*uWay;
+  vec2 on = at - vec2(across*(1. - uShift), 0.), off = at + vec2(across*uShift, 0.);
+  float in_ = window(on, uSize, .003 + uBlur*.012), out_ = uShift < 1. ? window(off, uSize0, .003) : 0.;
+  if (in_ + out_ > 0. && uOn > 0.) {
+    vec2 p = on/uSize + .5;
     vec3 pic;
-    if (uBlur > .01) {
+    if (uShift < 1.) {
+      pic = slide(p, 0.)*in_ + past(off/uSize0 + .5, 0.)*out_;
+      in_ = 1.;
+    } else if (uBlur > .01) {
       // out of focus every point is a small disc
       pic = vec3(0.);
       float r = uBlur*.011;
@@ -81,7 +91,7 @@ void main(){
     // slow smoke
     vec3 w = p*vec3(p.z, p.z, 3.)*2.2 + vec3(uTime*.05, -uTime*.035, uTime*.08);
     float smoke = .72 + .28*sin(w.x*3.1 + sin(w.z*2.3))*sin(w.y*3.7 + sin(w.x*1.9 + w.z));
-    sum += (slide(q*.5 + .5, 4.6) + .05)*edge.x*edge.y*smoke*(1. - .85*smoothstep(.45, .95, p.z))/(.09 + p.z*(.5 + p.z*1.4));
+    sum += (both(q*.5 + .5, 4.6) + .05)*edge.x*edge.y*smoke*(1. - .85*smoothstep(.45, .95, p.z))/(.09 + p.z*(.5 + p.z*1.4));
   }
   // a bright picture's beam is no thicker than another's
   vec3 c = sum/${steps}.*far*uOn*uHaze*.62;
@@ -92,7 +102,7 @@ void main(){
 export const poolFragment = `${SLIDE}
 uniform float uOn; varying vec2 vUv;
 void main(){
-  vec3 c = slide(vec2(vUv.x*.7 + .15, .12 + .5*(1. - vUv.y)), 6.2);
+  vec3 c = both(vec2(vUv.x*.7 + .15, .12 + .5*(1. - vUv.y)), 6.2);
   vec2 v = vec2((vUv.x - .5)*2., 1. - vUv.y);
   gl_FragColor = vec4(c*uOn*.2*pow(max(0., 1. - v.x*v.x), 1.5)*exp(-v.y*2.6)*smoothstep(0., .05, vUv.y), 1.);
 }`;

@@ -15,6 +15,7 @@ import {
   Material,
   Matrix4,
   Mesh,
+  Object3D,
   MeshBasicMaterial,
   MeshStandardMaterial,
   NoBlending,
@@ -38,6 +39,7 @@ import {
 import { hourAt, type Hour } from "./hours";
 import { Written } from "./written";
 import type { Fixture, Host } from "./fixture";
+import { Rehearsal, drained, oneByOne } from "./rehearse";
 import { Machine, type Page } from "./machine";
 import type { RoomFile } from "./load";
 import { facing } from "../apps/work/frame";
@@ -113,6 +115,7 @@ const DARK = { sky: new Vector3(0.028, 0.042, 0.1), flat: new Vector3(0.03, 0.03
 const LOW: Record<Lamp, number> = { lantern: 0, shelf: 0.34, desk: 0.42, neon: 0 };
 /** behind the words, when the room is written in code */
 const CODED = new Color().setRGB(0.026, 0.054, 0.15, "srgb");
+const UNLIT = new Color(0.0045, 0.0056, 0.0165);
 const DUSK = new Vector3(0.36, 0.31, 0.25);
 const LAMPS: Lamp[] = ["lantern", "shelf", "desk", "neon"];
 const LAMP_LEVEL: Record<Lamp, number> = { lantern: 0.62, shelf: 1.1, desk: 0.95, neon: 1.1 };
@@ -260,6 +263,8 @@ export class Room {
     gl.shadowMap.type = PCFShadowMap;
     gl.shadowMap.autoUpdate = false;
     gl.info.autoReset = false;
+    // (asking after each shader makes the page wait for it)
+    gl.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
 
     this.weights = file.groups.map(() => new Vector3());
     this.shared = {
@@ -418,8 +423,10 @@ export class Room {
        }`
     );
     this.finish.toneMapped = true;
+    this.rehearsal = new Rehearsal(gl, this.scene, [this.sun], o.small ? 2 : 4, (x) => !o.small || !!x.userData.big);
   }
 
+  private readonly rehearsal: Rehearsal;
   private readonly materials = new Map<string, Material>();
   /** Poupie as she isn't at this hour comes in after the room (scripts/room/lighten.py) */
   add(more: RoomFile) {
@@ -428,8 +435,12 @@ export class Room {
     this.stale = true;
   }
   /** sharper pictures of the light have come: they fade in over the first ones */
-  sharpen(layers: Texture[]) {
-    layers.forEach((t) => this.gl.initTexture(t));
+  async sharpen(layers: Texture[], gone: () => boolean) {
+    for (const t of layers) {
+      await this.quiet();
+      if (gone()) return;
+      this.gl.initTexture(t);
+    }
     this.mix.sharpen(layers, this.o.calm);
     this.relight();
     this.stale = true;
@@ -460,6 +471,8 @@ export class Room {
       if (p.node === "hooks") continue;
       const mesh = new Mesh(p.geometry, m);
       mesh.name = `${p.node}/${p.mat}`;
+      // (what a phone's reflections are made of: the walls, the floor, and whatever shines)
+      mesh.userData.big = p.mapped || ["view", "screen", "neon", "lantern", "lampglow"].includes(p.mat);
       const lit = !["glass", "view", "neon", "lantern", "lampglow"].includes(p.mat);
       mesh.castShadow = lit;
       mesh.receiveShadow = lit;
@@ -642,9 +655,26 @@ export class Room {
   gather(stage: Stage) {
     return this.fix("gather", (h) => new Gather(h)).wait(stage);
   }
-  /** builds the shaders of what was put in the room since, away from the pictures being drawn */
-  prepare() {
-    return this.gl.compileAsync(this.scene, this.camera);
+  /** gets what was put in the room since ready to be drawn, between the moves and a little at a time */
+  async prepare() {
+    if (!oneByOne()) await this.build();
+    await this.rehearsal.run(this.camera, () => this.over, undefined, () => this.quiet());
+  }
+  private over = false;
+  /** still behind its photo */
+  unseen = true;
+  /** all the shaders at once, away from the page: where the browser can */
+  private build() {
+    // (for the picture they will be drawn into: for another one, all of the room's would be built again, for nothing)
+    this.gl.setRenderTarget(this.rt);
+    const built = this.gl.compileAsync(this.scene, this.camera);
+    this.gl.setRenderTarget(null);
+    return built;
+  }
+  /** comes true once nothing is on its way anywhere: the time for whatever would hold a picture up */
+  async quiet() {
+    // (before it is shown for the first time, nothing is)
+    while (!this.unseen && (this.busy || this.fading || this.gait.busy)) await new Promise((f) => window.setTimeout(f, 60));
   }
   /**
    * An app says where the camera stands while it's open, in a window of this
@@ -702,6 +732,7 @@ export class Room {
     this.lasts = Math.min(1.35, 0.82 + Math.hypot(e[0] - s[0], e[1] - s[1], e[2] - s[2]) * 0.09);
     this.travel = now || this.o.calm ? 1 : 0;
     this.stale = true;
+    this.foretell();
   }
   /** set off for a shot from wherever the camera is this instant, even halfway to another */
   private depart(to: Shot, lasts: number) {
@@ -848,14 +879,18 @@ export class Room {
     this.pointer.set(x, y);
   }
 
+  private sway = 0;
+
   private last = 0;
   light(ms: number) {
     this.last = ms;
+    const was = this.hour?.paint;
     const h = (this.hour = hourAt(ms));
+    if (was && Math.abs(was.r - h.paint.r) + Math.abs(was.g - h.paint.g) + Math.abs(was.b - h.paint.b) > 0.15) this.foretell();
     this.sun.color.copy(h.direct);
     this.sun.intensity = 1;
     this.sun.position.copy(this.sun.target.position).addScaledVector(h.toward, 11);
-    this.sun.visible = h.direct.r + h.direct.g + h.direct.b > 0.02;
+    // (it stays there at night, black: one light less, and every shader in the room would have to be built again)
     this.gl.shadowMap.needsUpdate = true;
     this.relight();
   }
@@ -894,12 +929,14 @@ export class Room {
     }
     this.wearing = !!c;
     this.stale = true;
+    this.foretell();
   }
   /** the lights go out; what's shown in the dark lends the room its colour, `c`. null: back to the hour */
   dim(c: Color | null) {
     this.dimmed = !!c;
     if (c) this.film.copy(c);
     this.stale = true;
+    this.foretell();
   }
   private dimmed = false;
   /** what Poupie is made of */
@@ -947,13 +984,15 @@ export class Room {
     this.shared.uMeanLight.value = mean;
     this.machine?.bright(2.5 - 1.32 * h.evening);
     this.mixDue = true;
-    // reflections cost hundreds of draws. On a phone they are only made again for
-    // another hour or another lamp; what an app does to the light just dims them
-    const sign = this.o.small ? `${Math.round(h.exposure * 12)} ${Math.round(h.view * 12)} ${LAMPS.map((l) => +(this.lampOn[l] > 0.5)).join("")}` : "";
+    // Reflections cost hundreds of draws, and that would be felt as a jolt at the end
+    // of every move. They are only made again for another hour or a lamp switched by
+    // hand; what an app does to the light just dims them.
+    const sign = `${Math.round(h.exposure * 12)} ${Math.round(h.view * 12)} ${LAMPS.map((l) => +(this.hand[l] ?? (l === "neon" || h.evening > 0.5))).join("")}`;
     const more = mean / Math.max(0.01, this.lit.mean);
-    if (this.wake >= 1 && (!this.o.small || sign !== this.lit.sign || more > 2)) this.envDue = 1;
-    this.scene.environmentIntensity = this.o.small && this.lit.sign ? Math.min(2, more) : 1;
-    this.lit.next = { mean, sign };
+    if (this.wake >= 1 && this.dark === 0 && sign !== this.lit.sign) this.envDue = 1;
+    this.scene.environmentIntensity = this.unlit ? 1 : Math.min(this.lit.sign ? 2 : 8, more);
+    // (made with the lights out they'll do until the lights are on again)
+    this.lit.next = { mean, sign: this.dark > 0 ? "" : sign };
     this.stale = true;
   }
   private mixDue = true;
@@ -963,7 +1002,16 @@ export class Room {
 
   private reflect() {
     const old = this.env;
+    // on a phone the small things, which nobody could find in a reflection, are left out of it
+    const out: Object3D[] = [];
+    if (this.o.small)
+      this.scene.traverse((x) => {
+        if (!(x as Mesh).isMesh || x.userData.big || !x.layers.isEnabled(0)) return;
+        out.push(x);
+        x.layers.disable(0);
+      });
     this.env = this.pm.fromScene(this.scene, 0, 0.05, 30, { size: this.o.small ? 128 : 256, position: this.shared.uBoxAt.value });
+    for (const x of out) x.layers.enable(0);
     this.scene.environment = this.env.texture;
     this.scene.environmentIntensity = 1;
     if (this.lit.next) this.lit = this.lit.next;
@@ -1160,7 +1208,10 @@ export class Room {
     const curl = this.curled;
     curl.scale.set(1, (1 + 0.22 * smooth(c01(this.pose * 2))) * (1 + Math.sin(now * 0.0014) * 0.018), 1);
     curl.position.set(nap.x - 0.77, 0.012 * (1 - curl.scale.y), NAP);
-    if (gait.busy) this.gl.shadowMap.needsUpdate = true;
+    // (the shadows draw the whole room once more: on a phone they can be a picture or two behind her)
+    if (gait.busy && (!this.o.small || ++this.paces % 3 === 0)) this.gl.shadowMap.needsUpdate = true;
+    if (this.walked && !gait.busy) this.gl.shadowMap.needsUpdate = true;
+    this.walked = gait.busy;
     if (was !== this.pose || this.by !== by) {
       this.gl.shadowMap.needsUpdate = true;
       this.by = by;
@@ -1218,6 +1269,8 @@ export class Room {
     tail?.apply();
   }
   private by: number | null = null;
+  private paces = 0;
+  private walked = false;
   /** someone said hello to the dog */
   pet() {
     this.wag = 1;
@@ -1352,6 +1405,14 @@ export class Room {
     // the way there bows, like a step rather than a zoom
     this.eye.addScaledVector(this.bow, Math.sin(k * Math.PI));
     cam.position.copy(this.eye).add(new Vector3(this.lean.x * 0.34 * lean, this.lean.y * 0.13 * lean, 0));
+    // without a pointer to lean with, nothing would say this isn't a picture: at home the eye is never quite still
+    if (this.o.small && !calm) {
+      this.sway = toward(this.sway, this.at === "home" ? 1 : 0, 1.5, dt);
+      if (this.sway > 0.01) {
+        cam.position.x += Math.sin(now * 0.00052) * 0.085 * this.sway;
+        cam.position.y += Math.sin(now * 0.00037 + 1) * 0.035 * this.sway;
+      }
+    }
     cam.fov = a.fov + (b.fov - a.fov) * k;
     cam.fov += (Math.min(62, upright(this.W / this.H) ? 58 : 42) - cam.fov) * smooth(this.chase);
     // slide the picture so the object lands in the part of the window left clear
@@ -1407,14 +1468,10 @@ export class Room {
     this.drawn = now;
     this.draw();
     if (changed || this.stale || this.travel < 1) this.toned = false;
-    if (this.travel < 1 && this.wake >= 1 && !calm && now - this.asking > (this.o.small ? 240 : 90)) {
-      // on the way there the picture is of anything but floor: the paint tells, as dark as the floor last was
+    // (measured once everything has come to rest: until then what was foretold holds)
+    if (!this.toned && this.travel >= 1 && this.wake >= 1 && !changed && (calm || now - this.asking > 140)) {
       this.asking = now;
-      this.onFloor?.(this.inCode ? CODED : this.paint.clone().multiply(this.shade));
-    }
-    if (!this.toned && this.travel >= 1 && this.wake >= 1 && (calm || now - this.asking > 140)) {
-      this.asking = now;
-      this.toned = !changed;
+      this.toned = true;
       this.tone();
     } else if (!this.toned) this.again = true;
     // reflections still to come: with nothing moving, ask for one more frame
@@ -1424,25 +1481,46 @@ export class Room {
   }
   private toned = false;
   private asking = 0;
-  /** how much of its paint's light the floor gives back */
+  /** how much of its paint's light the floor gives back: where the eye last rested, and in each place it has been to */
   private shade = new Color(0.4, 0.4, 0.4);
+  private readonly shades = new Map<Place, Color>();
+  /**
+   * Setting off, the page is told at once what colour the floor will have
+   * where it's going, and turns to it in one go (globals.css): following the
+   * light picture by picture, it would get there in a dozen visible steps.
+   */
+  private foretell() {
+    if (!this.onFloor || !this.hour || this.fault) return;
+    const plain = this.plain();
+    if (plain) return this.onFloor(plain);
+    const paint = this.wearing ? this.asked : this.hour.paint;
+    this.onFloor(paint.clone().multiply(this.shades.get(this.at) ?? this.shade));
+  }
+  /** where the paint alone says it better than what is seen of the floor */
+  private plain(): Color | null {
+    if (this.inCode) return CODED;
+    // with the lights out it's the same dark whatever is being shown
+    if (this.dimmed) return UNLIT;
+    const paint = this.wearing ? this.asked : this.hour.paint;
+    // in front of the bookcase there are things all over
+    // (a warm light takes the blue out of a warm wall)
+    if (this.at === "blog") {
+      const c = paint.clone().multiplyScalar(0.62);
+      return c.r > c.b ? c.setRGB(c.r, c.g * 0.92, c.b * 0.7) : c;
+    }
+    // upright, the rug lies right under the Dock and the bar is on the wall: the wall it is
+    if (upright(this.W / this.H) && this.at === "home") return paint.clone().multiplyScalar(0.55);
+    return null;
+  }
   /** told the colour of the picture where the page writes on it and where the Dock stands, as it was just drawn */
   onFloor: ((c: Color) => void) | null = null;
   private tone() {
     if (!this.onFloor) return;
-    if (this.inCode) return this.onFloor(CODED);
-    // in front of the bookcase there are things all over: its own paint says it better
-    // (a warm light takes the blue out of a warm wall)
-    if (this.at === "blog") {
-      const c = this.paint.clone().multiplyScalar(0.62);
-      if (c.r > c.b) c.setRGB(c.r, c.g * 0.92, c.b * 0.7);
-      return this.onFloor(c);
-    }
+    const plain = this.plain();
+    if (plain) return this.onFloor(plain);
     const gl = this.gl.getContext() as WebGL2RenderingContext;
     const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight];
     const tall = w / h < 1.15;
-    // upright, the rug lies right under the Dock and the bar is on the wall: the wall it is
-    if (tall && this.at === "home") return this.onFloor(this.paint.clone().multiplyScalar(0.55));
     // a few short rows where the words are, and one where the Dock is; most of what's in them is floor
     const rows: number[][] = this.bared ? (tall ? [[0.05, 0.36], [0.05, 0.27], [0.05, 0.18]] : [[0.03, 0.4], [0.03, 0.31], [0.03, 0.22]]) : [[0.04, 0.05], [0.72, 0.05], [0.04, 0.1]];
     const n = 48;
@@ -1487,10 +1565,10 @@ export class Room {
     const c = [0, 1, 2].map((k) => mid.reduce((s, p) => s + p[k], 0) / mid.length / 255);
     if (c[0] + c[1] + c[2] <= 0.004) return;
     const floor = new Color().setRGB(c[0], c[1], c[2], "srgb");
-    // in the dark the beam may cross those rows: the words are white all the same
-    if (this.dimmed) floor.multiplyScalar(Math.min(1, 0.045 / Math.max(floor.r, floor.g, floor.b)));
     const of = (k: "r" | "g" | "b") => Math.min(0.9, floor[k] / Math.max(0.02, this.paint[k]));
-    this.shade.setRGB(of("r"), of("g"), of("b"));
+    const shade = new Color().setRGB(of("r"), of("g"), of("b"));
+    this.shades.set(this.at, shade);
+    this.shade = shade;
     this.onFloor(floor);
   }
   private pass(m: ShaderMaterial, to: WebGLRenderTarget | null) {
@@ -1527,7 +1605,9 @@ export class Room {
       this.mixDue = false;
     } else if (this.mixDue) this.again = true;
     // reflections follow the light once it has settled and the camera stands still: they cost several frames
-    if (this.envDue && (this.unlit || (!this.fading && this.travel >= 1))) {
+    // (and they borrow the sun's shadows from the last picture, which has everything in it)
+    if (this.envDue && gl.shadowMap.needsUpdate) this.again = true;
+    else if (this.envDue && (this.unlit || (!this.fading && this.travel >= 1))) {
       this.unlit = false;
       this.envDue = 0;
       this.reflect();
@@ -1574,6 +1654,7 @@ export class Room {
     const w = this.written;
     if (!w) return;
     this.inCode = on;
+    this.foretell();
     const r = this.gl.getPixelRatio();
     w.paint(this.paint);
     w.write(on, from ? new Vector2(from.x, from.y).multiplyScalar(r) : new Vector2(this.W * 0.72, this.H * 0.5).multiplyScalar(r), new Vector2(this.W * 0.06, this.H * 0.9).multiplyScalar(r));
@@ -1660,11 +1741,12 @@ export class Room {
 
   /**
    * Everything that would make the first moves stutter, done behind the
-   * photo: the pictures are fetched and sent over one by one, the shaders
-   * are built, the paper plane's too.
+   * photo and a little at a time, so the page can be used all along: the
+   * pictures are fetched and sent over one by one, the shaders are built, and
+   * each thing is drawn once.
    */
   async ready(progress: (part: number) => void, gone: () => boolean) {
-    const t = await pictures(progress);
+    const t = await pictures((p) => progress(p * 0.45));
     const breathe = () => new Promise((f) => requestAnimationFrame(f));
     let since = performance.now();
     for (const x of t) {
@@ -1677,24 +1759,43 @@ export class Room {
     // the shaders come out as they'll be used: into this picture, with something to reflect
     this.env = this.pm.fromScene(new Scene(), 0, 0.05, 30, { size: this.o.small ? 128 : 256 });
     this.scene.environment = this.env.texture;
-    this.machine.plane.visible = true;
-    this.gl.setRenderTarget(this.rt);
-    await Promise.race([this.gl.compileAsync(this.scene, this.camera), new Promise((f) => window.setTimeout(f, 4000))]);
-    this.machine.plane.visible = false;
+    await drained(this.gl);
+    if (!oneByOne()) await Promise.race([this.build(), new Promise((f) => window.setTimeout(f, 4000))]);
+    if (gone()) return;
+    await this.rehearsal.run(this.camera, gone, (p) => progress(0.45 + p * 0.55));
     this.unlit = true;
   }
 
   /** how long one picture takes, in ms, from asking for it to having it: the quickest of three */
-  trial(ms: number) {
+  async trial(ms: number, gone: () => boolean) {
     this.light(ms);
-    const gl = this.gl.getContext();
-    const px = new Uint8Array(4);
+    // what they need before that, each in a turn of its own: the light, the sun's shadows with a first picture, the reflections
+    // (all of it as bright as it will be once the light has come up: nothing has to be made again then)
+    const [wake, lamps] = [this.wake, { ...this.lampOn }];
+    this.wake = 1;
+    for (const l of LAMPS) this.lampOn[l] = this.goal(l);
+    this.relight();
+    this.mix.run(this.gl);
+    await drained(this.gl);
+    if (gone()) return 0;
+    this.unlit = false;
+    this.envDue = 0;
+    this.stale = true;
+    this.frame(performance.now(), 0.016);
+    await drained(this.gl);
+    if (gone()) return 0;
+    this.reflect();
+    this.envDue = 0;
+    this.wake = wake;
+    Object.assign(this.lampOn, lamps);
+    this.relight();
+    await drained(this.gl);
     let best = Infinity;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 4 && !gone(); i++) {
       const from = performance.now();
       this.stale = true;
       this.frame(from, 0.016);
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      await drained(this.gl);
       // (the first one still builds things)
       if (i) best = Math.min(best, performance.now() - from);
       // so slow that asking again would only add to it
@@ -1704,6 +1805,8 @@ export class Room {
   }
 
   dispose() {
+    this.over = true;
+    this.rehearsal.dispose();
     this.machine.dispose();
     this.written?.dispose();
     this.fixtures.forEach((f) => f.dispose());

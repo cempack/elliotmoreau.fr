@@ -150,13 +150,17 @@
     background-color 0.15s,
     color 0.15s;
 }
-.os-win-light:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--color-label);
+@media (hover: hover) {
+  .os-win-light:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--color-label);
+  }
 }
-.os-win-light--close:hover {
-  background: color-mix(in oklab, var(--color-flare) 22%, transparent);
-  color: var(--color-flare);
+@media (hover: hover) {
+  .os-win-light--close:hover {
+    background: color-mix(in oklab, var(--color-flare) 22%, transparent);
+    color: var(--color-flare);
+  }
 }
 .os-win-light:active {
   background: rgba(255, 255, 255, 0.14);
@@ -346,11 +350,15 @@
   opacity: 0;
   transition: opacity 0.2s;
 }
-.os-win-nav-item:hover {
-  color: var(--color-label);
+@media (hover: hover) {
+  .os-win-nav-item:hover {
+    color: var(--color-label);
+  }
 }
-.os-win-nav-item:hover::after {
-  opacity: 1;
+@media (hover: hover) {
+  .os-win-nav-item:hover::after {
+    opacity: 1;
+  }
 }
 .os-win-nav-item[data-active] {
   color: var(--color-label);
@@ -717,9 +725,11 @@
     color 0.15s,
     background-color 0.15s;
 }
-.os-path-link:hover {
-  color: var(--color-label);
-  background: rgba(255, 255, 255, 0.08);
+@media (hover: hover) {
+  .os-path-link:hover {
+    color: var(--color-label);
+    background: rgba(255, 255, 255, 0.08);
+  }
 }
 .os-path-link:focus-visible {
   outline: 2px solid var(--os-win-accent);

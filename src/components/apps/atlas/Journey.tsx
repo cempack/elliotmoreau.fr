@@ -196,11 +196,13 @@ export function Journey() {
         }}
       />
       <Whereabouts name={stop?.[0]} />
-      <article className="sign" key={place.id} aria-live="polite">
-        <h2>{place.name[lang]}</h2>
-        {place.note && <p>{place.note[lang]}</p>}
+      <article className="sign" aria-live="polite">
+        <header key={place.id}>
+          <h2>{place.name[lang]}</h2>
+          {place.note && <p>{place.note[lang]}</p>}
+        </header>
         {land && stops.length > 1 && (
-          <ol className="journey-way">
+          <ol className="journey-way" key={place.id}>
             {stops.map(([name], n) => (
               <li key={n} data-been={n <= leg || undefined}>
                 <button type="button" onClick={() => drive(n)} aria-label={name} aria-current={here && n === leg ? "step" : undefined} />

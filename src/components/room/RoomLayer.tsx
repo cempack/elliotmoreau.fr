@@ -1,7 +1,7 @@
 "use client";
 
 import { wear } from "./tint";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { appForPath, type AppId } from "../os/apps";
 import { useSky } from "../os/sky";
@@ -66,8 +66,8 @@ function clearFor(place: Place): Clear {
 const SOFTER = [1, 0.8, 0.64, 0.5];
 /** more points than this and even a good laptop's fan starts */
 const MOST = 3.4e6;
-/** how the download divides, in weight: the room, its layers of light, then the pictures */
-const [BIN, LIGHT] = [0.72, 0.11];
+/** how the way there divides: the room, its layers of light, then the pictures and getting it all ready to be drawn */
+const [BIN, LIGHT] = [0.55, 0.1];
 /** no longer than this for the last things the room wears, in ms */
 const LAST = 12000;
 /** the folder of this build's files (next.config.ts) */
@@ -83,6 +83,8 @@ function keepUp() {
   let gaps: number[] = [];
   let spent = 0;
   let before = 0;
+  /** how many times in a row it was hopeless: a photo is for good, so not on a bad moment */
+  let hopeless = 0;
   /** as fast as it goes, as far as we know */
   let floor = 22;
   return (drawing: boolean, gap: number, step: number): number | "photo" => {
@@ -104,9 +106,10 @@ function keepUp() {
       }
       before = 0;
     }
+    if (step < SOFTER.length - 1 || mid <= 220) hopeless = 0;
+    else if (++hopeless > 5) return "photo";
     if (mid <= floor) return step;
     if (step >= SOFTER.length - 1) {
-      if (mid > 180) return "photo";
       floor = mid * 1.3;
       return step;
     }
@@ -120,8 +123,11 @@ export function RoomLayer() {
   const place = PLACE[appForPath(usePathname()).id];
   const placeRef = useRef(place);
   const { mode, hour } = useSky();
+  const modeRef = useRef(mode);
   const minute = hour == null ? null : Math.round(hour * 60);
   const r = useRoom();
+  /** how many times the room was taken away and had to be made again */
+  const [life, setLife] = useState(0);
 
   useEffect(() => {
     let dead = false;
@@ -146,7 +152,7 @@ export function RoomLayer() {
       if (dead || !cv) return;
       if (!able()) return status.set("off");
       try {
-        const small = Math.min(window.innerWidth, window.innerHeight) < 700 || (navigator.hardwareConcurrency ?? 8) < 4;
+        const small = life > 0 || Math.min(window.innerWidth, window.innerHeight) < 700 || (navigator.hardwareConcurrency ?? 8) < 4;
         const [{ Room }, { loadRoom }, { loadLayer, loadTiny, ahead, refine }] = await Promise.all([import("./room"), import("./load"), import("./surface")]);
         // Poupie as she is at this hour comes with the room
         const [now, then] = document.documentElement.dataset.sky === "night" ? ["nap", "dog"] : ["dog", "nap"];
@@ -166,7 +172,7 @@ export function RoomLayer() {
         // the globe's map (world/print.ts) comes with the rest, not after it
         ahead(`${BASE}t-world.webp`);
 
-        let step = 0;
+        let step = Math.min(life, SOFTER.length - 1);
         const fit = () => {
           it.clear = clearFor(placeRef.current);
           const [w, h] = [cv.clientWidth, cv.clientHeight];
@@ -174,13 +180,15 @@ export function RoomLayer() {
           it.size(w, h, Math.max(Math.min(best, 0.75), best * SOFTER[step]));
         };
         fit();
-        it.light(Date.now());
+        const time = () => (modeRef.current === "auto" ? Date.now() : pinnedMs(modeRef.current, new Date()));
+        it.light(time());
         await it.ready((p) => loaded.set(BIN + LIGHT + p * (1 - BIN - LIGHT)), () => dead);
         if (dead) return;
         // How long does one picture take here? Asked behind the photo, so the first
         // walk through the room already has the sharpness this machine can do.
         if (forced() !== "on") {
-          const ms = it.trial(Date.now());
+          const ms = await it.trial(time(), () => dead);
+          if (dead) return;
           while (step < SOFTER.length - 1 && ms * SOFTER[step] ** 2 > 20) step++;
           if (step) fit();
         }
@@ -196,43 +204,56 @@ export function RoomLayer() {
         off.push(() => watch.disconnect());
 
         const fine = window.matchMedia("(hover: hover) and (pointer: fine)");
+        // the eye leans towards the pointer; towards a finger for as long as it is down
         const lean = (e: PointerEvent) => {
-          if (fine.matches) it.point((e.clientX / window.innerWidth) * 2 - 1, 1 - (e.clientY / window.innerHeight) * 2);
+          if (e.pointerType === "mouse" ? fine.matches : e.isPrimary) it.point((e.clientX / window.innerWidth) * 2 - 1, 1 - (e.clientY / window.innerHeight) * 2);
         };
-        window.addEventListener("pointermove", lean, { passive: true });
-        off.push(() => window.removeEventListener("pointermove", lean));
+        const back = (e: PointerEvent) => void (e.pointerType !== "mouse" && e.isPrimary && it.point(0, 0));
+        const ears = { pointermove: lean, pointerdown: lean, pointerup: back, pointercancel: back };
+        for (const [k, f] of Object.entries(ears)) window.addEventListener(k, f as EventListener, { passive: true });
+        off.push(() => Object.entries(ears).forEach(([k, f]) => window.removeEventListener(k, f as EventListener)));
 
         let last = performance.now();
         let shown = 0;
         const since = last;
+        /** what was hung in it since is ready to be drawn too: 0 not yet, 1 on its way, 2 yes */
+        let dressed = 0;
         // the room takes the photo's place once it wears everything, and has been drawn like that
         const settled = (now: number) => {
           if (status.get() === "on" || now - since < 250 || (holding() && now - since < LAST)) return;
+          if (!dressed) {
+            dressed = 1;
+            void it.prepare().finally(() => (dressed = 2));
+          }
+          if (dressed < 2) return;
           if (!shown++) return void (it.stale = true);
           if (shown < (calm() ? 2 : 4)) return;
           status.set("on");
+          it.unseen = false;
           document.documentElement.dataset.room = "";
           // the rest at leisure: the full-size pictures, and Poupie's other self
           window.setTimeout(() => {
-            void refine(it.gl, () => dead, () => void (it.stale = true), small);
+            void refine(it.gl, () => dead, () => void (it.stale = true), () => it.quiet(), small);
             // (big screens see the light's own grain; phones have what they need)
             if (!small)
               Promise.all(file.groups.map((g) => loadLayer(`${BASE}l-${g}.webp`))).then(
-                (sharp) => dead || it.sharpen(sharp),
+                (sharp) => (dead ? undefined : it.sharpen(sharp, () => dead)),
                 () => {}
               );
-            loadRoom(`${BASE}${then}.bin`).then(
-              (more) => dead || it.add(more),
-              () => {}
-            );
+            loadRoom(`${BASE}${then}.bin`)
+              .then((more) => it.quiet().then(() => dead || it.add(more)))
+              .catch(() => {});
           }, 1200);
         };
         const pace = keepUp();
+        let sharp = step;
         let drawn = 0;
         const loop = (now: number) => {
           raf = requestAnimationFrame(loop);
           if (document.hidden) return void (last = now);
           settled(now);
+          // (nobody sees it yet, and not everything is in it)
+          if (status.get() === "wait" && dressed < 2) return void (last = now);
           // ready and still covered by the opening: leave the machine to it
           if ((status.get() === "on" && document.documentElement.dataset.introUp) || hidden.get()) return void (last = now);
           if (calm() && !it.stale) return;
@@ -246,14 +267,23 @@ export function RoomLayer() {
           // (only half of them are drawn when nothing travels: the ones between count too)
           const to = pace(status.get() === "on" && now - drawn < 60, gap, step);
           if (to === "photo") return fail();
-          if (to !== step) {
-            step = to;
+          step = to;
+          // (another sharpness is seen, and takes a moment: not on the way somewhere)
+          if (step !== sharp && !it.busy) {
+            sharp = step;
             fit();
           }
         };
         const lost = (e: Event) => {
           e.preventDefault();
-          fail();
+          // A phone short of memory takes it back at any time: a new one is made,
+          // lighter, on a canvas of its own. The photo stands in, for good if that goes on.
+          if (life >= 2) return fail();
+          quit();
+          dead = true;
+          loaded.set(0);
+          status.set("wait");
+          window.setTimeout(() => setLife(life + 1), 1200);
         };
         cv.addEventListener("webglcontextlost", lost);
         off.push(() => cv.removeEventListener("webglcontextlost", lost));
@@ -283,10 +313,11 @@ export function RoomLayer() {
       else window.clearTimeout(idle as number);
       quit();
     };
-  }, []);
+  }, [life]);
 
   // the hour's colours, for the interface
   useEffect(() => {
+    modeRef.current = mode;
     if (minute != null) publishSky(mode === "auto" ? Date.now() : pinnedMs(mode, new Date()));
   }, [mode, minute]);
 
@@ -337,7 +368,7 @@ export function RoomLayer() {
       <div className="room-photo" />
       <Prints />
       <Idle />
-      <canvas ref={canvas} className="room-canvas" />
+      <canvas key={life} ref={canvas} className="room-canvas" />
     </div>
   );
 }
