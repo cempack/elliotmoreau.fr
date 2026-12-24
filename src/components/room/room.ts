@@ -452,6 +452,13 @@ export class Room {
     return this.scene.children.filter((x) => "isLight" in x);
   }
   private restless = 0;
+  private stirred = 0;
+  /** as sharp on the way as it is standing still, or nearly */
+  private brisk = false;
+  /** where the eye was in the last picture */
+  private eyed: number[] = [];
+  /** the picture a photograph comes over */
+  private under: WebGLRenderTarget | null = null;
   /** it is standing still, and getting finer or as fine as it goes: how fast that is says nothing about the machine */
   resting = false;
   /** so many ms for one whole picture here */
@@ -634,6 +641,10 @@ export class Room {
     this.H = h;
     // (to the very point: half of one more, and the browser would stretch it all and blur it)
     this.gl.setDrawingBufferSize((Math.round(w * ratio) + 0.01) / ratio, (Math.round(h * ratio) + 0.01) / ratio, ratio);
+    this.brisk = share > 0.68;
+    this.under = null;
+    // (a machine that draws a whole one in time needn't cut it up)
+    if (this.brisk) this.still.strips = 1;
     this.still.size(this.gl.domElement.width, this.gl.domElement.height);
     const W = Math.round(w * ratio * share);
     const H = Math.round(h * ratio * share);
@@ -1449,8 +1460,11 @@ export class Room {
     cam.position.copy(this.eye).add(new Vector3(this.lean.x * 0.34 * lean, this.lean.y * 0.13 * lean, 0));
     // without a pointer to lean with, nothing would say this isn't a picture: at home the eye is never quite still
     if (this.o.small && !calm) {
-      this.sway = toward(this.sway, this.at === "home" ? 1 : 0, 1.5, dt);
+      // (after a while it is, and the picture gets as fine as it goes)
+      if (this.travel < 1 || this.panNow !== this.pan || this.pointer.lengthSq() > 0) this.stirred = now;
+      this.sway = toward(this.sway, this.at === "home" && now - this.stirred < 6000 ? 1 : 0, 0.9, dt);
       if (this.sway > 0.01) {
+        moved = true;
         cam.position.x += Math.sin(now * 0.00052) * 0.085 * this.sway;
         cam.position.y += Math.sin(now * 0.00037 + 1) * 0.035 * this.sway;
       }
@@ -1499,6 +1513,7 @@ export class Room {
     if (this.deck(calm ? 10 : dt) && this.at === "now") moved = true;
     else if (this.spinning && this.at === "now") ambient = !calm;
     if (this.envDue && !this.fading && this.travel >= 1) moved = true;
+    let rising = false;
     // nothing moves but her: the picture becomes a photograph, a little finer each time
     const { still } = this;
     this.resting = !moved && !changed && !this.envDue && !this.mixDue && this.wake >= 1 && !this.written?.on && !this.unseen;
@@ -1514,9 +1529,9 @@ export class Room {
       }
     } else if (still.shown < 1) {
       still.shown = calm ? 1 : Math.min(1, still.shown + dt / 0.28);
-      moved = true;
+      rising = true;
     }
-    if (!moved && !(ambient && now - this.drawn > 30)) return false;
+    if (!moved && !rising && !(ambient && now - this.drawn > 30)) return false;
     // While the eye stands still, 30 pictures a second do for what plays in front of it;
     // the way somewhere has them all.
     if (moved && !calm && now - this.drawn < 30 && this.travel >= 1 && this.panNow === this.pan && Math.abs(this.lean.x - this.pointer.x) + Math.abs(this.lean.y - this.pointer.y) < 0.02 && !this.machine.busy && !this.chase && !this.back && !rewriting && !this.gait.busy) {
@@ -1672,14 +1687,20 @@ export class Room {
       this.reflect();
     }
     this.framed();
-    const { still, finish } = this;
+    const { still, finish, camera } = this;
     const settled = this.resting && still.shown > 0;
-    if (settled) still.compose(gl, this.camera, this.alive, this.lights);
+    // something moves, but not the eye: no reason to see it any less sharply, if this machine can
+    const from = [...camera.matrixWorld.elements, ...camera.projectionMatrix.elements];
+    const fixed = this.brisk && !!still.full && this.travel >= 1 && from.every((v, i) => Math.abs(v - this.eyed[i]) < 1e-6);
+    this.eyed = from;
+    const seen = settled || fixed ? still.full! : this.rt;
+    if (settled) still.compose(gl, camera, this.alive, this.lights);
     else {
-      gl.setRenderTarget(this.rt);
-      gl.render(this.scene, this.camera);
+      seen.resolveDepthBuffer = false;
+      gl.setRenderTarget(seen);
+      gl.render(this.scene, camera);
     }
-    const seen = settled ? still.full! : this.rt;
+    if (!settled) this.under = seen;
     let src: WebGLRenderTarget = seen;
     bloom.forEach((b, i) => {
       this.down.uniforms.uTex.value = src.texture;
@@ -1700,7 +1721,7 @@ export class Room {
       src = to;
     }
     finish.uniforms.uTex.value = seen.texture;
-    finish.uniforms.uWas.value = this.rt.texture;
+    finish.uniforms.uWas.value = (this.under ?? this.rt).texture;
     finish.uniforms.uNew.value = settled ? smooth(still.shown) : 1;
     finish.uniforms.uPx.value.set(1 / seen.width, 1 / seen.height);
     finish.uniforms.uBloom.value = src.texture;

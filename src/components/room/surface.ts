@@ -217,7 +217,7 @@ const knots = () => `vec3 knot = vec3(0.); float sheen = 1.;
     vec2 far = abs(q)*2.;
     float edge = pow(pow(far.x, 3.4) + pow(far.y, 3.4), 1./3.4);
     float yarn = sin((q.x*.8 + q.y)*25. + sin(q.x*7.)*1.2);
-    own.rgb *= mix(1.1, .3, smoothstep(.62, 1.04, edge))*(1. + .07*yarn*(1. - edge));
+    own.rgb *= mix(1.09, .42, smoothstep(.62, 1.04, edge))*(1. + .07*yarn*(1. - edge));
     diffuseColor *= mix(texture2D(map, vMapUv), own, near);
     knot = vec3(sign(q)*pow(far, vec2(2.6))*vec2(1., -1.), near*.95) + vec3(.1*yarn, -.1*yarn, 0.);
   } else if (uWears.x > .5) diffuseColor *= texture2D(map, vMapUv);`;
