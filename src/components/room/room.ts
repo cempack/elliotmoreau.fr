@@ -122,7 +122,7 @@ const CODED = new Color().setRGB(0.026, 0.054, 0.15, "srgb");
 const UNLIT = new Color(0.0045, 0.0056, 0.0165);
 const DUSK = new Vector3(0.36, 0.31, 0.25);
 const LAMPS: Lamp[] = ["lantern", "shelf", "desk", "board"];
-const LAMP_LEVEL: Record<Lamp, number> = { lantern: 0.62, shelf: 1.1, desk: 0.95, board: 1 };
+const LAMP_LEVEL: Record<Lamp, number> = { lantern: 0.48, shelf: 1.1, desk: 0.95, board: 0.8 };
 
 /** a part that turns about its own pivot, written in room coordinates */
 class Joint {
@@ -434,7 +434,7 @@ export class Room {
          #include <tonemapping_fragment>
          // a touch of the darkroom: deeper shadows, richer middle
          vec3 g = gl_FragColor.rgb; float l = dot(g, vec3(.2126,.7152,.0722));
-         g = mix(vec3(l), g, 1.16); g = mix(g, g*g*(3.-2.*g), .34); gl_FragColor.rgb = max(g, 0.);
+         g = mix(vec3(l), g, 1.16); g = mix(g, g*g*(3.-2.*g), .55); gl_FragColor.rgb = max(g, 0.);
          #include <colorspace_fragment>
          gl_FragColor.rgb += (hash(gl_FragCoord.xy + uSeed) - .5)*.018;
        }`
@@ -1014,7 +1014,7 @@ export class Room {
     });
     const day = h.weight.flat.clone().multiplyScalar(0.5).addScaledVector(h.weight.sky, 0.32).multiplyScalar(up * (1 - 0.86 * out));
     this.sun.color.copy(h.direct).multiplyScalar(up * (1 - 0.62 * smooth(this.veil)) * (1 - out));
-    for (const m of Object.values(this.glow)) m.uniforms.uDay.value.copy(day);
+    for (const m of Object.values(this.glow)) m.uniforms.uDay?.value.copy(day);
     this.glow.dots.uniforms.uOn.value = this.glow.tube.uniforms.uOn.value = this.lampOn.board;
     this.glow.lantern.uniforms.uOn.value = this.lampOn.lantern * up;
     this.glow.lampglow.uniforms.uOn.value = this.lampOn.shelf * up;
@@ -1029,7 +1029,7 @@ export class Room {
     this.exposure += (DARK.exposure - this.exposure) * out;
     const mean = up * (1 - 0.8 * out) * (0.16 * h.weight.sky.y + 0.3 * h.weight.flat.y + 0.03 * h.weight.sun.y + 0.12 * this.lampOn.lantern + 0.04 * (this.lampOn.shelf + this.lampOn.desk)) + 0.02 * this.lampOn.board;
     this.shared.uMeanLight.value = mean;
-    this.machine?.bright(2.5 - 1.32 * h.evening);
+    this.machine?.bright(1.3 - 0.12 * h.evening);
     this.mixDue = true;
     // Reflections cost hundreds of draws, and that would be felt as a jolt at the end
     // of every move. They are only made again for another hour or a lamp switched by

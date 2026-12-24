@@ -59,6 +59,8 @@ function face(shared: Shared, groups: number, dots: DataTexture) {
         vec3 col = paint*worn*lit*vBaked*1.25;
         vec3 mid = normalize(mix(day, tube, uOn) - ray);
         col += vBaked*pow(max(dot(up, mid), 0.), 46.)*(bright ? .10 : .075);
+        // (matte, all of them: they catch the light, they don't give any)
+        col /= 1. + .45*max(col.r - .6, 0.);
         // the rim catches a little more, and gives the disc its edge
         float rim = smoothstep(R - .07, R - .015, far)*smoothstep(.34, .12, px);
         float edge = dot(hit/max(far, .01), normalize(mix(vec2(-.6, .8), vec2(0., 1.), uOn)));

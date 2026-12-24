@@ -13,8 +13,9 @@ BAKE, OUT = os.path.join(kit.CACHE, "bake"), os.path.join(kit.REPO, "public", "r
 os.makedirs(OUT, exist_ok=True)
 D = json.load(open(f"{BAKE}/room.json"))
 G = D["groups"]
-for f in os.listdir(OUT):  # (the photos are stills.mjs's)
-    if not f.startswith("still-") and os.path.isfile(os.path.join(OUT, f)):
+# what belongs to others stays: the photos (stills.mjs), the opening, the clouds, the projector, and the two pictures of Atlas
+for f in os.listdir(OUT):
+    if f.startswith(("l-", "t-", "room")) and f not in ("t-ground.webp", "t-world.webp"):
         os.remove(os.path.join(OUT, f))
 
 
