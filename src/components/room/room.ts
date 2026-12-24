@@ -410,7 +410,7 @@ export class Room {
          gl_FragColor = vec4(c/12.*.9 + texture2D(uAdd, vUv).rgb, 1.); }`
     );
     this.finish = pass(
-      { uTex: { value: null }, uWas: { value: null }, uNew: { value: 1 }, uPx: { value: new Vector2() }, uSharp: { value: 0.8 }, uBloom: { value: null }, uSeed: { value: 0 }, uAspect: { value: 1.6 }, uGlow: { value: this.o.small ? 0.22 : 0.2 } },
+      { uTex: { value: null }, uWas: { value: null }, uNew: { value: 1 }, uPx: { value: new Vector2() }, uSharp: { value: 0.3 }, uBloom: { value: null }, uSeed: { value: 0 }, uAspect: { value: 1.6 }, uGlow: { value: this.o.small ? 0.19 : 0.16 } },
       `uniform sampler2D uTex, uWas, uBloom; uniform float uSeed, uAspect, uGlow, uNew, uSharp; uniform vec2 uPx; varying vec2 vUv;
        // (as bright as the eye would find it: the sun would drown everything next to it)
        vec3 at(vec2 o){ vec3 c = max(texture2D(uTex, vUv + o*uPx).rgb, 0.); if (uNew < 1.) c = mix(max(texture2D(uWas, vUv + o*uPx).rgb, 0.), c, uNew); return c/(1. + max(c.r, max(c.g, c.b))); }
@@ -430,9 +430,9 @@ export class Room {
          #include <tonemapping_fragment>
          // a touch of the darkroom: deeper shadows, richer middle
          vec3 g = gl_FragColor.rgb; float l = dot(g, vec3(.2126,.7152,.0722));
-         g = mix(vec3(l), g, 1.2); g = mix(g, g*g*(3.-2.*g), .5); gl_FragColor.rgb = max(g, 0.);
+         g = mix(vec3(l), g, 1.16); g = mix(g, g*g*(3.-2.*g), .34); gl_FragColor.rgb = max(g, 0.);
          #include <colorspace_fragment>
-         gl_FragColor.rgb += (hash(gl_FragCoord.xy + uSeed) - .5)*.01;
+         gl_FragColor.rgb += (hash(gl_FragCoord.xy + uSeed) - .5)*.018;
        }`
     );
     this.finish.toneMapped = true;
@@ -930,7 +930,7 @@ export class Room {
     const h = (this.hour = hourAt(ms));
     if (was && Math.abs(was.r - h.paint.r) + Math.abs(was.g - h.paint.g) + Math.abs(was.b - h.paint.b) > 0.15) this.foretell();
     this.sun.color.copy(h.direct);
-    this.sun.intensity = 1.3;
+    this.sun.intensity = 1;
     this.sun.position.copy(this.sun.target.position).addScaledVector(h.toward, 11);
     // (it stays there at night, black: one light less, and every shader in the room would have to be built again)
     this.gl.shadowMap.needsUpdate = true;
@@ -1729,7 +1729,7 @@ export class Room {
     finish.uniforms.uPx.value.set(1 / seen.width, 1 / seen.height);
     finish.uniforms.uBloom.value = src.texture;
     
-    gl.toneMappingExposure = this.exposure * this.gain * 1.16;
+    gl.toneMappingExposure = this.exposure * this.gain;
     if (this.written?.on) this.written.draw(this.rt.texture, src.texture, this.shared.uTime.value % 1000, (m, to) => this.pass(m, to));
     else this.pass(this.finish, null);
   }

@@ -1,4 +1,3 @@
-import { RUG } from "./rug";
 import { WING } from "./dart";
 import { SHEET_L, SHEET_W } from "./sheet";
 import {
@@ -151,7 +150,7 @@ const lightDecl = (n: number) => {
   };
 };
 
-/** which of the things a surface can have this one has: `x` colours, `y` a relief, `z` its own shine, as pictures; `w` it is knotted (1) or laid in boards (2) */
+/** which of the things a surface can have this one has: `x` colours, `y` a relief, `z` its own shine, as pictures */
 export type Wears = IUniform<Vector4>;
 export type SurfaceOptions = { mapped: boolean; /** something to read: the sun may not bleach it */ print?: boolean; /** a sheet of writing paper: its width and length in metres */ paper?: IUniform; /** the lines a sheet was folded along, 0 to 1 as they appear */ creased?: IUniform };
 
@@ -175,11 +174,11 @@ function common(m: MeshStandardMaterial, shared: Shared, groups: number, o: { ma
     s.fragmentShader = s.fragmentShader
       .replace("#include <common>", `#include <common>\nuniform vec4 uKind, uWears; ${paint}`)
       .replace("gBaked = vBaked;", "gBaked = MAPPED ? texture2D(lightMap, vLightMapUv).rgb : vBaked;")
-      .replace("#include <map_fragment>", knots())
+      .replace("#include <map_fragment>", "if (uWears.x > .5) diffuseColor *= texture2D(map, vMapUv);")
       .replace("#include <color_fragment>", "if (PAINTED) diffuseColor.rgb *= vPaint;")
-      .replace("#include <roughnessmap_fragment>", "vec2 shine = vec2(roughness, metalness); if (uWears.z > .5) shine *= texture2D(roughnessMap, vRoughnessMapUv).gb; if (PAINTED) shine = vSurface; if (uKind.z > .5) shine.x = mix(.5 + .5*shine.x, shine.x, shine.y); float roughnessFactor = shine.x*sheen;")
+      .replace("#include <roughnessmap_fragment>", "vec2 shine = vec2(roughness, metalness); if (uWears.z > .5) shine *= texture2D(roughnessMap, vRoughnessMapUv).gb; if (PAINTED) shine = vSurface; if (uKind.z > .5) shine.x = mix(.5 + .5*shine.x, shine.x, shine.y); float roughnessFactor = shine.x;")
       .replace("#include <metalnessmap_fragment>", "float metalnessFactor = shine.y;")
-      .replace("#include <normal_fragment_maps>", "if (uWears.y > .5) {\n#include <normal_fragment_maps>\n}\nif (knot.z > 0.) normal = normalize(normal + (viewMatrix*vec4(knot.x, 0., knot.y, 0.)).xyz*knot.z);")
+      .replace("#include <normal_fragment_maps>", "if (uWears.y > .5) {\n#include <normal_fragment_maps>\n}")
       .replace(
         "#include <lights_fragment_begin>",
         `#include <lights_fragment_begin>
@@ -190,38 +189,6 @@ function common(m: MeshStandardMaterial, shared: Shared, groups: number, o: { ma
   m.customProgramCacheKey = () => COMMON;
 }
 const COMMON = "room";
-/** the rug, close by: each of its pixels is a knot of wool, round on top, with a shadow between it and the next */
-const knots = () => `vec3 knot = vec3(0.); float sheen = 1.;
-  if (uWears.w > 1.5) {
-    // painted boards, laid towards the window: a groove between two, and no two quite alike
-    vec2 b = vec2(vRoomPos.x/.168 + 100., vRoomPos.z);
-    float row = floor(b.x), shift = fract(sin(row*12.9898)*43758.5453);
-    float along = (b.y + shift*2.3)/2.3, board = row*17. + floor(along);
-    float own = fract(sin(board*78.233)*43758.5453);
-    float wide = max(fwidth(b.x)*.168, .0007);
-    float side = (.5 - abs(fract(b.x) - .5))*.168, end = (.5 - abs(fract(along) - .5))*2.3;
-    float gap = 1. - smoothstep(.0012, .0012 + wide, min(side, end));
-    gap *= min(1., .0034/wide);
-    float grain = sin(b.x*61. + sin(b.y*2.1 + own*40.)*2.6 + own*90.)*.5 + sin(b.x*143. + sin(b.y*3.7 + own*9.)*3.)*.3;
-    float seen = smoothstep(.02, .004, wide);
-    diffuseColor.rgb *= (.955 + .09*own)*(1. + .018*grain*seen)*(1. - .62*gap);
-    float round_ = smoothstep(.007, .0, side)*sign(fract(b.x) - .5);
-    knot = vec3(round_*.55 + (own - .5)*.012, .006*(shift - .5), 1.);
-    sheen = mix(.72 + .3*own + .06*grain*seen, 2., gap);
-  } else if (uWears.w > .5) {
-    const vec2 N = vec2(${RUG.px}., ${RUG.py}.);
-    vec2 k = vMapUv*N, q = fract(k) - .5;
-    vec2 wide = fwidth(k);
-    float near = smoothstep(.74, .34, max(wide.x, wide.y));
-    vec4 own = textureGrad(map, (floor(k) + .5)/N, vec2(0.), vec2(0.));
-    vec2 far = abs(q)*2.;
-    float edge = pow(pow(far.x, 3.4) + pow(far.y, 3.4), 1./3.4);
-    float yarn = sin((q.x*.8 + q.y)*25. + sin(q.x*7.)*1.2);
-    own.rgb *= mix(1.09, .42, smoothstep(.62, 1.04, edge))*(1. + .07*yarn*(1. - edge));
-    diffuseColor *= mix(texture2D(map, vMapUv), own, near);
-    knot = vec3(sign(q)*pow(far, vec2(2.6))*vec2(1., -1.), near*.95) + vec3(.1*yarn, -.1*yarn, 0.);
-  } else if (uWears.x > .5) diffuseColor *= texture2D(map, vMapUv);`;
-
 /** teaches a standard material the baked light and the bent reflections */
 export function dress(m: MeshStandardMaterial, shared: Shared, groups: number, o: SurfaceOptions) {
   m.envMapIntensity = 1;
@@ -398,7 +365,7 @@ const white = dot(255, 255, 255, 255);
 export function surface(file: RoomFile, name: string, base: string, mapped: boolean, mix: LightMix, shared: Shared, aniso: number, small = false) {
   const plain = name === "plain";
   const d: RoomMaterial = file.materials[name] ?? { color: [1, 1, 1], rough: 0.5, metal: 0 };
-  const m = new MeshStandardMaterial({ roughness: name === "floorpaint" ? 0.3 : d.rough, metalness: d.metal });
+  const m = new MeshStandardMaterial({ roughness: d.rough, metalness: d.metal });
   m.name = name;
   if (!plain) m.color.setRGB(...d.color);
   const o = { wrap: !!d.wrap, aniso };
@@ -418,7 +385,7 @@ export function surface(file: RoomFile, name: string, base: string, mapped: bool
   m.normalMap = d.normal ? picture(at(d.normal), { ...o, tiny: d.normal }) : flat;
   m.roughnessMap = d.orm ? picture(at(d.orm), { ...o, tiny: d.orm }) : white;
   m.lightMap = mix.target.texture;
-  const wears: Wears = { value: new Vector4(+drawn, +!!d.normal, +!!d.orm, name === "rug" ? 1 : name === "floorpaint" ? 2 : 0) };
+  const wears: Wears = { value: new Vector4(+drawn, +!!d.normal, +!!d.orm, 0) };
   m.userData.wears = wears;
   common(m, shared, file.groups.length, { mapped, painted: plain, worn: name.endsWith("lounge_chair"), print: /^(lp|cover)\d/.test(name) }, wears);
   return m;
