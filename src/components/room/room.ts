@@ -1202,6 +1202,17 @@ export class Room {
     if (!this.parts.has("dogsleep")) return false;
     return !this.perch && this.landing < 0 && this.hour.elevation < -8 && this.upUntil <= 0;
   }
+  /** curled up, or only just getting to her feet: nothing may come up from under her yet */
+  get asleep() {
+    return this.pose < 1 || !this.parts.has("dog");
+  }
+  /** wakes her for something; asked again and again until she is up */
+  rouse() {
+    // (without movement, one picture of her counts for ten seconds)
+    this.upUntil = Math.max(this.upUntil, this.o.calm ? 12 : 2);
+    this.rousing = true;
+  }
+  private rousing = false;
   private readonly gait = new Gait();
   /** something that is worth more than a pointer: her ball */
   eyeing: Vector3 | null = null;
@@ -1528,7 +1539,9 @@ export class Room {
 
     // Poupie and the globe never quite keep still: half as many pictures do for them
     let ambient = this.at === "home" || !!this.perch || (this.at === "blog" && !this.bared);
-    if (this.gait.busy || (this.pose > 0 && this.pose < 1) || this.lost > 0) ambient = moved = true;
+    if (this.rousing || this.gait.busy || (this.pose > 0 && this.pose < 1) || this.lost > 0) ambient = moved = true;
+    if (calm && this.rousing) this.stale = true;
+    this.rousing = false;
     if (!calm && (ambient || this.travel < 1 || this.tagged !== this.at)) {
       // (coming straight to an app, there is no way there during which they would go)
       this.tagged = this.at;
