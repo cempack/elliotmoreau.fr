@@ -5,7 +5,7 @@ way paper does when it is stretched over a frame. The page draws the ribs, the
 grain and the light inside (`washi` in surface.ts); here a letter only knows, on
 every corner, how near it is to one of its bulbs.
 
-Needs fonttools, shapely and scipy, and the variable font in cache/Anybody.ttf.
+Needs fonttools, shapely and scipy.
 """
 import math, os
 import bmesh
@@ -173,7 +173,7 @@ def lantern(thing, shape, x, z):
 
 def build(at=(1.44, 0, 2.405)):
     """Elliot over Moreau; `at` is the left edge of both, and the foot of the first line"""
-    font = instantiateVariableFont(TTFont(os.path.join(kit.CACHE, "Anybody.ttf")), {"wght": 460, "wdth": 66})
+    font = instantiateVariableFont(TTFont(os.path.join(kit.REPO, "src/assets/fonts/show.woff2")), {"wght": 460, "wdth": 66})
     t = kit.Thing("letters", at)
     for word, foot in (("Elliot", 0), ("Moreau", -LEAD)):
         x, spans = None, []

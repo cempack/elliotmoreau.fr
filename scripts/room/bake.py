@@ -143,6 +143,10 @@ for o in maps:
         if far:
             for li in f.loop_indices:
                 uv[li].uv = uv[li].uv * 0.4
+        elif f.area > 1.5 and f.normal.y < -0.9 and f.center.x > 0.5 and f.center.y > -0.2:
+            # the wall with the name: the shadows of the letters and the panes are drawn on it
+            for li in f.loop_indices:
+                uv[li].uv = uv[li].uv * 2.2
 choose(maps)
 bpy.ops.object.mode_set(mode="EDIT")
 bpy.ops.mesh.select_all(action="SELECT")
@@ -186,7 +190,7 @@ fill.rotation_euler = (math.radians(82), 0, 0)
 WARM = (1, 0.62, 0.32)
 # the flat's own window, behind the visitor and to the left: nobody sees it, but its panes and the plant
 # standing in it are drawn across the wall with the name, over the shelf and round the corner
-side = light("SPOT", "side", 1750, (1, 0.93, 0.82), (-2.7, -3.4, 2.75), spot_size=0.92, spot_blend=0.05, shadow_soft_size=0.012)
+side = light("SPOT", "side", 1750, (1, 0.93, 0.82), (-2.7, -3.4, 2.75), spot_size=0.62, spot_blend=0.02, shadow_soft_size=0.012)
 panes = room.panes(side.location, Vector((1.95, 0, 2.0)))
 lantern_l = light("POINT", "lantern", 58, WARM, (0.62, -2.3, 2.5), shadow_soft_size=0.19)
 

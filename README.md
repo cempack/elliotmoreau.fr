@@ -26,8 +26,8 @@ record sleeve, the letter as it is typed, the pins on the globe). `theme.css` an
 - A phone held upright gets four views of its own; a swipe steps between them.
 - Control Center switches the lamps, and goes back to the classic desktop.
 
-The room is modelled and lit ahead of time in Blender (`pip install bpy numpy pillow`,
-Python 3.13), from `scripts/room/`:
+The room is modelled and lit ahead of time in Blender (`pip install bpy numpy
+pillow fonttools shapely scipy`, Python 3.13), from `scripts/room/`:
 
 ```
 python fetch.py              CC0 materials and props from Poly Haven, into cache/
@@ -40,7 +40,9 @@ node stills.mjs <base url>   the photos, and where the links go on them (build a
 ```
 
 Each lamp is its own layer, so the page adds them up as they are switched. Poupie is
-lit apart from the room, because they move.
+lit apart from the room, because she moves. The name on the wall is `letters.py`: paper stretched
+over the outlines of the site's own typeface. The light across it comes from a window behind the
+visitor that nobody sees (`panes` in `room.py`); it belongs to the `flat` layer.
 
 ## Around it
 
