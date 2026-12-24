@@ -39,10 +39,12 @@ const FIRST = 2;
 /** where it stands on the photo, until the live room says so itself */
 function seat(spot: keyof typeof seats.wide) {
   const names = ["x", "y", "w", "h"];
-  return Object.fromEntries([
+  const style = Object.fromEntries([
     ...seats.wide[spot].map((v, i) => [`--${names[i]}`, v]),
     ...seats.tall[spot].map((v, i) => [`--t${names[i]}`, v]),
   ]) as React.CSSProperties;
+  // (an upright photo doesn't show everything)
+  return { style, "data-beside": seats.tall[spot][2] ? undefined : "" };
 }
 
 export function RoomHome() {
@@ -248,7 +250,7 @@ export function RoomHome() {
               transitionTypes={["app-open"]}
               className="room-spot room-door"
               data-spot={spot}
-              style={seat(spot)}
+              {...seat(spot)}
               data-over={over === spot ? "" : undefined}
               aria-label={w.open.replace("{app}", name).replace("{thing}", w.things[spot]).replace("{line}", lines[spot])}
               onPointerDown={() => router.prefetch(path(appDef(app).path))}
@@ -266,7 +268,7 @@ export function RoomHome() {
         type="button"
         className="room-spot room-switch"
         data-spot="lantern"
-        style={seat("lantern")}
+        {...seat("lantern")}
         aria-label={w.lamp}
         onClick={(e) => {
           if (!r) return;
@@ -278,7 +280,7 @@ export function RoomHome() {
         type="button"
         className="room-spot room-switch"
         data-spot="board"
-        style={seat("board")}
+        {...seat("board")}
         aria-label={w.board}
         onPointerMove={(e) => {
           const at = e.pointerType === "mouse" ? facing(e) : null;
@@ -294,7 +296,7 @@ export function RoomHome() {
         type="button"
         className="room-spot room-switch"
         data-spot="window"
-        style={seat("window")}
+        {...seat("window")}
         aria-label={w.window}
         onClick={() => {
           // on through the day from the light there is now, then back to the real hour
@@ -333,7 +335,7 @@ export function RoomHome() {
         // (a key: no pointer took it first)
         onClick={(e) => e.detail === 0 && ball.current?.toss()}
       />
-      <button type="button" className="room-spot room-switch" data-spot="poupie" style={seat("poupie")} aria-label={w.dog} onClick={() => r?.pet()} onPointerEnter={() => r?.pet()} />
+      <button type="button" className="room-spot room-switch" data-spot="poupie" {...seat("poupie")} aria-label={w.dog} onClick={() => r?.pet()} onPointerEnter={() => r?.pet()} />
     </section>
   );
 }

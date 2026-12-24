@@ -23,7 +23,8 @@ async function load(slug: string) {
     const list = getLatestPosts(50) ?? [];
     return { post, list, sample: false };
   }
-  if (post === null || !fixturesAllowed()) return null;
+  // (no post at all: the shelf shows samples there)
+  if (!fixturesAllowed() || (post === null && getLatestPosts(1)?.length)) return null;
   const fx = FIXTURE_POSTS.find((p) => p.slug === slug);
   return fx ? { post: { ...fx, html: FIXTURE_POST_HTML[fx.slug] } as FullPost, list: FIXTURE_POSTS, sample: true } : null;
 }
@@ -38,7 +39,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/blog/[slug
   const { lang, slug } = await params;
   if (!hasLocale(lang)) return {};
   const data = await load(slug);
-  if (!data) return {};
+  if (!data) return { title: getDict(lang).meta.pages.notFound, alternates: { canonical: null }, robots: { index: false } };
   const { post } = data;
   const t = getDict(lang).meta;
   const description = post.excerpt || postText(post.html);

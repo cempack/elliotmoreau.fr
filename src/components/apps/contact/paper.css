@@ -842,6 +842,13 @@ body:has(.tw[data-typing]) .os-win[data-app="contact"] .os-bare-tools {
     top: calc(100% + 8px);
     width: 250px;
   }
+  /* (no room beside the machine for more than the button) */
+  @media (max-width: 1023px) {
+    .tw-private p {
+      right: 0;
+      left: auto;
+    }
+  }
   .tw-human[data-asking] {
     right: auto;
     left: 0;

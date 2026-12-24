@@ -1,5 +1,6 @@
 "use client";
 
+import { released } from "@/components/os/press";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { SHEET_L, SHEET_W } from "@/components/room/sheet";
 import { status, useRoom, useRoomStatus, writing } from "@/components/room/stage";
@@ -136,7 +137,12 @@ export function useMachine(root: El, slip: El, sheet: El, shown: string) {
     const more = new ResizeObserver(place);
     if (read) for (const c of el.querySelector(".tw-view:not([data-off]) .tw-roll")?.children ?? []) more.observe(c);
     // (between two fields nothing has focus for a moment)
-    const left = () => window.setTimeout(place);
+    // (nor does the sheet move while Send is being pressed)
+    let un = () => {};
+    const left = () => {
+      un();
+      un = released(() => requestAnimationFrame(place));
+    };
     vv?.addEventListener("resize", place);
     vv?.addEventListener("scroll", place);
     window.addEventListener("resize", place);
@@ -147,6 +153,7 @@ export function useMachine(root: El, slip: El, sheet: El, shown: string) {
       vv?.removeEventListener("resize", place);
       vv?.removeEventListener("scroll", place);
       window.removeEventListener("resize", place);
+      un();
       el.removeEventListener("focusin", place);
       el.removeEventListener("focusout", left);
     };

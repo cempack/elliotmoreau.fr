@@ -200,7 +200,7 @@ html:has(.ix[data-visible]) :is(.shelf, .corner) {
   justify-items: start;
   gap: 2px;
   width: 0;
-  min-width: 100%;
+  min-width: max(100%, 104px);
   height: 72px;
   padding-top: 12px;
 }
@@ -217,6 +217,9 @@ html:has(.ix[data-visible]) :is(.shelf, .corner) {
   overflow-wrap: break-word;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+.ix-it:is([data-answer], :only-child) .ix-name {
+  min-width: 260px;
 }
 .ix-it[data-answer] .ix-name b {
   font-weight: 600;

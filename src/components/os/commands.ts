@@ -4,7 +4,7 @@ import { createElement, useMemo, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { Card } from "@/components/ui/CommandPalette";
 import { useToast } from "@/components/Toasts";
-import { rememberLocale, switchLocaleHref, useI18n } from "@/i18n/client";
+import { rememberLocale, switchLocaleHere, useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
 import { SOCIALS } from "@/lib/socials";
 import { APPS, type PublicAppId } from "./apps";
@@ -163,7 +163,7 @@ export function useSearchCards(): Card[] {
         () => {
           rememberLocale(other);
           blip("toggle");
-          router.push(switchLocaleHref(pathname, other));
+          router.push(switchLocaleHere(pathname, other));
         },
         { poster: other.toUpperCase() }
       ),

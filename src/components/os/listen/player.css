@@ -309,7 +309,8 @@ html[data-ink="deep"] .player-apple img[data-for="deep"] {
     width: 100vw;
     height: min(600px, 100svh);
     background: var(--own);
-    mask: linear-gradient(#000 74%, transparent);
+    /* (solid as far down as the credit goes) */
+    mask: linear-gradient(#000 calc(100% - 56px), transparent);
   }
   .player-object,
   .player[data-home] .player-object {

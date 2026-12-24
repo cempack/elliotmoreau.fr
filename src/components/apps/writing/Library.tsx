@@ -10,7 +10,7 @@ import type { Post } from "@/lib/posts";
 import { Chevron } from "@/components/Out";
 import { useSiteData } from "@/components/os/SiteData";
 import { useContextMenu, useCopy } from "@/components/os/context/ContextMenu";
-import { room, useRoom, useRoomEffect } from "@/components/room/stage";
+import { room, useRoom, useRoomEffect, useRoomStatus } from "@/components/room/stage";
 import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
 import { Blank, Book } from "./Book";
@@ -91,6 +91,7 @@ export function Library({ catalog }: { catalog: Post[] | null }) {
     });
   }, [r, n]);
   // the one that is named leans out of the row
+  const none = useRoomStatus() === "off";
   const slot = post ? picked : null;
   useRoomEffect((it) => {
     it.pull(slot);
@@ -177,6 +178,7 @@ export function Library({ catalog }: { catalog: Post[] | null }) {
           key={p.slug}
           data-slot={i}
           className="lib-book"
+          data-picked={(none && !asking && i === picked) || undefined}
           href={href(p)}
           aria-label={fmt(w.readLabel, { title: p.title })}
           onClick={(e) => open(p, e)}
