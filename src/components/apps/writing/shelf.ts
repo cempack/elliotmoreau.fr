@@ -42,6 +42,8 @@ export function standing(n: number) {
     return { x: at, size };
   });
 }
+/** the bar's height and the room a leaning book takes, in CSS px */
+const BAR = 84;
 /** a full shelf, whatever is on it today: the view never jumps when a post comes out */
 const ROW = WIDE * (BIG + 2 * SMALL) + 2 * GAP;
 
@@ -53,7 +55,8 @@ export function view(W: number, H: number) {
   if (upright(W, H)) return { scale: 1.17 * W, x: W / 2, y: 0.76 * W };
   // on its side: the sign is on the left, the books on the right
   if (H < 560) return { scale: Math.min((W * 0.6) / ROW, (H * 0.62) / (BIG * TALL)), x: W * 0.66, y: H * 0.8 };
-  return { scale: Math.min((W * 0.66) / ROW, (H * 0.49) / (BIG * TALL)), x: W * 0.52, y: H * 0.595 };
+  // (in a low window the tallest book stays under the bar)
+  return { scale: Math.min((W * 0.66) / ROW, Math.min(H * 0.49, H * 0.595 - BAR) / (BIG * TALL)), x: W * 0.52, y: H * 0.595 };
 }
 
 /** where the camera stands for it, `clear` being what the room already does to make space (RoomLayer) */

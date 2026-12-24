@@ -150,8 +150,13 @@
     image-rendering: pixelated;
     transition: background-position-x 230ms steps(16);
   }
+  /* the still one shows until it turns: the seventeen views may arrive later than the page */
   .shelf-model img {
+    transition: visibility 0s 230ms;
+  }
+  .shelf-link:is(:hover, :focus-visible) .shelf-model img {
     visibility: hidden;
+    transition-delay: 0s;
   }
   .shelf-link:is(:hover, :focus-visible) .shelf-model {
     background-position-x: 100%;
