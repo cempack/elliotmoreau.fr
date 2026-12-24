@@ -150,6 +150,21 @@ def put(a):
     return at
 
 
+def even(z, vi):
+    """a flat sheet lit by its corners shows every grain of the light left in the bake: each takes the middle of its neighbours, then their mean"""
+    at = np.unique(vi)
+    far = np.linalg.norm(z["co"][at][:, None] - z["co"][at][None], axis=2)
+    near = far.copy()
+    np.fill_diagonal(near, np.inf)
+    near = far < 1.6 * np.median(np.where(near > 1e-5, near, np.inf).min(1))
+    for g in G:
+        if f"vl_{g}" not in z:
+            continue
+        v = np.nan_to_num(z[f"vl_{g}"][at])
+        v = np.stack([np.median(v[n], 0) for n in near])
+        z[f"vl_{g}"][at] = np.stack([v[n].mean(0) for n in near])
+
+
 FANCY = {"fur", "glass", "dots", "tube", "lantern", "lampglow", "eye", "vinyl", "label", "wallpaint", "floorpaint"}
 groups = {}
 for x, z in raw:
@@ -168,6 +183,8 @@ for (node, big, name), items in groups.items():
         loops = tri.ravel()
         vi = z["vi"][loops]
         mt = materials[m]
+        if name == "dots":
+            even(z, vi)
         cols["p"].append(z["co"][vi])
         cols["n"].append(z["no"][loops])
         cols["t"].append(z["uv"][loops])

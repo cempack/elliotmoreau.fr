@@ -8,7 +8,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOM = os.path.join(HERE, "../../public/room")
-SHARP = ("keys", "sign", "lp", "cover", "label", "letter", "screen", "scene", "framed", "fuji", "rug", "earth")
+SHARP = ("keys", "sign", "lp", "cover", "label", "letter", "screen", "scene", "framed", "fuji", "rug", "earth", "ground", "world")
 
 
 def run():
