@@ -141,18 +141,19 @@ export class Aloft {
       const m = new ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        uniforms: { uTex: { value: null }, uFrom: { value: from }, uTimes: { value: 1 }, uHaze: { value: haze }, uDark: { value: dark }, uWarm: { value: 0 } },
-        vertexShader: "varying vec2 vAt; void main() { vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+        uniforms: { uTex: { value: null }, uFrom: { value: from }, uTimes: { value: 1 }, uHaze: { value: haze }, uDark: { value: dark }, uWarm: { value: 0 }, uDeep: { value: far < 20 && far > 5 ? 0.7 : 0 } },
+        // the nearer banks go on downwards, as their own reflection, so that a tall window finds no end to them
+        vertexShader: "varying vec2 vAt; uniform float uDeep; void main() { vAt = vec2(uv.x, mix(-uDeep, 1., uv.y)); gl_Position = projectionMatrix * modelViewMatrix * vec4(position.x, vAt.y - .5, 0., 1.); }",
         fragmentShader: /* glsl */ `
-          varying vec2 vAt; uniform sampler2D uTex; uniform float uFrom; uniform float uTimes; uniform float uHaze; uniform float uDark; uniform float uWarm;
+          varying vec2 vAt; uniform sampler2D uTex; uniform float uFrom; uniform float uTimes; uniform float uHaze; uniform float uDark; uniform float uWarm; uniform float uDeep;
           void main() {
-            vec4 t = texture2D(uTex, vec2(uFrom + (vAt.x - .5) * uTimes, vAt.y));
+            vec4 t = texture2D(uTex, vec2(uFrom + (vAt.x - .5) * uTimes, .03 + abs(vAt.y - .03)));
             vec3 c = t.rgb;
             // the air between turns far ones into the colour of the sky; near ones are in the shade
             c = mix(c, vec3(1., .70, .56), uHaze);
             c = mix(c, c * c * vec3(.46, .36, .66), uDark);
             c += vec3(.5, .24, .04) * uWarm * (1. - uHaze);
-            gl_FragColor = vec4(c, t.a * smoothstep(0., .07, vAt.y));
+            gl_FragColor = vec4(c, t.a * smoothstep(-uDeep, .07 - uDeep, vAt.y));
           }`,
       });
       const mesh = new Mesh(new PlaneGeometry(1, 1), m);
