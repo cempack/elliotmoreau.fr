@@ -1,6 +1,6 @@
 "use client";
 
-import { breathe, turn } from "./breathe";
+import { breathe } from "./breathe";
 import { wear } from "./tint";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -9,7 +9,7 @@ import { useSky } from "../os/sky";
 import { pinnedMs, sunScrub } from "../os/wallpaper/sunClock";
 import { publishSky } from "../os/wallpaper/publish";
 import type { Clear, Place, Room } from "./room";
-import { hidden, hold, holding, loaded, room, share, status, useRoom } from "./stage";
+import { hidden, holding, loaded, room, share, status, useRoom } from "./stage";
 import { Prints } from "./Prints";
 import { Idle } from "./Idle";
 import "./room.css";
