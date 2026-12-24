@@ -10,7 +10,6 @@ import { RecordDeck } from "./RecordDeck";
 import { PixelCover } from "./Cover";
 import { ListenButton } from "@/components/os/listen/ListenButton";
 import { useListening } from "@/components/os/listen/useListening";
-import { playable } from "@/components/os/listen/player";
 import { SkyStage } from "@/components/os/SkyStage";
 import "./receiver.css";
 
@@ -18,7 +17,7 @@ import "./receiver.css";
 const sleeve = (s?: { title?: string; body?: string }) => `${s?.title ?? ""} ${s?.body ?? ""}`;
 
 export function Receiver(sources: Sources) {
-  const { lang, t } = useI18n(),
+  const { lang } = useI18n(),
     fr = lang === "fr";
   const { blip } = useSound();
   const { names, channels } = useChannels(sources);
@@ -144,10 +143,9 @@ export function Receiver(sources: Sources) {
                 )}
               </div>
             )}
-            {channel === 0 && playable(current?.url) && (
+            {channel === 0 && !!current && (
               <div className="rx-listen">
                 <ListenButton songs={songs} at={at} />
-                <small>{t.shell.listen.how}</small>
               </div>
             )}
             {progressBar && <progress aria-label="Spotify" max={duration} value={progress ?? 0} />}

@@ -1,0 +1,351 @@
+/* ────────── search: a word on the wall, and what it finds in front of it ──────────
+   The room goes quiet behind its own paint. The word is as large as the wall
+   takes (CommandPalette.tsx sets its size and the width of its letters); the
+   row under it holds pictures of one height, whatever their shape. */
+.ix {
+  /* a picture's height, the page's margin, one of Poupie's pixels */
+  --h: clamp(92px, 25cqh, 220px);
+  --edge: max(20px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --px: 3px;
+  position: fixed;
+  inset: var(--above, 0) 0 auto;
+  width: 100%;
+  max-width: none;
+  height: var(--seen, 100dvh);
+  max-height: none;
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + 14px) 0 max(10px, env(safe-area-inset-bottom));
+  overflow: hidden;
+  border: 0;
+  color: var(--ink);
+  background: none;
+  font: 650 16px/1.25 var(--font-show);
+  container: ix / size;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.ix[open] {
+  display: flex;
+  flex-direction: column;
+}
+.ix::backdrop {
+  background: none;
+}
+/* (it reaches past the keyboard, which may be see-through) */
+.ix::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--paint);
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.ix[data-visible]::before {
+  opacity: 0.93;
+  transition-duration: 0.22s;
+}
+.ix > :not(.sr-only) {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.ix[data-visible] > * {
+  opacity: 1;
+}
+/* what else is written on the room steps aside */
+html:has(.ix[data-visible]) :is(.shelf, .corner) {
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+
+/* ── the word ── */
+.ix-wall {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  min-height: 64px;
+  margin-inline: var(--edge) calc(var(--edge) + 58px);
+  cursor: text;
+}
+.ix-word {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  color: inherit;
+  caret-color: #ffc531;
+  background: none;
+  font-family: inherit;
+  font-weight: 800;
+  line-height: 1.1;
+  transition: font-size 0.14s ease-out, font-stretch 0.14s ease-out;
+}
+.ix-word::placeholder {
+  color: inherit;
+  opacity: 0.32;
+}
+.ix-shut {
+  position: absolute;
+  right: var(--edge);
+  top: calc(env(safe-area-inset-top, 0px) + 14px);
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  color: var(--ink-inverse);
+  background: var(--ink);
+  cursor: pointer;
+}
+.ix-shut:active {
+  scale: 0.94;
+}
+.ix-shut:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* ── what it finds ── */
+.ix-row {
+  position: relative;
+  flex: none;
+  padding: 22px var(--edge) 6px;
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.ix-things {
+  display: flex;
+  gap: 16px;
+  width: max-content;
+  padding-right: var(--edge);
+}
+.ix-it {
+  flex: none;
+  width: max-content;
+  cursor: pointer;
+}
+.ix-it[data-apart] {
+  margin-left: 26px;
+}
+.ix-art {
+  position: relative;
+  display: block;
+  height: var(--h);
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  border-radius: 4px;
+  box-shadow: 0 10px 22px -10px rgb(6 10 40 / 0.55);
+  transform-origin: 50% 100%;
+  transition: scale 0.2s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.ix-art > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  object-position: top;
+}
+.ix-it[data-shape="book"] .ix-art {
+  aspect-ratio: 5 / 7;
+  border-radius: 2px 5px 5px 2px;
+}
+.ix-it:is([data-shape="square"], [data-shape="disc"], [data-shape="thing"]) .ix-art {
+  aspect-ratio: 1;
+}
+.ix-it[data-shape="square"] .ix-art > * {
+  image-rendering: pixelated;
+  object-position: center;
+}
+.ix-it[data-shape="disc"] .ix-art {
+  border-radius: 50%;
+}
+.ix-it[data-shape="disc"] .ix-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 9%;
+  height: 9%;
+  border-radius: 50%;
+  background: var(--paint);
+}
+.ix-it[data-shape="thing"] {
+  min-width: 128px;
+}
+/* the Dock's own things stand there without a card behind them */
+.ix-it[data-shape="thing"] .ix-art {
+  overflow: visible;
+  border-radius: 0;
+  box-shadow: none;
+}
+.ix-it[data-shape="thing"] .ix-art > * {
+  image-rendering: pixelated;
+  object-fit: contain;
+  object-position: bottom;
+}
+.ix-it[data-answer] .ix-art {
+  aspect-ratio: 19 / 10;
+}
+.ix-it[aria-selected="true"] .ix-art {
+  scale: 1.07;
+}
+/* under it, no wider than it */
+.ix-name {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 2px;
+  width: 0;
+  min-width: 100%;
+  height: 72px;
+  padding-top: 12px;
+}
+.ix-name b {
+  display: -webkit-box;
+  max-width: 100%;
+  margin-left: -8px;
+  padding-inline: 8px;
+  /* (a border, because a third line would show through padding) */
+  border-block: 3px solid transparent;
+  overflow: hidden;
+  border-radius: 9px;
+  font-weight: 700;
+  overflow-wrap: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.ix-it[data-answer] .ix-name b {
+  font-weight: 600;
+}
+.ix-name small {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 550;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.ix-name:has(small) b {
+  -webkit-line-clamp: 1;
+}
+.ix-it[aria-selected="true"] .ix-name b {
+  color: #0a1f4d;
+  background: #ffc531;
+}
+/* they come up from below, one after the other */
+.ix[data-visible] .ix-it {
+  animation: ix-up 0.34s calc(var(--i) * 22ms) cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
+}
+@keyframes ix-up {
+  from {
+    opacity: 0;
+    translate: 0 34px;
+  }
+}
+
+/* ── Poupie runs to the chosen one ── */
+.ix-dog {
+  position: absolute;
+  left: 0;
+  top: calc(22px + var(--h) - 18 * var(--px) + 5px);
+  width: calc(24 * var(--px));
+  height: calc(18 * var(--px));
+  translate: -160px 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: translate 0.4s cubic-bezier(0.3, 0.1, 0.3, 1);
+}
+.ix[data-visible] .ix-dog[data-here] {
+  opacity: 1;
+}
+.ix-dog::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  scale: var(--facing, 1) 1;
+  background: url("/desk/poupie-run.png") 0 0 / 400% 100%;
+  image-rendering: pixelated;
+}
+.ix-dog[data-run]::before {
+  animation: ix-run 0.3s steps(4) infinite;
+}
+@keyframes ix-run {
+  to {
+    background-position-x: 133.334%;
+  }
+}
+
+/* held sideways, or a keyboard that leaves little */
+@container ix (height < 330px) {
+  .ix-row {
+    padding-top: 10px;
+  }
+  .ix-name {
+    height: 34px;
+    padding-top: 6px;
+  }
+  .ix-name b {
+    -webkit-line-clamp: 1;
+  }
+  .ix-name small {
+    display: none;
+  }
+}
+@media (min-width: 768px) and (min-height: 500px) {
+  .ix {
+    --edge: max(4.5vw, env(safe-area-inset-left), env(safe-area-inset-right));
+    --px: 4px;
+    padding-block: 7svh 6svh;
+    font-size: 18px;
+  }
+  .ix-wall {
+    max-height: 48svh;
+  }
+  .ix-row {
+    margin-top: auto;
+  }
+  .ix-things {
+    gap: 26px;
+  }
+  .ix-it[data-apart] {
+    margin-left: 40px;
+  }
+  .ix-name {
+    height: 84px;
+    padding-top: 16px;
+  }
+  .ix-name small {
+    font-size: 15px;
+  }
+  .ix-shut {
+    top: 20px;
+    right: 24px;
+  }
+}
+@media (hover: hover) {
+  .ix-shut:hover {
+    scale: 1.06;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ix[data-visible] .ix-it,
+  .ix-dog[data-run]::before {
+    animation: none;
+  }
+  .ix-art,
+  .ix-word,
+  .ix-dog {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .ix-it[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: 4px;
+  }
+}

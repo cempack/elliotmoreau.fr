@@ -8,17 +8,17 @@ import { PaletteProvider } from "@/components/ui/palette";
 import { SmoothScroll } from "@/components/motion/SmoothScroll";
 import { SiteDataProvider } from "./SiteData";
 import { SkyProvider } from "./sky";
-import { TerminalProvider, Terminal } from "./Terminal";
+import { TerminalProvider } from "./Terminal";
 import { Backdrop } from "@/components/room/Backdrop";
 import "@/components/room/theme.css";
 import "@/components/room/apps.css";
 import { MenuBar } from "./MenuBar";
 import { Dock } from "./Dock";
-import { WindowsOverview } from "./WindowsOverview";
-import { ListenCard } from "./listen/ListenCard";
+import { Player } from "./listen/Player";
 import { Intro } from "./Intro";
 import { ContextMenu } from "./context/ContextMenu";
 import { Beacon } from "./Beacon";
+import { Arrivals } from "./Arrivals";
 import { IdlePrefetch } from "./IdlePrefetch";
 import { Suspense } from "react";
 import { usePathname } from "next/navigation";
@@ -28,8 +28,8 @@ import { ContentSync } from "@/lib/contentSync";
 
 /**
  * emOS: the persistent chrome around every app. Order matters for
- * stacking: the room (z0) → app content → the windows overview (z45) → dock/menu bar (z50) →
- * terminal → the right-click menu (z90) → intro (z100).
+ * stacking: the room (z0) → app content → dock/menu bar (z50) →
+ * the right-click menu (z90) → intro (z100).
  */
 export function OSShell({ data, children }: { data: SiteData; children: React.ReactNode }) {
   // the admin is a page of its own: no room, bar or Dock to load (apps/admin/AdminApp.tsx)
@@ -46,6 +46,7 @@ export function OSShell({ data, children }: { data: SiteData; children: React.Re
           <PaletteProvider>
             <SmoothScroll />
             <IdlePrefetch />
+            <Arrivals />
             <Beacon />
             <ContentSync />
             {/* useSearchParams: kept out of the static render's way */}
@@ -54,11 +55,9 @@ export function OSShell({ data, children }: { data: SiteData; children: React.Re
             </Suspense>
             <Backdrop />
             <MenuBar />
+            <Player />
             <div className="os-stage relative z-10 flex min-h-svh flex-col overflow-x-clip">{children}</div>
-            <WindowsOverview />
             <Dock />
-            <ListenCard />
-            <Terminal />
             <ContextMenu />
             <Intro />
           </PaletteProvider>

@@ -1,9 +1,12 @@
 import type { GhostPost } from "@/lib/ghost";
+import { wide } from "@/lib/letters";
 import { realImage } from "./util";
 
 /** a post as a book: its subject picks the cloth it's bound in and the print on its cover */
 
-export function design(post: GhostPost) {
+type Bound = Pick<GhostPost, "slug" | "tags" | "feature_image">;
+
+export function design(post: Pick<GhostPost, "slug" | "tags">) {
   const subject = [post.slug, ...post.tags.map((t) => t.slug)].join(" ");
   if (/font|type|design|lettering|typographie/i.test(subject)) return "type";
   if (/travel|photo|ireland|trip|voyage/i.test(subject)) return "coast";
@@ -21,26 +24,56 @@ export const prints: Record<ReturnType<typeof design>, string> = {
   music: "3-1",
   castle: "5-0",
   tent: "1-0",
-  valley: "0-1",
+  valley: "0-2",
   mountain: "8-0",
   city: "3-2",
   clouds: "2-1",
 };
 
+/* strong enough to stand on a wall of any hour's colour */
 const cloths: Record<ReturnType<typeof design>, string> = {
-  system: "#24334b",
-  type: "#6b2f45",
-  coast: "#1f5058",
-  music: "#4d2f63",
-  castle: "#5a4326",
-  tent: "#2f5641",
-  valley: "#2f5641",
-  mountain: "#2c4668",
-  city: "#7a3b30",
-  clouds: "#365a86",
+  system: "#16337a",
+  type: "#a8234a",
+  coast: "#0b6b6b",
+  music: "#5b2f96",
+  castle: "#8a4a10",
+  tent: "#1f6a42",
+  valley: "#1f6a42",
+  mountain: "#1d5b96",
+  city: "#b23a22",
+  clouds: "#2a63a8",
 };
 
-export const clothOf = (post: GhostPost) => cloths[design(post)];
+export const clothOf = (post: Pick<GhostPost, "slug" | "tags">) => cloths[design(post)];
+export const printOf = (post: Pick<GhostPost, "slug" | "tags">) => `/studio/scene-${prints[design(post)]}.png`;
+/** what the title page shows: the post's own picture, or its cover's print */
+export const pictureOf = (post: Bound) => realImage(post) ?? printOf(post);
 
-/** a photo from Ghost can't be read into a texture without its CORS headers: the print stands in */
-export const printOf = (post: GhostPost) => (realImage(post)?.startsWith("/") ? realImage(post)! : `/studio/scene-${prints[design(post)]}.png`);
+/* ── the lettering ──
+   A cover is 500 by 700 units, drawn twice: with CSS on the page (Book.tsx)
+   and on a canvas for the room (cover.ts). The lines are broken here, so that
+   both say the same thing in the same places. */
+
+/** where the lettering starts, how wide a line may be, and how far down it may go before the picture */
+export const LETTERS = { x: 40, y: 44, wide: 424, tall: 312 };
+/** below this a small book's title can't be read on a phone: rather fewer words, the sign has them all */
+const LEAST = 54;
+/** a title as large as its cover takes: the size, and its lines */
+export function lettering(title: string) {
+  const words = title.trim().split(/\s+/);
+  const longest = Math.max(...words.map(wide));
+  let [size, lines, most] = [LEAST, [title], 1];
+  for (size of [92, 84, 76, 68, 60, LEAST, 48, 42, 36]) {
+    if (longest * size > LETTERS.wide && size > 36) continue;
+    lines = [];
+    for (const word of words) {
+      const next = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
+      if (lines.length && wide(next) * size <= LETTERS.wide) lines[lines.length - 1] = next;
+      else lines.push(word);
+    }
+    most = Math.floor(LETTERS.tall / size);
+    if (lines.length <= most) return { size, lines };
+    if (size <= LEAST) break;
+  }
+  return { size, lines: [...lines.slice(0, most - 1), `${lines[most - 1].replace(/[,;:]$/, "")}…`] };
+}

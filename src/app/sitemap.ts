@@ -11,7 +11,7 @@ import { getNowContent, markContent } from "@/server/content";
  * the Desktop, which shows them all. Atlas and Mail carry none.
  */
 
-const ROUTES = ["/", "/work", "/blog", "/atlas", "/now", "/contact"] as const;
+const ROUTES = ["/", "/work", "/blog", "/atlas", "/now", "/contact", "/terminal"] as const;
 type Route = (typeof ROUTES)[number];
 
 export const revalidate = 3600;

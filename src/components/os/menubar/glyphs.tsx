@@ -6,7 +6,7 @@ import type { SkyMode } from "../sky";
 
 /**
  * The menu bar's pixel vocabulary: the emOS mark, the pixel equalizer,
- * sky-phase glyphs, and the few hairline icons the bar needs. Every pixel
+ * sky-phase glyphs, and the few hairline icons its objects need. Every pixel
  * shape is a cell map rendered as crisp SVG rects (shapeRendering
  * crispEdges), sized in whole multiples of its grid so cells never blur.
  */
@@ -99,8 +99,6 @@ export const GLYPH_NIGHT = bitmap([
   ".###.#.",
   "..###..",
 ]);
-export const GLYPH_MOON = GLYPH_NIGHT;
-
 export const SKY_GLYPH: Record<SkyMode, Cells> = {
   auto: GLYPH_LIVE,
   dawn: GLYPH_DAWN,
@@ -109,52 +107,6 @@ export const SKY_GLYPH: Record<SkyMode, Cells> = {
   night: GLYPH_NIGHT,
 };
 
-/* 7×7 app glyphs for notification cards and toasts */
-export const GLYPH_COMMIT = bitmap([
-  "...#...",
-  "...#...",
-  "..###..",
-  "###.###",
-  "..###..",
-  "...#...",
-  "...#...",
-]);
-export const GLYPH_PAGE = bitmap([
-  "#####..",
-  "#...##.",
-  "#.....#",
-  "#.###.#",
-  "#.....#",
-  "#.###.#",
-  "#######",
-]);
-export const GLYPH_NOTE = bitmap([
-  "..####.",
-  "..#..#.",
-  "..#..#.",
-  "..#..#.",
-  "###.##.",
-  "###.##.",
-  ".......",
-]);
-export const GLYPH_SPEAKER = bitmap([
-  "...#...",
-  "..##.#.",
-  "####..#",
-  "####..#",
-  "####..#",
-  "..##.#.",
-  "...#...",
-]);
-export const GLYPH_MUTE = bitmap([
-  "...#...",
-  "..##...",
-  "####.#.",
-  "####..#",
-  "####.#.",
-  "..##...",
-  "...#...",
-]);
 
 /**
  * Pixel equalizer: four columns of 2px blocks on a 3px pitch. Each column
@@ -164,7 +116,7 @@ export const GLYPH_MUTE = bitmap([
  */
 export function PixelEq({ playing, className = "" }: { playing: boolean; className?: string }) {
   return (
-    <span className={`os-menubar-eq ${className}`} data-playing={playing || undefined} aria-hidden>
+    <span className={`beam-eq ${className}`} data-playing={playing || undefined} aria-hidden>
       <i />
       <i />
       <i />
@@ -179,34 +131,6 @@ export function SearchIcon({ size = 15 }: { size?: number }) {
     <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden focusable="false">
       <circle cx="7" cy="7" r="4.75" stroke="currentColor" strokeWidth="1.6" />
       <path d="m10.5 10.5 3 3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-/** Control Center: two stacked switches, knobs on opposite sides. */
-export function ControlIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden focusable="false">
-      <rect x="1.75" y="2.75" width="12.5" height="4.5" rx="2.25" stroke="currentColor" strokeWidth="1.4" />
-      <circle cx="11.75" cy="5" r="1.4" fill="currentColor" />
-      <rect x="1.75" y="8.75" width="12.5" height="4.5" rx="2.25" stroke="currentColor" strokeWidth="1.4" />
-      <circle cx="4.25" cy="11" r="1.4" fill="currentColor" />
-    </svg>
-  );
-}
-
-export function ArrowUpRight({ size = 12 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 12 12" fill="none" aria-hidden focusable="false">
-      <path d="M3.5 8.5 8.5 3.5M4.5 3.5h4v4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-export function ChevronRight({ size = 12 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 12 12" fill="none" aria-hidden focusable="false">
-      <path d="m4.5 2.5 3.5 3.5-3.5 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

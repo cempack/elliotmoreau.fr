@@ -1,106 +1,51 @@
-/* ───────── coming in: the sign alone in the dark, tube by tube (Gate.tsx) ───────── */
-.sign-in {
-  display: grid;
-  place-items: center;
-  background: radial-gradient(60vw 34vw at 50% 50%, #26130f, #0c0708 72%);
+/* ───────── coming in, while the room arrives (intro/Opening.tsx) ───────── */
+.opening {
+  /* the dark room of the hour, until the light comes in (scripts/room/opening/dust.js) */
+  background: #080b14;
   overflow: hidden;
-  animation: boot-failsafe 1ms 14s forwards;
+  touch-action: none;
 }
-html[data-intro-up="first"]:not([data-intro="done"]) :is(.room-layer, .room-home) {
-  visibility: hidden;
+html:is([data-sky="dusk"], [data-sky="dawn"]) .opening {
+  background: #0e0911;
 }
-html[data-intro-up="first"]:not([data-intro="done"]) body {
-  background: #0c0708;
+html[data-sky="night"] .opening {
+  background: #05060f;
 }
-.sign-in svg {
-  height: auto;
-  overflow: visible;
+/* drawing: the photo of the room shows through once this lets go */
+html .opening[data-on] {
+  background: none;
 }
-.sign-in path {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke: #4a2620;
-  stroke-width: 0.5;
+.opening canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
-.sign-in g path:nth-child(1) {
-  stroke-width: 2.6;
-  stroke: #ff3d1c;
+.opening[data-leaving] {
+  pointer-events: none;
   opacity: 0;
-  filter: blur(0.9px);
+  transition: opacity 0.28s linear;
 }
-.sign-in g path:nth-child(3) {
-  stroke-width: 0.24;
-  stroke: #ffe9dc;
-  opacity: 0;
-}
-.sign-in g[data-on] path:nth-child(1) {
-  opacity: 0.34;
-}
-.sign-in g[data-on] path:nth-child(2) {
-  stroke: #ff7a5c;
-}
-.sign-in g[data-on] path:nth-child(3) {
-  opacity: 1;
-}
-/* each tube stutters before it holds */
-.sign-in g[data-on] {
-  animation: tube-on 0.42s steps(1) both;
-}
-@keyframes tube-on {
-  0% {
-    opacity: 1;
-  }
-  18% {
-    opacity: 0.25;
-  }
-  34% {
-    opacity: 1;
-  }
-  46% {
-    opacity: 0.45;
-  }
-  62% {
-    opacity: 1;
-  }
-}
-.sign-in > span {
-  position: absolute;
-  bottom: 6%;
-  color: #b99a88;
-  font: 500 14px var(--font-sans);
-}
-.sign-in > span:last-child {
+/* no script, no drawing: the room's photo is there */
+html:not([data-intro-up]) .opening:not([data-on]) {
   display: none;
 }
-@media (pointer: coarse) {
-  .sign-in > span:last-child {
-    display: block;
-  }
-  .sign-in > span:first-of-type {
-    display: none;
-  }
+html[data-intro-up="first"]:not([data-intro="done"]) .room-home {
+  visibility: hidden;
 }
-.sign-in[data-leaving] {
-  pointer-events: none;
-  animation: sign-out 0.7s 0.06s ease-in-out both;
+html[data-intro-up="first"]:not([data-intro="done"], [data-intro-bar]) :is(.beam, .shelf) {
+  visibility: hidden;
 }
-.sign-in[data-leaving] > span {
-  opacity: 0;
+/* a long wait: the bar and the Dock come out over it */
+html[data-intro-bar] .opening {
+  z-index: 40;
 }
-@keyframes sign-out {
-  to {
+html[data-intro-bar] :is(.beam, .shelf) {
+  animation: opening-bar 0.6s var(--ease-out-quint) backwards;
+}
+@keyframes opening-bar {
+  from {
     opacity: 0;
   }
-}
-@keyframes boot-failsafe {
-  to {
-    visibility: hidden;
-  }
-}
-
-html[data-intro-up="first"]:not([data-intro="done"]) :is(.os-menubar, .os-tabbar, .os-dock) {
-  visibility: hidden;
 }
 /* and the live weather holds off too (the arrival lands on the bare wallpaper, pixel for
    pixel): its own fade-in starts over once the gate clears (wallpaper.css) */

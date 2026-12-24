@@ -1,0 +1,148 @@
+.show .scene-ground {
+  touch-action: pan-y;
+}
+.show .scene-ground[data-over] {
+  cursor: pointer;
+}
+/* the slides are chosen on the light table itself; these are for the keyboard and for screen readers */
+.show-slides {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+.show-slides button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  color: transparent;
+  font-size: 1px;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+}
+.show-slides button:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+/* the name of the one under the pointer */
+.show-slides button span {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  padding: 7px 14px 8px;
+  color: #0a1f4d;
+  font: 750 17px/1 var(--font-show);
+  white-space: nowrap;
+  background: #fffdf8;
+  border-radius: 99px;
+  opacity: 0;
+  transform: translateX(-50%) translateY(10px) scale(0.8);
+  transition: opacity 0.12s, transform 0.32s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.show-slides button:is([data-near], :focus-visible) span {
+  opacity: 1;
+  transform: translateX(-50%);
+}
+/* the floor is dark whatever the hour: the shade under the words needs no edge */
+.show:not([data-flat]) .sign h2 {
+  font-size: clamp(30px, 3.1vw, 50px);
+}
+/* right in front of the canvas only the ways in and on stay, under it */
+.show[data-close] .show-slides {
+  visibility: hidden;
+}
+.show[data-close] .sign {
+  left: 0;
+  right: 0;
+  width: max-content;
+  margin-inline: auto;
+}
+.show[data-close] .sign :is(h2, p) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (max-aspect-ratio: 115 / 100) {
+  .show:not([data-flat]) .sign h2 {
+    display: flex;
+    align-items: end;
+    min-height: 46px;
+    padding-right: 112px;
+    font-size: clamp(26px, 7.4vw, 44px);
+  }
+  /* above the slides, which have the place next to the Dock */
+  .show:not([data-flat]) .sign {
+    bottom: calc(var(--foot, 96px) + 106px);
+  }
+  .show:not([data-flat]) .sign::before {
+    inset: -70px -22px -24px;
+    background: linear-gradient(transparent, color-mix(in srgb, var(--paint) 84%, transparent) 34%, color-mix(in srgb, var(--paint) 84%, transparent) 82%, transparent);
+  }
+  .show:not([data-flat]) .sign p {
+    -webkit-line-clamp: 2;
+  }
+  .show:not([data-flat]) .sign [data-round] {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+  .show:not([data-flat]) .sign [data-round]:nth-last-child(2) {
+    right: 56px;
+  }
+}
+/* no 3D: the pictures themselves, on the hour's colour */
+.show[data-flat] {
+  position: relative;
+  min-height: 100svh;
+  padding: 90px clamp(18px, 5vw, 80px) 150px;
+  background: var(--paint);
+}
+.show[data-flat] .scene-ground {
+  display: none;
+}
+.show[data-flat] .show-slides {
+  position: static;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 26px 22px;
+  pointer-events: auto;
+}
+.show[data-flat] .show-slides button {
+  position: static;
+  visibility: visible;
+  width: 100%;
+  padding: 0;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.show[data-flat] .show-slides :is(img, canvas) {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.show[data-flat] .show-slides [aria-current] :is(img, canvas) {
+  outline: 4px solid var(--ink);
+  outline-offset: 4px;
+}
+.show[data-flat] .show-slides button span {
+  all: unset;
+  display: block;
+  margin-top: 12px;
+  font: 700 20px/1.1 var(--font-show);
+}
+.show[data-flat] .sign {
+  position: static;
+  width: auto;
+  max-width: 560px;
+  margin-top: 44px;
+}

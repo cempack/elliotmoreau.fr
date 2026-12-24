@@ -1,0 +1,40 @@
+.corner {
+  position: fixed;
+  z-index: 50;
+  top: calc(var(--safe-top) + 14px);
+  right: max(16px, env(safe-area-inset-right));
+  display: flex;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--paint) 88%, transparent);
+  border-radius: 99px;
+}
+.corner > * {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  color: inherit;
+  font: 750 17px/1 var(--font-show);
+  text-decoration: none;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: scale 0.2s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+.corner > :hover {
+  scale: 1.16;
+}
+.corner > :active {
+  scale: 0.92;
+}
+.corner > :focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: -4px;
+}
+@media (max-width: 599px) {
+  .corner {
+    top: calc(var(--safe-top) + 6px);
+    right: 6px;
+  }
+}

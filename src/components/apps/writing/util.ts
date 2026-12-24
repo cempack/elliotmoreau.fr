@@ -34,10 +34,10 @@ export function dateLong(t: WritingDict, iso: string) {
 }
 
 /** Ghost's stock placeholder art isn't a real cover. */
-export function realImage(p: GhostPost) {
+export function realImage(p: Pick<GhostPost, "feature_image">) {
   return p.feature_image && !p.feature_image.includes("static.ghost.org") ? p.feature_image : null;
 }
 
-export function primaryTag(p: GhostPost) {
+export function primaryTag(p: Pick<GhostPost, "tags">) {
   return (p.tags ?? []).find((tag) => tag?.slug && !tag.slug.startsWith("hash-")) ?? null;
 }

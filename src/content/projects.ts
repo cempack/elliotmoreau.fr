@@ -110,8 +110,8 @@ export const PROJECTS: Record<string, ProjectNote> = {
     kind: "tool",
     title: "Archloom",
     plain: {
-      en: "Turns one Linux app into the installers other Linux computers use: DEB, RPM, AppImage, Flatpak.",
-      fr: "Transforme une app Linux en installateurs pour les autres ordinateurs Linux : DEB, RPM, AppImage, Flatpak.",
+      en: "Turns apps made for other Linux computers (DEB, RPM, AppImage, Flatpak) into ones Arch Linux can install.",
+      fr: "Transforme les apps faites pour d’autres Linux (DEB, RPM, AppImage, Flatpak) en apps qu’Arch Linux peut installer.",
     },
   },
   "epitech-dump-arch": {

@@ -1,5 +1,5 @@
 /**
- * Typo forgiveness (one letter off a real path), places' time zones, and
+ * What a wrong address probably meant, places' time zones, and
  * Elliot's day (the battery and Away).
  *
  *   npx tsx --conditions=react-server --test scripts/test/day-and-typos.test.ts
@@ -11,31 +11,18 @@ import { elliotsDay } from "../../src/lib/day";
 import { tzForPlace } from "../../src/lib/tz";
 import type { Status } from "../../src/lib/content";
 
-const posts = [{ slug: "ricing-a-laptop", title: "Ricing a laptop", url: "https://blog.elliotmoreau.fr/ricing-a-laptop/" }];
+const posts = [{ slug: "ricing-a-laptop", title: "Ricing a laptop" }];
 
-test("one letter off a real path is a certain typo", () => {
-  const s = suggest("bloog", { posts, repos: [] });
-  assert.equal(s?.kind, "app");
-  assert.equal(s?.app, "writing");
-  assert.equal(s?.certain, true);
-  assert.equal(suggest("wrok")?.certain, true);
-  assert.equal(suggest("atlass")?.certain, true);
+test("a typo finds the app it was meant for", () => {
+  for (const [typed, app] of [["bloog", "writing"], ["wrok", "work"], ["atlass", "atlas"], ["artcles", "writing"], ["projects", "work"], ["bloog/deeper", "writing"]])
+    assert.deepEqual(suggest(typed, { posts, repos: [] }), { kind: "app", app });
+  assert.equal(suggest("zzzzzz", { posts, repos: [] }), null);
 });
 
-test("aliases and far words still suggest, but never go by themselves", () => {
-  assert.equal(suggest("artcles")?.app, "writing");
-  assert.equal(suggest("artcles")?.certain, false);
-  assert.equal(suggest("projects")?.app, "work");
-  assert.equal(suggest("projects")?.certain, false);
-  assert.equal(suggest("bloog/deeper")?.certain, false);
-});
-
-test("a post one letter off its real path goes to the post on the site", () => {
-  const s = suggest("blog/ricng-a-laptop", { posts, repos: [] });
-  assert.equal(s?.kind, "post");
-  assert.equal(s?.kind === "post" && s.href, "/blog/ricing-a-laptop");
-  assert.equal(s?.certain, true);
-  assert.equal(suggest("posts/ricng-a-laptop", { posts, repos: [] })?.certain, false);
+test("an old or misspelt address finds the post or the project, on the site", () => {
+  for (const typed of ["blog/ricng-a-laptop", "posts/ricing-a-laptop", "ricing-a-laptop.html"])
+    assert.deepEqual(suggest(typed, { posts, repos: [] }), { kind: "post", app: "writing", name: "Ricing a laptop", href: "/blog/ricing-a-laptop" });
+  assert.deepEqual(suggest("euclid", { posts, repos: [{ name: "euclide" }] }), { kind: "repo", app: "work", name: "euclide", href: "/work?repo=euclide" });
 });
 
 test("places get their real time zone", () => {

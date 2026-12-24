@@ -1,0 +1,2 @@
+/** the room's pictures that have a half-size copy; written by scripts/room/halve.py */
+export const HALVED = new Set(["t-green", "t-greenin", "t-linen", "t-mid_century_lounge_chair-n", "t-mid_century_lounge_chair", "t-oak", "t-oak_veneer_01-n", "t-painted_plaster_wall-n", "t-portable_cassette_player-n", "t-portable_cassette_player", "t-potted_plant_02_leaves-n", "t-potted_plant_02_leaves", "t-rough_linen-n", "t-shop-n", "t-shop", "t-stone", "t-vintage_video_camera-n", "t-vintage_video_camera", "t-walnut"]);

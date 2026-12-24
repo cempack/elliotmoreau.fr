@@ -153,14 +153,15 @@ def screen():
 
 
 def letter():
-    W, H = 92, 116
-    im = Image.new("RGB", (W, H), "#fbf3df")
-    d = ImageDraw.Draw(im)
-    f = ImageFont.truetype(FONT, 11)
-    for i, line in enumerate(["Dear Elliot,", "", "I like your", "room."]):
-        d.text((9, 8 + i * 12), line, "#33203a", font=f)
+    """a clean sheet of laid paper; the page types on it"""
+    import numpy as np
+    r = np.random.default_rng(4)
+    W, H = 552, 480
+    a = np.tile(np.array([251, 243, 223], np.float32), (H, W, 1))
+    a += r.normal(0, 1.6, (H, W, 1))
+    a[::12] -= 2.2
     p = f"{OUT}/letter.png"
-    im.resize((W * 6, H * 6), Image.NEAREST).save(p)
+    Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(p)
     return p
 
 
@@ -355,54 +356,43 @@ def sign(name):
 
 def keys():
     """the faces of the typewriter's keys, bottom row first in the texture's v"""
-    C = 48
-    im = Image.new("RGB", (11 * C, 4 * C), "#efe4cc")
+    C = 96
+    im = Image.new("RGB", (11 * C, 4 * C), "#f4ead3")
     d = ImageDraw.Draw(im)
-    f = ImageFont.truetype(FONT, 34)
+    # the face it types with, so Z, 2, S and 5 are told apart
+    f = ImageFont.truetype(f"{REPO}/src/assets/fonts/type-bold.woff2", 76)
     for j, row in enumerate(("⇧WXCVBN,;:!", "QSDFGHJKLM%", "AZERTYUIOP^", "1234567890")):
         for i, ch in enumerate(row):
             x, y = i * C, (3 - j) * C
             if ch == "⇧":
                 d.rectangle((x, y, x + C, y + C), fill="#e0a02f")
-                d.polygon([(x + 24, y + 13), (x + 36, y + 27), (x + 12, y + 27)], fill="#2b1f2d")
-                d.rectangle((x + 20, y + 27, x + 28, y + 35), fill="#2b1f2d")
+                d.polygon([(x + 48, y + 24), (x + 72, y + 52), (x + 24, y + 52)], fill="#2b1f2d")
+                d.rectangle((x + 40, y + 52, x + 56, y + 70), fill="#2b1f2d")
                 continue
-            l, t, r, b = d.textbbox((0, 0), ch, font=f)
-            d.text((x + C / 2 - (l + r) / 2, y + C / 2 - (t + b) / 2), ch, "#2b1f2d", font=f)
+            l, t, r, b = d.textbbox((0, 0), ch, font=f, stroke_width=1)
+            d.text((x + C / 2 - (l + r) / 2, y + C / 2 - (t + b) / 2), ch, "#2b1f2d", font=f, stroke_width=1, stroke_fill="#2b1f2d")
     p = f"{OUT}/keys.png"
     im.save(p)
     return p
 
 
 def globe():
-    """the world in few colours on a coarse grid, so it stays crisp up close and belongs with the view, the rug and the dog"""
-    W, H = 720, 360
-    im = np.asarray(Image.open(f"{REPO}/public/studio/earth.webp").convert("RGB").resize((W, H), Image.BOX), np.float32)
-    r, g, b = im[..., 0], im[..., 1], im[..., 2]
-    sea = (b > r * 1.18) & (b > g * 1.04)
-    # drop specks of either kind
-    k = sum(np.roll(np.roll(sea, y, 0), x, 1).astype(int) for x in (-1, 0, 1) for y in (-1, 0, 1))
-    sea = np.where(k >= 7, True, np.where(k <= 2, False, sea))
-    hexes = lambda *h: np.array([[int(c[i : i + 2], 16) for i in (0, 2, 4)] for c in h], np.float32)
-    out = np.zeros_like(im)
-    bayer = np.tile(np.array([[0, 2], [3, 1]]) / 4 - 0.375, (H // 2, W // 2))
-    d = np.where(sea, 9, 0)
-    for step in range(1, 9):
-        land = d < step
-        grow = land | np.roll(land, 1, 0) | np.roll(land, -1, 0) | np.roll(land, 1, 1) | np.roll(land, -1, 1)
-        d = np.where(grow & (d > step), step, d)
-    blues = hexes("9fd0d6", "6fb3c9", "4f97ba", "3f82ab")
-    deep = np.clip((r + g + b) / 3, 90, 170)
-    q = np.clip(np.where(d <= 1, 0, np.where(d <= 3, 1, 2 + (deep < 128 + bayer * 26))), 0, 3).astype(int)
-    out[:] = blues[q]
-    lands = hexes("7fa65a", "a9bd68", "d7c27a", "e3b87a", "c89a62", "f3ecdc")
-    lum = (r + g + b) / 3 + bayer * 22
-    green = (g - r) + bayer * 10
-    pick = np.where(lum > 222, 5, np.where(green > 14, 0, np.where(green > 2, 1, np.where(r - b > 78, 3, np.where(lum < 150, 4, 2)))))
-    out[~sea] = lands[pick[~sea]]
-    # a darker line where the land meets the sea to the south, like relief printing
-    edge = ~sea & np.roll(sea, -1, 0)
-    out[edge] *= 0.72
+    """what is on the globe until Atlas prints its own map on it: made by scripts/atlas/map.py"""
     p = f"{OUT}/globe.png"
-    Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).save(p)
+    Image.open(f"{REPO}/public/room/t-earth.webp").convert("RGB").save(p)
     return p
+
+
+def duck(folder):
+    """the rubber duck's own texture is an old, dull one: back to the yellow of the shop"""
+    from PIL import Image
+    import numpy as np
+    a = np.asarray(Image.open(f"{folder}/rubber_duck_toy_diff_1k.jpg").convert("RGB"), np.float32) / 255
+    red, green = a[..., :1], a[..., 1:2]
+    beak = np.clip((0.36 - green) / 0.12, 0, 1) * (red > 0.5)
+    ink = np.clip((0.35 - red) / 0.15, 0, 1)
+    out = np.array([1.0, 0.92, 0.10]) * (1 - beak) + np.array([1.0, 0.42, 0.05]) * beak
+    out = out * (1 - ink) + a * ink
+    Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8)).save(f"{folder}/shop_diff.png")
+    Image.new("RGB", (64, 64), (255, 46, 0)).save(f"{folder}/shop_arm.png")
+    return f"{folder}/shop_diff.png", f"{folder}/shop_arm.png"

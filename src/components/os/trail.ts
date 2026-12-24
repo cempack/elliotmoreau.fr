@@ -89,3 +89,9 @@ export function TrailRecorder() {
   }, []);
   return null;
 }
+
+/** the last thing opened in an app (a post, a repo, a place), unless it's on screen */
+export const lastIn = (stops: Stop[], app: AppId, here: Location) => {
+  const now = `${here.pathname}${here.search}${here.hash}`;
+  return stops.find((s) => s.app === app && s.item && s.href !== now);
+};

@@ -1,5 +1,5 @@
 import "server-only";
-import { repoScreens, readmeExample } from "./repoMedia";
+import { repoScreens, readmeExample, screenPath } from "./repoMedia";
 import type { ProjectNote } from "@/lib/content";
 import { deployedByCoolify, deployedSha } from "@/lib/deploy";
 // Server-only GitHub helper with minute-scale in-memory cache.
@@ -32,7 +32,7 @@ export type RepoInfo = {
   forks: number;
   pushedAt: string;
   topics: string[];
-  /** First real screenshot from the README, if the project showcases one. */
+  /** The first real screenshot of its README, served from here; null without one, or until it has been found. */
   preview: string | null;
   /** set on the server from the admin panel's Projects: what it is, in plain words */
   note?: ProjectNote;
@@ -80,6 +80,33 @@ export async function getReadme(name: string) {
   if (!doc) return null;
   return {intro: readmeIntro(doc.md), images: repoScreens(doc.md,doc.base,name), example: readmeExample(doc.md)};
 }
+/** each project's picture, the first real screenshot of its README, and the push it was found at */
+const pictures = new Map<string, { path: string | null; pushedAt: string }>();
+let looking: Promise<void> | null = null;
+
+/** Looks through the READMEs, a few at a time, and only after a push. One round at a time. */
+function findPictures(repos: RepoInfo[]) {
+  const due = repos.filter((r) => pictures.get(r.name)?.pushedAt !== r.pushedAt);
+  const next = async () => {
+    for (let r; (r = due.shift()); ) {
+      const doc = await getReadme(r.name);
+      if (!doc) continue;
+      const shot = doc.images[0];
+      pictures.set(r.name, { path: shot ? screenPath(r.name, shot) : null, pushedAt: r.pushedAt });
+    }
+  };
+  return (looking ??= Promise.all(Array.from({ length: 5 }, next))
+    .then(() => {}, () => {})
+    .finally(() => (looking = null)));
+}
+/** each of these projects' picture, looked for now if it hasn't been found yet */
+export async function getPictures(repos: RepoInfo[]): Promise<Record<string, string>> {
+  await Promise.race([findPictures(repos), new Promise((r) => setTimeout(r, FIRST_LOOK))]);
+  return Object.fromEntries(repos.flatMap((r) => (pictures.get(r.name)?.path ? [[r.name, pictures.get(r.name)!.path!]] : [])));
+}
+/** the first time, a page made without its pictures would show none until it's made again: worth this wait, in ms */
+const FIRST_LOOK = 6000;
+
 export async function getRepos(): Promise<RepoInfo[] | null> {
   if (reposCache && Date.now() - reposCache.at < REPOS_TTL) return reposCache.data;
   try {
@@ -106,8 +133,13 @@ export async function getRepos(): Promise<RepoInfo[] | null> {
         preview: null,
       }))
       .sort((a, b) => +new Date(b.pushedAt) - +new Date(a.pushedAt));
-    // Screenshots and history load on demand in Projects. Other routes need only the catalog.
-    reposCache = { at: Date.now(), data };
+    // history loads on demand in Projects; but for the first time, the pictures arrive behind the page's back
+    const found = findPictures(data);
+    if (data.some((r) => !pictures.has(r.name))) await Promise.race([found, new Promise((r) => setTimeout(r, FIRST_LOOK))]);
+    for (const r of data) r.preview = pictures.get(r.name)?.path ?? null;
+    // one that couldn't be read is asked for again soon
+    const all = data.every((r) => pictures.has(r.name));
+    reposCache = { at: Date.now() - (all ? 0 : REPOS_TTL - 60 * 1000), data };
     return data;
   } catch {
     return reposCache?.data ?? null;

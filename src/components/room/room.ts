@@ -1,8 +1,11 @@
+import { Gather, type Stage } from "./gather";
 import {
   AgXToneMapping,
+  Box3,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
+  Color,
   DirectionalLight,
   DoubleSide,
   Group,
@@ -22,19 +25,25 @@ import {
   PMREMGenerator,
   Quaternion,
   Raycaster,
-  RepeatWrapping,
   Euler,
   Scene,
   ShaderMaterial,
   Texture,
   Vector2,
   Vector3,
+  Vector4,
   WebGLRenderer,
   WebGLRenderTarget,
 } from "three";
 import { hourAt, type Hour } from "./hours";
+import { Written } from "./written";
+import type { Fixture, Host } from "./fixture";
+import { Machine, type Page } from "./machine";
 import type { RoomFile } from "./load";
-import { dress, glass, LightMix, picture, surface, type Shared } from "./surface";
+import { facing } from "../apps/work/frame";
+import { Gait, round, type Perch, type Stand } from "./gait";
+import { RUG, TOP } from "./rug";
+import { dress, glass, LightMix, picture, pictures, surface, type Shared } from "./surface";
 
 
 /**
@@ -44,18 +53,21 @@ import { dress, glass, LightMix, picture, surface, type Shared } from "./surface
 
 export type Place = "home" | "work" | "blog" | "now" | "atlas" | "contact";
 export type Lamp = "lantern" | "shelf" | "desk" | "neon";
-type Shot = { eye: [number, number, number]; look: [number, number, number]; fov: number; lean?: number; /** how far the eye opens up close to it */ gain?: number; /** never widened for a narrow window */ exact?: boolean };
+type Shot = { eye: [number, number, number]; look: [number, number, number]; fov: number; lean?: number; /** how far the eye opens up close to it */ gain?: number; /** never widened for a narrow window */ exact?: boolean; /** straight down at the floor */ down?: boolean };
 /** the part of the window a place leaves free for its object, as fractions: left, top, right, bottom */
 export type Clear = [number, number, number, number];
 
+/** a book on the posts' shelf: its middle along it, in metres, its size next to the model's, and its cloth */
+export type Shelved = { x: number; size: number; cloth: string };
+
 /** where you stand for each app */
 const SHOTS: Record<Place, Shot> = {
-  home: { eye: [0.1, 1.66, 7.5], look: [0.02, 1.33, 0], fov: 37, lean: 1 },
+  home: { eye: [0.1, 1.72, 7.9], look: [0.02, 0.84, 0], fov: 38, lean: 1 },
   work: { eye: [1.99, 1.17, 1.5], look: [2.08, 1.08, 0.3], fov: 36, lean: 0.25, gain: 1.1 },
   blog: { eye: [-2.04, 1.62, 1.75], look: [-2.04, 1.56, 0.2], fov: 42, lean: 0.12, gain: 1.3 },
   now: { eye: [-0.7, 1.19, 1.38], look: [-2.5, 0.912, 1.38], fov: 33, lean: 0.12, gain: 2.1 },
   atlas: { eye: [1.35, 1.42, 4.0], look: [2.5, 0.8, 1.98], fov: 38, lean: 0.35, gain: 1.45 },
-  contact: { eye: [0.98, 1.46, 2.2], look: [1.13, 1.09, 0.4], fov: 38, lean: 0.3, gain: 1.4 },
+  contact: { eye: [1.0, 1.6, 1.9], look: [1.13, 1.1, 0.3], fov: 30, lean: 0, gain: 1.4 },
 };
 
 /**
@@ -69,6 +81,8 @@ const STOPS: Shot[] = [
   { eye: [0.05, 1.5, 6.3], look: [1.95, 0.95, 0], fov: 40, lean: 0.4 },
   { eye: [0.3, 1.5, 5.6], look: [3.95, 0.7, 0], fov: 40, lean: 0.4 },
 ];
+/** from here you see the paper plane all the way out */
+const LOOKOUT = new Vector3(0.42, 1.56, 4.7);
 /** the view a phone starts on: the name, the desk and Poupie */
 export const FIRST_STOP = 2;
 export const LAST_STOP = STOPS.length - 1;
@@ -85,22 +99,20 @@ export const SPOTS = {
   lantern: [0.41, 2.28, 2.09, 0.83, 2.72, 2.51],
   neon: [1.0, 2.08, 0.02, 2.9, 2.36, 0.12],
   window: [-0.98, 0.95, 0, 0.28, 2.4, 0],
-  // the front of the receiver, the row of records, and the bare wall over the turntable
-  amp: [-2.52, 0.664, 1.444, -2.52, 0.782, 2.076],
-  row: [-2.54, 0.645, 0.699, -2.54, 0.954, 1.391],
-  wall: [-2.99, 1.13, 1.7, -2.99, 1.356, 1.99],
-  book0: [-2.714, 1.49, 0.2, -2.476, 1.82, 0.24],
-  book1: [-2.389, 1.49, 0.2, -2.151, 1.82, 0.24],
-  book2: [-2.064, 1.49, 0.2, -1.826, 1.82, 0.24],
+  // the bare wall over the turntable, for the note (NOTE in now/places.ts)
+  wall: [-2.99, 1.088, 1.515, -2.99, 1.392, 2.035],
 } as const;
 export type Spot = keyof typeof SPOTS;
+/** what shines by itself, and isn't lit like the rest */
+export type Shine = "neon" | "lantern" | "lampglow" | "screen" | "view";
+/** a thing the Terminal can call by its name */
+export type Named = { spot?: Spot; parts?: readonly string[]; box?: readonly number[]; shines?: readonly Shine[] };
 
-/** how many records stand on the cabinet, and how far apart */
-const ROW = 5;
-const APART = 0.106;
-
-/** the longitude the globe was modelled facing the visitor with */
-const FRONT = -55;
+/** the lights out, for a film: a little blue from the window, and the shelves' and the desk's lamps turned low */
+const DARK = { sky: new Vector3(0.028, 0.042, 0.1), flat: new Vector3(0.03, 0.036, 0.075), paint: new Color(0.075, 0.1, 0.36), exposure: 1.8 };
+const LOW: Record<Lamp, number> = { lantern: 0, shelf: 0.34, desk: 0.42, neon: 0 };
+/** behind the words, when the room is written in code */
+const CODED = new Color().setRGB(0.026, 0.054, 0.15, "srgb");
 const DUSK = new Vector3(0.36, 0.31, 0.25);
 const LAMPS: Lamp[] = ["lantern", "shelf", "desk", "neon"];
 const LAMP_LEVEL: Record<Lamp, number> = { lantern: 0.62, shelf: 1.1, desk: 0.95, neon: 1.1 };
@@ -124,14 +136,23 @@ class Joint {
 }
 
 const smooth = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
+/** a move that leaves at once and settles softly: nobody waits for it to start or to stop */
+const glide = (t: number) => {
+  const u = Math.max(0, t) ** 0.72;
+  return u * u * (3 - 2 * u);
+};
 const c01 = (v: number) => Math.min(1, Math.max(0, v));
 const toward = (v: number, to: number, rate: number, dt: number) => v + (to - v) * (1 - Math.exp(-rate * dt));
 
-/** how far the arm swings in from its rest, in radians */
-const ARM_IN = 0.42;
+/** how far the arm swings in from its rest to the first groove, and from there to the last, in radians */
+const ARM_IN = 0.72;
+const ARM_OVER = 0.38;
 
-/** Poupie naps a little further up the rug than where the model has them, clear of the Dock */
+/** Poupie naps a little further up the rug than where the model has her, clear of the Dock */
 const NAP = -0.3;
+
+/** how much of the paint each surface takes: the floor is a shade deeper, and so is the inside of the bookcase */
+const COAT: Record<string, number> = { floorpaint: 0.9, green: 1.25, greenin: 1.1 };
 
 export class Room {
   readonly gl: WebGLRenderer;
@@ -149,17 +170,41 @@ export class Room {
   private readonly sun = new DirectionalLight(0xffffff, 1);
   private readonly parts = new Map<string, Mesh[]>();
   private readonly joints = new Map<string, Joint>();
+  /** walls and ceiling, then the floor: what the hour, or what's going on in the room, paints */
+  private readonly painted: MeshStandardMaterial[] = [];
+  /** the colour on them now, and the one something in the room asked for */
+  readonly paint = new Color();
+  private readonly asked = new Color();
+  /** the asked colour as far as the brush has got: one scene colour runs into the next */
+  private readonly worked = new Color();
+  private worn = 0;
+  /** the sheers, drawn (1) while there is something to look at on the rug: at noon the sun falls right across it */
+  private veil = 0;
+  private wearing = false;
   private readonly glow: Record<"neon" | "lantern" | "lampglow", ShaderMaterial>;
   private readonly pane: ShaderMaterial;
   private readonly crt: ShaderMaterial;
+  /** Mail: the typewriter, its sheet, and the plane the sheet turns into */
+  readonly machine: Machine;
+  private readonly fixtures = new Map<string, Fixture>();
+  private readonly seats = new Map<Place, (W: number, H: number) => Partial<Shot>>();
+  private readonly host: Host;
+  private chase = 0;
+  private back = 0;
+  private readonly chased = new Vector3();
   /** paints what is outside; kept here so it outlives a change of hour */
   view: import("./outside").Outside | null = null;
   /** called once each frame is drawn */
-  after: (() => void) | null = null;
+  private readonly after = new Set<() => void>();
+  /** the page follows what was just drawn */
+  tell() {
+    this.after.forEach((run) => run());
+  }
   private readonly pm: PMREMGenerator;
   private env: WebGLRenderTarget | null = null;
   private envDue = 0;
-  private envAt = -1e9;
+  /** nothing to reflect yet */
+  private unlit = true;
   private exposure = 1;
   private gain = 1;
 
@@ -175,6 +220,8 @@ export class Room {
   private from: Shot = SHOTS.home;
   private to: Shot = SHOTS.home;
   private travel = 1;
+  /** how far the way there swings out, up and back */
+  private readonly bow = new Vector3(0, 0.12, 0);
   private lasts = 1.7;
   private readonly pointer = new Vector2();
   private readonly lean = new Vector2();
@@ -226,6 +273,9 @@ export class Room {
       uHot: { value: 0 },
       uHotMin: { value: new Vector3() },
       uHotMax: { value: new Vector3() },
+      uReal: { value: 0 },
+      uRealMin: { value: new Vector3() },
+      uRealMax: { value: new Vector3() },
     };
     this.mix = new LightMix(layers, file.groups.map((g) => file.peak[g]), this.weights, o.small ? 1024 : 2048);
     this.pm = new PMREMGenerator(gl);
@@ -260,34 +310,48 @@ export class Room {
     this.glow = { neon: glowing([1, 0.15, 0.055], false), lantern: glowing([2.1, 1.3, 0.66], true, [1.12, 1.0, 0.83]), lampglow: glowing([3, 1.15, 0.42], true, [0.62, 0.13, 0.05]) };
 
     this.pane = new ShaderMaterial({
-      uniforms: { uTex: { value: picture("/studio/day.png", { srgb: true, pixel: true }) }, uGain: { value: 1 }, uAt: { value: 0.8 } },
+      uniforms: { uTex: { value: picture("/studio/day.png", { srgb: true, pixel: true }) }, uGain: { value: 1 }, uAt: { value: 0.8 }, uFit: { value: new Vector4(0, 0, 0, 0) } },
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-      fragmentShader: "uniform sampler2D uTex; uniform float uGain, uAt; varying vec2 vUv; void main(){ vec2 q = (vUv - .5)*1.7 + vec2(uAt, .46); if(q.y < 0.) q.y = .14 - abs(mod(-q.y, .28) - .14); gl_FragColor = vec4(texture2D(uTex, q).rgb*uGain, 1.); }",
+      fragmentShader: "uniform sampler2D uTex; uniform float uGain, uAt; uniform vec4 uFit; varying vec2 vUv; void main(){ vec2 q = (vUv - .5)*1.7 + vec2(uAt, .46); if(uFit.z > 0.) q = (q - uFit.xy)*uFit.zw + .5; else if(q.y < 0.) q.y = .14 - abs(mod(-q.y, .28) - .14); gl_FragColor = vec4(texture2D(uTex, q).rgb*uGain, 1.); }",
     });
 
     this.crt = new ShaderMaterial({
       side: DoubleSide,
-      uniforms: { uTex: { value: picture(`${process.env.ROOM_FILES ?? "/room/"}t-screen.webp`, { srgb: true }) }, uTime: this.shared.uTime, uDay: { value: 0 }, uUsed: { value: 0 } },
+      uniforms: { uTex: { value: picture(`${process.env.ROOM_FILES ?? "/room/"}t-screen.webp`, { srgb: true }) }, uTime: this.shared.uTime, uDay: { value: 0 }, uUsed: { value: 0 }, uLift: { value: 1 } },
       vertexShader: "varying vec2 vUv; varying vec3 vN, vV; void main(){ vUv = uv; vec4 w = modelMatrix*vec4(position,1.); vN = normal; vV = cameraPosition - w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }",
-      fragmentShader: `uniform sampler2D uTex; uniform float uTime, uDay, uUsed; varying vec2 vUv; varying vec3 vN, vV;
-        void main(){ vec3 c = texture2D(uTex, vUv).rgb*(1. - uUsed); float line = .9 + .1*sin(vUv.y*3.14159*2.*192.);
+      fragmentShader: `uniform sampler2D uTex; uniform float uTime, uDay, uUsed, uLift; varying vec2 vUv; varying vec3 vN, vV;
+        void main(){ vec3 c = texture2D(uTex, vUv).rgb*max(1. - uUsed, 0.); float line = .9 + .1*sin(vUv.y*3.14159*2.*192.);
           float y = fract(vUv.y + uTime*.11); float roll = smoothstep(0., .1, y)*(1. - smoothstep(.9, 1., y));
-          vec2 q = vUv - .5; c = (c*1.5 + vec3(.012,.03,.026))*line*(.96 + .04*roll)*(1. - dot(q,q)*.7);
+          vec2 q = vUv - .5; c = (c*1.5 + vec3(.012,.03,.026)*(uUsed > 1. ? .12 : uLift))*line*(.96 + .04*roll)*(1. - dot(q,q)*.7);
           // the window, faintly, across the bulge of the glass
           vec3 r = reflect(-normalize(vV), gl_FrontFacing ? normalize(vN) : -normalize(vN)); c += uDay*vec3(.7,.85,1.)*smoothstep(.55, 1., r.y*.6 - r.x*.8)*.03;
           gl_FragColor = vec4(c, 1.); }`,
     });
     this.furnish();
+    this.host = {
+      scene: this.scene,
+      gl,
+      camera: this.camera,
+      file,
+      shared: this.shared,
+      light: this.mix.target.texture,
+      calm: o.calm,
+      small: o.small,
+      part: (n) => this.parts.get(n) ?? [],
+      joint: (n) => this.joint(n),
+      redraw: () => this.redraw(),
+    };
+    this.machine = new Machine(this.host);
 
     // the dogs were lit without touching the floor: a soft shadow under each
     const soft = new ShaderMaterial({
       transparent: true,
       depthWrite: false,
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-      fragmentShader: "varying vec2 vUv; void main(){ float d = length(vUv - .5)*2.; gl_FragColor = vec4(.05, .015, .02, .62*pow(max(1. - d, 0.), 1.35)); }",
+      fragmentShader: "varying vec2 vUv; void main(){ float d = length(vUv - .5)*2.; gl_FragColor = vec4(.004, .002, .003, .9*pow(max(1. - d, 0.), .8)); }",
     });
     for (const [who, x, z, w, d, turn] of [
-      [this.awake, 0.04, 2.45, 0.34, 0.56, -0.62],
+      [this.awake, 0.05, 2.46, 0.42, 0.62, -0.62],
       [this.curled, 0.77, 2.63, 0.62, 0.56, 0],
     ] as const) {
       const m = new Mesh(new PlaneGeometry(w, d), soft);
@@ -314,6 +378,11 @@ export class Room {
       this.scene.add(m);
     }
 
+    // (named in the Terminal, they are left out of the code like everything else: written.ts)
+    for (const m of [...Object.values(this.glow), this.crt, this.pane]) {
+      m.uniforms.uSelf = { value: 0 };
+      m.fragmentShader = `uniform float uSelf;\n${m.fragmentShader.replace(/}\s*$/, " gl_FragColor.a = 1. - uSelf; }")}`;
+    }
     this.quad.frustumCulled = false;
     this.flatScene.add(this.quad);
     const pass = (uniforms: ShaderMaterial["uniforms"], fragmentShader: string) =>
@@ -332,13 +401,13 @@ export class Room {
          gl_FragColor = vec4(c/12.*.9 + texture2D(uAdd, vUv).rgb, 1.); }`
     );
     this.finish = pass(
-      { uTex: { value: null }, uBloom: { value: null }, uSeed: { value: 0 }, uAspect: { value: 1.6 }, uDim: { value: 0 } },
-      `uniform sampler2D uTex, uBloom; uniform float uSeed, uAspect, uDim; varying vec2 vUv;
+      { uTex: { value: null }, uBloom: { value: null }, uSeed: { value: 0 }, uAspect: { value: 1.6 }, uGlow: { value: this.o.small ? 0.19 : 0.16 } },
+      `uniform sampler2D uTex, uBloom; uniform float uSeed, uAspect, uGlow; varying vec2 vUv;
        float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
        void main(){
-         vec3 c = texture2D(uTex, vUv).rgb + texture2D(uBloom, vUv).rgb*.16;
+         vec3 c = texture2D(uTex, vUv).rgb + texture2D(uBloom, vUv).rgb*uGlow;
          vec2 q = (vUv - .5)*vec2(min(uAspect, 1.4), 1.);
-         c *= 1. - dot(q, q)*.42; c *= 1. - uDim;
+         c *= 1. - dot(q, q)*.42;
          gl_FragColor = vec4(c, 1.);
          #include <tonemapping_fragment>
          // a touch of the darkroom: deeper shadows, richer middle
@@ -351,14 +420,29 @@ export class Room {
     this.finish.toneMapped = true;
   }
 
+  private readonly materials = new Map<string, Material>();
+  /** Poupie as she isn't at this hour comes in after the room (scripts/room/lighten.py) */
+  add(more: RoomFile) {
+    this.furnish(more.parts);
+    this.gl.shadowMap.needsUpdate = true;
+    this.stale = true;
+  }
+  /** sharper pictures of the light have come: they fade in over the first ones */
+  sharpen(layers: Texture[]) {
+    layers.forEach((t) => this.gl.initTexture(t));
+    this.mix.sharpen(layers, this.o.calm);
+    this.relight();
+    this.stale = true;
+  }
   /** put every part where it belongs, with its material */
-  private furnish() {
-    const { file, o } = this;
-    const materials = new Map<string, Material>();
+  private furnish(parts = this.file.parts) {
+    const { file, o, materials } = this;
     const aniso = Math.min(this.gl.capabilities.getMaxAnisotropy(), o.small ? 4 : 8);
     const pane = glass();
     const parent = (node: string): Group | Scene => this.joint(node)?.group ?? this.scene;
-    for (const p of file.parts) {
+    // (all of Poupie's joints, whichever of her is here)
+    for (const n of ["dog", "doghead", "dogsleep"]) this.joint(n);
+    for (const p of parts) {
       let m: Material;
       const key = `${p.mat}|${p.mapped}`;
       if (p.mat === "glass") m = pane;
@@ -366,9 +450,14 @@ export class Room {
       else if (p.mat === "screen") m = this.crt;
       else if (p.mat === "neon" || p.mat === "lantern" || p.mat === "lampglow") m = this.glow[p.mat];
       else {
-        m = materials.get(key) ?? surface(file, p.mat, o.base, p.mapped, this.mix, this.shared, aniso);
+        m = materials.get(key) ?? surface(file, p.mat, o.base, p.mapped, this.mix, this.shared, aniso, o.small);
+        if (!materials.has(key) && ["wallpaint", "floorpaint", "green", "greenin"].includes(p.mat)) {
+          this.painted.push(m as MeshStandardMaterial);
+        }
         materials.set(key, m);
       }
+      // the coat hooks: bare, and only ever seen by very wide windows
+      if (p.node === "hooks") continue;
       const mesh = new Mesh(p.geometry, m);
       mesh.name = `${p.node}/${p.mat}`;
       const lit = !["glass", "view", "neon", "lantern", "lampglow"].includes(p.mat);
@@ -376,12 +465,10 @@ export class Room {
       mesh.receiveShadow = lit;
       if (p.mat === "glass") mesh.renderOrder = 5;
       if (p.mat === "screen") this.measureTube(p.geometry);
-      if (p.node === "earth") {
-        this.earth = (m as MeshStandardMaterial).map;
-        if (this.earth) this.earth.wrapS = RepeatWrapping;
-      }
       if (p.mat.startsWith("cover")) this.evenLight(p.geometry);
+      if (/^lp\d$/.test(p.mat)) this.sameLight(p.geometry);
       parent(p.node).add(mesh);
+      if (/^(dog|doghead|tail|collar|ear[LR])$/.test(p.node) && !this.coat.includes(m as MeshStandardMaterial)) this.coat.push(m as MeshStandardMaterial);
       const list = this.parts.get(p.node) ?? [];
       list.push(mesh);
       this.parts.set(p.node, list);
@@ -403,6 +490,16 @@ export class Room {
       const keep = 0.3;
       l.setXY(i, l.getX(beside) + (l.getX(i) - l.getX(beside)) * keep, l.getY(beside) + (l.getY(i) - l.getY(beside)) * keep);
     }
+  }
+
+  /** the sleeves were lit leaning on each other, so what one hid of the next came out black: each takes its mean */
+  private sameLight(g: BufferGeometry) {
+    for (let k = 0, l; (l = g.getAttribute(`aLight${k}`)); k++)
+      for (let c = 0; c < l.itemSize; c++) {
+        const lit = Array.from({ length: l.count }, (_, i) => l.getComponent(i, c)).filter((v) => v > 0.004);
+        const mean = lit.length ? lit.reduce((a, b) => a + b, 0) / lit.length : 0;
+        for (let i = 0; i < l.count; i++) l.setComponent(i, c, mean);
+      }
   }
 
   private joint(node: string): Joint | undefined {
@@ -474,7 +571,16 @@ export class Room {
     return was;
   }
   outside(t: Texture) {
-    this.pane.uniforms.uTex.value = t;
+    this.scenery = t;
+    this.visit(this.abroad);
+  }
+  private scenery: Texture | null = null;
+  private abroad: Texture | null = null;
+  /** another country in the window for as long as it takes; null: Toulouse */
+  visit(t: Texture | null) {
+    this.abroad = t;
+    const view = t ?? this.scenery;
+    if (view) this.pane.uniforms.uTex.value = view;
     this.stale = true;
   }
 
@@ -489,14 +595,24 @@ export class Room {
     this.bloom.forEach((b) => b.dispose());
     const opt = { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, colorSpace: LinearSRGBColorSpace } as const;
     this.rt = new WebGLRenderTarget(W, H, { ...opt, samples: this.o.small ? 2 : 4 });
-    this.bloom = [1, 2, 3, 4, 5].map((k) => new WebGLRenderTarget(Math.max(2, W >> k), Math.max(2, H >> k), { ...opt, depthBuffer: false }));
+    // (a phone's glow starts at a quarter of the size: soft anyway, and a third of the work)
+    this.bloom = (this.o.small ? [2, 3, 4, 5] : [1, 2, 3, 4, 5]).map((k) => new WebGLRenderTarget(Math.max(2, W >> k), Math.max(2, H >> k), { ...opt, depthBuffer: false }));
     this.camera.aspect = w / h;
     this.finish.uniforms.uAspect.value = w / h;
+    this.lettering();
     this.stale = true;
   }
 
   /** the old computer's glass: its middle, and which way it faces */
-  private readonly tube = { at: new Vector3(2.1, 1.1, 0.62), out: new Vector3(0, 0, 1), w: 0.335, h: 0.25 };
+  readonly tube = { at: new Vector3(2.1, 1.1, 0.62), out: new Vector3(0, 0, 1) };
+  /** the page has moved off the glass: it shows its own picture again */
+  private bared = false;
+  bare(on: boolean) {
+    this.bared = on;
+    // Poupie's ball would be in the way of whatever the rug becomes
+    for (const m of this.parts.get("ball") ?? []) m.visible = !on;
+    this.stale = true;
+  }
   private measureTube(g: BufferGeometry) {
     const p = g.getAttribute("position");
     const n = g.getAttribute("normal");
@@ -513,41 +629,52 @@ export class Room {
     if (out.z < 0) out.negate();
   }
 
+  /** something new for the room, made once and then kept; `name` finds it again */
+  fix<F extends Fixture>(name: string, make: (h: Host) => F): F {
+    const have = this.fixtures.get(name);
+    if (have) return have as F;
+    const f = make(this.host);
+    this.fixtures.set(name, f);
+    this.stale = true;
+    return f;
+  }
+  /** something is late: dust gathers where it will be, until the function returned is called (gather.ts) */
+  gather(stage: Stage) {
+    return this.fix("gather", (h) => new Gather(h)).wait(stage);
+  }
+  /** builds the shaders of what was put in the room since, away from the pictures being drawn */
+  prepare() {
+    return this.gl.compileAsync(this.scene, this.camera);
+  }
   /**
-   * Where the glass lands on a wide window, in CSS px, when Projects runs
-   * on it: the same sums as theme.css, which puts the app there.
+   * An app says where the camera stands while it's open, in a window of this
+   * size. Asked again whenever the window changes; call `seat` again to move
+   * within the place (in so many seconds), and the function returned to give
+   * the place back.
    */
-  glass(): { x: number; y: number; w: number; h: number } {
-    const top = 52;
-    const roomH = this.H - 144;
-    const h = Math.min(roomH, (this.W - 220) / 1.34);
-    const w = h * 1.34;
-    return { x: (this.W - w) / 2, y: top + (roomH - h) / 2, w, h };
+  seat(p: Place, where: (W: number, H: number) => Partial<Shot>, lasts = 0.8) {
+    if (this.at === p && this.travel > 0) this.depart(SHOTS[p], lasts);
+    this.seats.set(p, where);
+    this.stale = true;
+    return () => {
+      if (this.seats.get(p) !== where) return;
+      // back to the usual spot on foot, not in a jump
+      if (this.at === p && this.travel > 0) this.depart(SHOTS[p], 0.9);
+      this.seats.delete(p);
+    };
   }
 
   /** a shot, opened up or panned so the room fits this window */
   private frameShot(s: Shot): Shot {
     const a = this.W / this.H;
     if (s.exact) return s;
-    if (s === SHOTS.work && this.W >= 1024 && this.H >= 560) {
-      // square to the glass, at the distance where it fills its place exactly
-      const g = this.glass();
-      const fov = 30;
-      const far = ((this.tube.h / g.h) * this.H) / (2 * Math.tan((fov * Math.PI) / 360));
-      const down = ((g.y + g.h / 2 - this.H / 2) / g.h) * this.tube.h;
-      const look = this.tube.at.clone();
-      look.y += down;
-      const eye = look.clone().addScaledVector(this.tube.out, far);
-      return { ...s, eye: eye.toArray(), look: look.toArray(), fov, lean: 0 };
-    }
-    // with only a card beside it, the globe comes closer
-    if (s === SHOTS.atlas && this.W >= 1024 && this.clear[0] < 0.48) return { ...s, look: [2.45, 0.8, 1.98], fov: 27 };
+    for (const [p, where] of this.seats) if (s === SHOTS[p]) return { ...s, ...where(this.W, this.H) };
+    if (s === SHOTS.work) return { ...s, ...facing(this.tube, this.W, this.H) };
+    if (s === SHOTS.contact) return { ...s, ...this.machine.shot(this.W, this.H) };
     const home = s === SHOTS.home;
     // keep at least this much of the scene across
     const across = home ? 1.5 : 1.15;
     if (a >= across) return s;
-    // the three posts, side by side
-    if (s === SHOTS.blog) return { ...s, eye: [-2.27, 1.66, 1.75], look: [-2.27, 1.645, 0.2], fov: Math.min(76, (Math.atan(0.59 / a / 1.53) * 360) / Math.PI) };
     if (s === SHOTS.now) s = { ...s, eye: [s.eye[0], s.eye[1], 1.48], look: [s.look[0], s.look[1], 1.48] };
     if (!home) {
       const half = Math.tan((s.fov * Math.PI) / 360) * across;
@@ -565,39 +692,105 @@ export class Room {
   go(p: Place, now = false) {
     if (p === this.at) return;
     this.wake = 1;
-    this.lasts = 1.7;
-    const k = smooth(Math.min(1, this.travel));
-    const a = this.frameShot(this.from);
-    const b = this.frameShot(this.to);
-    const l = (u: number[], v: number[]) => u.map((q, i) => q + (v[i] - q) * k) as [number, number, number];
-    this.from = this.travel >= 1 ? this.to : { eye: l(a.eye, b.eye), look: l(a.look, b.look), fov: a.fov + (b.fov - a.fov) * k, gain: this.gain };
+    const was = this.at;
     this.at = p;
-    this.to = SHOTS[p];
+    this.depart(SHOTS[p], 0);
+    // from one object to another you step back and over the furniture; a longer way takes a little longer
+    const [s, e] = [this.frameShot(this.from).eye, this.frameShot(this.to).eye];
+    const inside = was !== "home" && p !== "home";
+    this.bow.set(0, inside ? 0.26 : 0.1, inside ? Math.max(0, 3.4 - (s[2] + e[2]) / 2) * 0.5 : 0);
+    this.lasts = Math.min(1.35, 0.82 + Math.hypot(e[0] - s[0], e[1] - s[1], e[2] - s[2]) * 0.09);
     this.travel = now || this.o.calm ? 1 : 0;
     this.stale = true;
   }
-  /** 0 in the dark with only the sign on, 1 once the hour's light is in */
+  /** set off for a shot from wherever the camera is this instant, even halfway to another */
+  private depart(to: Shot, lasts: number) {
+    const resting = this.travel >= 1 && this.chase === 0 && this.back === 0;
+    this.from =
+      resting && lasts === 0
+        ? this.to
+        : { eye: this.eye.toArray(), look: this.look.toArray(), fov: this.camera.fov, gain: this.gain, lean: this.leaning, exact: true };
+    this.to = to;
+    this.chase = this.back = 0;
+    if (lasts === 0) return;
+    this.bow.set(0, 0, 0);
+    this.lasts = lasts;
+    this.travel = this.o.calm ? 1 : 0;
+  }
+  private leaning = 0.4;
+  /** 0 while a fault has the lights out, 1 once the hour's light is back */
   private wake = 1;
+  /** seconds since the rug lay flat and Poupie left it, or -1 */
+  private landing = -1;
   /**
-   * The first look at the room: the sign alone in the dark, `share` of the
-   * window wide, then a step back as the light of the hour comes in.
+   * The first look at the room: straight down at the rug, `share` of the
+   * window wide, just as Poupie unrolled it. Then you come down into the
+   * room, and she hops to her place.
    */
   arrive(share: number) {
     if (this.o.calm || this.at !== "home") return;
-    const tan = Math.tan((37 * Math.PI) / 360);
-    const far = Math.min(8.2, 1.84 / share / (2 * tan * (this.W / this.H)));
-    const y = 2.21;
-    this.from = { eye: [1.95, y, far], look: [1.95, y, 0], fov: 37, lean: 0, exact: true };
+    // from under the ceiling, whatever the window's shape
+    const high = 2.7;
+    const fov = (Math.atan(RUG.w / share / (this.W / this.H) / 2 / high) * 360) / Math.PI;
+    this.from = { eye: [RUG.x, high, RUG.z + 0.02], look: [RUG.x, 0, RUG.z], fov, lean: 0, exact: true, down: true };
     this.to = SHOTS.home;
     this.travel = 0;
-    this.lasts = 3.4;
-    this.wake = 0;
-    this.lampOn.neon = 1;
-    this.off.set(0, 0);
-    this.relight();
+    this.bow.set(0, 0, 0);
+    this.lasts = 1.9;
+    this.landing = 0;
+    this.gait.stand(null);
+    this.pose = 1;
+    this.upUntil = 4;
+    this.stale = true;
+  }
+  /** her hop from the edge of the rug to her place, on a phone too */
+  private land(dt: number, home: Stand): Perch | null {
+    if (this.landing < 0) return null;
+    this.landing += dt;
+    const t = this.landing;
+    const k = c01((t - 0.36) / 0.62);
+    const after = t - 0.98;
+    if (after > 0.7 || this.at !== "home") {
+      this.landing = -1;
+      return null;
+    }
+    const { x, z } = home;
+    const from = { x: RUG.x + 0.98, z: RUG.z + 0.22 };
+    return {
+      x: from.x + (x - from.x) * smooth(k),
+      y: TOP + 0.42 * 4 * k * (1 - k),
+      z: from.z + (z - from.z) * smooth(k),
+      turn: -0.9 * (1 - smooth(k)),
+      squash: after > 0 ? 1 - 0.18 * Math.exp(-after * 11) * Math.cos(after * 22) : 1 + 0.06 * Math.sin(k * Math.PI),
+    };
+  }
+  get calm() {
+    return this.o.calm;
   }
   get moving() {
     return this.travel < 1;
+  }
+  /** pictures should be coming one after the other just now */
+  get busy() {
+    return this.travel < 1 || this.machine.busy;
+  }
+
+  /** where Mail's sheet lies on the screen */
+  page(): Page {
+    return this.machine.page(this.W, this.H);
+  }
+  /** the letter of the typewriter's key at a point of the window */
+  keyAt(x: number, y: number) {
+    const p = new Vector3((x / this.W) * 2 - 1, 1 - (y / this.H) * 2, 0.5).unproject(this.camera);
+    return this.machine.keyAt(this.camera.position, p.sub(this.camera.position).normalize());
+  }
+  /** the camera stands where Mail wants it */
+  /** nearly back at the machine: time to bring the next sheet in */
+  get arriving() {
+    return this.at === "contact" && this.travel >= 1 && this.chase < 0.45 && this.back < 0.45;
+  }
+  get seated() {
+    return this.at === "contact" && this.travel >= 1 && this.chase === 0 && this.back === 0;
   }
 
   /** where the object should sit while its app covers the rest of the window */
@@ -617,22 +810,28 @@ export class Room {
   /** the record turns; `aloud`: the visitor hears it, and so does Poupie */
   play(on: boolean, aloud = false) {
     this.spinning = on;
+    if (on) this.groove ??= 0;
     this.aloud = aloud;
     this.stale = true;
   }
+  /** something the page lays over the room has moved: draw, and once more after that */
+  redraw() {
+    this.stale = true;
+    this.again = true;
+  }
+  private again = false;
   /** `run` after every frame; the function returned stops it */
   onFrame(run: () => void) {
-    this.after = run;
+    // (several at once: between two places, one is still leaving while the other lays itself out)
+    this.after.add(run);
     run();
-    return () => {
-      if (this.after === run) this.after = null;
-    };
+    return () => void this.after.delete(run);
   }
   setPainter(o: import("./outside").Outside) {
     this.view = o;
   }
 
-  /** warm light on what the pointer is over, and its tag swings */
+  /** warm light on what the pointer is over */
   private hot: Spot | null = null;
   hover(s: Spot | null) {
     if (s === this.hot) return;
@@ -641,15 +840,9 @@ export class Room {
       const b = SPOTS[s];
       this.shared.uHotMin.value.set(b[0], b[1], b[2]);
       this.shared.uHotMax.value.set(b[3], b[4], b[5]);
-      this.nudge(s);
     }
     this.stale = true;
   }
-  nudge(s: Spot, force = 2.6) {
-    const t = this.tags.get(s);
-    if (t) t.speed += force;
-  }
-  private readonly tags = new Map<Spot, { at: number; speed: number }>((["blog", "work", "contact", "now", "atlas"] as const).map((s) => [s, { at: 0, speed: 0 }]));
 
   point(x: number, y: number) {
     this.pointer.set(x, y);
@@ -678,207 +871,215 @@ export class Room {
     return this.goal(l) > 0.5;
   }
   private auto(l: Lamp) {
-    if (this.fault) return l === "neon" ? this.o.calm ? 0.25 : this.lampOn.neon : 0;
     // the strip over the posts comes on for whoever walks up to the bookcase
     if (l === "shelf" && this.at === "blog") return 1;
     return l === "neon" ? 0.6 + 0.4 * this.hour.evening : this.hour.evening;
   }
   private goal(l: Lamp) {
+    if (this.dimmed) return LOW[l];
+    if (this.fault) return l === "neon" ? this.lampOn.neon : 0;
     const h = this.hand[l];
     return h == null ? this.auto(l) : h ? 1 : 0;
   }
 
   /** how far the visitor is at the bookcase, where the evening is lifted enough to see into the shelves */
   private browsing = 0;
+  /** and how far at the turntable: by day only what bounces off the wood gets there, so the window's own light is helped along */
+  private tuned = 0;
+  /** what goes on in the room paints it in a colour of its own; null gives it back to the sky */
+  dye(c: Color | null) {
+    if (c) {
+      this.asked.copy(c);
+      if (!this.wearing && this.worn === 0) this.worked.copy(c);
+    }
+    this.wearing = !!c;
+    this.stale = true;
+  }
+  /** the lights go out; what's shown in the dark lends the room its colour, `c`. null: back to the hour */
+  dim(c: Color | null) {
+    this.dimmed = !!c;
+    if (c) this.film.copy(c);
+    this.stale = true;
+  }
+  private dimmed = false;
+  /** what Poupie is made of */
+  private readonly coat: MeshStandardMaterial[] = [];
+  private dark = 0;
+  private readonly film = new Color();
+  /** the colour on the room so far: one picture's runs into the next */
+  private readonly cast = new Color(0, 0, 0);
   private relight() {
-    const { file, hour: h, weights } = this;
+    const { file, hour: h, weights, paint } = this;
+    const out = smooth(this.dark);
     const up = smooth(this.wake);
+    paint.copy(h.paint).lerp(this.worked, smooth(this.worn)).lerp(DARK.paint, out);
+    for (const m of this.painted) m.color.copy(paint).multiplyScalar(COAT[m.name] ?? 1);
+    // painted walls throw their colour back at everything else
+    const lum = 0.3 * paint.r + 0.55 * paint.g + 0.15 * paint.b;
+    const cast = (w: Vector3, k: number) => w.set(w.x * (1 + (paint.r / lum - 1) * k), w.y * (1 + (paint.g / lum - 1) * k), w.z * (1 + (paint.b / lum - 1) * k));
     file.groups.forEach((g, i) => {
       const w = weights[i];
       if (g === "sky" || g === "flat" || g === "sun") {
         w.copy(h.weight[g]).multiplyScalar(up);
         if (g === "flat") w.addScaledVector(DUSK, this.browsing * h.evening * up);
+        if (g === "sky") w.addScaledVector(h.weight.sky, this.tuned * (1 - h.evening) * 3 * up);
+        w.lerp(g === "sun" ? new Vector3() : DARK[g], out);
+        if (g === "flat") w.add(new Vector3(this.cast.r, this.cast.g, this.cast.b).multiplyScalar(0.2 * out));
+        cast(w, 0.24 * (1 - out));
       } else w.setScalar(this.lampOn[g as Lamp] * LAMP_LEVEL[g as Lamp] * (g === "neon" ? 1 : up));
     });
-    const day = h.weight.flat.clone().multiplyScalar(0.5).addScaledVector(h.weight.sky, 0.32).multiplyScalar(up);
-    this.sun.color.copy(h.direct).multiplyScalar(up);
+    const day = h.weight.flat.clone().multiplyScalar(0.5).addScaledVector(h.weight.sky, 0.32).multiplyScalar(up * (1 - 0.86 * out));
+    this.sun.color.copy(h.direct).multiplyScalar(up * (1 - 0.62 * smooth(this.veil)) * (1 - out));
     for (const m of Object.values(this.glow)) m.uniforms.uDay.value.copy(day);
     this.glow.neon.uniforms.uOn.value = this.lampOn.neon;
     this.glow.lantern.uniforms.uOn.value = this.lampOn.lantern * up;
     this.glow.lampglow.uniforms.uOn.value = this.lampOn.shelf * up;
-    this.pane.uniforms.uGain.value = h.view * up;
-    this.crt.uniforms.uDay.value = h.weight.flat.x;
-    this.exposure = 1.9 + (h.exposure - 1.9) * up;
-    const mean = up * (0.16 * h.weight.sky.y + 0.3 * h.weight.flat.y + 0.03 * h.weight.sun.y + 0.12 * this.lampOn.lantern + 0.04 * (this.lampOn.shelf + this.lampOn.desk)) + 0.02 * this.lampOn.neon;
+    this.pane.uniforms.uGain.value = h.view * up * (1 - 0.9 * out);
+    this.crt.uniforms.uDay.value = h.weight.flat.x * (1 - out);
+    // the lamp and the name on the wall would hang right in the picture: the one goes up, the other out of sight
+    for (const m of this.parts.get("lantern") ?? []) m.position.y = out * 1.1;
+    for (const [n, list] of this.parts) if (n.startsWith("neon")) for (const m of list) m.visible = out < 0.6 && !m.userData.away;
+    // and Poupie sits in the light of the film
+    for (const m of this.coat) m.color.setScalar(1 + 1.9 * out);
+    this.exposure = (1.9 + (h.exposure - 1.9) * up) * (1 + 0.24 * this.tuned * (1 - h.evening));
+    this.exposure += (DARK.exposure - this.exposure) * out;
+    const mean = up * (1 - 0.8 * out) * (0.16 * h.weight.sky.y + 0.3 * h.weight.flat.y + 0.03 * h.weight.sun.y + 0.12 * this.lampOn.lantern + 0.04 * (this.lampOn.shelf + this.lampOn.desk)) + 0.02 * this.lampOn.neon;
     this.shared.uMeanLight.value = mean;
+    this.machine?.bright(2.5 - 1.32 * h.evening);
     this.mixDue = true;
-    if (this.wake >= 1) this.envDue = 1;
+    // reflections cost hundreds of draws. On a phone they are only made again for
+    // another hour or another lamp; what an app does to the light just dims them
+    const sign = this.o.small ? `${Math.round(h.exposure * 12)} ${Math.round(h.view * 12)} ${LAMPS.map((l) => +(this.lampOn[l] > 0.5)).join("")}` : "";
+    const more = mean / Math.max(0.01, this.lit.mean);
+    if (this.wake >= 1 && (!this.o.small || sign !== this.lit.sign || more > 2)) this.envDue = 1;
+    this.scene.environmentIntensity = this.o.small && this.lit.sign ? Math.min(2, more) : 1;
+    this.lit.next = { mean, sign };
     this.stale = true;
   }
   private mixDue = true;
+  private odd = false;
+  /** the light the reflections were made in: how much of it there was, and which */
+  private lit: { mean: number; sign: string; next?: { mean: number; sign: string } } = { mean: 1, sign: "" };
 
   private reflect() {
     const old = this.env;
     this.env = this.pm.fromScene(this.scene, 0, 0.05, 30, { size: this.o.small ? 128 : 256, position: this.shared.uBoxAt.value });
     this.scene.environment = this.env.texture;
+    this.scene.environmentIntensity = 1;
+    if (this.lit.next) this.lit = this.lit.next;
     old?.dispose();
   }
 
   /**
-   * The turntable: the arm swings over and the record starts to turn. A new
-   * record first lifts the old one away, then comes down in its place.
+   * The turntable: the arm swings over to where the song is and the record
+   * turns while it plays. It stops with the music, the needle where it was.
    */
   private arm = 0;
   private drop = 1;
-  /** the receiver steps out where the page brings its own to the foot of the window; the turntable stands on the cabinet */
-  receiver(there: boolean) {
+  private groove: number | null = null;
+  /** where in the song the needle is, 0 to 1; null: nothing on, the arm on its rest */
+  needle(at: number | null) {
+    if (at === this.groove) return;
+    this.groove = at;
+    this.nudged = true;
+  }
+  /** something small has moved: a picture, but the floor is the same */
+  private nudged = false;
+  /** the receiver, this many times taller than the model's; the turntable stands on it */
+  receiver(tall: number) {
     const amp = this.joints.get("amp");
     const table = this.joints.get("turntable");
-    if (!amp || !table) return;
-    amp.scale.setScalar(there ? 1 : 0.0001);
-    table.shift.set(0, there ? 0 : -0.15 / 1.12, 0);
+    if (!amp || !table || amp.scale.y === tall) return;
+    amp.scale.y = tall;
+    table.shift.y = ((tall - 1) * 0.15) / 1.12;
     amp.apply();
     table.apply();
     this.gl.shadowMap.needsUpdate = true;
     this.stale = true;
   }
+  /** true while the arm moves; a record that only turns asks for half as many pictures */
   private deck(dt: number) {
-    const ready = this.drop >= 1;
-    this.drop = Math.min(1, this.drop + dt / 1.1);
+    this.drop = Math.min(1, this.drop + dt / 1.25);
+    const on = this.groove != null && this.drop >= 1;
+    const to = on ? ARM_IN + ARM_OVER * this.groove! : 0;
     const was = this.arm;
-    this.arm = toward(was, this.spinning && ready ? 1 : 0, 3.2, dt);
-    if (this.spinning && this.arm > 0.9) this.spin += 3.49 * dt;
-    if (Math.abs(this.arm - was) < 1e-5 && !this.spinning && ready) return;
-    const arm = this.joints.get("arm");
-    arm?.turn.setFromEuler(new Euler(0, this.arm * ARM_IN, 0));
-    arm?.apply();
-    const up = Math.sin(Math.PI * this.drop) ** 2 * 0.24;
-    for (const n of ["disc", "label"]) {
-      const j = this.joints.get(n);
-      j?.turn.setFromEuler(new Euler(0, -this.spin, 0));
-      j?.shift.set(0, up, 0);
-      j?.apply();
+    this.arm = Math.abs(to - was) < 0.0004 ? to : toward(was, to, 3.2, dt);
+    const swings = this.arm !== was;
+    const lands = Math.abs(to - this.arm) < 0.02 && on;
+    if (this.spinning && (lands || !on)) this.spin += 3.49 * dt;
+    if (swings) {
+      const arm = this.joints.get("arm");
+      arm?.turn.setFromEuler(new Euler(0, -this.arm, 0));
+      // up on its way over the record, down at the groove
+      arm?.shift.set(0, 0.014 * c01(Math.abs(to - this.arm) * 12), 0);
+      arm?.apply();
     }
+    if (this.spinning)
+      for (const n of ["disc", "label"]) {
+        const j = this.joints.get(n);
+        j?.turn.setFromEuler(new Euler(0, -this.spin, 0));
+        j?.apply();
+      }
+    return swings || this.drop < 1;
   }
-  /** the books on the shelf: how far each is out, 0 in its place and 1 in front of you */
+  /** the posts' books: how far each leans out of the row, and the row itself */
   private readonly books = [0, 0, 0];
+  private row: readonly Shelved[] = [];
+  private laid = false;
   private pulled: number | null = null;
-  private taken: number | null = null;
+  private away: number | null = null;
+  /** which books stand on the posts' shelf, left to right; the others leave it */
+  shelve(row: readonly Shelved[]) {
+    this.row = row;
+    this.laid = false;
+    row.forEach((b, i) => this.bind(i, b.cloth));
+    this.gl.shadowMap.needsUpdate = true;
+    this.stale = true;
+  }
   /** a book leans out of the row */
   pull(slot: number | null) {
     this.pulled = slot;
     this.stale = true;
   }
-  /** a book comes down to be read; null puts it back */
-  take(slot: number | null) {
-    this.taken = slot;
+  /** a book is in the visitor's hands (the page draws it there), so it isn't on the shelf; null puts it back */
+  lend(slot: number | null) {
+    this.away = slot;
+    this.laid = false;
     this.stale = true;
   }
-  private dimmed = 0;
-  /** the lights go down for reading */
-  dim(by: number) {
-    this.dimmed = by;
-    this.stale = true;
+  /** the boards of book `i` in another cloth; its pages stay as they are */
+  private bind(i: number, cloth: string) {
+    const c = new Color(cloth);
+    for (const m of this.parts.get(`post${i}`) ?? []) {
+      const paint = m.geometry.getAttribute("aColor") as BufferAttribute | undefined;
+      if (!paint) continue;
+      // the pages are the pale part
+      const boards: number[] = (m.userData.boards ??= Array.from({ length: paint.count }, (_, v) => v).filter((v) => paint.getZ(v) < 0.6));
+      // (surface.ts squares these)
+      for (const v of boards) paint.setXYZ(v, Math.sqrt(c.r), Math.sqrt(c.g), Math.sqrt(c.b));
+      paint.needsUpdate = true;
+    }
   }
   private shelf(dt: number) {
+    let moved = false;
     this.books.forEach((was, i) => {
-      const to = this.taken === i ? 1 : this.pulled === i ? 0.09 : 0;
-      const v = this.o.calm ? to : Math.abs(to - was) < 0.0005 ? to : toward(was, to, to === 1 ? 5.5 : 8, dt);
-      const j = this.joints.get(`post${i}`);
-      if (!j || (v === was && this.books[i] === v && !this.o.calm)) return;
+      const to = this.pulled === i ? 1 : 0;
+      const v = this.o.calm || Math.abs(to - was) < 0.005 ? to : toward(was, to, 11, dt);
+      const j = this.joint(`post${i}`);
+      if (!j || (v === was && this.laid)) return;
+      moved ||= v !== was;
       this.books[i] = v;
-      const home = new Vector3().setFromMatrixPosition(j.pivot);
-      const front = this.look.clone().sub(this.eye).normalize().multiplyScalar(0.62).add(this.eye);
-      front.y -= 0.14;
-      // out of the row first, then over to the middle
-      const over = smooth(c01((v - 0.12) / 0.88));
-      j.shift.set((front.x - home.x) * over, (front.y - home.y) * over + Math.min(v, 0.12) * 0.12, Math.min(v, 0.12) * 1.1 + (front.z - home.z - 0.13) * over);
-      j.turn.setFromEuler(new Euler(0.14 * over, 0, 0));
-      // once it's open in your hands there isn't a second one
-      j.scale.setScalar(v > 0.97 ? 0.001 : 1);
+      const at = this.row[i];
+      // (a pivot carries the size its model was made at)
+      const e = j.pivot.elements;
+      j.shift.set(at ? (at.x - e[12]) / e[0] : 0, v * 0.011, v * 0.1);
+      j.scale.setScalar(at && this.away !== i ? at.size : 0.0001);
       j.apply();
     });
+    this.laid = true;
+    return moved;
   }
-  /**
-   * The records on the cabinet: record `n` is `n - at` places from the front.
-   * A few sleeves stand in for all of them, each taking over from the one that
-   * has just left. Going forward, the front one tips towards you and drops
-   * away, as when you flip through a crate.
-   */
-  private rowGoal = 0;
-  private rowAt = 0;
-  private count = ROW;
-  private readonly sleeves = new Map<number, Texture>();
-  private readonly holds: (number | null)[] = [0, 1, 2, 3, 4];
-  records(count: number) {
-    this.count = count || ROW;
-    this.arrange();
-  }
-  /** what record `n` looks like */
-  sleeve(n: number, t: Texture) {
-    this.sleeves.get(n)?.dispose();
-    this.sleeves.set(n, t);
-    this.holds.forEach((m, k) => m === n && this.dressSleeve(k, n));
-    this.stale = true;
-  }
-  hasSleeve(n: number) {
-    return this.sleeves.has(n);
-  }
-  forgetSleeves() {
-    this.sleeves.forEach((t) => t.dispose());
-    this.sleeves.clear();
-  }
-  /** bring record `to` to the front; `held`: it follows a hand, so there and then */
-  flip(to: number, held = false) {
-    this.rowGoal = to;
-    if (held || this.o.calm) {
-      this.rowAt = to;
-      this.arrange();
-    }
-    this.stale = true;
-  }
-  get front() {
-    return this.rowAt;
-  }
-  private dressSleeve(k: number, n: number) {
-    const t = this.sleeves.get(n);
-    for (const m of this.parts.get(`lp${k}`) ?? []) {
-      const mat = m.material as MeshStandardMaterial;
-      if (mat.name !== `lp${k}` || !t || mat.map === t) continue;
-      mat.map = t;
-      mat.needsUpdate = true;
-    }
-  }
-  private arrange() {
-    const first = this.joints.get("lp0");
-    if (!first) return;
-    const home = new Vector3();
-    const lean = new Quaternion();
-    first.pivot.decompose(home, lean, new Vector3());
-    const tip = new Quaternion();
-    const side = new Vector3(1, 0, 0);
-    for (let k = 0; k < ROW; k++) {
-      const j = this.joints.get(`lp${k}`);
-      if (!j) continue;
-      // the record this sleeve is just now: the one at most ROW - 1 places behind the front
-      const n = Math.ceil((this.rowAt - 0.999 - k) / ROW) * ROW + k;
-      const d = n - this.rowAt;
-      if (this.holds[k] !== n) {
-        this.holds[k] = n;
-        this.dressSleeve(k, n);
-      }
-      const gone = Math.max(0, -d);
-      const at = home.clone();
-      at.x += -0.013 * Math.max(0, d) + gone * 0.05;
-      at.z -= APART * Math.max(0, d);
-      at.y -= gone * gone * 0.62;
-      const m = new Matrix4().compose(at, lean.clone().multiply(tip.setFromAxisAngle(side, gone * 1.5 - (((n * 5) % 3) + 3) % 3 * 0.012)), new Vector3().setScalar(n < 0 || n >= this.count || gone > 0.97 ? 0.0001 : 1));
-      j.group.matrix.copy(m).multiply(j.pivot.clone().invert());
-      j.group.matrixWorldNeedsUpdate = true;
-    }
-    this.stale = true;
-  }
-  /** another record goes on */
+  /** another record goes on: the arm waits on its rest until it's there (the page brings it over) */
   swap() {
     if (this.o.calm) return;
     this.drop = 0;
@@ -886,45 +1087,107 @@ export class Room {
   }
 
   /** asleep at night, unless someone says hello */
-  private get tired() {
-    return this.hour.elevation < -8 && this.upUntil <= 0;
+  perch: Perch | null = null;
+  /** how dark it is out, 0 to 1 */
+  get evening() {
+    return this.hour?.evening ?? 0;
   }
+  private get tired() {
+    // (until the other Poupie is here, she stays as she is)
+    if (!this.parts.has("dog")) return true;
+    if (!this.parts.has("dogsleep")) return false;
+    return !this.perch && this.landing < 0 && this.hour.elevation < -8 && this.upUntil <= 0;
+  }
+  private readonly gait = new Gait();
+  /** where Poupie is this very moment, on her way or not */
+  get stands(): Stand {
+    return this.gait.at ?? this.spots()[0];
+  }
+  /** her place on the rug, and where she naps; on a phone she waits by the desk, where the first view looks */
+  private spots(): [Stand, Stand] {
+    const by = upright(this.W / this.H) ? 1.42 : 0;
+    const e = this.joints.get("dog")?.pivot.elements;
+    const rest = { y: 0.012, turn: 0, squash: 1, size: 1 };
+    return [
+      { x: (e?.[12] ?? 0.1) + by, z: e?.[14] ?? 2.5, ...rest },
+      { x: 0.77 + by * 0.34, z: 2.68 + NAP, ...rest },
+    ];
+  }
+  /** called away: for a moment she stays where she was let go of, in case it's to somewhere else */
+  private lost = 0;
+  private left: Perch | null = null;
   private poupie(now: number, dt: number) {
     const j = (n: string) => this.joints.get(n);
     const head = j("doghead");
     const body = j("dog");
     if (!head || !body) return;
     this.upUntil -= dt;
-    // one pose folds away, then the other pops up in its place
-    const to = this.tired ? 0 : 1;
+    const [home, nap] = this.spots();
+    const { gait } = this;
+    const tired = this.tired;
     const was = this.pose;
-    this.pose = this.o.calm ? to : was + Math.sign(to - was) * Math.min(Math.abs(to - was), dt * 2.6);
-    const pop = (v: number) => (v <= 0 ? 0 : v >= 1 ? 1 : 1 - (1 - v) ** 3 * Math.cos(v * 9));
-    const up = pop(this.pose * 2 - 1);
-    const down = pop(1 - this.pose * 2);
-    // on a phone Poupie waits by the desk, where the first view looks
-    const by = upright(this.W / this.H) ? 1.42 : 0;
-    const place = (g: Group, v: number, x: number, z: number, dx: number, squash: number, dz = 0) => {
-      g.visible = v > 0.01;
-      g.scale.set(2 - Math.min(v, 1) > 1.6 ? 1.6 : 1 + (1 - v) * 0.3, Math.max(0.01, v) * squash, 1 + (1 - v) * 0.3);
-      g.position.set(x * (1 - g.scale.x) + dx, 0.012 * (1 - g.scale.y), z * (1 - g.scale.z) + dz);
-    };
-    place(this.awake, up, 0.1, 2.5, by, 1);
-    place(this.curled, down, 0.78, 2.62, by * 0.34, 1 + Math.sin(now * 0.0014) * 0.018, NAP);
+    if (!gait.at) {
+      gait.stand(tired ? nap : home);
+      if (this.landing < 0) this.pose = tired ? 0 : 1;
+    }
+    if (this.perch) this.lost = 0.12;
+    else this.lost -= dt;
+    const on = this.perch ?? this.land(dt, home) ?? (this.lost > 0 ? this.left : null);
+    this.left = on;
+    // tired, she goes to where she naps first, and only then curls up; and that is where she gets up again
+    const to = tired && (was < 1 || (!gait.busy && Math.hypot(gait.at!.x - nap.x, gait.at!.z - nap.z) < 0.02)) ? 0 : 1;
+    this.pose = this.o.calm ? +!tired : was + Math.sign(to - was) * Math.min(Math.abs(to - was), dt * 2.8);
+    if (this.o.calm) gait.stand(on ? { size: 1, ...on } : tired ? nap : home);
+    else if (this.pose > 0.72) gait.step(on ? { size: 1, ...on } : tired ? nap : home, dt);
+    const at = gait.at!;
+    // she stretches out of one pose into a crouch of the other, both as high at that moment
+    const up = this.pose * 2 - 1;
+    this.awake.visible = up >= 0;
+    this.curled.visible = up < 0;
+    const rise = up >= 1 ? 1 : to ? 1 - (1 - up) ** 3 * Math.cos(up * 7) : smooth(Math.max(0, up));
+    {
+      const e = body.pivot.elements;
+      const g = this.awake;
+      const k = (0.5 + 0.5 * rise) * at.squash;
+      const wide = Math.min(1.22, 1 + (1 - k) * 0.6);
+      g.rotation.y = at.turn;
+      g.scale.set(wide, k, wide).multiplyScalar(at.size);
+      const p = new Vector3(e[12], 0.012, e[14]).multiply(g.scale).applyEuler(g.rotation);
+      g.position.set(at.x - p.x, at.y - p.y, at.z - p.z);
+      g.updateMatrixWorld();
+    }
+    const by = home.x;
+    const curl = this.curled;
+    curl.scale.set(1, (1 + 0.22 * smooth(c01(this.pose * 2))) * (1 + Math.sin(now * 0.0014) * 0.018), 1);
+    curl.position.set(nap.x - 0.77, 0.012 * (1 - curl.scale.y), NAP);
+    if (gait.busy) this.gl.shadowMap.needsUpdate = true;
     if (was !== this.pose || this.by !== by) {
       this.gl.shadowMap.needsUpdate = true;
       this.by = by;
     }
     if (!this.awake.visible) return;
     // look where the visitor points, or at the visitor
-    const at = new Vector3().setFromMatrixPosition(head.pivot);
-    at.x += by;
+    const eyes = new Vector3().setFromMatrixPosition(head.pivot).applyMatrix4(this.awake.matrixWorld);
     const see = new Vector3(this.pointer.x, this.pointer.y, 0.6).unproject(this.camera);
-    see.sub(this.camera.position).normalize().multiplyScalar(at.distanceTo(this.camera.position) * 0.55).add(this.camera.position);
-    const d = see.sub(at).applyMatrix4(new Matrix4().extractRotation(head.pivot).invert()).normalize();
+    see.sub(this.camera.position).normalize().multiplyScalar(eyes.distanceTo(this.camera.position) * 0.55).add(this.camera.position);
+    // what lights up is worth a look
+    if (this.hot && !on) {
+      const b = SPOTS[this.hot];
+      see.set((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2 + 1.2);
+    }
+    // a paper plane is worth more than a pointer
+    if (this.machine.airborne) {
+      see.copy(this.machine.planeAt);
+      this.wag = Math.max(this.wag, 0.8);
+    }
+    const d = see.sub(eyes).applyMatrix4(new Matrix4().extractRotation(this.awake.matrixWorld.clone().multiply(head.pivot)).invert()).normalize();
     const yaw = Math.max(-1, Math.min(1, Math.atan2(d.x, d.z)));
-    const pitch = Math.max(-0.1, Math.min(0.12, -Math.asin(d.y)));
-    this.gaze.x = toward(this.gaze.x, yaw, 5, dt);
+    const pitch = Math.max(-0.1, Math.min(0.12, -Math.asin(Math.max(-1, Math.min(1, d.y)))));
+    // (one angle that isn't a number, and her head would be gone for good)
+    if (!Number.isFinite(this.gaze.x + this.gaze.y)) this.gaze.set(0, 0);
+    if (!Number.isFinite(yaw + pitch)) return;
+    // (never so far that only the back of the head shows)
+    this.gaze.x = toward(this.gaze.x, Math.max(-1.25, Math.min(1.25, Math.max(-0.9 - round(at.turn), Math.min(0.9 - round(at.turn), yaw)))), 5, dt);
     this.gaze.y = toward(this.gaze.y, pitch, 5, dt);
     const breath = Math.sin(now * 0.0026);
     // now and then the head tips to one side, the way dogs ask what you said
@@ -954,7 +1217,7 @@ export class Room {
     tail?.turn.setFromEuler(new Euler(0, 0, Math.sin(now * (this.wag > 0.02 ? 0.024 : 0.005)) * (0.14 + this.wag * 0.5)));
     tail?.apply();
   }
-  private by = 0;
+  private by: number | null = null;
   /** someone said hello to the dog */
   pet() {
     this.wag = 1;
@@ -963,15 +1226,24 @@ export class Room {
   }
 
   private fault = false;
-  /** the address leads nowhere: the lamps go out and the neon can't make contact */
-  short(on: boolean) {
+  /** a power cut: no lamp works, the hour's light barely gets in, and the sign gives off `glow`; over, the light comes back */
+  short(on: boolean, glow = 0) {
+    if (this.fault !== on) this.wake = on ? 0.25 : this.o.calm ? 1 : this.wake;
     this.fault = on;
-    this.stale = true;
+    this.lampOn.neon = glow;
+    this.relight();
   }
 
   frame(now: number, dt: number) {
     const calm = this.o.calm;
     if (!this.hour) return false;
+    // what moved this time; nothing did: nothing is drawn, and the phone stays cool
+    let moved = this.stale || this.nudged || (this.wake < 1 && !this.fault) || this.travel < 1;
+    const settle = (v: number, to: number, rate: number, near = 0.001) => {
+      if (v === to) return v;
+      moved = true;
+      return calm || Math.abs(to - v) < near ? to : toward(v, to, rate, dt);
+    };
     // lamps warm up; the neon stutters first
     let changed = false;
     for (const l of LAMPS) {
@@ -989,40 +1261,105 @@ export class Room {
       this.browsing = calm || Math.abs(browsing - v) < 0.004 ? browsing : v;
       changed = true;
     }
-    if (this.fault && Math.random() < dt * 5) {
-      this.lampOn.neon = Math.random() < 0.3 ? 0.35 + Math.random() * 0.65 : 0.04;
+    const tuned = this.at === "now" ? 1 : 0;
+    if (this.tuned !== tuned) {
+      const v = toward(this.tuned, tuned, 4, dt);
+      this.tuned = calm || Math.abs(tuned - v) < 0.004 ? tuned : v;
       changed = true;
     }
-    if (this.wake < 1) {
+    if (this.dark !== +this.dimmed) {
+      const to = +this.dimmed;
+      this.dark = calm ? to : this.dark + Math.sign(to - this.dark) * Math.min(Math.abs(to - this.dark), dt / 0.75);
+      changed = true;
+    }
+    if (this.dimmed && !this.cast.equals(this.film)) {
+      const { cast: w, film: to } = this;
+      w.lerp(to, calm ? 1 : 1 - Math.exp(-6 * dt));
+      if (Math.abs(w.r - to.r) + Math.abs(w.g - to.g) + Math.abs(w.b - to.b) < 0.004) w.copy(to);
+      changed = true;
+    }
+    if (this.veil !== +this.bared) {
+      const to = +this.bared;
+      this.veil = calm ? to : this.veil + Math.sign(to - this.veil) * Math.min(Math.abs(to - this.veil), dt / 0.7);
+      changed = true;
+    }
+    if (this.worn !== +this.wearing) {
+      const to = +this.wearing;
+      this.worn = calm ? to : this.worn + Math.sign(to - this.worn) * Math.min(Math.abs(to - this.worn), dt / 0.9);
+      changed = true;
+    }
+    if (this.wearing && !this.worked.equals(this.asked)) {
+      const { worked: w, asked: to } = this;
+      w.lerp(to, calm ? 1 : 1 - Math.exp(-5 * dt));
+      if (Math.abs(w.r - to.r) + Math.abs(w.g - to.g) + Math.abs(w.b - to.b) < 0.004) w.copy(to);
+      changed = true;
+    }
+    if (this.wake < 1 && !this.fault) {
       this.wake = Math.min(1, this.wake + dt / 2.7);
       changed = true;
     }
-    if (changed) this.relight();
+    if (this.mix.fade(dt)) changed = true;
+    if (changed) {
+      this.relight();
+      moved = true;
+    }
+    this.fading = changed;
     this.shared.uTime.value = now / 1000;
 
-    if (this.travel < 1) this.travel = Math.min(1, this.travel + dt / this.lasts);
-    else this.lasts = 1.7;
-    this.panNow = calm ? this.pan : toward(this.panNow, this.pan, 7, dt);
-    this.lean.x = calm ? 0 : toward(this.lean.x, this.pointer.x, 3, dt);
-    this.lean.y = calm ? 0 : toward(this.lean.y, this.pointer.y, 3, dt);
-    const k = smooth(this.travel);
+    // (still, until the drawn rug has given way to this one)
+    if (this.travel < 1 && !(this.from.down && this.landing >= 0 && this.landing < 0.24)) this.travel = Math.min(1, this.travel + dt / this.lasts);
+    this.panNow = settle(this.panNow, this.pan, 11);
+    this.lean.x = calm ? 0 : settle(this.lean.x, this.pointer.x, 4);
+    this.lean.y = calm ? 0 : settle(this.lean.y, this.pointer.y, 4);
+    const k = glide(this.travel);
     const a = this.frameShot(this.from);
     const b = this.frameShot(this.to);
     const cam = this.camera;
-    const lean = (a.lean ?? 0.4) + ((b.lean ?? 0.4) - (a.lean ?? 0.4)) * k;
+    const lean = this.leaning = (a.lean ?? 0.4) + ((b.lean ?? 0.4) - (a.lean ?? 0.4)) * k;
     this.gain = (a.gain ?? 1) + ((b.gain ?? 1) - (a.gain ?? 1)) * k;
     this.eye.fromArray(a.eye).lerp(new Vector3(...b.eye), k);
-    this.look.fromArray(a.look).lerp(new Vector3(...b.look), k);
-    // the way there bows a little, like a step rather than a zoom
-    this.eye.y += Math.sin(k * Math.PI) * 0.12;
+    // the head turns first, the feet follow
+    this.look.fromArray(a.look).lerp(new Vector3(...b.look), glide(Math.min(1, this.travel * 1.12)));
+    // looking straight down there is no ahead: hold the heading, or the floor would spin
+    if (this.from.down && this.travel < 1) {
+      const ahead = Math.atan2(b.look[0] - b.eye[0], b.eye[2] - b.look[2]) * k;
+      this.look.x = this.eye.x + (this.eye.z - this.look.z) * Math.tan(ahead);
+    }
+    // a letter on its way: the eye steps back and goes with it
+    if (this.machine.frame(now, dt)) moved = true;
+    for (const f of this.fixtures.values()) if (f.frame(now, dt)) moved = true;
+    const rewriting = !!this.written?.move(dt, !!calm);
+    if (rewriting) moved = this.again = true;
+    const flying = this.machine.airborne;
+    const wide = this.machine.wide ? 1 : 0;
+    // (the ends of these are eased: under 0.03 the eye is there to the pixel, and the letter can be written on)
+    this.back = Math.abs(wide - this.back) < (wide ? 0.002 : 0.03) ? wide : toward(this.back, wide, 6.5, dt);
+    if (this.back > 0) {
+      moved = true;
+      const s = this.machine.aside(this.W, this.H);
+      this.eye.lerp(s.eye, smooth(this.back));
+      this.look.lerp(s.look, smooth(this.back));
+    }
+    if (flying && this.chase === 0) this.chased.copy(this.look);
+    this.chase = Math.abs((flying ? 1 : 0) - this.chase) < (flying ? 0.002 : 0.03) ? (flying ? 1 : 0) : toward(this.chase, flying ? 1 : 0, flying ? 4.4 : 7, dt);
+    if (this.chase > 0) {
+      moved = true;
+      if (flying) this.chased.lerp(this.machine.planeAt, 1 - Math.exp(-8 * dt));
+      const c = smooth(this.chase);
+      this.eye.lerp(LOOKOUT, c);
+      this.look.lerp(this.chased, c);
+    }
+    // the way there bows, like a step rather than a zoom
+    this.eye.addScaledVector(this.bow, Math.sin(k * Math.PI));
     cam.position.copy(this.eye).add(new Vector3(this.lean.x * 0.34 * lean, this.lean.y * 0.13 * lean, 0));
     cam.fov = a.fov + (b.fov - a.fov) * k;
+    cam.fov += (Math.min(62, upright(this.W / this.H) ? 58 : 42) - cam.fov) * smooth(this.chase);
     // slide the picture so the object lands in the part of the window left clear
     const c = this.clear;
     const ox = ((c[0] + c[2]) / 2 - 0.5) * this.W;
     const oy = ((c[1] + c[3]) / 2 - 0.5) * this.H;
     if (calm || this.travel >= 1 && this.off.lengthSq() === 0) this.off.set(ox, oy);
-    else this.off.set(toward(this.off.x, ox, 4.2, dt), toward(this.off.y, oy, 4.2, dt));
+    else this.off.set(settle(this.off.x, ox, 6, 0.3), settle(this.off.y, oy, 6, 0.3));
     if (Math.abs(this.off.x) + Math.abs(this.off.y) > 0.5) cam.setViewOffset(this.W, this.H, -this.off.x, -this.off.y, this.W, this.H);
     else cam.clearViewOffset();
     cam.lookAt(this.look);
@@ -1030,93 +1367,132 @@ export class Room {
     cam.updateMatrixWorld();
 
     // the armchair makes way for whoever wants to see the records
-    const aside = (this.at === "now" ? k : this.from === SHOTS.now ? 1 - k : 0) * 1.9;
+    const make = this.at === "now" && !this.bared ? smooth(c01(this.travel * 1.9)) : this.from === SHOTS.now && !this.bared ? 1 - smooth(c01(this.travel * 1.6 - 0.6)) : 0;
+    const aside = make * 1.9;
     if (aside !== this.aside) {
       this.aside = aside;
       for (const m of this.parts.get("prop.mid_century_lounge_chair") ?? []) m.position.x = aside;
     }
 
-    this.shelf(dt);
-    if (this.rowAt !== this.rowGoal) {
-      const gap = this.rowGoal - this.rowAt;
-      this.rowAt = Math.abs(gap) < 0.002 ? this.rowGoal : this.rowAt + gap * (1 - Math.exp(-7.5 * dt));
-      this.arrange();
-    }
-    const dark = this.finish.uniforms.uDim;
-    dark.value = calm ? this.dimmed : toward(dark.value, this.dimmed, 4, dt);
+    if (this.shelf(dt)) moved = true;
 
     // Projects takes over the old computer's screen once the camera is there
-    this.crt.uniforms.uUsed.value = this.at === "work" && this.W >= 1024 ? smooth(Math.min(1, Math.max(0, this.travel * 4 - 2.6))) : 0;
+    this.crt.uniforms.uUsed.value = this.fault ? 2 : this.at === "work" && this.W >= 1024 && !this.bared ? smooth(Math.min(1, Math.max(0, this.travel * 4 - 2.6))) : 0;
+    // what it shows of its own then is as dark as the page it stands in for
+    this.crt.uniforms.uLift.value = this.bared ? 0.3 : 1;
     const heat = this.shared.uHot;
-    heat.value = calm ? (this.hot ? 1 : 0) : toward(heat.value, this.hot ? 1 : 0, 8, dt);
+    heat.value = settle(heat.value, this.hot ? 1 : 0, 10);
 
-    if (!calm) {
+    // Poupie and the globe never quite keep still: half as many pictures do for them
+    let ambient = this.at === "home" || !!this.perch || (this.at === "blog" && !this.bared);
+    if (this.gait.busy || (this.pose > 0 && this.pose < 1) || this.lost > 0) ambient = moved = true;
+    if (!calm && (ambient || this.travel < 1 || this.tagged !== this.at)) {
+      // (coming straight to an app, there is no way there during which they would go)
+      this.tagged = this.at;
       this.poupie(now, dt);
-      // the tags hang from their strings and catch the draught from the window
-      let n = 0;
-      for (const [s, t] of this.tags) {
-        const wind = Math.sin(now * 0.0011 + n * 1.7) * Math.sin(now * 0.00043 + n) * 0.35;
-        t.speed += (-46 * t.at - 1.9 * t.speed + wind) * Math.min(dt, 0.033);
-        t.at += t.speed * Math.min(dt, 0.033);
-        const j = this.joints.get(`tag${s}`);
-        j?.turn.setFromEuler(new Euler(t.at * 0.25, t.at * 0.6, t.at));
-        // once an app is open the tags have done their job
-        j?.scale.setScalar(Math.max(0.001, this.at === "home" ? (this.travel < 1 ? k : 1) : 1 - Math.min(1, k * 2)));
-        j?.apply();
-        n++;
-      }
-      this.deck(dt);
-    } else if (this.stale) {
+    } else if (calm && (this.stale || this.perch)) {
       this.poupie(0, 10);
-      for (const s of this.tags.keys()) {
-        const j = this.joints.get(`tag${s}`);
-        j?.scale.setScalar(this.at === "home" ? 1 : 0.001);
-        j?.apply();
-      }
     }
-    // the globe turns under light that stays put, so its map slides rather
-    // than the ball: idle it drifts, in Atlas it goes to the place that's open
-    const earth = this.earth;
-    if (earth && (!calm || this.stale)) {
-      if (this.facing == null) {
-        this.push = calm ? 0 : toward(this.push, 0, 2.4, dt);
-        earth.offset.x += dt * (0.006 + this.push);
-      }
-      else {
-        const d = this.facing - earth.offset.x;
-        earth.offset.x += (d - Math.round(d)) * (calm ? 1 : 1 - Math.exp(-2.2 * dt));
-      }
+    if (this.deck(calm ? 10 : dt) && this.at === "now") moved = true;
+    else if (this.spinning && this.at === "now") ambient = !calm;
+    if (this.envDue && !this.fading && this.travel >= 1) moved = true;
+    if (!moved && !(ambient && now - this.drawn > 30)) return false;
+    // While the eye stands still, 30 pictures a second do for what plays in front of it;
+    // the way somewhere has them all.
+    if (moved && !calm && now - this.drawn < 30 && this.travel >= 1 && this.panNow === this.pan && Math.abs(this.lean.x - this.pointer.x) + Math.abs(this.lean.y - this.pointer.y) < 0.02 && !this.machine.busy && !this.chase && !this.back && !rewriting && !this.gait.busy) {
+      this.nudged = true;
+      return false;
     }
-    this.draw(now);
+    this.nudged = false;
+    this.drawn = now;
+    this.draw();
+    if (changed || this.stale || this.travel < 1) this.toned = false;
+    if (this.travel < 1 && this.wake >= 1 && !calm && now - this.asking > (this.o.small ? 240 : 90)) {
+      // on the way there the picture is of anything but floor: the paint tells, as dark as the floor last was
+      this.asking = now;
+      this.onFloor?.(this.inCode ? CODED : this.paint.clone().multiply(this.shade));
+    }
+    if (!this.toned && this.travel >= 1 && this.wake >= 1 && (calm || now - this.asking > 140)) {
+      this.asking = now;
+      this.toned = !changed;
+      this.tone();
+    } else if (!this.toned) this.again = true;
     // reflections still to come: with nothing moving, ask for one more frame
-    this.stale = calm && this.envDue > 0;
+    this.stale = this.again || (calm && this.envDue > 0);
+    this.again = false;
     return true;
   }
-  /** the world with its pins: once round the globe, once on the wall */
-  world(ball: Texture, sheet: Texture) {
-    ball.wrapS = RepeatWrapping;
-    if (this.earth) ball.offset.copy(this.earth.offset);
-    this.show("earthmap", ball);
-    this.earth = ball;
-    this.show("relief", sheet);
+  private toned = false;
+  private asking = 0;
+  /** how much of its paint's light the floor gives back */
+  private shade = new Color(0.4, 0.4, 0.4);
+  /** told the colour of the picture where the page writes on it and where the Dock stands, as it was just drawn */
+  onFloor: ((c: Color) => void) | null = null;
+  private tone() {
+    if (!this.onFloor) return;
+    if (this.inCode) return this.onFloor(CODED);
+    // in front of the bookcase there are things all over: its own paint says it better
+    // (a warm light takes the blue out of a warm wall)
+    if (this.at === "blog") {
+      const c = this.paint.clone().multiplyScalar(0.62);
+      if (c.r > c.b) c.setRGB(c.r, c.g * 0.92, c.b * 0.7);
+      return this.onFloor(c);
+    }
+    const gl = this.gl.getContext() as WebGL2RenderingContext;
+    const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight];
+    const tall = w / h < 1.15;
+    // upright, the rug lies right under the Dock and the bar is on the wall: the wall it is
+    if (tall && this.at === "home") return this.onFloor(this.paint.clone().multiplyScalar(0.55));
+    // a few short rows where the words are, and one where the Dock is; most of what's in them is floor
+    const rows: number[][] = this.bared ? (tall ? [[0.05, 0.36], [0.05, 0.27], [0.05, 0.18]] : [[0.03, 0.4], [0.03, 0.31], [0.03, 0.22]]) : [[0.04, 0.05], [0.72, 0.05], [0.04, 0.1]];
+    const n = 48;
+    const span = Math.min(w, n + Math.round(2 * (tall ? 0.3 : 0.08) * w));
+    // one stretch per row, fetched without making the page wait for the graphics card
+    // (a wait of several pictures in Safari): the answer comes a moment later
+    const asked = ++this.askedFloor;
+    const from = this.at;
+    const pack = gl.createBuffer();
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack);
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, rows.length * span * 4, gl.STREAM_READ);
+    rows.forEach(([x, y], i) => gl.readPixels(Math.min(w - span, Math.round(x * w)), Math.round(y * h), span, 1, gl.RGBA, gl.UNSIGNED_BYTE, i * span * 4));
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    let tries = 0;
+    const look = () => {
+      if (gl.isContextLost()) return;
+      const there = !done || gl.clientWaitSync(done, 0, 0) !== gl.TIMEOUT_EXPIRED;
+      if (!there && ++tries < 40) return void window.setTimeout(look, 24);
+      const px = new Uint8Array(rows.length * span * 4);
+      if (there) {
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack);
+        gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px);
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      }
+      gl.deleteSync(done);
+      gl.deleteBuffer(pack);
+      // (something newer was asked, or the eye has gone elsewhere)
+      if (there && asked === this.askedFloor && from === this.at) this.floorIs(px);
+    };
+    window.setTimeout(look, 16);
   }
-  /** turn the globe by hand: a drag of `px` across it, then it coasts */
-  spinGlobe(px: number) {
-    if (!this.earth) return;
-    this.facing = null;
-    this.push = Math.max(-1.2, Math.min(1.2, (-px / 1500) * 60));
-    this.earth.offset.x -= px / 1500;
-    this.stale = true;
+  private askedFloor = 0;
+  private floorIs(px: Uint8Array) {
+    if (!this.onFloor) return;
+    const all: number[][] = [];
+    for (let k = 0; k < px.length; k += 16) all.push([px[k], px[k + 1], px[k + 2]]);
+    // the middle ones by brightness, on the shady side: a chair's leg or a patch of sun has no say
+    all.sort((a, b) => a[0] + 2 * a[1] + a[2] - b[0] - 2 * b[1] - b[2]);
+    const mid = all.slice(Math.floor(all.length * 0.22), Math.ceil(all.length * 0.5));
+    const c = [0, 1, 2].map((k) => mid.reduce((s, p) => s + p[k], 0) / mid.length / 255);
+    if (c[0] + c[1] + c[2] <= 0.004) return;
+    const floor = new Color().setRGB(c[0], c[1], c[2], "srgb");
+    // in the dark the beam may cross those rows: the words are white all the same
+    if (this.dimmed) floor.multiplyScalar(Math.min(1, 0.045 / Math.max(floor.r, floor.g, floor.b)));
+    const of = (k: "r" | "g" | "b") => Math.min(0.9, floor[k] / Math.max(0.02, this.paint[k]));
+    this.shade.setRGB(of("r"), of("g"), of("b"));
+    this.onFloor(floor);
   }
-  private push = 0;
-  private earth: Texture | null = null;
-  private facing: number | null = null;
-  /** turn the globe to a longitude; null lets it drift again */
-  face(lon: number | null) {
-    this.facing = lon == null ? null : (lon - FRONT) / 360;
-    this.stale = true;
-  }
-
   private pass(m: ShaderMaterial, to: WebGLRenderTarget | null) {
     this.quad.material = m;
     this.gl.setRenderTarget(to);
@@ -1130,19 +1506,29 @@ export class Room {
     const across = (jamb: number) => ((x + ((jamb - x) * (z + 7)) / (z + 0.1) + 0.2) / 12.8) * 1.7 + 0.8;
     const left = across(-1.16);
     const right = across(0.46);
-    this.pane.uniforms.uAt.value = 0.8 + (right - left > 1 ? 0.5 - (left + right) / 2 : right > 0.995 ? 0.995 - right : left < 0.005 ? 0.005 - left : 0);
+    const fit = this.pane.uniforms.uFit.value as Vector4;
+    const image = this.abroad?.image as { width: number; height: number } | undefined;
+    // a view of its own shows itself whole, as wide as the window looks from here
+    const px = image ? (0.86 * image.width) / ((right - left) * 432) : 0;
+    if (image) fit.set((left + right) / 2, 0.24, (px * 432) / image.width, (px * 270) / image.height);
+    else fit.set(0, 0, 0, 0);
+    this.pane.uniforms.uAt.value = image ? 0.8 : 0.8 + (right - left > 1 ? 0.5 - (left + right) / 2 : right > 0.995 ? 0.995 - right : left < 0.005 ? 0.005 - left : 0);
   }
 
-  private draw(now: number) {
+  private tagged: Place | null = null;
+  private fading = false;
+  private drawn = 0;
+  private draw() {
     const { gl, bloom } = this;
     gl.info.reset();
-    if (this.mixDue) {
+    // (on a phone, a light that is changing is worked out for every other picture)
+    if (this.mixDue && (!this.o.small || !this.fading || (this.odd = !this.odd))) {
       this.mix.run(gl);
       this.mixDue = false;
-    }
-    // reflections follow the light, but not at every step of a fade
-    if (this.envDue && (now - this.envAt > 260 || now < this.envAt)) {
-      this.envAt = now;
+    } else if (this.mixDue) this.again = true;
+    // reflections follow the light once it has settled and the camera stands still: they cost several frames
+    if (this.envDue && (this.unlit || (!this.fading && this.travel >= 1))) {
+      this.unlit = false;
       this.envDue = 0;
       this.reflect();
     }
@@ -1152,7 +1538,8 @@ export class Room {
     let src: WebGLRenderTarget = this.rt;
     bloom.forEach((b, i) => {
       this.down.uniforms.uTex.value = src.texture;
-      this.down.uniforms.uPx.value.set(1 / src.width, 1 / src.height);
+      const far = src.width / b.width / 2;
+      this.down.uniforms.uPx.value.set(far / src.width, far / src.height);
       this.down.uniforms.uFirst.value = i ? 0 : 1;
       this.pass(this.down, b);
       src = b;
@@ -1169,23 +1556,92 @@ export class Room {
     }
     this.finish.uniforms.uTex.value = this.rt.texture;
     this.finish.uniforms.uBloom.value = src.texture;
-    this.finish.uniforms.uSeed.value = this.o.calm ? 0 : (now % 1000) / 10;
+    
     gl.toneMappingExposure = this.exposure * this.gain;
-    this.pass(this.finish, null);
+    if (this.written?.on) this.written.draw(this.rt.texture, src.texture, this.shared.uTime.value % 1000, (m, to) => this.pass(m, to));
+    else this.pass(this.finish, null);
+  }
+
+  /** the Terminal has the room written in its own code (written.ts) */
+  private written: Written | null = null;
+  private inCode = false;
+  /** `from`: where on the page that starts; the words stand at the bottom left */
+  write(on: boolean, from?: { x: number; y: number }) {
+    if (on && !this.written) {
+      this.written = new Written(this.finish.uniforms.uGlow.value, this.o.small, () => this.redraw());
+      this.lettering();
+    }
+    const w = this.written;
+    if (!w) return;
+    this.inCode = on;
+    const r = this.gl.getPixelRatio();
+    w.paint(this.paint);
+    w.write(on, from ? new Vector2(from.x, from.y).multiplyScalar(r) : new Vector2(this.W * 0.72, this.H * 0.5).multiplyScalar(r), new Vector2(this.W * 0.06, this.H * 0.9).multiplyScalar(r));
+    // (what was named stays itself while the rest comes back round it)
+    if (on) this.name(null);
+    this.toned = false;
+    this.redraw();
+  }
+  private lettering() {
+    const r = this.gl.getPixelRatio();
+    this.written?.size(this.rt.width, this.rt.height, r, this.W);
+  }
+  /** a word all over the room, "" for its code again */
+  spell(word: string) {
+    this.written?.say(word);
+    this.redraw();
+  }
+  /** where the words stand, which is kept dark for them */
+  words(at: { x: number; y: number }) {
+    this.written?.foot(new Vector2(at.x, at.y).multiplyScalar(this.gl.getPixelRatio()));
+    this.redraw();
+  }
+  /** parts of it can be gone for a while */
+  put(parts: readonly string[], on: boolean) {
+    for (const n of parts) for (const m of this.parts.get(n) ?? []) m.visible = on;
+    this.redraw();
+  }
+  struck() {
+    this.written?.pulse();
+    this.redraw();
+  }
+  /** where a thing is in the room: a spot, or the parts it is made of */
+  boxOf(t: Named): readonly number[] | null {
+    if (t.box) return t.box;
+    if (t.spot === "poupie") return this.basket();
+    if (t.spot) return SPOTS[t.spot];
+    const all = new Box3();
+    for (const n of t.parts ?? []) for (const m of this.parts.get(n) ?? []) if (m.visible) all.expandByObject(m);
+    return all.isEmpty() ? null : [...all.min.toArray(), ...all.max.toArray()];
+  }
+  /** this alone is itself again, in the middle of all the code; null: nothing is */
+  name(t: Named | null) {
+    const box = t && this.boxOf(t);
+    this.written?.thing(!!box, () => {
+      this.shared.uReal.value = box ? 1 : 0;
+      if (box) {
+        // (never the floor or the shelf it stands on, nor the wall behind)
+        (this.shared.uRealMin.value as Vector3).set(box[0] - 0.012, Math.max(0.012, box[1] + (t!.parts ? 0.004 : -0.012)), Math.max(0.012, box[2] - 0.012));
+        (this.shared.uRealMax.value as Vector3).set(box[3] + 0.012, box[4] + 0.012, box[5] + 0.012);
+      }
+      const shine = new Set(t?.shines);
+      for (const [n, m] of [...Object.entries(this.glow), ["screen", this.crt], ["view", this.pane]] as const) m.uniforms.uSelf.value = shine.has(n as Shine) ? 1 : 0;
+    });
+    this.redraw();
   }
   private readonly wide: WebGLRenderTarget[] = [];
   private aside = 0;
 
   /** Poupie isn't always in the same spot */
   private basket(): readonly number[] {
-    const at = this.pose > 0.5 ? SPOTS.poupie : [0.48, 0.02, 2.4 + NAP, 1.06, 0.26, 2.96 + NAP];
-    const x = this.by * (this.pose > 0.5 ? 1 : 0.34);
-    return [at[0] + x, at[1], at[2], at[3] + x, at[4], at[5]];
+    const { x, y, z, size } = this.stands;
+    const [w, h, d] = this.pose > 0.5 ? [0.23, 0.48, 0.27] : [0.29, 0.24, 0.28];
+    return [x - w * size, y, z - d * size, x + w * size, y + h * size, z + d * size];
   }
 
-  /** where something stands on screen, in CSS px; null when it's out of sight */
-  rect(s: Spot, by: PerspectiveCamera = this.camera): { x: number; y: number; w: number; h: number } | null {
-    const b = s === "poupie" ? this.basket() : SPOTS[s];
+  /** where something (or a box in the room) stands on screen, in CSS px; null when it's out of sight */
+  rect(s: Spot | readonly number[], by: PerspectiveCamera = this.camera): { x: number; y: number; w: number; h: number } | null {
+    const b = typeof s !== "string" ? s : s === "poupie" ? this.basket() : SPOTS[s];
     const v = new Vector3();
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (let i = 0; i < 8; i++) {
@@ -1202,7 +1658,55 @@ export class Room {
     return { draws: this.gl.info.render.calls, triangles: this.gl.info.render.triangles };
   }
 
+  /**
+   * Everything that would make the first moves stutter, done behind the
+   * photo: the pictures are fetched and sent over one by one, the shaders
+   * are built, the paper plane's too.
+   */
+  async ready(progress: (part: number) => void, gone: () => boolean) {
+    const t = await pictures(progress);
+    const breathe = () => new Promise((f) => requestAnimationFrame(f));
+    let since = performance.now();
+    for (const x of t) {
+      if (gone()) return;
+      this.gl.initTexture(x);
+      if (performance.now() - since < 7) continue;
+      await breathe();
+      since = performance.now();
+    }
+    // the shaders come out as they'll be used: into this picture, with something to reflect
+    this.env = this.pm.fromScene(new Scene(), 0, 0.05, 30, { size: this.o.small ? 128 : 256 });
+    this.scene.environment = this.env.texture;
+    this.machine.plane.visible = true;
+    this.gl.setRenderTarget(this.rt);
+    await Promise.race([this.gl.compileAsync(this.scene, this.camera), new Promise((f) => window.setTimeout(f, 4000))]);
+    this.machine.plane.visible = false;
+    this.unlit = true;
+  }
+
+  /** how long one picture takes, in ms, from asking for it to having it: the quickest of three */
+  trial(ms: number) {
+    this.light(ms);
+    const gl = this.gl.getContext();
+    const px = new Uint8Array(4);
+    let best = Infinity;
+    for (let i = 0; i < 4; i++) {
+      const from = performance.now();
+      this.stale = true;
+      this.frame(from, 0.016);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      // (the first one still builds things)
+      if (i) best = Math.min(best, performance.now() - from);
+      // so slow that asking again would only add to it
+      if (i && best > 250) break;
+    }
+    return best;
+  }
+
   dispose() {
+    this.machine.dispose();
+    this.written?.dispose();
+    this.fixtures.forEach((f) => f.dispose());
     this.scene.traverse((x) => (x as Mesh).geometry?.dispose());
     this.env?.dispose();
     this.pm.dispose();

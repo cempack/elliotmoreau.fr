@@ -15,35 +15,32 @@ def shell():
     t = Thing("shell")
     a, b, top = WIN
     deep = 0.32
-    # the window wall: long flat Toulouse bricks round the opening
+    # the window wall: painted, like the whole room, in the colour of the sky
     for x0, x1, z0, z1 in ((-W2, a, 0, H), (b, W2, 0, H), (a, b, top, H)):
-        t.box((x0 + x1) / 2, deep / 2, z0, x1 - x0, deep, z1 - z0, "brick", bevel=0)
+        t.box((x0 + x1) / 2, deep / 2, z0, x1 - x0, deep, z1 - z0, "wallpaint", bevel=0)
     # its stone frame, keystone and step
     s = 0.13
     for x in (a - s / 2 + 0.03, b + s / 2 - 0.03):
         for k in range(7):
             w = s + (0.07 if k % 2 else 0)
-            t.box(x + (-1 if x < 0 else 1) * (w - s) / 2, -0.012, k * 0.36, w, 0.06, 0.352, "stone", bevel=0.006)
-    t.box((a + b) / 2, -0.012, top - 0.02, b - a + 0.34, 0.06, 0.17, "stone", bevel=0.008)
-    t.slab([(-0.08, 0), (0.08, 0), (0.115, 0.24), (-0.115, 0.24)], 0.09, "stone", at=((a + b) / 2, -0.06, top - 0.03), bevel=0.006)
-    t.box((a + b) / 2, deep / 2, -0.03, b - a, deep + 0.1, 0.055, "stone", bevel=0.008)
+            t.box(x + (-1 if x < 0 else 1) * (w - s) / 2, -0.012, k * 0.36, w, 0.06, 0.352, "wallpaint", bevel=0.006)
+    t.box((a + b) / 2, -0.012, top - 0.02, b - a + 0.34, 0.06, 0.17, "wallpaint", bevel=0.008)
+    t.slab([(-0.08, 0), (0.08, 0), (0.115, 0.24), (-0.115, 0.24)], 0.09, "wallpaint", at=((a + b) / 2, -0.06, top - 0.03), bevel=0.006)
+    t.box((a + b) / 2, deep / 2, -0.03, b - a, deep + 0.1, 0.055, "wallpaint", bevel=0.008)
     for x in (a + 0.012, b - 0.012):
-        t.box(x, deep / 2, 0, 0.024, deep, top, "stone", bevel=0)
-    t.box((a + b) / 2, deep / 2, top - 0.024, b - a, deep, 0.024, "stone", bevel=0)
-    # the other walls, the floor, the ceiling and its beams
+        t.box(x, deep / 2, 0, 0.024, deep, top, "wallpaint", bevel=0)
+    t.box((a + b) / 2, deep / 2, top - 0.024, b - a, deep, 0.024, "wallpaint", bevel=0)
+    # the other walls, the floor, the ceiling
     for x in (-W2 - 0.05, W2 + 0.05):
-        t.box(x, -D / 2, 0, 0.1, D, H, "plaster", bevel=0)
-    t.box(0, -D - 0.05, 0, 2 * W2 + 0.2, 0.1, H, "plaster", bevel=0)
-    t.box(0, -D / 2, -0.1, 2 * W2, D, 0.1, "parquet", bevel=0)
-    t.box(0, -D / 2, H, 2 * W2, D, 0.1, "ceiling", bevel=0)
-    for i in range(7):
-        t.box(-2.7 + i * 0.9, -D / 2, H - 0.17, 0.13, D, 0.17, "beam", bevel=0.008)
-    t.box(0, -0.06, H - 0.2, 2 * W2, 0.12, 0.2, "beam", bevel=0.008)
+        t.box(x, -D / 2, 0, 0.1, D, H, "wallpaint", bevel=0)
+    t.box(0, -D - 0.05, 0, 2 * W2 + 0.2, 0.1, H, "wallpaint", bevel=0)
+    t.box(0, -D / 2, -0.1, 2 * W2, D, 0.1, "floorpaint", bevel=0)
+    t.box(0, -D / 2, H, 2 * W2, D, 0.1, "wallpaint", bevel=0)
     # skirting
     for x in (-W2 + 0.012, W2 - 0.012):
-        t.box(x, -D / 2, 0, 0.024, D, 0.14, "white", bevel=0.006)
+        t.box(x, -D / 2, 0, 0.024, D, 0.14, "wallpaint", bevel=0.006)
     for x0, x1 in ((-W2, a - 0.17), (b + 0.17, W2)):
-        t.box((x0 + x1) / 2, -0.012, 0, x1 - x0, 0.024, 0.14, "white", bevel=0.006)
+        t.box((x0 + x1) / 2, -0.012, 0, x1 - x0, 0.024, 0.14, "wallpaint", bevel=0.006)
 
 
 def window():
@@ -162,7 +159,7 @@ SPINES = ["red", "navy", "mustard", "sage", "cream", "coral", "blue", "terracott
 
 
 # round the posts, only cloth that keeps its voice down
-QUIET = ["leather", "navy", "green", "reddark", "sage", "creamdark", "navy", "leather"]
+QUIET = ["clothbrown", "navy", "clothgreen", "clothwine", "clothbrown", "clothgrey", "navy", "clothgreen"]
 
 
 def books(t, x0, x1, y, z, h, lean=True, seed=0, spines=SPINES):
@@ -182,7 +179,7 @@ def books(t, x0, x1, y, z, h, lean=True, seed=0, spines=SPINES):
         at = o.data.color_attributes.new("paint", "FLOAT_COLOR", "POINT")
         at.data.foreach_set("color", [k * tint[0], k * tint[1], k * tint[2], 1.0] * len(o.data.vertices))
         t.box(x + w / 2, y + d / 2 + 0.003, z + 0.004, w - 0.007, d - 0.002, bh - 0.002, "page", bevel=0)
-        band = "brass" if m in ("navy", "green", "leather", "reddark") else "cream" if m != "cream" and m != "paper" else "navy"
+        band = "brass" if m in ("navy", "green", "leather", "reddark") or m.startswith("cloth") else "cream" if m != "cream" and m != "paper" else "navy"
         if r.random() < 0.7:
             for k in (0.12, 0.8) if r.random() < 0.6 else (0.72,):
                 t.box(x + w / 2, y - 0.0004, z + bh * k, w - 0.006, 0.002, 0.004 if r.random() < 0.6 else bh * 0.1, band, bevel=0)
@@ -259,6 +256,12 @@ def library():
     prop("portable_cassette_player", (C - 0.15, -d + 0.13, 1.2), 0.2, 1.1, t.root, ratio=0.35)
     # someone has to be told about the bug
     prop("rubber_duck_toy", (L + 0.14, -d + 0.15, 1.928), 0.35, 0.5, t.root, ratio=0.5)
+    new = art.duck(f"{CACHE}/rubber_duck_toy/textures")
+    for im in bpy.data.images:
+        for old, path in (("rubber_duck_toy_diff", new[0]), ("rubber_duck_toy_arm", new[1])):
+            if old in im.filepath or old in im.name:
+                im.filepath = path
+                im.reload()
     fr = v.child("frame", (C + 0.42, -d + 0.12, 1.93), (-0.12, 0, -0.15))
     fr.box(0, 0, 0, 0.17, 0.016, 0.22, "brass", bevel=0.004)
     fr.sheet(0, -0.0095, 0.11, 0.14, 0.19, picture("fuji", f"{REPO}/public/studio/scene-8-0.png", 0.4))
@@ -364,60 +367,80 @@ def computer(t):
 
 
 def typewriter(t):
-    """Mail: a red portable, a letter already in it"""
+    """Mail: a red portable. Its keys go down, and the letter is written on the sheet that's in it."""
     st = t.child("slope", (1.14, -0.4, 0.78), (0, 0, 0.1))
     st.slab([(-0.25, 0), (0.25, 0), (0.25, 0.115), (-0.25, 0.012)], 0.5, "oak", turn=(0, 0, math.pi / 2), bevel=0.004).location = (0.25, 0, 0)
     w = st.child("typewriter", (0, 0.0, 0.074), (0.203, 0, 0))
     w.root.scale = (1.34,) * 3
     w.slab([(-0.2, 0), (0.2, 0), (0.2, 0.112), (-0.05, 0.112), (-0.072, 0.052), (-0.2, 0.034)], 0.33, "red", at=(0, 0, 0), turn=(0, 0, math.pi / 2), bevel=0.012).location = (0.165, 0.0, 0)
     w.slab([(-0.2, 0.0), (0.2, 0.0), (0.2, 0.03), (-0.2, 0.03)], 0.35, "reddark", turn=(0, 0, math.pi / 2), bevel=0.006).location = (0.175, 0.0, -0.002)
-    # keys on four stepped rows, laid out the French way
+    # keys on four stepped rows, laid out the French way, their tops turned up to whoever types
+    k = w.child("keys", (0, 0, 0))
     caps = bmesh.new()
     cuv = caps.loops.layers.uv.new("UVMap")
+    tip = 0.42
     for j in range(4):
         for i in range(11 - (j == 3)):
             kx = (i - 5) * 0.0262 + (j % 2) * 0.012
-            ky = -0.18 + j * 0.03
-            kz = 0.045 + j * 0.0145
-            w.cyl(kx, ky, kz, 0.0035, 0.018, "steel", seg=8, bevel=0)
-            w.lathe(kx, ky, kz + 0.016, [(0.0085, 0), (0.0121, 0.004), (0.0108, 0.0072), (0.0100, 0.0062)], "black", 18)
-            ring = [caps.verts.new((kx + math.cos(k * math.pi / 10) * 0.0101, ky + math.sin(k * math.pi / 10) * 0.0101, kz + 0.0227)) for k in range(20)]
+            ky = -0.166 + j * 0.0292
+            kz = 0.05 + j * 0.0155
+            k.cyl(kx, ky + 0.004, kz - 0.012, 0.0032, 0.026, "steel", seg=8, bevel=0)
+            cap = k.child("cap", (kx, ky, kz + 0.016), (tip, 0, 0))
+            cap.lathe(0, 0, 0, [(0.0085, 0), (0.0121, 0.004), (0.0108, 0.0072), (0.0100, 0.0062)], "black", 18)
+            ring = []
+            for n in range(20):
+                u, v = math.cos(n * math.pi / 10) * 0.0101, math.sin(n * math.pi / 10) * 0.0101
+                ring.append(caps.verts.new((kx + u, ky + v * math.cos(tip) - 0.0067 * math.sin(tip), kz + 0.016 + v * math.sin(tip) + 0.0067 * math.cos(tip))))
             f = caps.faces.new(ring)
-            for k, l in enumerate(f.loops):
-                l[cuv].uv = ((i + 0.5 + math.cos(k * math.pi / 10) * 0.49) / 11, (j + 0.5 + math.sin(k * math.pi / 10) * 0.49) / 4)
-    w.mesh(caps, picture("keys", art.keys(), 0.3), smooth=None, uv="own", closed=False)
-    w.box(0, -0.207, 0.036, 0.15, 0.015, 0.009, "black", bevel=0.004)
+            for n, l in enumerate(f.loops):
+                l[cuv].uv = ((i + 0.5 + math.cos(n * math.pi / 10) * 0.49) / 11, (j + 0.5 + math.sin(n * math.pi / 10) * 0.49) / 4)
+    k.mesh(caps, picture("keys", art.keys(), 0.3), smooth=None, uv="own", closed=False)
+    k.box(0, -0.1935, 0.043, 0.15, 0.015, 0.009, "black", bevel=0.004, turn=(0.25, 0, 0))
     # type basket and ribbon spools
-    w.lathe(0, 0.03, 0.105, [(0, 0), (0.075, 0), (0.08, 0.012), (0.0, 0.004)], "black", 28)
+    w.lathe(0, -0.002, 0.105, [(0, 0), (0.07, 0), (0.075, 0.012), (0.0, 0.004)], "black", 28)
     for i in range(19):
         a = math.pi * (0.12 + 0.76 * i / 18)
-        w.rod((math.cos(a) * 0.072, 0.03 - math.sin(a) * 0.05, 0.119), (math.cos(a) * 0.02, 0.055, 0.13), 0.0016, "steel", 5)
+        w.rod((math.cos(a) * 0.068, -0.002 - math.sin(a) * 0.045, 0.119), (math.cos(a) * 0.018, 0.026, 0.128), 0.0016, "steel", 5)
     for s in (-1, 1):
-        w.cyl(s * 0.115, 0.045, 0.11, 0.032, 0.014, "black")
-        w.cyl(s * 0.115, 0.045, 0.124, 0.014, 0.006, "mustard")
+        w.cyl(s * 0.118, 0.016, 0.11, 0.03, 0.014, "black")
+        w.cyl(s * 0.118, 0.016, 0.124, 0.014, 0.006, "mustard")
+        # the ribbon runs from each spool to the middle
+        w.rod((s * 0.09, 0.03, 0.121), (s * 0.02, 0.058, 0.142), 0.003, "black", 6)
     # the carriage
-    c = w.child("carriage", (0.03, 0.125, 0.135))
-    c.box(0, 0.005, -0.028, 0.37, 0.055, 0.022, "steel", bevel=0.004)
+    c = w.child("carriage", (0.0, 0.088, 0.135))
+    c.box(0, 0.005, -0.028, 0.37, 0.05, 0.022, "steel", bevel=0.004)
     c.cyl(-0.185, 0, 0.018, 0.0225, 0.37, "rubber", turn=(0, math.pi / 2, 0))
     for s in (-1, 1):
         c.cyl(s * 0.2 - 0.012, 0, 0.018, 0.02, 0.026, "black", turn=(0, math.pi / 2, 0), seg=18)
-    c.tube([(-0.2, -0.02, 0.03), (-0.235, -0.05, 0.05), (-0.25, -0.1, 0.045)], 0.004, "steel", 8)
-    c.rod((-0.17, -0.027, 0.04), (0.17, -0.027, 0.04), 0.003, "steel", 8)
-    # the sheet comes up round the roller and leans back
+    c.rod((-0.18, -0.028, 0.026), (0.18, -0.028, 0.026), 0.0026, "steel", 8)
+    v = c.child("lever", (-0.19, -0.02, 0.03))
+    v.tube([(0, 0, 0), (-0.035, -0.03, 0.02), (-0.05, -0.08, 0.015)], 0.004, "steel", 8)
+    v.ball(-0.051, -0.084, 0.0145, 0.0068, "black")
+    # the fork that holds the ribbon where the next letter falls
+    g = w.child("guide", (0.0, 0.056, 0.139))
+    for s in (-1, 1):
+        g.box(s * 0.0095, 0, 0, 0.004, 0.0022, 0.0235, "steel", bevel=0.0006)
+    g.box(0, -0.0004, 0, 0.022, 0.003, 0.006, "steel", bevel=0.0006)
+    g.box(0, 0.0006, 0.0095, 0.03, 0.0007, 0.0055, "black", bevel=0)
+    g.box(0, 0.0006, 0.0155, 0.03, 0.0007, 0.0045, "red", bevel=0)
+    # the sheet comes up round the roller and leans back. The page bends and
+    # lengthens it along the same path (room.ts), so keep the numbers alike.
     bm = bmesh.new()
     luv = bm.loops.layers.uv.new("UVMap")
-    R, tilt, long = 0.0236, 0.24, 0.262
-    path = [(-R * math.cos(a), 0.018 + R * math.sin(a)) for a in [-0.9 + k * (tilt + 0.9) / 8 for k in range(9)]]
+    R, tilt, long, across, turns, up = 0.0236, 0.2, 0.27, 0.33, 8, 16
+    path = [(-R * math.cos(a), 0.018 + R * math.sin(a)) for a in [-0.9 + n * (tilt + 0.9) / turns for n in range(turns + 1)]]
     y0, z0 = path[-1]
-    path += [(y0 + math.sin(tilt) * long * k / 10 + 0.012 * (k / 10) ** 3, z0 + math.cos(tilt) * long * k / 10) for k in range(1, 11)]
+    path += [(y0 + math.sin(tilt) * long * n / up, z0 + math.cos(tilt) * long * n / up) for n in range(1, up + 1)]
     far = [0.0]
     for (a0, b0), (a1, b1) in zip(path, path[1:]):
         far.append(far[-1] + math.hypot(a1 - a0, b1 - b0))
-    rows = [[bm.verts.new((sx * 0.1075, y, z)) for sx in (-1, 1)] for y, z in path]
-    for k in range(len(rows) - 1):
-        f = bm.faces.new((rows[k][0], rows[k][1], rows[k + 1][1], rows[k + 1][0]))
-        for l, (u, v) in zip(f.loops, ((0, k), (1, k), (1, k + 1), (0, k + 1))):
-            l[luv].uv = (u, far[v] / far[-1])
+    cols = 8
+    rows = [[bm.verts.new(((n / cols - 0.5) * across, y, z)) for n in range(cols + 1)] for y, z in path]
+    for r in range(len(rows) - 1):
+        for n in range(cols):
+            f = bm.faces.new((rows[r][n], rows[r][n + 1], rows[r + 1][n + 1], rows[r + 1][n]))
+            for l, (u, q) in zip(f.loops, ((n, r), (n + 1, r), (n + 1, r + 1), (n, r + 1))):
+                l[luv].uv = (u / cols, far[q] / far[-1])
     p = c.mesh(bm, picture("letter", art.letter(), 0.95), smooth=80, uv="own")
     p.name = p.data.name = "letter"
 
@@ -566,9 +589,11 @@ def records():
         q.lathe(0, -0.123, 0.115, [(0.079, 0.004), (0.083, 0.006), (0.083, 0.001)], "brass", 36, turn=(math.pi / 2, 0, 0))
         q.lathe(0, -0.123, 0.247, [(0.036, 0), (0.038, 0.005), (0.026, 0.004), (0.012, 0.006), (0, 0.01)], "cream", 28, turn=(math.pi / 2, 0, 0))
     # the last records played, leaning on the speakers, the newest in front; a mushroom lamp over them
-    for i in range(5):
-        c = t.child(f"lp{i}", (0.265 + i * 0.106, -0.178 + i * 0.013, h + 0.002))
-        c.root.rotation_euler = (-0.13, 0, 0)
+    for i in range(4):
+        c = t.child(f"lp{i}", (0.265 + i * 0.13, -0.165 + i * 0.018, h + 0.002))
+        c.root.rotation_euler = (-0.17, 0, 0.13)
+        # the record itself looks out of the top
+        c.lathe(0.006, 0.0005, 0.186, [(0, 0.0008), (0.15, 0.0008), (0.151, 0), (0.15, -0.0008), (0, -0.0008)], "vinyl", 72, turn=(math.pi / 2, 0, 0))
         for x, z, lw, lh in ((0, 0, 0.312, 0.003), (0, 0.309, 0.312, 0.003), (-0.1545, 0, 0.003, 0.312), (0.1545, 0, 0.003, 0.312)):
             c.box(x, 0, z, lw, 0.009, lh, "paper", bevel=0)
         c.sheet(0, 0.0042, 0.156, 0.31, 0.31, "paper", turn=(0, 0, math.pi), n=6)
@@ -710,16 +735,6 @@ def lights():
     t.cyl(0, 0, H - 2.5 - 0.03, 0.04, 0.03, "brass")
 
 
-def tags():
-    """a luggage tag on a red string on the five things that open: a drawing, and the app's name"""
-    for n, at, k in (("blog", (-2.27, -0.352, 1.462), 1.6), ("work", (2.36, -0.66, 1.24), 1.75), ("contact", (1.47, -0.56, 1.13), 1.7), ("now", (-2.6, -2.385, 0.65), 1.45), ("atlas", (2.3, -2.425, 0.79), 1.4)):
-        t = Thing(f"tag{n}", at, 0.0, k)
-        t.tube([(-0.004, 0, 0), (-0.007, -0.004, -0.03), (0, -0.005, -0.056), (0.007, -0.004, -0.03), (0.004, 0, 0)], 0.0016, "red", 6)
-        t.slab([(-0.034, -0.04), (0.034, -0.04), (0.054, -0.062), (0.054, -0.196), (-0.054, -0.196), (-0.054, -0.062)], 0.0022, "tagpaper", at=(0, -0.006, 0), bevel=0.0006)
-        t.lathe(0, -0.0068, -0.056, [(0.0045, 0), (0.0095, 0), (0.0095, 0.0012), (0.0045, 0.0012)], "coral", 20, turn=(math.pi / 2, 0, 0))
-        t.sheet(0, -0.0085, -0.1295, 0.104, 0.13, picture(f"sign{n}", art.sign(n), 0.9))
-
-
 def view(sky="day"):
     """what's outside: the painted river, bright, a good way off"""
     t = Thing("view", (-0.2, 7.0, 1.0))
@@ -740,5 +755,4 @@ def build(sky="day"):
     travels()
     middle()
     lights()
-    tags()
     view(sky)

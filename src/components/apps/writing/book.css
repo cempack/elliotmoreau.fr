@@ -1,0 +1,71 @@
+/* ─────────────────────────── a book's cover ───────────────────────────
+   Drawn in units of 1/500 of its width: 0.2cqw each, as on cover.ts's canvas. */
+.bk {
+  container-type: inline-size;
+  position: relative;
+  display: block;
+  aspect-ratio: 5 / 7;
+  overflow: hidden;
+  color: #fffdf8;
+  background: var(--cloth);
+}
+.bk-title {
+  position: absolute;
+  left: 8cqw;
+  top: 8.8cqw;
+  font: 760 calc(var(--size) * 0.2cqw) / 1 var(--font-show);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.bk-title span {
+  display: block;
+}
+.bk img {
+  position: absolute;
+  left: 0;
+  top: 75cqw;
+  width: 100%;
+  max-width: none;
+  height: 65cqw;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+.bk-band {
+  position: absolute;
+  left: 69.6cqw;
+  top: 62.6cqw;
+  display: grid;
+  place-items: center;
+  width: 24.8cqw;
+  height: 24.8cqw;
+  border-radius: 50%;
+  font: 760 8cqw/1 var(--font-show);
+  letter-spacing: -0.02em;
+  color: #0a1f4d;
+  background: #ffc531;
+}
+.bk-band[data-long] {
+  font-size: 5.2cqw;
+}
+
+/* the size of a stamp: a strip of its colour, and the picture */
+.bk[data-small] .bk-title,
+.bk[data-small] .bk-band {
+  display: none;
+}
+.bk[data-small] img {
+  top: 40cqw;
+  height: 100cqw;
+}
+
+.bk-blank {
+  color: #0a1f4d;
+  background: #fffdf8;
+}
+.bk-blank svg {
+  position: absolute;
+  left: 14cqw;
+  top: 84cqw;
+  width: 72cqw;
+  height: 56cqw;
+}

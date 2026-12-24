@@ -340,7 +340,7 @@ describe("status, now and live", () => {
   test("setLive merges, clears and validates", () => {
     c.setLive({ hiddenRepos: ["dotfiles", "Dotfiles", "scratch"], showSpotify: false });
     assert.deepEqual(c.getLive().hiddenRepos, ["dotfiles", "scratch"]);
-    assert.equal(c.getLive().featuredRepo, "omarchy-dos-moos-theme");
+    assert.equal(c.getLive().featuredRepo, "Jeu-du-Dragon");
     c.setLive({ featuredRepo: "", pinnedPost: "hello-world" });
     assert.equal(c.getLive().featuredRepo, undefined);
     assert.equal(c.getLive().pinnedPost, "hello-world");
@@ -422,10 +422,10 @@ describe("texts", () => {
 
   test("array items edit by index", async () => {
     const base = await import("@/i18n/base");
-    c.setCopy({ en: { "system.term.secrets.2": "sudo make me a crêpe" }, fr: {} });
+    c.setCopy({ en: { "system.intro.boot.1": "making a crêpe" }, fr: {} });
     const { getDict } = await import("@/i18n");
-    assert.equal(getDict("en").system.term.secrets[2], "sudo make me a crêpe");
-    assert.equal(base.baseDict("en").system.term.secrets[2], "3. sudo make me a sandwich");
+    assert.equal(getDict("en").system.intro.boot[1], "making a crêpe");
+    assert.notEqual(base.baseDict("en").system.intro.boot[1], "making a crêpe");
     c.setCopy({ en: {}, fr: {} });
   });
 });

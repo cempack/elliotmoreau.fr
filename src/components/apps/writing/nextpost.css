@@ -1,0 +1,52 @@
+/* ── an address for the next post: on the wall, and at the foot of an article ── */
+.nextpost {
+  margin-top: 20px;
+}
+.nextpost > div {
+  display: flex;
+  gap: 10px;
+  width: min(430px, 100%);
+  margin: 0;
+}
+.nextpost input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 99px;
+  color: #0a1f4d;
+  background: #fffdf8;
+  font: 500 17px/1 var(--font-show);
+  pointer-events: auto;
+}
+.nextpost input::placeholder {
+  color: #0a1f4db3;
+  opacity: 1;
+}
+.nextpost input:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+.nextpost p {
+  font-size: 15px;
+}
+.nextpost p[data-bad] {
+  width: max-content;
+  max-width: 100%;
+  padding: 8px 14px;
+  border-radius: 14px;
+  color: #fffdf8;
+  background: #b3261e;
+}
+.nextpost p a {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  white-space: normal;
+  box-shadow: none;
+  background: none;
+}

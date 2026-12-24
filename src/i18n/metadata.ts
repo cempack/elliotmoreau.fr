@@ -2,7 +2,7 @@ import "server-only";
 import type { Metadata } from "next";
 import { getDict, hasLocale, localePath } from "./index";
 
-type PageKey = "work" | "writing" | "atlas" | "now" | "contact";
+type PageKey = "work" | "writing" | "atlas" | "now" | "contact" | "terminal";
 
 /** Per-app metadata: localized title/description, canonical + hreflang alternates. */
 export async function appMetadata(params: Promise<{ lang: string }>, key: PageKey, path: string): Promise<Metadata> {

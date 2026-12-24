@@ -1,5 +1,6 @@
 import { isShownRepo } from "@/lib/data";
 import { getReadme } from "@/lib/github";
+import { sameScreen } from "@/lib/repoMedia";
 
 // Request a specific public screenshot listed in the README. The client never supplies
 // a URL, and no credentials travel to the raw file host.
@@ -9,7 +10,7 @@ export async function GET(req: Request) {
   const path = params.get("file");
   const missing = () => new Response(null, { status: 404 });
   if (!/^[\w.-]{1,100}$/.test(name) || !path || path.length > 1024 || !(await isShownRepo(name))) return missing();
-  const shot = (await getReadme(name))?.images.find((i) => new URL(i.url).pathname === path);
+  const shot = (await getReadme(name))?.images.find((i) => sameScreen(new URL(i.url).pathname, path));
   if (!shot) return missing();
   try {
     const file = await fetch(shot.url, {

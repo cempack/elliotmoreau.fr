@@ -1,5 +1,6 @@
 "use client";
 
+import { wear } from "./tint";
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { appForPath, type AppId } from "../os/apps";
@@ -7,7 +8,7 @@ import { useSky } from "../os/sky";
 import { pinnedMs, sunScrub } from "../os/wallpaper/sunClock";
 import { publishSky } from "../os/wallpaper/publish";
 import type { Clear, Place, Room } from "./room";
-import { loaded, room, share, status, useRoom } from "./stage";
+import { hidden, hold, holding, loaded, room, share, status, useRoom } from "./stage";
 import { Prints } from "./Prints";
 import { Idle } from "./Idle";
 import "./room.css";
@@ -43,26 +44,76 @@ function able() {
 }
 
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const PLACE: Record<AppId, Place> = { home: "home", work: "work", writing: "blog", atlas: "atlas", now: "now", contact: "contact", admin: "work" };
+const PLACE: Record<AppId, Place> = { home: "home", work: "work", writing: "blog", atlas: "atlas", now: "now", contact: "contact", terminal: "home", admin: "work" };
 /** what each app leaves free for its object (theme.css puts the app in the rest) */
 function clearFor(place: Place): Clear {
   const wide = window.innerWidth >= 1024 && window.innerHeight >= 560;
-  if (place === "work" && wide) return [0, 0, 1, 1];
-  // the hi-fi stands in front, to the right of the turntable
-  if (place === "now" && wide) return [0, 0, 1, 1];
-  if (place === "now") return [0, 0.05, 1, 0.42];
+  // the rug has the whole window (room/rug.ts)
+  if (place === "now" || place === "atlas") {
+    // on a short phone it moves up, clear of the words
+    const { innerWidth: w, innerHeight: h } = window;
+    return [0, 0, 1, w / h < 1.15 ? 1 - Math.max(0, 0.9 * (800 - h)) / h : 1];
+  }
+  // Mail's sheet and the projector's canvas are where their machines say they are
+  if (place === "contact" || place === "work") return [0, 0, 1, 1];
   if (place === "blog" && wide) return [0, 0, 0.96, 1];
   if (place === "blog") return [0, 0.06, 1, 0.4];
   // the Dock covers the foot of the picture
   if (place === "home") return [0, 0, 1, wide ? 0.9 : 0.94];
-  if (!wide) return window.innerHeight >= 560 ? [0, 0.05, 1, 0.27] : [0, 0, 1, 1];
-  const app = (share.get() ?? Math.min(0.58, 1000 / window.innerWidth)) + 0.03;
-  return place === "atlas" ? [app, 0, 1, 0.94] : [0, 0, 1 - app, 0.94];
+  return share.get() ?? [0, 0, 1, 1];
 }
-/** sharpness, best first; a machine that can't keep up steps down */
-const RATIOS = [2, 1.5, 1.1, 0.8];
+/** sharpness, as a part of the best: a machine that can't keep up steps down */
+const SOFTER = [1, 0.8, 0.64, 0.5];
+/** more points than this and even a good laptop's fan starts */
+const MOST = 3.4e6;
+/** how the download divides, in weight: the room, its layers of light, then the pictures */
+const [BIN, LIGHT] = [0.72, 0.11];
+/** no longer than this for the last things the room wears, in ms */
+const LAST = 12000;
 /** the folder of this build's files (next.config.ts) */
 const BASE = process.env.ROOM_FILES ?? "/room/";
+
+/**
+ * Watches how fast pictures follow each other while the room is being drawn,
+ * and says how sharp they should be. A phone saving its battery draws 30 a
+ * second whatever we do: if softer pictures don't come any faster, the sharp
+ * ones are back, until things get clearly slower than that.
+ */
+function keepUp() {
+  let gaps: number[] = [];
+  let spent = 0;
+  let before = 0;
+  /** as fast as it goes, as far as we know */
+  let floor = 22;
+  return (drawing: boolean, gap: number, step: number): number | "photo" => {
+    if (!drawing || gap > 700) return step;
+    gaps.push(gap);
+    spent += gap;
+    // a second or so of drawing, however few pictures that was
+    if (spent < 1100 || gaps.length < 6) return step;
+    // the middle one: a single hiccup says nothing
+    const mid = gaps.sort((a, b) => a - b)[gaps.length >> 1];
+    gaps = [];
+    spent = 0;
+    if (before) {
+      const helped = mid < before * 0.88;
+      if (!helped) {
+        floor = Math.max(floor, before * 1.3);
+        before = 0;
+        return step - 1;
+      }
+      before = 0;
+    }
+    if (mid <= floor) return step;
+    if (step >= SOFTER.length - 1) {
+      if (mid > 180) return "photo";
+      floor = mid * 1.3;
+      return step;
+    }
+    before = mid;
+    return step + 1;
+  };
+}
 
 export function RoomLayer() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -84,6 +135,7 @@ export function RoomLayer() {
       made?.dispose();
       made = null;
       delete document.documentElement.dataset.room;
+      wear(null);
     };
     const fail = () => {
       quit();
@@ -95,27 +147,44 @@ export function RoomLayer() {
       if (!able()) return status.set("off");
       try {
         const small = Math.min(window.innerWidth, window.innerHeight) < 700 || (navigator.hardwareConcurrency ?? 8) < 4;
-        const [{ Room }, { loadRoom }, { loadLayer }] = await Promise.all([import("./room"), import("./load"), import("./surface")]);
-        const file = await loadRoom(`${BASE}room.bin`, (p) => loaded.set(p * 0.7));
+        const [{ Room }, { loadRoom }, { loadLayer, loadTiny, ahead, refine }] = await Promise.all([import("./room"), import("./load"), import("./surface")]);
+        // Poupie as she is at this hour comes with the room
+        const [now, then] = document.documentElement.dataset.sky === "night" ? ["nap", "dog"] : ["dog", "nap"];
+        const [file, poupie] = await Promise.all([loadRoom(`${BASE}room.bin`, (p) => loaded.set(p * BIN)), loadRoom(`${BASE}${now}.bin`), loadTiny(`${BASE}tiny.bin`)]);
+        file.parts.push(...poupie.parts);
         let n = 0;
         const layers = await Promise.all(
           file.groups.map(async (g) => {
-            const t = await loadLayer(`${BASE}l-${g}${small ? "-s" : ""}.webp`);
-            loaded.set(0.7 + (0.3 * ++n) / file.groups.length);
+            const t = await loadLayer(`${BASE}l-${g}-s.webp`);
+            loaded.set(BIN + (LIGHT * ++n) / file.groups.length);
             return t;
           })
         );
         if (dead) return;
         const it = (made = new Room(cv, file, layers, { base: BASE, small, calm: calm() }));
         it.go(placeRef.current, true);
+        // the globe's map (world/print.ts) comes with the rest, not after it
+        ahead(`${BASE}t-world.webp`);
 
-        const best = Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2);
-        let step = Math.max(0, RATIOS.findIndex((v) => v <= best));
+        let step = 0;
         const fit = () => {
           it.clear = clearFor(placeRef.current);
-          it.size(cv.clientWidth, cv.clientHeight, Math.min(best, RATIOS[step]));
+          const [w, h] = [cv.clientWidth, cv.clientHeight];
+          const best = Math.min(window.devicePixelRatio || 1, small ? 1.6 : 2, Math.sqrt(MOST / Math.max(1, w * h)));
+          it.size(w, h, Math.max(Math.min(best, 0.75), best * SOFTER[step]));
         };
         fit();
+        it.light(Date.now());
+        await it.ready((p) => loaded.set(BIN + LIGHT + p * (1 - BIN - LIGHT)), () => dead);
+        if (dead) return;
+        // How long does one picture take here? Asked behind the photo, so the first
+        // walk through the room already has the sharpness this machine can do.
+        if (forced() !== "on") {
+          const ms = it.trial(Date.now());
+          while (step < SOFTER.length - 1 && ms * SOFTER[step] ** 2 > 20) step++;
+          if (step) fit();
+        }
+
         let timer = 0;
         const resized = () => {
           window.clearTimeout(timer);
@@ -135,30 +204,52 @@ export function RoomLayer() {
 
         let last = performance.now();
         let shown = 0;
-        let late = 0;
-        let counted = 0;
+        const since = last;
+        // the room takes the photo's place once it wears everything, and has been drawn like that
+        const settled = (now: number) => {
+          if (status.get() === "on" || now - since < 250 || (holding() && now - since < LAST)) return;
+          if (!shown++) return void (it.stale = true);
+          if (shown < (calm() ? 2 : 4)) return;
+          status.set("on");
+          document.documentElement.dataset.room = "";
+          // the rest at leisure: the full-size pictures, and Poupie's other self
+          window.setTimeout(() => {
+            void refine(it.gl, () => dead, () => void (it.stale = true), small);
+            // (big screens see the light's own grain; phones have what they need)
+            if (!small)
+              Promise.all(file.groups.map((g) => loadLayer(`${BASE}l-${g}.webp`))).then(
+                (sharp) => dead || it.sharpen(sharp),
+                () => {}
+              );
+            loadRoom(`${BASE}${then}.bin`).then(
+              (more) => dead || it.add(more),
+              () => {}
+            );
+          }, 1200);
+        };
+        const pace = keepUp();
+        let drawn = 0;
         const loop = (now: number) => {
           raf = requestAnimationFrame(loop);
           if (document.hidden) return void (last = now);
+          settled(now);
+          // ready and still covered by the opening: leave the machine to it
+          if ((status.get() === "on" && document.documentElement.dataset.introUp) || hidden.get()) return void (last = now);
           if (calm() && !it.stale) return;
-          const gap = now - last;
-          // it can't keep up: softer pictures first, the photo last
-          if (!calm() && ++counted > 40) {
-            if (gap > 26) late++;
-            if (counted >= 130) {
-              if (late > 45 && forced() !== "on") {
-                if (++step >= RATIOS.length || (gap > 90 && step > 2)) return fail();
-                fit();
-              }
-              counted = late = 0;
-            }
-          }
+          // (a picture's own time can be a little before the moment the room was ready)
+          const gap = Math.max(0, now - last);
           last = now;
-          if (it.frame(now, Math.min(0.1, gap / 1000)) && ++shown === (calm() ? 1 : 3)) {
-            status.set("on");
-            document.documentElement.dataset.room = "";
+          const drew = it.frame(now, Math.min(0.05, gap / 1000));
+          it.tell();
+          if (calm() || forced() === "on") return;
+          if (drew) drawn = now;
+          // (only half of them are drawn when nothing travels: the ones between count too)
+          const to = pace(status.get() === "on" && now - drawn < 60, gap, step);
+          if (to === "photo") return fail();
+          if (to !== step) {
+            step = to;
+            fit();
           }
-          it.after?.();
         };
         const lost = (e: Event) => {
           e.preventDefault();
@@ -166,6 +257,9 @@ export function RoomLayer() {
         };
         cv.addEventListener("webglcontextlost", lost);
         off.push(() => cv.removeEventListener("webglcontextlost", lost));
+        it.onFloor = wear;
+        // (for scripts/room/opening/map.mjs, which measures it)
+        if (sessionStorage.getItem("em-still")) Object.assign(window, { emRoom: it });
         room.set(it);
         raf = requestAnimationFrame(loop);
       } catch (e) {
@@ -173,7 +267,16 @@ export function RoomLayer() {
         fail();
       }
     };
-    const idle = typeof requestIdleCallback === "function" ? requestIdleCallback(start, { timeout: 700 }) : window.setTimeout(start, 150);
+    const begin = () => {
+      if (!hidden.get()) return void start();
+      const un = hidden.subscribe(() => {
+        if (hidden.get()) return;
+        un();
+        void start();
+      });
+      off.push(un);
+    };
+    const idle = typeof requestIdleCallback === "function" ? requestIdleCallback(begin, { timeout: 700 }) : window.setTimeout(begin, 150);
     return () => {
       dead = true;
       if (typeof cancelIdleCallback === "function") cancelIdleCallback(idle as number);
@@ -199,12 +302,14 @@ export function RoomLayer() {
       painter?.paint(sunScrub.get() ?? base());
       if (painter) r.outside(painter.texture);
     };
-    import("./outside").then(({ Outside }) => {
-      if (dead) return;
-      painter = r.view ?? new Outside();
-      r.setPainter(painter);
-      paint();
-    });
+    void hold(
+      import("./outside").then(({ Outside }) => {
+        if (dead) return;
+        painter = r.view ?? new Outside();
+        r.setPainter(painter);
+        paint();
+      })
+    );
     const un = sunScrub.subscribe(() => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {

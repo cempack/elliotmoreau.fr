@@ -149,7 +149,7 @@ def put(a):
     return at
 
 
-FANCY = {"fur", "glass", "neon", "lantern", "lampglow", "eye", "vinyl", "label"}
+FANCY = {"fur", "glass", "neon", "lantern", "lampglow", "eye", "vinyl", "label", "wallpaint", "floorpaint"}
 groups = {}
 for x, z in raw:
     for i, m in enumerate(x["materials"]):
@@ -181,7 +181,7 @@ for (node, big, name), items in groups.items():
     N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
     lo, hi = P.min(0), P.max(0)
     span = np.maximum(hi - lo, 1e-4)
-    textured = name not in ("plain", "glass", "neon", "lantern", "lampglow", "eye")
+    textured = name not in ("plain", "glass", "neon", "lantern", "lampglow", "eye", "wallpaint", "floorpaint")
     T = np.concatenate(cols["t"])
     tlo, tspan = T.min(0), np.maximum(T.max(0) - T.min(0), 1e-5)
     columns = [((P - lo) / span * 65535 + 0.5).astype(np.uint16), np.round(N * 127).astype(np.int8).view(np.uint8).astype(np.uint16)]
@@ -227,3 +227,11 @@ for f in sorted(os.listdir(OUT)):
     size[k] = size.get(k, 0) + os.path.getsize(f"{OUT}/{f}")
 print(total, "triangles in", len(head), "draws;", {k: f"{v / 1e6:.2f} MB" for k, v in size.items()})
 print(sorted(((os.path.getsize(f"{OUT}/{f}") // 1000, f) for f in os.listdir(OUT)), reverse=True)[:16])
+
+import halve
+
+halve.run()
+
+import lighten
+
+print(lighten.run())

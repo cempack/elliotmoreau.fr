@@ -19,27 +19,7 @@ const SCALE = ["00", "06", "12", "18", "24"];
  * an Atlas place counts as away too (the resolved trip, as the box reads it).
  */
 export function ReadEstimate() {
-  const { t, lang } = useI18n();
-  const w = t.contact.when;
-  const status = useStatus();
-  const away = useAway();
-  const now = useNow(30_000);
-  const tz = status.workHours.tz;
-  const loc = lang === "fr" ? "fr-FR" : "en-GB";
-
-  const view = useMemo(() => {
-    if (!now) return null;
-    const est = readEstimate(now, { ...status, away });
-    const mine = Intl.DateTimeFormat().resolvedOptions().timeZone || tz;
-    const longDate = (d: Date) => new Intl.DateTimeFormat(loc, { weekday: "long", day: "numeric", month: "long", timeZone: tz }).format(d);
-    const read = readSentence(est, { lang, tz, mine, w });
-    const n = Math.max(1, status.replyDays);
-    const reply = est.replyBy ? fill(n === 1 ? w.replyOne : w.reply, { n, date: longDate(est.replyBy) }) : null;
-    const nowClock = clock(now, tz, lang);
-    const working = est.cells.some((c) => c > 0);
-    const label = working ? fill(w.strip, { start: est.start, end: est.end, now: nowClock }) : fill(w.stripOff, { now: nowClock });
-    return { est, read, reply, nowClock, label };
-  }, [now, status, away, tz, lang, loc, w]);
+  const { w, view } = useEstimate();
 
   return (
     <section className="app-contact-when" aria-label={w.label}>
@@ -69,4 +49,40 @@ export function ReadEstimate() {
       {view?.reply && <p className="app-contact-when-reply">{view.reply}</p>}
     </section>
   );
+}
+
+/** the same, typed under a letter that has just left */
+export function ReadTyped() {
+  const { view } = useEstimate();
+  return (
+    <>
+      <p>{view?.read ?? " "}</p>
+      <p>{view?.reply}</p>
+    </>
+  );
+}
+
+function useEstimate() {
+  const { t, lang } = useI18n();
+  const w = t.contact.when;
+  const status = useStatus();
+  const away = useAway();
+  const now = useNow(30_000);
+  const tz = status.workHours.tz;
+  const loc = lang === "fr" ? "fr-FR" : "en-GB";
+
+  const view = useMemo(() => {
+    if (!now) return null;
+    const est = readEstimate(now, { ...status, away });
+    const mine = Intl.DateTimeFormat().resolvedOptions().timeZone || tz;
+    const longDate = (d: Date) => new Intl.DateTimeFormat(loc, { weekday: "long", day: "numeric", month: "long", timeZone: tz }).format(d);
+    const read = readSentence(est, { lang, tz, mine, w });
+    const n = Math.max(1, status.replyDays);
+    const reply = est.replyBy ? fill(n === 1 ? w.replyOne : w.reply, { n, date: longDate(est.replyBy) }) : null;
+    const nowClock = clock(now, tz, lang);
+    const working = est.cells.some((c) => c > 0);
+    const label = working ? fill(w.strip, { start: est.start, end: est.end, now: nowClock }) : fill(w.stripOff, { now: nowClock });
+    return { est, read, reply, nowClock, label };
+  }, [now, status, away, tz, lang, loc, w]);
+  return { w, view };
 }

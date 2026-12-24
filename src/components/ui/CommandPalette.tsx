@@ -1,36 +1,35 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
-import { m } from "motion/react";
+import "./search.css";
+import { createContext, useCallback, useContext, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSound } from "@/lib/sound";
 import { lenisRef } from "@/lib/lenisRef";
-import { spring } from "@/lib/motion";
 import { claimSurface } from "@/components/os/surface";
-import { useMedia, useReduced } from "@/hooks/env";
-import { SearchIcon } from "../os/menubar/glyphs";
-import { DeskMark } from "../os/DeskMark";
-import { useI18n } from "@/i18n/client";
-import { DeparturesBoard, type BoardRow } from "./Departures";
+import { useReduced } from "@/hooks/env";
+import { between, wide } from "@/lib/letters";
+import { Poster } from "./Poster";
+import { find, score } from "./search";
 
-export type Command = {
+export type Card = {
   id: string;
-  label: string;
+  /** what it stands with: posts, places, switches */
   group: string;
-  hint?: string;
+  label: string;
   keywords?: string;
-  /** the leading glyph: an app's pixel icon, or the kind of thing it is */
-  icon?: React.ReactNode;
-  /** a row of the departures board (shown, before everything, when nothing is typed);
-      `arrival` rows go on the arrivals board beneath it (where you've been this visit) */
-  board?: Omit<BoardRow, "id" | "label"> & { arrival?: boolean };
-  /** a small picture of the thing (a post's sky, a repo's minimap), in place of the icon */
-  thumb?: React.ReactNode;
-  /** what the preview pane shows while this row is highlighted (wide screens) */
-  preview?: { art?: React.ReactNode; title: string; body?: string; meta?: string };
-  /** an option drawn by its owner (the dead letter); `post` runs it */
-  option?: React.ComponentType<{ active: boolean; launching: boolean; post: () => void }>;
-  /** ms its own exit plays before the palette closes (Enter waits for it) */
-  launch?: number;
+  /** a few words under its name: a date, a country, "playing now" */
+  hint?: string;
+  /** what it looks like; without one, its name (or `poster`) is drawn as a poster */
+  art?: () => React.ReactNode;
+  shape?: "book" | "disc" | "thing" | "square";
+  poster?: string;
+  /** an answer: the poster is the answer, and this says the rest */
+  body?: string;
+  /** there before anything is typed; "only": and not after */
+  lead?: true | "only";
+  /** a question: opening it types this */
+  types?: string;
+  /** an answer that says what this other card says, and more */
+  instead?: string;
   perform: () => void;
 };
 
@@ -38,107 +37,102 @@ type Ctx = { open: () => void; close: () => void; isOpen: boolean };
 const PaletteCtx = createContext<Ctx>({ open: () => {}, close: () => {}, isOpen: false });
 export const usePalette = () => useContext(PaletteCtx);
 
-function score(c: Command, q: string) {
-  if (!q) return 1;
-  const hay = `${c.label} ${c.keywords ?? ""} ${c.group}`.toLowerCase();
-  const needle = q.toLowerCase().trim();
-  if (c.label.toLowerCase().startsWith(needle)) return 3;
-  if (hay.includes(needle)) return 2;
-  // loose subsequence match: "gh" finds "GitHub"
-  let i = 0;
-  for (const ch of hay) if (ch === needle[i]) i++;
-  return i === needle.length ? 1 : 0;
-}
+export type Words = {
+  title: string;
+  placeholder: string;
+  close: string;
+  results: string;
+};
+
+/** it leaves faster than it comes: whoever picked something is already elsewhere */
+const LEAVE = 170;
 
 /**
- * The launcher (Walker-style) on a native modal <dialog> (top layer: no
- * containing-block traps, inert page, Esc for free). ⌘K / Ctrl+K or "/"
- * opens it; ARIA combobox + listbox; springs in from just above, and
- * leaves the way it came before the dialog actually closes.
- * Theme it with the --pal-* custom properties on any ancestor.
+ * Search: what you type is written across the wall, as wide as the wall, and
+ * what it finds stands below it in a row: books, records, maps, the things in
+ * the room. Poupie runs to the one that Enter opens.
+ *
+ * It is a native modal <dialog> (nothing traps it, the page behind is
+ * inert, Escape and Android's Back close it) and an ARIA combobox with its
+ * listbox. ⌘K, Ctrl+K and "/" open it.
  */
 export function CommandPalette({
-  commands,
-  placeholder = "Type a command or search…",
-  placeholderShort,
-  cancel,
-  empty = "Nothing found",
-  board,
+  cards,
+  words: w,
   fallback,
   answers,
-  arrivals,
   children,
 }: {
-  commands: Command[];
-  placeholder?: string;
-  /** phones: a placeholder that fits the narrow field */
-  placeholderShort?: string;
-  /** touch: the label of the button that closes it (where Esc means nothing) */
-  cancel?: string;
-  empty?: string;
-  /** the departures board's header: its title, the airport code, the clock */
-  board?: { title: string; code: string; clock: string };
-  /** what to offer when nothing matches (a "did you mean", the dead letter) */
-  fallback?: (query: string) => Command[];
-  /** answers to the query itself ("time", "playing", a place), above the results */
-  answers?: (query: string) => Command[];
-  /** the arrivals board's title, under the departures (rows: board.arrival) */
-  arrivals?: string;
+  cards: Card[];
+  words: Words;
+  /** what to offer when nothing matches: a guess at what was meant, and at the end of a short list a letter */
+  fallback: (query: string) => Card[];
+  /** answers to the query itself ("time", "playing", a place) */
+  answers: (query: string) => Card[];
   children: React.ReactNode;
 }) {
-  const fr = useI18n().lang === "fr";
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   const visibleRef = useRef(false);
-  /** the chosen command, run once the dialog has really closed */
-  const pending = useRef<Command | null>(null);
-  const pendingTimer = useRef(0);
-  const [query, setQuery] = useState("");
+  /** the chosen card, opened once the dialog has really closed */
+  const pending = useRef<Card | null>(null);
+  const timer = useRef(0);
+  const [typed, setTyped] = useState("");
   const [active, setActive] = useState(0);
   const { blip } = useSound();
   const listId = useId();
   const reduced = useReduced();
-  const narrow = useMedia("(max-width: 767px)");
-  const departCmds = useMemo(() => commands.filter((c) => c.board && !c.board.arrival), [commands]);
-  const arriveCmds = useMemo(() => commands.filter((c) => c.board?.arrival), [commands]);
-  const boardCmds = useMemo(() => [...departCmds, ...arriveCmds], [departCmds, arriveCmds]);
 
-  const found = useMemo(() => {
-    const scored = commands.filter((c) => !c.board).map((c) => ({ c, s: score(c, query) })).filter((r) => r.s > 0);
-    // groups stay contiguous; within the query, the best group leads
-    const groupBest = new Map<string, number>();
-    for (const r of scored) groupBest.set(r.c.group, Math.max(groupBest.get(r.c.group) ?? 0, r.s));
-    const order = [...new Set(scored.map((r) => r.c.group))].sort(
-      (a, b) => (groupBest.get(b) ?? 0) - (groupBest.get(a) ?? 0)
+  // the letters appear at once; the cards follow as soon as there's time
+  const query = useDeferredValue(typed.trim());
+  const shown = useMemo(() => {
+    if (!query) return cards.filter((c) => c.lead);
+    const asked = answers(query);
+    const said = new Set(asked.map((c) => c.instead));
+    const hits = find(
+      cards.filter((c) => c.lead !== "only" && !said.has(c.id)),
+      query
     );
-    return order.flatMap((g) =>
-      scored
-        .filter((r) => r.c.group === g)
-        .sort((a, b) => b.s - a.s)
-        .map((r) => r.c)
-    );
-  }, [commands, query]);
-  // nothing typed: the board's rows come first, real options before Apps
-  const showBoard = !!board && visible && !query.trim() && boardCmds.length > 0;
-  const spare = useMemo(() => (found.length === 0 && fallback ? fallback(query) : []), [found.length, fallback, query]);
-  const asked = useMemo(() => (answers && query.trim() ? answers(query) : []), [answers, query]);
-  const results = useMemo(
-    () => (showBoard ? [...boardCmds, ...found] : found.length ? [...asked, ...found] : [...asked, ...spare]),
-    [showBoard, boardCmds, found, spare, asked]
-  );
-  const [launching, setLaunching] = useState<string | null>(null);
-  const nBoard = showBoard ? boardCmds.length : 0;
+    const none = fallback(query);
+    if (!hits.length && !asked.length) return none;
+    const letter = !asked.length && hits.length < 3 ? none.filter((c) => c.id === "fb-letter") : [];
+    // someone who types a thing's exact name wants the thing
+    const exact = hits[0] && score(hits[0], query) === 100 ? hits.findIndex((c) => c.group !== hits[0].group) : 0;
+    const lead = exact < 0 ? hits.length : exact;
+    return [...hits.slice(0, lead), ...asked, ...hits.slice(lead), ...letter];
+  }, [cards, query, answers, fallback]);
+  const at = Math.min(active, shown.length - 1);
+
+  // what is typed fills the wall: broad letters for a short word, narrow ones for a long one, and smaller only after that
+  const wallRef = useRef<HTMLLabelElement>(null);
+  const [wall, setWall] = useState({ w: 1000, h: 200 });
+  useEffect(() => {
+    const el = wallRef.current;
+    if (!el) return;
+    const watch = new ResizeObserver(([e]) => setWall({ w: e.contentRect.width, h: e.contentRect.height }));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  const letters = useMemo(() => {
+    const em = Math.max(1.6, wide(typed || w.placeholder)) * 1.05;
+    const tall = wall.h / 1.06;
+    const stretch = between((100 * wall.w) / (em * tall));
+    return { fontSize: Math.max(26, Math.min(tall, wall.w / (em * (stretch / 100)))), fontStretch: `${stretch}%` };
+  }, [typed, w.placeholder, wall]);
 
   const open = useCallback(() => {
     const d = dialogRef.current;
     if (!d || visibleRef.current) return;
+    window.clearTimeout(timer.current);
     if (!d.open) d.showModal();
     visibleRef.current = true;
+    pending.current = null;
     setVisible(true);
-    setLaunching(null);
-    setQuery("");
+    setTyped("");
     setActive(0);
+    if (listRef.current) listRef.current.scrollLeft = 0;
     lenisRef.current?.stop();
     blip("open");
     claimSurface("palette");
@@ -147,13 +141,44 @@ export function CommandPalette({
     requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
   }, [blip]);
 
+  /**
+   * The dialog leaves first, then the card opens. A modal <dialog> makes
+   * the rest of the page inert until it closes, and closing restores focus
+   * to whatever had it before: anything the card focuses (the Terminal's
+   * prompt, a panel) has to come after both.
+   */
   const close = useCallback(() => {
     if (!visibleRef.current) return;
     visibleRef.current = false;
     setVisible(false);
     lenisRef.current?.start();
     blip("close");
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      dialogRef.current?.close();
+      const c = pending.current;
+      pending.current = null;
+      c?.perform();
+    }, LEAVE);
   }, [blip]);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const type = (v: string) => {
+    setTyped(v);
+    setActive(0);
+    if (listRef.current) listRef.current.scrollLeft = 0;
+  };
+  const run = (c: Card) => {
+    if (!visibleRef.current) return;
+    if (c.types) {
+      blip("type");
+      type(c.types);
+      inputRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    pending.current = c;
+    close();
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -172,277 +197,193 @@ export function CommandPalette({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, close]);
 
-  /**
-   * The dialog leaves first, then the command runs. A modal <dialog> makes
-   * the rest of the page inert until it closes, and closing restores focus
-   * to whatever had it before: anything the command focuses (the Terminal
-   * prompt, a menu bar panel) has to come after both.
-   */
-  const finish = useCallback(() => {
-    window.clearTimeout(pendingTimer.current);
-    const d = dialogRef.current;
-    if (d?.open && !visibleRef.current) d.close();
-    const c = pending.current;
-    pending.current = null;
-    c?.perform();
-  }, []);
-
-  const run = (c: Command) => {
-    // an option with its own exit plays it first, then posts itself
-    if (c.launch && launching !== c.id) {
-      setLaunching(c.id);
-      return;
-    }
-    runNow(c);
-  };
-  const runNow = (c: Command) => {
-    if (!visibleRef.current) return;
-    pending.current = c;
-    close();
-    // safety net in case the exit animation never reports back
-    window.clearTimeout(pendingTimer.current);
-    pendingTimer.current = window.setTimeout(finish, 320);
-  };
-  useEffect(() => () => window.clearTimeout(pendingTimer.current), []);
-
-  // phones: the on-screen keyboard covers the bottom of the layout viewport
-  // (iOS never resizes it), so the list is sized to what is really visible
-  // the room above an on-screen keyboard (touch screens only: elsewhere the
-  // list's CSS fallback is the viewport). Read a frame after opening, never
-  // inside it: reading the viewport mid-commit forced the whole list's
-  // style and layout at once, the main cost of opening.
+  // a phone's keyboard covers the page instead of making it smaller, and
+  // Safari may push the page up behind it: this fills what's left
   useEffect(() => {
     const vv = window.visualViewport;
     const d = dialogRef.current;
-    if (!visible || !vv || !d || !window.matchMedia("(pointer: coarse)").matches) return;
-    let last = 0;
+    if (!visible || !vv || !d) return;
     const sync = () => {
-      const h = Math.round(vv.height);
-      if (h === last) return;
-      last = h;
-      d.style.setProperty("--em-vvh", `${h}px`);
+      if (vv.scale > 1.01) return;
+      d.style.setProperty("--seen", `${Math.round(vv.height)}px`);
+      d.style.setProperty("--above", `${Math.round(vv.offsetTop)}px`);
     };
     const id = requestAnimationFrame(sync);
     vv.addEventListener("resize", sync);
+    vv.addEventListener("scroll", sync);
     return () => {
       cancelAnimationFrame(id);
       vv.removeEventListener("resize", sync);
-      d.style.removeProperty("--em-vvh");
+      vv.removeEventListener("scroll", sync);
     };
   }, [visible]);
 
-  // the keyboard moves the highlight: the list follows it (the pointer
-  // highlights what it's already over, so hovering never scrolls)
-  const listRef = useRef<HTMLUListElement>(null);
-  const byKey = useRef(false);
-  const activeId = results[active]?.id;
-  useEffect(() => {
-    if (!byKey.current || !activeId) return;
-    byKey.current = false;
+  // the row follows the keys, and Poupie runs to the chosen one
+  const pointed = useRef(false);
+  const dogRef = useRef<HTMLElement>(null);
+  const [facing, setFacing] = useState(1);
+  useLayoutEffect(() => {
     const list = listRef.current;
-    const el = document.getElementById(`${listId}-${activeId}`);
-    if (!list || !el) return;
-    // an option's row carries its group's header, so that stays in view too
-    // (a departures board row is just itself); only the list scrolls, never
-    // the panel around it
-    const li = el.closest("li");
-    const row = li && !li.classList.contains("em-palette-board") ? li : el;
-    const lr = list.getBoundingClientRect();
-    const rr = row.getBoundingClientRect();
-    const pad = 8;
-    if (rr.top < lr.top + pad) list.scrollTop -= lr.top + pad - rr.top;
-    else if (rr.bottom > lr.bottom - pad) list.scrollTop += rr.bottom - (lr.bottom - pad);
-  }, [active, activeId, listId]);
-  // a new query starts the list from the top
-  useEffect(() => {
-    if (listRef.current) listRef.current.scrollTop = 0;
-  }, [query]);
-
-  const onInputKey = (e: React.KeyboardEvent) => {
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      byKey.current = true;
-      if (active < results.length - 1) blip("tick");
-      setActive((a) => Math.min(results.length - 1, a + 1));
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      byKey.current = true;
-      if (active > 0) blip("tick");
-      setActive((a) => Math.max(0, a - 1));
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      const c = results[active];
-      if (c) run(c);
-      else blip("error");
+    const dog = dogRef.current;
+    const it = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!visible || !list || !dog) return;
+    if (!it) return dog.removeAttribute("data-here");
+    const to = it.offsetLeft + it.offsetWidth - dog.offsetWidth * 0.4;
+    const from = Number(dog.dataset.x ?? -160);
+    dog.dataset.x = String(to);
+    dog.dataset.here = "";
+    dog.style.translate = `${to}px 0`;
+    const far = Math.abs(to - from);
+    dog.style.transitionDuration = `${Math.min(620, 160 + far * 0.7)}ms`;
+    if (far > 1) {
+      dog.dataset.run = "";
+      // (she looks where she runs)
+      setFacing(to < from ? -1 : 1);
     }
+    // (under a mouse it stays put: the thing pointed at is in sight already)
+    const still = pointed.current;
+    pointed.current = false;
+    if (!still) {
+      const edge = parseFloat(getComputedStyle(list).paddingLeft) || 0;
+      const left = it.offsetLeft - edge;
+      const right = Math.min(left, it.offsetLeft + it.offsetWidth + dog.offsetWidth * 0.7 + 8 - list.clientWidth);
+      if (left < list.scrollLeft || right > list.scrollLeft) list.scrollTo({ left: left < list.scrollLeft ? left : right, behavior: reduced ? "auto" : "smooth" });
+    }
+  }, [at, shown, visible, reduced, wall]);
+
+  const move = (to: number) => {
+    const n = Math.min(shown.length - 1, Math.max(0, to));
+    if (n === at) return;
+    blip("card");
+    setActive(n);
+  };
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return;
+    const el = inputRef.current;
+    const end = !el || (el.selectionStart === el.value.length && el.selectionEnd === el.value.length);
+    const next = shown.findIndex((c, i) => i > at && c.group !== shown[at]?.group);
+    const first = shown.findIndex((c) => c.group === shown[at]?.group);
+    const before = first > 0 ? shown.findIndex((c) => c.group === shown[first - 1].group) : 0;
+    const keys: Record<string, (() => void) | false> = {
+      ArrowDown: () => move(at + 1),
+      ArrowUp: () => move(at - 1),
+      // left and right belong to the text until its end, where there's nothing left to walk through
+      ArrowRight: end && (() => move(at + 1)),
+      ArrowLeft: end && at > 0 && (() => move(at - 1)),
+      // from one kind to the next
+      PageDown: () => move(next < 0 ? shown.length - 1 : next),
+      PageUp: () => move(first === at ? before : first),
+      Enter: () => (shown[at] ? run(shown[at]) : blip("error")),
+    };
+    const act = keys[e.key];
+    if (!act) return;
+    e.preventDefault();
+    act();
   };
 
-  const rows = results.slice(nBoard).map((c, k) => {
-    const i = k + nBoard;
-    return { c, i, header: k === 0 || results[i - 1].group !== c.group ? c.group : null };
-  });
   const value = useMemo(() => ({ open, close, isOpen: visible }), [open, close, visible]);
-  // the highlighted result's preview pane (typed queries, wide screens: the boards fill an empty one)
-  const typed = !showBoard && query.trim().length > 0;
-  const preview = typed ? results[active]?.preview : undefined;
 
   return (
     <PaletteCtx.Provider value={value}>
       {children}
       <dialog
         ref={dialogRef}
-        className="em-palette"
+        className="em-palette ix"
         data-visible={visible || undefined}
-        aria-label="Command palette"
+        aria-label={w.title}
         onCancel={(e) => {
           e.preventDefault();
           close();
         }}
         onPointerDown={(e) => {
-          if (e.target === dialogRef.current) close();
+          if (!(e.target as HTMLElement).closest(".ix-wall, .ix-it, .ix-shut")) close();
         }}
       >
-        <m.div
-          className="em-palette-panel"
-          data-typed={typed || undefined}
-          initial={false}
-          animate={visible ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: -8, scale: 0.98 }}
-          // in at once (a 90ms fade, the drop on a spring), out quickly: a chosen command shouldn't wait
-          transition={
-            visible
-              ? { ...spring.snappy, opacity: { duration: 0.09, ease: "linear" } }
-              : { duration: 0.14, ease: [0.4, 0, 1, 1] }
-          }
-          onAnimationComplete={() => {
-            if (!visibleRef.current && dialogRef.current?.open) finish();
+        <button type="button" className="ix-shut" aria-label={w.close} onClick={close}>
+          <Cross />
+        </button>
+        <label ref={wallRef} className="ix-wall">
+          <input
+            ref={inputRef}
+            className="ix-word"
+            style={letters}
+            role="combobox"
+            aria-label={w.title}
+            aria-expanded="true"
+            aria-controls={listId}
+            aria-activedescendant={shown[at] ? `${listId}-${shown[at].id}` : undefined}
+            aria-autocomplete="list"
+            value={typed}
+            onChange={(e) => type(e.target.value)}
+            onKeyDown={onKeyDown}
+            placeholder={w.placeholder}
+            spellCheck={false}
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            enterKeyHint="go"
+          />
+        </label>
+        <div
+          ref={listRef}
+          className="ix-row"
+          data-lenis-prevent
+          onWheel={(e) => {
+            // a mouse wheel only turns one way
+            if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
           }}
         >
-          <div className="em-palette-field">
-            <span className="em-palette-prompt" aria-hidden>
-              <SearchIcon size={20} />
-            </span>
-            <input
-              ref={inputRef}
-              role="combobox"
-              aria-expanded="true"
-              aria-controls={listId}
-              aria-activedescendant={results[active] ? `${listId}-${results[active].id}` : undefined}
-              aria-autocomplete="list"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setActive(0);
-              }}
-              onKeyDown={onInputKey}
-              placeholder={narrow && placeholderShort ? placeholderShort : placeholder}
-              spellCheck={false}
-              autoComplete="off"
-              autoCapitalize="none"
-              autoCorrect="off"
-              enterKeyHint="go"
-            />
-            <kbd className="em-palette-esc">esc</kbd>
-            {cancel && (
-              <button type="button" className="em-palette-cancel" onClick={close}>
-                {cancel}
-              </button>
-            )}
+          {/* (a new search is new things: they come up again) */}
+          <div key={query} id={listId} role="listbox" aria-label={w.title} aria-orientation="horizontal" className="ix-things">
+            {shown.map((c, i) => (
+              <Thing key={c.id} id={`${listId}-${c.id}`} card={c} i={i} chosen={i === at} apart={i > 0 && shown[i - 1].group !== c.group} point={() => {
+                  if (i === at) return;
+                  pointed.current = true;
+                  setActive(i);
+                }} pick={() => run(c)} />
+            ))}
           </div>
-          <ul ref={listRef} id={listId} role="listbox" className="em-palette-list" data-lenis-prevent>
-            {results.length === 0 && <li className="em-palette-empty">{empty}</li>}
-            {showBoard && board && departCmds.length > 0 && (
-              <li role="presentation" className="em-palette-board">
-                <DeparturesBoard
-                  title={board.title}
-                  code={board.code}
-                  clock={board.clock}
-                  rows={departCmds.map((c) => ({ ...c.board!, id: c.id, label: c.label }))}
-                  active={active < departCmds.length ? active : -1}
-                  reduced={reduced}
-                  optionId={(r) => `${listId}-${r.id}`}
-                  onHover={(i) => setActive(i)}
-                  onPick={(i) => run(departCmds[i])}
-                />
-              </li>
-            )}
-            {showBoard && board && arriveCmds.length > 0 && (
-              <li role="presentation" className="em-palette-board em-palette-board--arrivals">
-                <DeparturesBoard
-                  title={arrivals ?? "ARRIVALS"}
-                  code={board.code}
-                  clock=""
-                  rows={arriveCmds.map((c) => ({ ...c.board!, id: c.id, label: c.label }))}
-                  active={active >= departCmds.length && active < nBoard ? active - departCmds.length : -1}
-                  reduced={reduced}
-                  optionId={(r) => `${listId}-${r.id}`}
-                  onHover={(i) => setActive(departCmds.length + i)}
-                  onPick={(i) => run(arriveCmds[i])}
-                />
-              </li>
-            )}
-            {rows.map(({ c, i, header }) => {
-              return (
-                <li key={c.id} role="presentation">
-                  {header && <div className="em-palette-group">{header}</div>}
-                  <div
-                    id={`${listId}-${c.id}`}
-                    role="option"
-                    aria-selected={i === active}
-                    className="em-palette-option"
-                    onPointerMove={() => setActive(i)}
-                    onClick={c.option ? undefined : () => run(c)}
-                    data-custom={c.option ? "" : undefined}
-                  >
-                    {c.option ? (
-                      <>
-                        <span className="sr-only">{c.label}</span>
-                        <c.option active={i === active} launching={launching === c.id} post={() => runNow(c)} />
-                      </>
-                    ) : (
-                      <>
-                        {/* no shared-layout slide: it measured the whole list on every open */}
-                        {i === active && <span className="em-palette-hl" />}
-                        <span className="em-palette-icon" data-thumb={c.thumb ? "" : undefined} aria-hidden>
-                          {c.thumb ?? c.icon}
-                        </span>
-                        <span className="em-palette-label">{c.label}</span>
-                        {c.hint && <span className="em-palette-hint">{c.hint}</span>}
-                      </>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-          {typed && (
-            <aside className="em-palette-preview" aria-hidden data-empty={preview ? undefined : ""}>
-              {preview ? (
-                <>
-                  {preview.art && <div className="em-palette-preview-art">{preview.art}</div>}
-                  <p className="em-palette-preview-title">{preview.title}</p>
-                  {preview.meta && <p className="em-palette-preview-meta">{preview.meta}</p>}
-                  {preview.body && <p className="em-palette-preview-body">{preview.body}</p>}
-                </>
-              ) : (
-                <span className="em-palette-preview-none"><DeskMark size={48} /></span>
-              )}
-            </aside>
-          )}
-          <div className="em-palette-foot" aria-hidden>
-            <span>
-              <kbd>↑</kbd>
-              <kbd>↓</kbd> {fr ? "choisir" : "select"}
-            </span>
-            <span>
-              <kbd>{fr ? "Entrée" : "Enter"}</kbd> {fr ? "ouvrir" : "open"}
-            </span>
-            <span>
-              <kbd>esc</kbd> {fr ? "fermer" : "close"}
-            </span>
-            <span className="em-palette-count">{results.length}</span>
-          </div>
-        </m.div>
+          <i ref={dogRef} className="ix-dog" aria-hidden style={{ "--facing": facing } as React.CSSProperties} onTransitionEnd={(e) => e.currentTarget.removeAttribute("data-run")} />
+        </div>
+        <p className="sr-only" role="status">
+          {visible && query ? w.results.replace("{n}", String(shown.length)) : ""}
+        </p>
       </dialog>
     </PaletteCtx.Provider>
+  );
+}
+
+function Thing({ id, card: c, i, chosen, apart, point, pick }: { id: string; card: Card; i: number; chosen: boolean; /** the first of its kind */ apart: boolean; point: () => void; pick: () => void }) {
+  // a cover and a poster say their own name: under them, only the rest
+  const said = !c.art || c.shape === "book";
+  const more = c.body ?? c.hint;
+  return (
+    <div
+      id={id}
+      role="option"
+      aria-selected={chosen}
+      aria-label={[c.label, c.body ?? c.hint, c.group].filter(Boolean).join(", ")}
+      className="ix-it"
+      data-shape={c.art ? c.shape : "poster"}
+      data-apart={apart || undefined}
+      data-answer={(!c.art && !!c.body) || undefined}
+      style={{ "--i": Math.min(i, 9) } as React.CSSProperties}
+      onPointerMove={(e) => e.pointerType === "mouse" && point()}
+      onClick={pick}
+    >
+      <span className="ix-art">{c.art ? c.art() : <Poster text={c.poster ?? c.label} w={c.body ? 190 : 150} />}</span>
+      <span className="ix-name">
+        {(!said || more) && <b>{said ? more : c.label}</b>}
+        {!said && more && <small>{more}</small>}
+      </span>
+    </div>
+  );
+}
+
+function Cross() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+      <path d="m2 2 10 10M12 2 2 12" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+    </svg>
   );
 }

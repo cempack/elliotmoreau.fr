@@ -1,6 +1,5 @@
 "use client";
 
-import { Defrag } from "./Defrag";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -19,7 +18,7 @@ import "./room-home.css";
  * `/`: the room itself. Its objects are real links and buttons laid over
  * the picture and moved with it, so they work with a mouse, a finger, a
  * keyboard or a screen reader, and open in a new tab like any link.
- * Hovering one warms its light, swings its luggage tag and reads the tag.
+ * Hovering one warms its light and says its name.
  */
 type Door = { spot: Extract<Spot, "work" | "blog" | "contact" | "now" | "atlas">; app: AppId };
 const DOORS: Door[] = [
@@ -96,12 +95,23 @@ export function RoomHome() {
     return () => r?.hover(null);
   }, [r, over]);
 
-  // hello: the five tags swing one after the other
+  // nothing says "press me": each thing lights up in turn, and Poupie looks at it
+  const busy = over !== null;
   useEffect(() => {
-    if (!r) return;
-    const timers = DOORS.map((d, i) => window.setTimeout(() => r.nudge(d.spot, 4), 1100 + i * 170));
-    return () => timers.forEach((n) => window.clearTimeout(n));
-  }, [r]);
+    if (!r || busy) return;
+    const timers: number[] = [];
+    const show = (s: Spot, at: number, lasts: number) => {
+      timers.push(window.setTimeout(() => r.hover(s), at), window.setTimeout(() => r.hover(null), at + lasts));
+    };
+    DOORS.forEach((d, i) => show(d.spot, 1600 + i * 620, 540));
+    let n = 0;
+    const again = window.setInterval(() => !document.hidden && show(DOORS[n++ % DOORS.length].spot, 0, 1100), 9000);
+    return () => {
+      window.clearInterval(again);
+      timers.forEach((t) => window.clearTimeout(t));
+      r.hover(null);
+    };
+  }, [r, busy]);
 
   // held upright, a phone sees a quarter of the room at a time
   const [stop, setStop] = useState(FIRST);
@@ -189,8 +199,6 @@ export function RoomHome() {
   return (
     <section ref={root} className="app-home-scene room-home" aria-label={w.label} data-live={r ? "" : undefined}>
       <h1 className="sr-only">{t.home.name}</h1>
-      <p className="room-role">{t.home.role}</p>
-      <Defrag />
       <div className="room-stops" role="group" aria-label={w.look}>
         {w.stops.map((name, i) => (
           <button key={name} type="button" aria-label={name} aria-current={stop === i ? "true" : undefined} onClick={() => look(i)} />
@@ -213,10 +221,9 @@ export function RoomHome() {
               onClick={() => blip("open")}
               {...point(spot)}
             >
-              <span className="room-tag" aria-hidden>
-                <b>{name}</b>
-                <i>{lines[spot]}</i>
-              </span>
+              <b className="room-name" aria-hidden>
+                {name}
+              </b>
             </Link>
           );
         })}

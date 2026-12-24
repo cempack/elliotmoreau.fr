@@ -1,3 +1,5 @@
+import { WING } from "./dart";
+import { SHEET_L, SHEET_W } from "./sheet";
 import {
   AddEquation,
   CustomBlending,
@@ -27,6 +29,7 @@ import {
   type IUniform,
   type WebGLRenderer,
 } from "three";
+import { HALVED } from "./halved";
 import type { RoomFile, RoomMaterial } from "./load";
 
 /**
@@ -44,27 +47,57 @@ export class LightMix {
   readonly target: WebGLRenderTarget;
   private readonly scene = new Scene();
   private readonly cam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  private readonly mat: ShaderMaterial;
+  private mat: ShaderMaterial;
+  private readonly sheet: Mesh;
 
   constructor(
-    layers: Texture[],
-    peaks: number[],
+    private layers: Texture[],
+    private readonly peaks: number[],
     private readonly weights: Vector3[],
     size: number
   ) {
     this.target = new WebGLRenderTarget(size, size, { type: HalfFloatType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false });
     this.target.texture.channel = 1;
-    const n = layers.length;
-    this.mat = new ShaderMaterial({
+    this.mat = this.mixer(layers);
+    this.sheet = new Mesh(new PlaneGeometry(2, 2), this.mat);
+    this.scene.add(this.sheet);
+  }
+  /** adds the layers up; with a second set, on the way from the first to that one */
+  private mixer(from: Texture[], to: Texture[] = []) {
+    const n = from.length;
+    const add = (set: string, share: string) => from.map((_, i) => `t = texture2D(${set}[${i}], vUv).rgb; c += t*t*uPeak[${i}]*uWeight[${i}]*${share};`).join("\n");
+    return new ShaderMaterial({
       blending: NoBlending,
       depthTest: false,
       depthWrite: false,
-      uniforms: { uLayer: { value: layers }, uWeight: { value: weights }, uPeak: { value: peaks } },
+      uniforms: { uLayer: { value: from }, uSharp: { value: to }, uFade: { value: 0 }, uWeight: { value: this.weights }, uPeak: { value: this.peaks } },
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }",
-      fragmentShader: `uniform sampler2D uLayer[${n}]; uniform vec3 uWeight[${n}]; uniform float uPeak[${n}]; varying vec2 vUv;
-        void main(){ vec3 c = vec3(0.), t; ${layers.map((_, i) => `t = texture2D(uLayer[${i}], vUv).rgb; c += t*t*uPeak[${i}]*uWeight[${i}];`).join("\n")} gl_FragColor = vec4(c, 1.); }`,
+      fragmentShader: `uniform sampler2D uLayer[${n}]; ${to.length ? `uniform sampler2D uSharp[${n}];` : ""} uniform float uFade; uniform vec3 uWeight[${n}]; uniform float uPeak[${n}]; varying vec2 vUv;
+        void main(){ vec3 c = vec3(0.), t; ${add("uLayer", "(1. - uFade)")} ${to.length ? add("uSharp", "uFade") : ""} gl_FragColor = vec4(c, 1.); }`,
     });
-    this.scene.add(new Mesh(new PlaneGeometry(2, 2), this.mat));
+  }
+  private wear(m: ShaderMaterial) {
+    this.mat.dispose();
+    this.sheet.material = this.mat = m;
+  }
+  private next: Texture[] | null = null;
+  sharpen(layers: Texture[], now: boolean) {
+    this.next = layers;
+    this.wear(this.mixer(this.layers, layers));
+    if (now) this.fade(9);
+  }
+  /** a step of the way there; true while it changes */
+  fade(dt: number) {
+    if (!this.next) return false;
+    const u = this.mat.uniforms.uFade;
+    u.value = Math.min(1, u.value + dt / 1.6);
+    if (u.value === 1) {
+      this.layers.forEach((t) => t.dispose());
+      this.layers = this.next;
+      this.next = null;
+      this.wear(this.mixer(this.layers));
+    }
+    return true;
   }
   run(r: WebGLRenderer) {
     void this.weights;
@@ -81,7 +114,7 @@ export class LightMix {
 
 /** reflections: the room as seen from its middle, bent to its walls, and only as bright as the spot it lands on */
 const REFLECT = /* glsl */ `
-uniform vec3 uBoxMin, uBoxMax, uBoxAt, uHotMin, uHotMax; uniform float uMeanLight, uHot;
+uniform vec3 uBoxMin, uBoxMax, uBoxAt, uHotMin, uHotMax, uRealMin, uRealMax; uniform float uMeanLight, uHot, uReal;
 varying vec3 vRoomPos;
 vec3 gBaked;
 vec3 getIBLIrradiance(const in vec3 normal) { return PI * gBaked; }
@@ -101,7 +134,7 @@ vec3 getIBLRadiance(const in vec3 viewDir, const in vec3 normal, const in float 
 }
 `;
 
-export type Shared = Record<"uWeight" | "uPeak" | "uBoxMin" | "uBoxMax" | "uBoxAt" | "uMeanLight" | "uTime" | "uHot" | "uHotMin" | "uHotMax", IUniform>;
+export type Shared = Record<"uWeight" | "uPeak" | "uBoxMin" | "uBoxMax" | "uBoxAt" | "uMeanLight" | "uTime" | "uHot" | "uHotMin" | "uHotMax" | "uReal" | "uRealMin" | "uRealMax", IUniform>;
 
 const lightDecl = (n: number) => {
   const vecs = Math.ceil((n * 3) / 4);
@@ -113,13 +146,13 @@ const lightDecl = (n: number) => {
   };
 };
 
-export type SurfaceOptions = { mapped: boolean; painted?: boolean; worn?: boolean; /** something to read: the sun may not bleach it */ print?: boolean };
+export type SurfaceOptions = { mapped: boolean; painted?: boolean; worn?: boolean; /** something to read: the sun may not bleach it */ print?: boolean; /** a sheet of writing paper: its width and length in metres */ paper?: IUniform; /** the lines a sheet was folded along, 0 to 1 as they appear */ creased?: IUniform };
 
 /** teaches a standard material the baked light and the bent reflections */
 export function dress(m: MeshStandardMaterial, shared: Shared, groups: number, o: SurfaceOptions) {
   m.envMapIntensity = 1;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared);
+    Object.assign(s.uniforms, shared, o.paper && { uSheet: o.paper }, o.creased && { uCreased: o.creased });
     const l = lightDecl(groups);
     let v = s.vertexShader;
     let f = s.fragmentShader;
@@ -130,9 +163,40 @@ export function dress(m: MeshStandardMaterial, shared: Shared, groups: number, o
     f = f.replace("#include <lights_physical_fragment>", `gBaked = ${o.mapped ? "texture2D(lightMap, vLightMapUv).rgb" : "vBaked"};
       if (uHot > .001) { vec3 q = max(max(uHotMin - vRoomPos, vRoomPos - uHotMax), 0.); gBaked = gBaked*(1. + uHot*.75*exp(-dot(q,q)*90.)) + uHot*.05*vec3(1.,.8,.6)*exp(-dot(q,q)*90.); }
       #include <lights_physical_fragment>`);
+    // what the Terminal names is marked in the picture, so it alone isn't written in code (written.ts)
+    f = f.replace("#include <opaque_fragment>", `#include <opaque_fragment>
+      #ifdef OPAQUE
+      if (uReal > .5) { vec3 q = max(uRealMin - vRoomPos, vRoomPos - uRealMax); if (max(q.x, max(q.y, q.z)) < 0.) gl_FragColor.a = 0.; }
+      #endif`);
     if (o.print) f = f.replace("#include <lights_fragment_begin>", "#include <lights_fragment_begin>\nreflectedLight.directDiffuse *= .3; reflectedLight.directSpecular *= .2;");
     // nor may it burn out white paint
     if (o.painted) f = f.replace("#include <lights_fragment_begin>", "#include <lights_fragment_begin>\nfloat pale = smoothstep(.3, .6, min(vPaint.r, min(vPaint.g, vPaint.b))); reflectedLight.directDiffuse *= 1. - .72*pale; reflectedLight.directSpecular *= 1. - .8*pale;");
+    if (o.paper) {
+      v = v.replace("#include <common>", "#include <common>\nvarying vec2 vSheet;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvSheet = uv;");
+      f = f.replace("#include <common>", "#include <common>\nvarying vec2 vSheet; uniform vec2 uSheet;");
+      // how the light runs over a sheet that isn't flat: it leans back at the top, waves a little, and goes in behind the bar
+      f = f.replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        { vec2 p = vec2((vSheet.x - .5)*uSheet.x, (1. - vSheet.y)*uSheet.y); float foot = vSheet.y*uSheet.y; float side = uSheet.x*.5 - abs(p.x);
+          float back = 1. - smoothstep(0., .034 + .012*(.5 - vSheet.x), p.y);
+          float shade = 1. - .34*back*back + .05*smoothstep(.02, .045, p.y)*(1. - smoothstep(.045, .09, p.y));
+          shade *= 1. + .022*sin(p.x*17. + p.y*9. + .8) + .016*sin(p.y*31. - p.x*11.);
+          shade *= 1. - .16*(1. - smoothstep(0., .016, side))*(p.x < 0. ? 1. : .35);
+          shade *= 1. - .42*(1. - smoothstep(.001, .02, foot));
+          diffuseColor.rgb *= mix(vec3(shade), vec3(1.), .04) * mix(vec3(1.), vec3(1.02, .985, .95), clamp((1. - shade)*2.4, 0., 1.)); }`
+      );
+    }
+    if (o.creased) {
+      v = v.replace("#include <common>", "#include <common>\nvarying vec2 vSheet;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvSheet = uv;");
+      f = f.replace("#include <common>", `#include <common>
+        varying vec2 vSheet; uniform float uCreased;
+        float fold(vec2 p, vec2 a, vec2 b){ vec2 d = b - a; float at = dot(p - a, vec2(-d.y, d.x))/length(d); return smoothstep(.0035, 0., abs(at))*.2 - smoothstep(.004, 0., abs(at - .0035))*.12; }`);
+      f = f.replace("#include <color_fragment>", `#include <color_fragment>
+        if (uCreased > 0.) { vec2 p = vec2(abs(vSheet.x - .5), (1. - vSheet.y)*${(SHEET_L / SHEET_W).toFixed(4)});
+          float c = fold(p, vec2(0.), vec2(.5, .5)) + fold(p, vec2(0.), vec2(.5, 1.2071)) + fold(p, vec2(${WING}, 0.), vec2(${WING}, 1.)) + fold(p, vec2(0.), vec2(0., 1.));
+          diffuseColor.rgb *= 1. - c*uCreased; }`);
+    }
     // the light picture is read once, above, for both kinds of light
     f = f.replace("#include <lights_fragment_maps>", "irradiance += PI * gBaked;\n#if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)\nradiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness);\n#endif");
     if (o.painted) {
@@ -145,14 +209,99 @@ export function dress(m: MeshStandardMaterial, shared: Shared, groups: number, o
     s.vertexShader = v;
     s.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => `room-${o.mapped}-${!!o.painted}-${!!o.worn}-${!!o.print}`;
+  m.customProgramCacheKey = () => `room-${o.mapped}-${!!o.painted}-${!!o.worn}-${!!o.print}-${!!o.paper}-${!!o.creased}`;
   return m;
 }
 
 const loader = new TextureLoader();
 
-export function picture(url: string, o: { srgb?: boolean; wrap?: boolean; pixel?: boolean; aniso?: number; mips?: boolean } = {}) {
-  const t = loader.load(url);
+const coming: Promise<Texture | null>[] = [];
+/** the small copies the room opens in, by name (scripts/room/lighten.py) */
+let tiny = new Map<string, Blob>();
+/** textures that still wear their small copy, and where the real one is */
+const small: { t: Texture; url: string }[] = [];
+export async function loadTiny(url: string) {
+  try {
+    const b = await (await fetch(url)).arrayBuffer();
+    const n = new DataView(b).getUint32(0, true);
+    const at = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as Record<string, [number, number]>;
+    tiny = new Map(Object.entries(at).map(([k, [from, size]]) => [k, new Blob([new Uint8Array(b, 4 + n + from, size)], { type: "image/webp" })]));
+  } catch {
+    // the real ones, then
+    tiny = new Map();
+  }
+}
+/** where the small copy of a picture is, for as long as the page needs it */
+export const tinyOf = (name: string) => (tiny.has(name) ? URL.createObjectURL(tiny.get(name)!) : null);
+
+/** the real pictures, one after the other, once the room is open; the small ones make way without a word */
+export async function refine(gl: WebGLRenderer, gone: () => boolean, put: () => void, gently = false) {
+  const all = small.splice(0);
+  const next = async () => {
+    for (let x; (x = all.shift()); ) {
+      const img = new Image();
+      img.decoding = "async";
+      img.src = x.url;
+      const ok = await img.decode().then(
+        () => true,
+        () => false
+      );
+      if (gone()) return;
+      if (!ok) continue;
+      await new Promise((f) => (gently ? window.setTimeout(f, 120) : requestAnimationFrame(f)));
+      // (another size needs another place on the graphics card)
+      x.t.dispose();
+      x.t.image = img;
+      x.t.needsUpdate = true;
+      gl.initTexture(x.t);
+      put();
+    }
+  };
+  await Promise.all(gently ? [next()] : [next(), next(), next()]);
+}
+
+/** every picture asked for so far, once it's here and unpacked; one that won't come is left out */
+export async function pictures(progress: (part: number) => void) {
+  const all = coming.splice(0);
+  let n = 0;
+  // on a slow line they take as long as they take: only a line that has gone quiet is given up on
+  let heard = performance.now();
+  let watch = 0;
+  const late = new Promise<null>((f) => {
+    watch = window.setInterval(() => performance.now() - heard > 15000 && f(null), 1000);
+  });
+  const got = await Promise.all(
+    all.map(async (p) => {
+      const t = await Promise.race([p, late]);
+      heard = performance.now();
+      progress(++n / all.length);
+      return t;
+    })
+  );
+  window.clearInterval(watch);
+  return got.filter((t) => t !== null);
+}
+
+export function picture(url: string, o: { srgb?: boolean; wrap?: boolean; pixel?: boolean; aniso?: number; mips?: boolean; tiny?: string } = {}) {
+  const t = new Texture();
+  const first = o.tiny ? tiny.get(o.tiny) : undefined;
+  const from = first ? URL.createObjectURL(first) : url;
+  // unpacked away from the page's own work, so nothing stops while it happens
+  const img = new Image();
+  img.decoding = "async";
+  img.src = from;
+  if (first) small.push({ t, url });
+  coming.push(
+    img.decode().then(
+      () => {
+        if (first) URL.revokeObjectURL(from);
+        t.image = img;
+        t.needsUpdate = true;
+        return t;
+      },
+      () => null
+    )
+  );
   t.colorSpace = o.srgb ? SRGBColorSpace : LinearSRGBColorSpace;
   if (o.wrap) t.wrapS = t.wrapT = RepeatWrapping;
   t.anisotropy = o.aniso ?? 1;
@@ -164,10 +313,21 @@ export function picture(url: string, o: { srgb?: boolean; wrap?: boolean; pixel?
   return t;
 }
 
+/** a picture that is needed later on, fetched along with the rest */
+export function ahead(url: string) {
+  const img = new Image();
+  img.src = url;
+  coming.push(
+    img.decode().then(
+      () => null,
+      () => null
+    )
+  );
+}
 /** one layer of light; a download that fails or hangs is asked for once more */
 export const loadLayer = async (url: string) => {
   const first = loader.loadAsync(url);
-  const hung = new Promise((_, no) => window.setTimeout(no, 12000));
+  const hung = new Promise((_, no) => window.setTimeout(no, 30000));
   const second = Promise.race([first, hung]).then(
     () => first,
     () => loader.loadAsync(`${url}?again`)
@@ -183,20 +343,26 @@ const flat = new DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1);
 flat.needsUpdate = true;
 
 /** one material of the file, with its textures on the way */
-export function surface(file: RoomFile, name: string, base: string, mapped: boolean, mix: LightMix, shared: Shared, aniso: number) {
+export function surface(file: RoomFile, name: string, base: string, mapped: boolean, mix: LightMix, shared: Shared, aniso: number, small = false) {
   const plain = name === "plain";
   const d: RoomMaterial = file.materials[name] ?? { color: [1, 1, 1], rough: 0.5, metal: 0 };
   const m = new MeshStandardMaterial({ roughness: d.rough, metalness: d.metal });
   m.name = name;
   if (!plain) m.color.setRGB(...d.color);
   const o = { wrap: !!d.wrap, aniso };
-  if (d.map) m.map = picture(`${base}${d.map}.webp`, { ...o, srgb: true, pixel: !!d.pixel });
+  // a phone gets the big ones at half the size (scripts/room/halve.py)
+  const at = (n: string) => `${base}${n}${small && HALVED.has(n) ? "-s" : ""}.webp`;
+  // the printed discs lie on the keys: they win over the rim under them
+  if (name === "keys") Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+  // (the bookcase is built into the wall and painted with it: its own wood no longer shows)
+  // (the globe wears the drawn map, apps/atlas/world/print.ts, and the page types the letter, Prints.tsx)
+  if (d.map && !name.startsWith("green") && d.map !== "t-earth" && d.map !== "t-letter") m.map = picture(at(d.map), { ...o, tiny: d.map, srgb: true, pixel: !!d.pixel });
   if (d.normal) {
-    m.normalMap = picture(`${base}${d.normal}.webp`, o);
+    m.normalMap = picture(at(d.normal), { ...o, tiny: d.normal });
     if (name === "brick") m.normalScale.setScalar(1.25);
   }
   if (d.orm) {
-    const t = picture(`${base}${d.orm}.webp`, o);
+    const t = picture(at(d.orm), { ...o, tiny: d.orm });
     m.roughnessMap = t;
     if (d.metal) m.metalnessMap = t;
   }

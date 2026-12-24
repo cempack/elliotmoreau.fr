@@ -63,6 +63,9 @@ const nextConfig: NextConfig = {
     return [
       { source: "/writing/:path*", destination: "/blog/:path*", permanent: true },
       { source: "/:lang(en|fr)/writing/:path*", destination: "/:lang/blog/:path*", permanent: true },
+      // the Terminal used to be a program of the computer in Projects
+      { source: "/work", has: [{ type: "query", key: "run", value: "terminal" }], destination: "/terminal", permanent: true },
+      { source: "/:lang(en|fr)/work", has: [{ type: "query", key: "run", value: "terminal" }], destination: "/:lang/terminal", permanent: true },
     ];
   },
   async rewrites() {

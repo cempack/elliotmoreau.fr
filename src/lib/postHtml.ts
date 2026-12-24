@@ -23,14 +23,26 @@ const slugify = (s: string) =>
     .replace(/^-|-$/g, "")
     .slice(0, 60);
 
-export function cleanPostHtml(html: string, siteOrigin: string): string {
+/** a link's fragment as the id it points at; a stray % stays as it is */
+const unescaped = (s: string) => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+};
+
+/** where the blog lives and which of its posts are on this site: a link to one opens the book here, not another tab */
+type Home = { blog: string; has: (slug: string) => boolean; path: (slug: string) => string };
+
+export function cleanPostHtml(html: string, siteOrigin: string, home?: Home): string {
   const clean = sanitizeHtml(html, {
     allowedTags: [
       "p", "br", "hr", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "code", "kbd", "samp", "mark",
       "strong", "b", "em", "i", "u", "s", "del", "ins", "sub", "sup", "small", "abbr",
       "ul", "ol", "li", "dl", "dt", "dd", "a", "img", "figure", "figcaption", "picture", "source",
       "table", "thead", "tbody", "tfoot", "tr", "th", "td", "caption", "div", "span", "aside",
-      "details", "summary", "video", "audio", "iframe",
+      "details", "summary", "video", "audio", "iframe", "section",
     ],
     // h1 is the page's title: a post's own h1 becomes an h2
     transformTags: {
@@ -39,7 +51,12 @@ export function cleanPostHtml(html: string, siteOrigin: string): string {
         const href = attribs.href ?? "";
         let external = false;
         try {
-          external = /^https?:/i.test(href) && new URL(href).origin !== siteOrigin;
+          if (/^https?:/i.test(href)) {
+            const to = new URL(href);
+            const slug = home && to.origin === new URL(home.blog).origin && /^\/([a-z0-9-]+)\/?$/.exec(to.pathname)?.[1];
+            if (home && slug && home.has(slug)) return { tagName, attribs: { ...attribs, href: `${home.path(slug)}${to.hash}` } };
+            external = to.origin !== siteOrigin;
+          }
         } catch {}
         return {
           tagName,
@@ -73,7 +90,7 @@ export function cleanPostHtml(html: string, siteOrigin: string): string {
       "*": ["class", "id", "lang", "dir"],
     },
     allowedClasses: {
-      "*": [/^kg-[a-z0-9-]+$/, /^language-[a-z0-9+#-]+$/],
+      "*": [/^kg-[a-z0-9-]+$/, /^language-[a-z0-9+#-]+$/, /^footnotes?(-[a-z]+)?$/],
     },
     allowedSchemes: ["http", "https", "mailto"],
     allowedSchemesByTag: { img: ["http", "https", "data"] },
@@ -81,17 +98,27 @@ export function cleanPostHtml(html: string, siteOrigin: string): string {
     allowIframeRelativeUrls: false,
   });
 
-  // ids are namespaced so a post's can't clash with the page's own; headings
-  // without one get one (for links to a section), unique
+  // ids are namespaced so a post's can't clash with the page's own, and the
+  // links to them (footnotes, a post's own contents) follow; headings without
+  // one get one (for links to a section), unique
+  const mine = (id: string) => `post-${slugify(id) || "x"}`;
   const seen = new Map<string, number>();
-  return clean
-    .replace(/\sid="([^"]*)"/g, (_, id: string) => ` id="post-${slugify(id) || "x"}"`)
-    .replace(/<(h[2-4])>([\s\S]*?)<\/\1>/g, (_, tag: string, inner: string) => {
-      const base = `post-${slugify(inner) || "section"}`;
-      const n = seen.get(base) ?? 0;
-      seen.set(base, n + 1);
-      return `<${tag} id="${n ? `${base}-${n + 1}` : base}">${inner}</${tag}>`;
-    });
+  return (
+    clean
+      .replace(/\sid="([^"]*)"/g, (_, id: string) => ` id="${mine(id)}"`)
+      .replace(/\shref="#([^"]+)"/g, (_, id: string) => ` href="#${mine(unescaped(id))}"`)
+      .replace(/<(h[2-4])>([\s\S]*?)<\/\1>/g, (_, tag: string, inner: string) => {
+        const base = `post-${slugify(inner) || "section"}`;
+        const n = seen.get(base) ?? 0;
+        seen.set(base, n + 1);
+        return `<${tag} id="${n ? `${base}-${n + 1}` : base}">${inner}</${tag}>`;
+      })
+      // what can be wider than the page scrolls sideways in a box of its own, with the keyboard too
+      .replace(/<table/g, '<div class="kg-wide" tabindex="0"><table')
+      .replace(/<\/table>/g, "</table></div>")
+      .replace(/<pre/g, '<div class="kg-code"><pre tabindex="0"')
+      .replace(/<\/pre>/g, "</pre></div>")
+  );
 }
 
 /** plain text of a post, for its meta description */

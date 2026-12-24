@@ -1,12 +1,11 @@
-import type { AppId, PublicAppId } from "@/components/os/apps";
+import type { PublicAppId } from "@/components/os/apps";
 
 /**
- * zsh's CORRECT option for URLs: given the address that failed, find what
- * the visitor most likely meant. An app ("/wrok" → work, "/blog" →
- * writing), or, from the live data, one of Elliot's posts (the blog moved
- * to its own host, so old slugs are the likeliest real 404s) or repos.
- * Pure and deterministic (the data is the same on the server and the
- * client), so both render the same alert.
+ * Given the address that failed, what the visitor most likely meant: an
+ * app ("/wrok" → work, "/journal" → writing), or, from the live data, one
+ * of Elliot's posts (old slugs are the likeliest real 404s) or repos.
+ * Search asks it too. Pure and deterministic (the data is the same on the
+ * server and the client), so both render the same note.
  */
 
 /** Words people type for each app, in both languages (accents stripped). */
@@ -19,37 +18,20 @@ const ALIASES: Record<PublicAppId, readonly string[]> = {
   contact: ["contact", "mail", "email", "hello", "message", "pgp"],
 };
 
-/** The name zsh offers as the correction (the route's own segment). */
-const CANONICAL: Record<PublicAppId, string> = {
-  home: "desktop",
-  work: "work",
-  writing: "blog",
-  atlas: "atlas",
-  now: "now",
-  contact: "contact",
-};
-
-/** `score` says how far the address was from it: 0 exact, 0.5 a prefix, else the typo count */
 export type Suggestion =
-  /** one of emOS's apps: opens in place */
-  | { kind: "app"; app: AppId; to: string; certain?: boolean; score?: number }
-  /** a post, read in the Blog: `href` is its path on the site (unlocalized) */
-  | { kind: "post"; app: "writing"; to: string; name: string; href: string; certain?: boolean; score?: number }
-  /** a repository on GitHub (external) */
-  | { kind: "repo"; app: "work"; to: string; name: string; href: string; certain?: undefined; score?: number };
-
-/** the site's real top-level paths: one letter off one of these is a typo, near-certainly */
-const ROUTES: Partial<Record<PublicAppId, string>> = { work: "work", writing: "blog", atlas: "atlas", now: "now", contact: "contact" };
+  | { kind: "app"; app: PublicAppId }
+  /** a post or a project: `href` is its path on the site (unlocalized) */
+  | { kind: "post" | "repo"; app: "writing" | "work"; name: string; href: string };
 
 export type Candidates = {
-  posts: readonly { slug: string; title: string; url: string }[];
-  repos: readonly { name: string; url: string }[];
+  posts: readonly { slug: string; title: string }[];
+  repos: readonly { name: string }[];
 };
 
-/** Direction overrides and isolates: a URL must not be able to mirror the alert. */
+/** Direction overrides and isolates: a URL must not be able to mirror the note. */
 const BIDI = /[‎‏‪-‮⁦-⁩]/g;
 
-/** The failed address as the "command" zsh echoes: no leading slash, decoded. */
+/** The failed address, readable: no leading slash, decoded. */
 export function commandFor(path: string) {
   let p = path;
   try {
@@ -66,20 +48,6 @@ export function middleTruncate(s: string, max = 40) {
   const head = Math.ceil((max - 1) * 0.6);
   const tail = max - 1 - head;
   return `${chars.slice(0, head).join("")}…${chars.slice(chars.length - tail).join("")}`;
-}
-
-/** A correction that points off-site, short enough to keep zsh's prompt
-    on two lines: "blog.elliotmoreau.fr/ricing-a-laptop" →
-    "blog.…/ricing-a-laptop" (the subdomain says where it went, the last
-    segment is the part you recognise). Short ones are left alone. */
-export function shortTarget(to: string, max = 30) {
-  if ([...to].length <= max) return to;
-  const slash = to.indexOf("/");
-  if (slash < 0) return middleTruncate(to, max);
-  const host = to.slice(0, slash);
-  const last = to.slice(to.lastIndexOf("/") + 1);
-  const label = host.split(".")[0];
-  return middleTruncate(`${label}.…/${last}`, max);
 }
 
 /** Optimal string alignment distance (Levenshtein + adjacent swaps). */
@@ -135,9 +103,6 @@ function closeness(token: string, name: string) {
   return s != null && s <= Math.max(1, Math.floor(w.length * 0.2)) ? s : null;
 }
 
-/** "https://blog.elliotmoreau.fr/ricing/" → "blog.elliotmoreau.fr/ricing" */
-const bare = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "");
-
 export function suggest(command: string, data?: Candidates): Suggestion | null {
   const segments = command.split("/").map(normalize).filter(Boolean);
   if (!segments.length) return null;
@@ -151,35 +116,26 @@ export function suggest(command: string, data?: Candidates): Suggestion | null {
       if (token.length < 4) continue;
       for (const p of data.posts) {
         const s = closeness(token, p.slug);
-        // "/blog/ricng-a-laptop": one letter off a post's real path
-        const certain = segments.length === 2 && segments[0] === "blog" && token === segments[1] && distance(token, p.slug) === 1;
-        if (s != null) hits.push({ s, hit: { kind: "post", app: "writing", to: `blog/${p.slug}`, name: p.title, href: `/blog/${p.slug}`, certain } });
+        if (s != null) hits.push({ s, hit: { kind: "post", app: "writing", name: p.title, href: `/blog/${p.slug}` } });
       }
       for (const r of data.repos) {
         const s = closeness(token, r.name);
-        if (s != null) hits.push({ s, hit: { kind: "repo", app: "work", to: bare(r.url), name: r.name, href: r.url } });
+        if (s != null) hits.push({ s, hit: { kind: "repo", app: "work", name: r.name, href: `/work?repo=${encodeURIComponent(r.name)}` } });
       }
     }
     // the closest wins; ties keep the first found (posts, then repos)
     const best = hits.reduce<(typeof hits)[number] | null>((b, h) => (!b || h.s < b.s ? h : b), null);
-    if (best) return { ...best.hit, score: best.s };
+    if (best) return best.hit;
   }
 
   const token = segments[0];
   if (token.length < 2) return null;
-  let best: { app: PublicAppId; alias: string; s: number } | null = null;
+  let best: { app: PublicAppId; s: number } | null = null;
   for (const app of Object.keys(ALIASES) as PublicAppId[]) {
     for (const alias of ALIASES[app]) {
       const s = score(token, alias);
-      if (s != null && (!best || s < best.s)) best = { app, alias, s };
+      if (s != null && (!best || s < best.s)) best = { app, s };
     }
   }
-  if (!best) return null;
-  // one letter off a real path ("/wrting") is a typo for sure: Writing
-  // opens by itself after a moment (the alert can still be stopped)
-  const route = ROUTES[best.app];
-  const certain = segments.length === 1 && route != null && distance(token, route) === 1;
-  // a typo is corrected to the word it misspells ("blgo" → "blog"); a
-  // known word, or a deeper path under a real app, to the app itself
-  return { kind: "app", app: best.app, to: best.s === 0 ? CANONICAL[best.app] : best.alias, certain, score: best.s };
+  return best && { kind: "app", app: best.app };
 }

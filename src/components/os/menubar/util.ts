@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import type { Locale } from "@/i18n/config";
-import { resetWorkspaces } from "../workspaces";
 
 export const PARIS_TZ = "Europe/Paris";
 export const SITE_REPO = "https://github.com/cempack/elliotmoreau.fr";
@@ -77,8 +76,7 @@ export function fmtLongDate(d: Date, lang: Locale) {
  * to ink like a display powering down, and load the Desktop, where the
  * boot plays (its text, the old way: the note tells the gate it's a restart).
  */
-/** Watch the arrival again: back to the Desktop, down from space. Unlike
-    Restart, nothing closes: the open windows wait in their workspaces. */
+/** Watch the arrival again: back to the room, down from space. */
 export function replayArrival() {
   try {
     sessionStorage.removeItem("em-intro");
@@ -92,8 +90,6 @@ export function restartOS() {
     sessionStorage.removeItem("em-intro");
     sessionStorage.setItem("em-boot", "restart");
   } catch {}
-  // a reboot closes every app: no workspace survives it
-  resetWorkspaces();
   const home = /^\/fr(\/|$)/.test(window.location.pathname) ? "/fr" : "/";
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reduced) {
@@ -101,7 +97,7 @@ export function restartOS() {
     return;
   }
   const veil = document.createElement("div");
-  veil.className = "os-menubar-restart";
+  veil.className = "beam-restart";
   veil.setAttribute("aria-hidden", "true");
   document.body.appendChild(veil);
   window.setTimeout(() => window.location.assign(home), 520);

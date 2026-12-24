@@ -24,8 +24,6 @@ export function useSiteData() {
 export const usePlaces = () => useSiteData().places;
 /** Away, working hours and reply days. */
 export const useStatus = () => useSiteData().status;
-/** The /now page's hand-written content. */
-export const useNowContent = () => useSiteData().now;
 /** Featured repo, pinned post, Spotify on or off (hidden repos are already filtered out). */
 export const useLive = () => useSiteData().live;
 /** Who's away today (resolved on the server for this render), or null. */

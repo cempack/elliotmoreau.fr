@@ -13,20 +13,20 @@ import { useToast } from "@/components/Toasts";
 import { PixelGlyph } from "@/components/glyphs";
 import { AppWindow } from "@/components/os/AppWindow";
 import { useContextMenu } from "@/components/os/context/ContextMenu";
-import { Plate, useBookmarks } from "./Volumes";
+import { useBookmarks } from "./bookmarks";
+import { Plate } from "./Volumes";
 
 import { Letters } from "./Letters";
-import { Tome } from "./Tome";
+import { Reader, type Neighbour } from "./Reader";
 import { useClassic } from "../home/deskMode";
 import { G_COPY } from "./glyphs";
 import { dateLong, fmt, primaryTag } from "./util";
 
-type Neighbour = { slug: string; title: string } | null;
 type Props = { post: GhostPost; html: string; newer: Neighbour; older: Neighbour; sample: boolean };
 
 /** In the room a post is a book you hold; the classic desktop keeps its window. */
 export function Article(props: Props) {
-  return useClassic() ? <ArticleWindow {...props} /> : <Tome {...props} />;
+  return useClassic() ? <ArticleWindow {...props} /> : <Reader key={props.post.slug} {...props} />;
 }
 
 /**

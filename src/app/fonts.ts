@@ -12,4 +12,16 @@ export const book = localFont({
   display: "swap",
   preload: false,
 });
+/** what letters are typed in */
+export const type = localFont({
+  src: [
+    { path: "../assets/fonts/type.woff2", weight: "400" },
+    { path: "../assets/fonts/type-bold.woff2", weight: "700" },
+  ],
+  variable: "--font-type",
+  display: "swap",
+  preload: false,
+});
+/** everything the site itself says: names, buttons, a sentence here and there */
+export const show = localFont({ src: "../assets/fonts/show.woff2", variable: "--font-anybody", weight: "100 900", display: "swap", declarations: [{ prop: "font-stretch", value: "50% 150%" }] });
 export const mono = localFont({src:"../assets/fonts/mono.woff2", variable:"--font-jetbrains", weight:"100 800", display:"swap"});

@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/client";
+import { opened } from "@/components/room/stage";
+import { warm } from "@/components/room/warm";
 import { APPS, appForPath } from "./apps";
 
 /** what this visit already warmed: a navigation never starts the queue over */
@@ -11,22 +13,17 @@ const warmed = new Set<string>();
 /** the shell's lazy pieces, warmed after the apps (their first open used to wait for them) */
 const CHUNKS: [string, () => Promise<unknown>][] = [
   ["spotlight", () => import("./SpotlightDialog")],
-  ["overview", () => import("./WindowsOverviewLayer")],
-  ["control", () => import("./menubar/ControlCenter")],
-  ["notifications", () => import("./menubar/Notifications")],
-  ["music", () => import("./menubar/Music")],
-  ["about", () => import("./menubar/About")],
   ["placeart", () => import("@/components/apps/atlas/PixelMap")],
 ];
 
 /**
- * The shell's links don't prefetch as they appear (the Dock, the tab bar,
- * the menu bar and the desktop show every app at once, which used to pull
+ * The shell's links don't prefetch as they appear (the Dock and the desktop
+ * show every app at once, which used to pull
  * every route's code into the first seconds of a visit). Instead, a beat
  * after the page has loaded, while the main thread is idle, every other
- * app is warmed up, one per idle slot, then the panels' code (Spotlight,
- * Control Center, the notifications...), so opening any of them is
- * instant. The queue runs once per visit, whatever the navigations.
+ * app is warmed up, one per idle slot, then what each puts in the room
+ * (room/warm.ts) and the code of Search, so opening
+ * any of them is instant. The queue runs once per visit, whatever the navigations.
  * Skipped under Data Saver and on 2G/3G.
  */
 export function IdlePrefetch() {
@@ -40,12 +37,25 @@ export function IdlePrefetch() {
     warmed.add(`app:${here}`);
   }, [here]);
 
+  // on its way to a link: that app first, whatever the queue is at
+  useEffect(() => {
+    const soon = (e: Event) => {
+      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (a && a.origin === window.location.origin) void warm(appForPath(a.pathname).id);
+    };
+    for (const k of ["pointerover", "focusin", "touchstart"]) document.addEventListener(k, soon, { passive: true });
+    return () => {
+      for (const k of ["pointerover", "focusin", "touchstart"]) document.removeEventListener(k, soon);
+    };
+  }, []);
+
   useEffect(() => {
     // Data Saver or a slow link: nothing is warmed, an app loads when opened
     const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
     if (conn?.saveData || /(^|-)(2g|3g)$/.test(conn?.effectiveType ?? "")) return;
     const queue: [string, () => unknown][] = [
       ...APPS.map((a): [string, () => unknown] => [`app:${path(a.path)}`, () => router.prefetch(path(a.path))]),
+      ...APPS.map((a): [string, () => unknown] => [`room:${a.id}`, () => warm(a.id)]),
       ...CHUNKS.map(([k, load]): [string, () => unknown] => [`chunk:${k}`, () => load().catch(() => warmed.delete(`chunk:${k}`))]),
     ].filter(([k]) => !warmed.has(k));
     let handle = 0;
@@ -67,7 +77,8 @@ export function IdlePrefetch() {
       handle = idle(next);
     };
     // a beat after load, so the first interactions keep the network to themselves
-    const start = () => (timer = window.setTimeout(() => (handle = idle(next)), 1200));
+    // and the room its own
+    const start = () => void opened().then(() => dead || (timer = window.setTimeout(() => (handle = idle(next)), 1200)));
     if (document.readyState === "complete") start();
     else window.addEventListener("load", start, { once: true });
     return () => {

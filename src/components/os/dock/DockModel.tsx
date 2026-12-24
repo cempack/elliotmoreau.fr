@@ -1,25 +1,13 @@
 import Image from "next/image";
 import type { CSSProperties } from "react";
-import type { IconId } from "../icons";
 import { objects, type DeskApp } from "./objects";
-import { DockArt } from "./DockArt";
 
-export function DockModel({ app }: { app: IconId }) {
-  if (!(app in objects)) return <DockArt app={app} size={22} />;
-  const model = objects[app as DeskApp];
+/** One pixel model, on its feet. On hover it turns (17 views in `-turn.png`). */
+export function DockModel({ app }: { app: DeskApp }) {
+  const model = objects[app];
   return (
-    <span className="os-model" data-model={app}>
-      <span className="wd-model" style={{ "--turn": `url(/desk/${model}-turn.png)` } as CSSProperties}>
-        <Image
-          unoptimized
-          loading="eager"
-          width={88}
-          height={88}
-          src={`/desk/${model}.png`}
-          alt=""
-          draggable={false}
-        />
-      </span>
+    <span className="shelf-model" data-model={app} style={{ "--turn": `url(/desk/${model}-turn.png)` } as CSSProperties}>
+      <Image unoptimized loading="eager" width={88} height={88} src={`/desk/${model}.png`} alt="" draggable={false} />
     </span>
   );
 }

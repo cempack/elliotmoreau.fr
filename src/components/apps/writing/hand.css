@@ -1,0 +1,97 @@
+/* ── a book in your hands (hand.ts) ── */
+/* over everything but the menu bar, which stays put */
+.hand {
+  position: fixed;
+  z-index: 49;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.hand *,
+.hand *::before,
+.hand *::after {
+  animation: none !important;
+  transition: none !important;
+}
+.hand-dim {
+  position: absolute;
+  inset: 0;
+  background: rgb(8 12 44 / 0.45);
+  will-change: opacity;
+}
+.hand-book {
+  position: absolute;
+  transform-origin: 0 0;
+  perspective: 1400px;
+  will-change: transform;
+}
+/* what it was taken from, underneath */
+.hand-still {
+  z-index: 0;
+}
+.hand-page,
+.hand-inside {
+  position: absolute;
+  inset: 0;
+  background: #fffdf8;
+}
+.hand-page {
+  overflow: hidden;
+}
+.hand .hand-print {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  min-height: 0;
+  margin: 0;
+  transform-origin: 0 0;
+}
+.hand .hand-print::before {
+  display: none;
+}
+.hand-film {
+  aspect-ratio: 16 / 9;
+  background: #0a1f4d;
+}
+.hand-cover {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  will-change: transform;
+}
+.hand-cover > * {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.hand-cover .bk {
+  height: 100%;
+  opacity: 1;
+}
+.hand-inside {
+  transform: rotateY(180deg);
+}
+/* the real book is lit by its lamp; its copy is not brighter than that */
+.hand-cover .bk::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(10 10 40 / 0.08);
+}
+html[data-sky="night"] .hand-cover .bk::after {
+  background: rgb(10 10 40 / 0.2);
+}
+
+/* on the way out the copies are what's seen: of the list, which can still be tapped, and of the page, which isn't there yet */
+html[data-hand] .lib:not(.hand *) {
+  opacity: 0;
+}
+html[data-hand] .tome:not(.hand *) {
+  visibility: hidden;
+}
+/* a book in the hand isn't on the shelf as well */
+.lib-book[data-out] {
+  opacity: 0;
+}

@@ -1,0 +1,174 @@
+.code {
+  color: #fffdf8;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.code[data-typing] .code-line {
+  bottom: auto;
+  top: calc(var(--vv-top) + var(--vv-h) - 14px);
+  translate: 0 -100%;
+}
+.code-line {
+  --type: min(clamp(60px, 8.2vw, 150px), calc((100vw - 170px) / var(--n) / (0.12 + 0.52 * var(--wide))));
+  position: absolute;
+  z-index: 2;
+  left: clamp(22px, 4vw, 64px);
+  bottom: calc(var(--foot, 96px) + 20px);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--type) * 0.07);
+  height: clamp(60px, 8.2vw, 150px);
+  font: 700 var(--type) / 1 var(--font-show);
+  font-stretch: calc(var(--wide) * 100%);
+  letter-spacing: -0.03em;
+}
+.code-line label {
+  position: relative;
+  display: block;
+  min-width: 0.06em;
+  height: 1em;
+  cursor: text;
+}
+.code-line span {
+  display: block;
+  white-space: pre;
+}
+.code-line [data-ghost] span {
+  opacity: 0.55;
+}
+/* the real field lies over the word: what's typed is drawn by the span, at its own size */
+.code-line input {
+  position: absolute;
+  inset: -12px -10px;
+  width: calc(100% + 20px);
+  min-width: 44px;
+  padding: 0;
+  opacity: 0;
+  font-size: 16px;
+  border: 0;
+  cursor: text;
+}
+/* the block that waits after the word is also the key that sends it */
+.code-caret {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  width: 0.58em;
+  min-height: 48px;
+  height: 0.94em;
+  padding: 0;
+  color: #0a1f4d;
+  background: #ffc531;
+  border: 0;
+  cursor: pointer;
+  transition: scale 0.16s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.code-caret svg {
+  width: clamp(24px, 0.34em, 44px);
+  fill: currentColor;
+  shape-rendering: crispEdges;
+}
+.code-caret:hover {
+  scale: 1.06;
+}
+.code-caret:active {
+  scale: 0.94;
+}
+.code-names {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin-left: 6px;
+  padding: 0;
+  color: inherit;
+  font: 700 20px/1 var(--font-show);
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px currentColor;
+  cursor: pointer;
+}
+.code-names:is(:hover, [aria-pressed="true"]) {
+  color: #0a1f4d;
+  background: #fffdf8;
+  box-shadow: none;
+}
+.code :is(.code-caret, .code-names):focus-visible {
+  outline: 3px solid #fffdf8;
+  outline-offset: 4px;
+}
+.code-things button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0;
+  visibility: hidden;
+  background: none;
+  border: 0;
+  outline: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.code-things button:focus-visible::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border: 3px solid #ffc531;
+}
+.code-things b {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  padding: 6px 11px 7px;
+  color: #0a1f4d;
+  font: 700 15px/1 var(--font-show);
+  white-space: nowrap;
+  background: #fffdf8;
+  border-radius: 99px;
+  pointer-events: none;
+  opacity: 0;
+  scale: 0.7;
+  transition: opacity 0.12s, scale 0.28s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.code[data-help] .code-things b {
+  opacity: 1;
+  scale: 1;
+}
+.code-flat {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+@media (max-aspect-ratio: 115 / 100) {
+  .code-line {
+    --type: min(17vw, 92px, calc((100vw - 158px) / var(--n) / (0.12 + 0.52 * var(--wide))));
+    height: min(17vw, 92px);
+    bottom: calc(var(--foot, 96px) + 16px);
+  }
+  .code-names {
+    margin-left: 2px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .code-line {
+    animation: code-in 0.4s 0.35s cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
+  }
+  .code-caret:not([data-ready], :hover) {
+    animation: code-blink 1.1s steps(1) infinite;
+  }
+}
+@keyframes code-in {
+  from {
+    opacity: 0;
+  }
+}
+/* (never all the way out: it is a button) */
+@keyframes code-blink {
+  50% {
+    background: #ffc531b0;
+  }
+}

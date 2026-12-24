@@ -26,8 +26,26 @@ type Push = { when: string; repo: string; url: string; message: string; info: Re
 /** `current`: the track is the one Spotify holds now (playing or paused), so its position means something */
 type Listen = { track: TrackInfo | null; playing: boolean; current: boolean };
 
+/** every profile, with its handle and what it's for */
+export const profilesOf = (c: ReturnType<typeof useI18n>["t"]["contact"]): Record<Id, Profile> => ({
+  github: { id: "github", name: "GitHub", handle: "@cempack", href: SOCIALS.github, note: c.githubNote, mark: M_CODE },
+  spotify: { id: "spotify", name: "Spotify", handle: c.spotifyHandle, href: SOCIALS.spotifyUser, note: c.spotifyNote, mark: M_NOTES },
+  linkedin: { id: "linkedin", name: "LinkedIn", handle: "in/elliot-moreau", href: SOCIALS.linkedin, note: c.linkedinNote, mark: M_CASE },
+  youtube: { id: "youtube", name: "YouTube", handle: "@cempack", href: SOCIALS.youtube, note: c.youtubeNote, mark: M_PLAY },
+  mastodon: {
+    id: "mastodon",
+    name: "Mastodon",
+    handle: "@cempack@mastodon.social",
+    href: SOCIALS.mastodon,
+    note: c.mastodonNote,
+    mark: M_TOOT,
+    rel: "me noopener noreferrer",
+  },
+  x: { id: "x", name: "X", handle: "@cempack_", href: SOCIALS.x, note: c.xNote, mark: M_X },
+});
+
 /** the cards' order; those with something live move to the front */
-const ORDER: Id[] = ["github", "spotify", "linkedin", "youtube", "mastodon", "x"];
+export const ORDER: Id[] = ["github", "spotify", "linkedin", "youtube", "mastodon", "x"];
 
 /** a network's 9 × 9 mark, three screen pixels a cell */
 function Mark({ cells }: { cells: Cells }) {
@@ -286,22 +304,7 @@ export function Elsewhere({ data, active }: { data: SiteData; active: boolean })
     info: data.repos.find((r) => r.name.toLowerCase() === latest.repo.toLowerCase()),
   };
 
-  const profiles: Record<Id, Profile> = {
-    github: { id: "github", name: "GitHub", handle: "@cempack", href: SOCIALS.github, note: c.githubNote, mark: M_CODE },
-    spotify: { id: "spotify", name: "Spotify", handle: c.spotifyHandle, href: SOCIALS.spotifyUser, note: c.spotifyNote, mark: M_NOTES },
-    linkedin: { id: "linkedin", name: "LinkedIn", handle: "in/elliot-moreau", href: SOCIALS.linkedin, note: c.linkedinNote, mark: M_CASE },
-    youtube: { id: "youtube", name: "YouTube", handle: "@cempack", href: SOCIALS.youtube, note: c.youtubeNote, mark: M_PLAY },
-    mastodon: {
-      id: "mastodon",
-      name: "Mastodon",
-      handle: "@cempack@mastodon.social",
-      href: SOCIALS.mastodon,
-      note: c.mastodonNote,
-      mark: M_TOOT,
-      rel: "me noopener noreferrer",
-    },
-    x: { id: "x", name: "X", handle: "@cempack_", href: SOCIALS.x, note: c.xNote, mark: M_X },
-  };
+  const profiles = profilesOf(c);
 
   const live = (id: Id) => (id === "github" ? push : id === "spotify" ? listen.track : null);
   const ids = [...ORDER.filter((id) => live(id)), ...ORDER.filter((id) => !live(id))];

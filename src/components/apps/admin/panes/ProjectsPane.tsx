@@ -1,5 +1,6 @@
 "use client";
 
+import { ranking } from "@/lib/ranking";
 import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { PROJECT_KINDS, type L10n, type ProjectKind, type ProjectNote } from "@/lib/content";
@@ -44,7 +45,7 @@ const sameDraft = (a: Draft, b: Draft) => norm(a) === norm(b);
 /**
  * Projects: every repo GitHub lists, on the shelves the site shows them on.
  * Each one gets a readable title, a sentence for anyone (EN and FR), a
- * shelf, a place in its shelf's order and whether it shows at all; the
+ * shelf, a place in the order and whether it shows at all; the
  * project the page opens on is picked at the top. One save writes it all.
  */
 export function ProjectsPane({ data, onSaved }: { data: Overview; onSaved: () => Promise<unknown> }) {
@@ -80,29 +81,31 @@ export function ProjectsPane({ data, onSaved }: { data: Overview; onSaved: () =>
 
   const kindOf = (r: Repo): ProjectKind => draft.notes[keyOf(r.name)]?.kind ?? guessKind(r);
 
-  // each shelf in the order the site will show it: the hand-set order, then the rest most recent first
-  const shelves = useMemo(() => {
-    if (!repos) return [];
-    const rank = new Map(draft.order.map((n, i) => [n, i]));
+  // every project in the order the site shows them: the one it opens on, the hand-set order, then the rest most recent first
+  const inOrder = useMemo(() => {
+    const rank = ranking(draft.order);
     const time = (r: Repo) => Date.parse(r.pushedAt) || 0;
+    const first = keyOf(draft.featured);
+    return [...(repos ?? [])].sort(
+      (a, b) =>
+        Number(keyOf(b.name) === first) - Number(keyOf(a.name) === first) ||
+        (rank.get(keyOf(a.name)) ?? Infinity) - (rank.get(keyOf(b.name)) ?? Infinity) ||
+        time(b) - time(a),
+    );
+  }, [repos, draft.order, draft.featured]);
+
+  // read by shelf, but moved as the one row the site shows
+  const shelves = useMemo<{ kind: ProjectKind | null; repos: Repo[] }[]>(() => {
+    if (sorting) return [{ kind: null, repos: inOrder }];
     const by = new Map<ProjectKind, Repo[]>();
-    for (const r of repos) {
+    for (const r of inOrder) {
       const k = draft.notes[keyOf(r.name)]?.kind ?? guessKind(r);
       by.set(k, [...(by.get(k) ?? []), r]);
     }
-    return PROJECT_KINDS.filter((k) => by.has(k)).map((kind) => ({
-      kind,
-      repos: by
-        .get(kind)!
-        .sort(
-          (a, b) =>
-            (rank.get(keyOf(a.name)) ?? Infinity) - (rank.get(keyOf(b.name)) ?? Infinity) ||
-            time(b) - time(a),
-        ),
-    }));
-  }, [repos, draft.notes, draft.order]);
+    return PROJECT_KINDS.filter((k) => by.has(k)).map((kind) => ({ kind, repos: by.get(kind)! }));
+  }, [inOrder, sorting, draft.notes]);
 
-  // Filter the view only. Reordering always uses the complete shelf.
+  // Filter the view only: reordering clears the search first.
   const query = search.trim().toLowerCase();
   const results = !query
     ? shelves
@@ -127,17 +130,15 @@ export function ProjectsPane({ data, onSaved }: { data: Overview; onSaved: () =>
       return { ...d, notes: { ...d.notes, [k]: next } };
     });
 
-  /** move within its shelf: the whole order becomes explicit from here on */
-  const move = (kind: ProjectKind, name: string, by: -1 | 1) =>
+  /** the whole order becomes explicit from here on */
+  const move = (name: string, by: -1 | 1) =>
     setDraft((d) => {
-      const lists = shelves.map((s) => s.repos.map((r) => keyOf(r.name)));
-      const i = shelves.findIndex((s) => s.kind === kind);
-      const list = lists[i];
+      const list = inOrder.map((r) => keyOf(r.name));
       const at = list.indexOf(keyOf(name));
       const to = at + by;
       if (at < 0 || to < 0 || to >= list.length) return d;
       [list[at], list[to]] = [list[to], list[at]];
-      return { ...d, order: lists.flat() };
+      return { ...d, order: list };
     });
 
   const isHidden = (name: string) => draft.hidden.some((h) => keyOf(h) === keyOf(name));
@@ -148,6 +149,8 @@ export function ProjectsPane({ data, onSaved }: { data: Overview; onSaved: () =>
       featured: !shown && keyOf(d.featured) === keyOf(name) ? "" : d.featured,
     }));
 
+  /** the project the site opens on stays first, whatever the order says */
+  const pinned = (i: number) => !!draft.featured && keyOf(inOrder[i]?.name ?? "") === keyOf(draft.featured);
   const shelfName = (k: ProjectKind) => p.shelves[k];
 
   return (
@@ -195,8 +198,8 @@ export function ProjectsPane({ data, onSaved }: { data: Overview; onSaved: () =>
           )}
           {!results.length && <p className="adm-quiet">{p.noMatch}</p>}
           {results.map((s) => (
-            <section key={s.kind} className="adm-shelf" aria-label={shelfName(s.kind)}>
-              <h2 className="adm-h2">{shelfName(s.kind)}</h2>
+            <section key={s.kind ?? "all"} className="adm-shelf" aria-label={s.kind ? shelfName(s.kind) : p.title}>
+              {s.kind && <h2 className="adm-h2">{shelfName(s.kind)}</h2>}
               <ol className="adm-list">
                 {s.repos.map((r, i) => {
                   const k = keyOf(r.name);
@@ -217,8 +220,8 @@ export function ProjectsPane({ data, onSaved }: { data: Overview; onSaved: () =>
                       {sorting ? (
                         <div className="adm-row">
                           {main}
-                          <MoveBtn dir="up" aria-label={fill(p.up, { name: title })} disabled={i === 0} onClick={() => move(s.kind, r.name, -1)} />
-                          <MoveBtn dir="down" aria-label={fill(p.down, { name: title })} disabled={i === s.repos.length - 1} onClick={() => move(s.kind, r.name, 1)} />
+                          <MoveBtn dir="up" aria-label={fill(p.up, { name: title })} disabled={i === 0 || pinned(i - 1)} onClick={() => move(r.name, -1)} />
+                          <MoveBtn dir="down" aria-label={fill(p.down, { name: title })} disabled={i === s.repos.length - 1 || pinned(i)} onClick={() => move(r.name, 1)} />
                         </div>
                       ) : (
                         <button type="button" className="adm-row" aria-expanded={editing} onClick={() => setOpen(editing ? null : k)}>

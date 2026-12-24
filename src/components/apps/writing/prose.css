@@ -1,0 +1,386 @@
+/* ─────────────────────── the text of a post ───────────────────────
+   Whatever Ghost can put in one (kg-* are its cards), in ink on paper. */
+.prose {
+  margin-top: 30px;
+  font-size: 18px;
+  line-height: 1.68;
+  font-variant-numeric: oldstyle-nums;
+  overflow-wrap: break-word;
+  hanging-punctuation: first;
+}
+.prose > * + *,
+.prose :is(.kg-toggle-content, .kg-callout-text, blockquote, li) > * + * {
+  margin-top: 1.1em;
+}
+.prose :is(p, li) {
+  text-wrap: pretty;
+}
+/* links to a chapter or a footnote stop with some air above them */
+.prose [id] {
+  scroll-margin-top: 28px;
+}
+.prose > h2 {
+  margin-top: 2em;
+  font: 720 29px/1.08 var(--font-show);
+  letter-spacing: -0.02em;
+}
+.prose > h3 {
+  margin-top: 1.8em;
+  font: 700 22px/1.15 var(--font-show);
+  letter-spacing: -0.015em;
+}
+.prose :is(h4, h5, h6) {
+  margin-top: 1.6em;
+  font: 700 17px/1.35 var(--font-show);
+}
+.prose :is(h2, h3, h4, h5, h6) {
+  text-wrap: balance;
+}
+.prose > :is(h2, h3, h4, h5, h6) + * {
+  margin-top: 0.6em;
+}
+.prose :is(strong, b) {
+  font-weight: 680;
+}
+.prose a {
+  color: var(--cloth);
+  text-decoration: underline 1.5px;
+  text-underline-offset: 0.18em;
+}
+.prose a:hover {
+  color: var(--text);
+}
+.prose ul,
+.prose ol {
+  padding-left: 1.35em;
+}
+.prose ul {
+  list-style: square;
+}
+.prose ol {
+  list-style: decimal;
+}
+.prose li + li,
+.prose li > :is(ul, ol) {
+  margin-top: 0.4em;
+}
+.prose li::marker {
+  color: var(--cloth);
+}
+.prose dt {
+  font-weight: 680;
+}
+.prose dd {
+  margin-left: 1.35em;
+}
+.prose blockquote {
+  margin-inline: 0;
+  padding-left: 20px;
+  border-left: 6px solid #ffc531;
+  font: 600 1.18em/1.3 var(--font-show);
+  letter-spacing: -0.01em;
+}
+.prose .kg-blockquote-alt {
+  padding: 0 8px;
+  border: 0;
+  text-align: center;
+  font-size: 1.3em;
+}
+.prose hr {
+  width: 72px;
+  height: 6px;
+  margin: 2.6em auto;
+  border: 0;
+  border-radius: 3px;
+  background: var(--cloth);
+}
+.prose mark {
+  color: inherit;
+  background: #ffdf85;
+  box-shadow: 0 0 0 2px #ffdf85;
+}
+.prose :is(sup, sub) {
+  font-size: 0.72em;
+  line-height: 0;
+}
+
+/* ── code: on the ink's own blue ── */
+.prose :is(code, kbd, samp) {
+  font: 0.84em var(--font-jetbrains), monospace;
+  font-variant-ligatures: none;
+}
+.prose :not(pre) > code {
+  padding: 0.12em 0.34em;
+  background: var(--tint);
+  border-radius: 5px;
+}
+.prose kbd {
+  padding: 0.12em 0.45em;
+  background: var(--tint);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+.prose .kg-code {
+  position: relative;
+}
+.prose pre {
+  padding: 18px 20px 20px;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  font-size: 15px;
+  line-height: 1.6;
+  tab-size: 2;
+  color: #fffdf8;
+  background: #0a1f4d;
+  border-radius: 14px;
+}
+.prose pre code {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  font-size: 15px;
+}
+.tome-copy {
+  position: absolute;
+  top: -14px;
+  right: 14px;
+  min-width: 76px;
+  padding: 6px 12px 5px;
+  font: 700 14px/1.2 var(--font-show);
+  color: #0a1f4d;
+  background: #ffc531;
+  border-radius: 99px;
+  cursor: pointer;
+}
+/* a finger's worth around it */
+.tome-copy::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+
+/* ── pictures, videos, embeds ── */
+.prose figure {
+  margin-block: 2em;
+}
+.prose > figure + * {
+  margin-top: 0;
+}
+.prose :is(img, video, iframe) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.prose :is(.kg-image, figure > img) {
+  margin-inline: auto;
+  background: var(--tint);
+}
+.prose figcaption {
+  margin-top: 10px;
+  font: 500 15px/1.45 var(--font-show);
+  color: var(--soft);
+  text-align: center;
+  text-wrap: balance;
+}
+.prose iframe {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  background: #0a1f4d;
+}
+.prose video {
+  width: 100%;
+}
+.prose audio {
+  width: 100%;
+  margin-top: 0.6em;
+}
+.prose .kg-gallery-row {
+  display: flex;
+  gap: 8px;
+}
+.prose .kg-gallery-row + .kg-gallery-row {
+  margin-top: 8px;
+}
+.prose .kg-gallery-image {
+  flex: 1 1 0;
+}
+.prose .kg-gallery-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ── tables: as wide as they need, in a box that scrolls ── */
+.prose .kg-wide {
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.prose table {
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92em;
+  line-height: 1.45;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.prose :is(th, td) {
+  min-width: 7em;
+  padding: 10px 18px 10px 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+.prose th {
+  font: 700 15px/1.4 var(--font-show);
+  border-bottom: 2px solid var(--text);
+}
+
+/* ── Ghost's cards ── */
+.prose .kg-bookmark-card a {
+  display: flex;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+  background: var(--tint);
+  border-radius: 14px;
+}
+.prose .kg-bookmark-content {
+  flex: 1;
+  min-width: 0;
+  padding: 16px 18px;
+  font: 500 15px/1.45 var(--font-show);
+}
+.prose .kg-bookmark-title {
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--cloth);
+}
+.prose .kg-bookmark-description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-top: 4px;
+  color: var(--soft);
+}
+.prose .kg-bookmark-metadata {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--soft);
+}
+.prose .kg-bookmark-icon {
+  width: 18px;
+  height: 18px;
+}
+.prose .kg-bookmark-thumbnail {
+  flex: 0 0 32%;
+}
+.prose .kg-bookmark-thumbnail img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.prose :is(.kg-callout-card, .kg-toggle-card, .kg-product-card, .kg-file-card, .kg-audio-card) {
+  padding: 18px 20px;
+  background: color-mix(in srgb, var(--cloth) 12%, transparent);
+  border-radius: 14px;
+}
+.prose .kg-callout-card {
+  display: flex;
+  gap: 14px;
+}
+.prose .kg-toggle-heading > * {
+  margin: 0;
+}
+.prose .kg-toggle-content {
+  margin-top: 0.5em;
+}
+.prose .kg-button-card {
+  text-align: center;
+}
+.prose .kg-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  font: 700 16px/1.2 var(--font-show);
+  color: #fffdf8;
+  text-decoration: none;
+  background: #0a1f4d;
+  border-radius: 99px;
+}
+.prose summary {
+  min-height: 44px;
+  padding-block: 8px;
+  font: 700 16px/1.5 var(--font-show);
+  cursor: pointer;
+}
+
+/* ── footnotes ── */
+.prose .footnote-ref a {
+  padding: 0.7em 0.35em;
+  text-decoration: none;
+  font: 700 1.1em var(--font-show);
+}
+.prose .footnotes {
+  margin-top: 3em;
+  padding-top: 20px;
+  font-size: 0.92em;
+  line-height: 1.6;
+  border-top: 2px solid var(--line);
+}
+.prose .footnotes-sep {
+  display: none;
+}
+.prose .footnotes li + li {
+  margin-top: 0.8em;
+}
+.prose .footnotes li:target,
+.prose sup:target,
+.prose sup:has(:target) {
+  background: #ffdf85;
+  box-shadow: 0 0 0 4px #ffdf85;
+}
+.prose .footnote-backref {
+  padding: 0.6em;
+  text-decoration: none;
+  font-family: var(--font-jetbrains), monospace;
+}
+
+@media (min-width: 1024px) and (min-height: 560px) {
+  .prose {
+    font-size: 19px;
+    line-height: 1.66;
+  }
+  .prose > h2 {
+    font-size: 32px;
+  }
+  .prose > h3 {
+    font-size: 25px;
+  }
+  /* what's wide reaches into the outer margin a little */
+  .prose :is(.kg-width-wide, .kg-width-full) {
+    margin-inline: -28px;
+  }
+}
+/* a phone's pictures run from edge to edge */
+@media (max-width: 599px) {
+  .prose > :is(.kg-image-card, .kg-embed-card, .kg-gallery-card, .kg-video-card) {
+    margin-inline: calc(-1 * var(--pad));
+  }
+  .prose > :is(.kg-image-card, .kg-embed-card, .kg-gallery-card, .kg-video-card) figcaption {
+    padding-inline: var(--pad);
+  }
+  .prose .kg-code {
+    margin-inline: calc(-1 * var(--pad));
+  }
+  .prose pre {
+    padding-inline: var(--pad);
+    border-radius: 0;
+  }
+}

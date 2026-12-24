@@ -18,8 +18,6 @@ import { animateEnter, animateExit, dockIconCenter, enterGeometry, markKeyboardC
 import { getZoomPref, setZoomPref } from "./window/zoomPref";
 import { WinIcon } from "./window/WinIcon";
 import { PathBar, type Crumb } from "./window/PathBar";
-import { closeWorkspace } from "./workspaces";
-import { captureWindow } from "./windowShots";
 import { useContextMenu, useCopy } from "./context/ContextMenu";
 
 export { WinNav, WinNavItem } from "./window/WinNav";
@@ -110,18 +108,15 @@ export function AppWindow({
       // it flies into the Dock itself: no exit animation on top of that
       setThrown(true);
       blip("close");
-      // a throw is a close: its workspace leaves the bar too
-      closeWorkspace(app);
     },
     onClose: () => router.push(home, { scroll: false, transitionTypes: ["app-close"] }),
     target: () => dockIconCenter(app, appHref),
   });
 
   // What closing needs from the window, measured while it sits idle
-  // (after it opens, and after each scroll, resize, press or key) rather
+  // (after it opens, and after each scroll or resize) rather
   // than as it unmounts, where any read forces a layout of the half-built
-  // next page: where it sits, for the shrink into the Dock, and the
-  // overview's miniature of it as it was left.
+  // next page: where it sits, for the shrink into the Dock.
   const dirty = useRef(true);
   useEffect(() => {
     const el = winRef.current;
@@ -148,16 +143,10 @@ export function AppWindow({
         return;
       }
       setExitOrigin(el, app, appHref);
-      if (app !== "admin") captureWindow(app, el);
       dirty.current = false;
     };
     changed();
     const opts = { capture: true, passive: true };
-    // a press or a key may change what the miniature shows, not where the
-    // window sits: shoot again soon, but don't count it as a change (the
-    // close button is a press too, and would re-measure on the way out)
-    const presses = ["pointerup", "keyup"];
-    for (const type of presses) el.addEventListener(type, soon, opts);
     el.addEventListener("input", changed, opts);
     // the page scrolls the document, not the window: listen above it
     window.addEventListener("scroll", changed, opts);
@@ -165,7 +154,6 @@ export function AppWindow({
     const ro = new ResizeObserver(changed);
     ro.observe(el);
     return () => {
-      for (const type of presses) el.removeEventListener(type, soon, opts);
       el.removeEventListener("input", changed, opts);
       window.removeEventListener("scroll", changed, opts);
       window.removeEventListener("resize", changed, opts);
@@ -183,7 +171,6 @@ export function AppWindow({
     return () => {
       if (!dirty.current) return;
       setExitOrigin(el, app, appHref);
-      if (app !== "admin") captureWindow(app, el);
     };
   }, [app, appHref]);
 
@@ -216,7 +203,6 @@ export function AppWindow({
     onCloseClick(e);
     // a modified click opens the Desktop elsewhere and this window stays
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    closeWorkspace(app);
   };
 
   const toggleZoom = () => {
@@ -242,20 +228,123 @@ export function AppWindow({
         onSelect: () => {
           blip("close");
           if (keyboard) markKeyboardClose(app);
-          closeWorkspace(app);
           router.push(home, { scroll: false, transitionTypes: ["app-close"] });
         },
       },
     ],
   }));
 
+  const win = (
+    <m.section
+      ref={winRef}
+      aria-labelledby={titleId}
+      data-app={app}
+      data-zoomed={(!bare && zoomed) || undefined}
+      data-bare={bare || undefined}
+      className={`os-win ${className}`}
+      style={{ ...drag.style, "--os-win-accent": def.accent } as MotionStyle}
+    >
+      {!bare && <Glass thickness="thick" className="os-win-glass" aria-hidden />}
+      {bare && (
+        <>
+          <h1 id={titleId} className="sr-only">
+            {label}
+          </h1>
+          <div className="os-bare-tools">
+            {toolbar}
+            <Link href={home} scroll={false} transitionTypes={["app-close"]} onClick={onCloseWindow} aria-label={w.close} className="os-bare-close">
+              <WinIcon kind="close" />
+            </Link>
+          </div>
+        </>
+      )}
+
+      {!bare && <div
+        ref={barRef}
+        className="os-win-bar"
+        {...drag.handlers}
+        onDoubleClick={(e) => {
+          if ((e.target as Element).closest("a,button,input")) return;
+          if (window.matchMedia("(min-width: 768px)").matches) toggleZoom();
+        }}
+      >
+        <span className="os-win-grabber" aria-hidden />
+        <div className="os-win-lights">
+          {app !== "admin" && <Link href={home} scroll={false} transitionTypes={["app-close"]} onClick={onCloseClick} aria-label={lang==="fr"?"Réduire":"Minimize"} className="os-win-light os-win-light--min"><WinIcon kind="min" /></Link>}
+          <button
+            type="button"
+            onClick={toggleZoom}
+            aria-label={zoomed ? w.unzoom : w.zoom}
+            aria-pressed={zoomed}
+            className="os-win-light os-win-light--zoom"
+          >
+            <WinIcon kind={zoomed ? "unmax" : "max"} />
+          </button>
+          <Link
+            href={home}
+            scroll={false}
+            transitionTypes={["app-close"]}
+            onClick={onCloseWindow}
+            aria-label={w.close}
+            className="os-win-light os-win-light--close"
+          >
+            <WinIcon kind="close" />
+          </Link>
+        </div>
+
+        <div className="os-win-heading">
+          <DockArt app={app} size={18} />
+          <h1 id={titleId} className="os-win-title">
+            {label}
+          </h1>
+          {subtitle ? (
+            <span className="os-win-sub">{subtitle}</span>
+          ) : (
+            <PathBar crumbs={crumbs ?? (def.path === "/" ? [] : [{ label: def.path.slice(1) }])} />
+          )}
+        </div>
+
+        {toolbar && <div className="os-win-toolbar">{toolbar}</div>}
+
+        <Link
+          href={home}
+          scroll={false}
+          transitionTypes={["app-close"]}
+          onClick={onCloseWindow}
+          aria-label={w.close}
+          className="os-win-x"
+        >
+          <span>
+            <WinIcon kind="close" />
+          </span>
+        </Link>
+      </div>}
+
+      <div className="os-win-body" data-has-side={sidebar ? "" : undefined}>
+        {sidebar && (
+          <aside className="os-win-side" aria-label={w.sections} data-lenis-prevent>
+            {sidebar}
+          </aside>
+        )}
+        <div ref={mainRef} className="os-win-main" data-lenis-prevent>
+          {children}
+        </div>
+      </div>
+
+      {!bare && <span className="os-win-rim" aria-hidden />}
+    </m.section>
+  );
+  // what has no frame has no window to grow or shrink. (Even one that does nothing makes React
+  // photograph the page, and Safari's engine crashed on that when Mail opened.)
+  if (bare) return win;
   return (
     // the ViewTransition must sit above any DOM node of the page, or React
     // never runs its enter/exit (nested boundaries only animate updates)
     <ViewTransition
       enter={inRoom ? "none" : ENTER}
-      exit={thrown ? "none" : inRoom ? "room-out" : EXIT}
-      update={UPDATE}
+      // (in the room the camera does the moving; a transition would stop everything to photograph the page first)
+      exit={thrown || inRoom ? "none" : EXIT}
+      update={inRoom ? "none" : UPDATE}
       share="none"
       default="none"
       // the motion itself runs on the transition's pseudo-elements (window/dock.ts)
@@ -266,108 +355,11 @@ export function AppWindow({
       }}
       onExit={(inst, types) => {
         const g = takeExitGeometry(app);
-        if (!g || thrown || inRoom) return;
+        if (!g || thrown) return;
         animateExit(inst as unknown as VtInstance, types.includes("app-close") ? "app-close" : types.includes("app-open") ? "app-leave" : "app-out", g, reduced);
       }}
     >
-      <m.section
-        ref={winRef}
-        aria-labelledby={titleId}
-        data-app={app}
-        data-zoomed={(!bare && zoomed) || undefined}
-        data-bare={bare || undefined}
-        className={`os-win ${className}`}
-        style={{ ...drag.style, "--os-win-accent": def.accent } as MotionStyle}
-      >
-        {!bare && <Glass thickness="thick" className="os-win-glass" aria-hidden />}
-        {bare && (
-          <>
-            <h1 id={titleId} className="sr-only">
-              {label}
-            </h1>
-            <div className="os-bare-tools">
-              {toolbar}
-              <Link href={home} scroll={false} transitionTypes={["app-close"]} onClick={onCloseWindow} aria-label={w.close} className="os-bare-close">
-                <WinIcon kind="close" />
-              </Link>
-            </div>
-          </>
-        )}
-
-        {!bare && <div
-          ref={barRef}
-          className="os-win-bar"
-          {...drag.handlers}
-          onDoubleClick={(e) => {
-            if ((e.target as Element).closest("a,button,input")) return;
-            if (window.matchMedia("(min-width: 768px)").matches) toggleZoom();
-          }}
-        >
-          <span className="os-win-grabber" aria-hidden />
-          <div className="os-win-lights">
-            {app !== "admin" && <Link href={home} scroll={false} transitionTypes={["app-close"]} onClick={onCloseClick} aria-label={lang==="fr"?"Réduire":"Minimize"} className="os-win-light os-win-light--min"><WinIcon kind="min" /></Link>}
-            <button
-              type="button"
-              onClick={toggleZoom}
-              aria-label={zoomed ? w.unzoom : w.zoom}
-              aria-pressed={zoomed}
-              className="os-win-light os-win-light--zoom"
-            >
-              <WinIcon kind={zoomed ? "unmax" : "max"} />
-            </button>
-            <Link
-              href={home}
-              scroll={false}
-              transitionTypes={["app-close"]}
-              onClick={onCloseWindow}
-              aria-label={w.close}
-              className="os-win-light os-win-light--close"
-            >
-              <WinIcon kind="close" />
-            </Link>
-          </div>
-
-          <div className="os-win-heading">
-            <DockArt app={app} size={18} />
-            <h1 id={titleId} className="os-win-title">
-              {label}
-            </h1>
-            {subtitle ? (
-              <span className="os-win-sub">{subtitle}</span>
-            ) : (
-              <PathBar crumbs={crumbs ?? (def.path === "/" ? [] : [{ label: def.path.slice(1) }])} />
-            )}
-          </div>
-
-          {toolbar && <div className="os-win-toolbar">{toolbar}</div>}
-
-          <Link
-            href={home}
-            scroll={false}
-            transitionTypes={["app-close"]}
-            onClick={onCloseWindow}
-            aria-label={w.close}
-            className="os-win-x"
-          >
-            <span>
-              <WinIcon kind="close" />
-            </span>
-          </Link>
-        </div>}
-
-        <div className="os-win-body" data-has-side={sidebar ? "" : undefined}>
-          {sidebar && (
-            <aside className="os-win-side" aria-label={w.sections} data-lenis-prevent>
-              {sidebar}
-            </aside>
-          )}
-          <div ref={mainRef} className="os-win-main" data-lenis-prevent>
-            {children}
-          </div>
-        </div>
-
-        {!bare && <span className="os-win-rim" aria-hidden />}
-      </m.section>
+      {win}
     </ViewTransition>
   );
 }

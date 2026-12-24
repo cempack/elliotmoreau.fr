@@ -1,0 +1,86 @@
+.groove .scene-ground {
+  cursor: pointer;
+}
+.groove .sign small {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+  font: 600 15px/1.2 var(--font-show);
+}
+.groove .sign small:empty {
+  display: none;
+}
+/* only someone who really waits is told so */
+.groove .sign small[data-late] {
+  animation: groove-late 0.2s 0.9s backwards;
+}
+@keyframes groove-late {
+  from {
+    opacity: 0;
+  }
+}
+.groove .sign [data-unknown] {
+  visibility: hidden;
+}
+.groove-beat {
+  display: inline-flex;
+  gap: 1.5px;
+  width: 12px;
+  height: 12px;
+}
+.groove-beat i {
+  flex: 1;
+  background: currentColor;
+  transform-origin: 50% 100%;
+  scale: 1 0.5;
+}
+.groove-record {
+  position: absolute;
+  right: 6vw;
+  top: 50%;
+  width: min(56vw, 78svh);
+  aspect-ratio: 1;
+  translate: 0 -54%;
+  display: grid;
+  place-items: center;
+  background: repeating-radial-gradient(#16121c 0 2px, #0c0911 2px 4px);
+  border-radius: 50%;
+}
+.groove-record i {
+  width: 42%;
+  aspect-ratio: 1;
+  background: 50% / cover;
+  border-radius: 50%;
+}
+@media (max-aspect-ratio: 115 / 100) {
+  .groove-record {
+    right: 50%;
+    top: 31%;
+    width: min(80vw, 46svh);
+    translate: 50% -50%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .groove-beat i {
+    animation: groove-beat 0.62s ease-in-out infinite alternate;
+  }
+  .groove-beat i:nth-child(2) {
+    animation-delay: -0.41s;
+  }
+  .groove-beat i:nth-child(3) {
+    animation-delay: -0.2s;
+  }
+  .groove-record[data-on] {
+    animation: groove-turn 8s linear infinite;
+  }
+}
+@keyframes groove-beat {
+  to {
+    scale: 1 1;
+  }
+}
+@keyframes groove-turn {
+  to {
+    rotate: 360deg;
+  }
+}

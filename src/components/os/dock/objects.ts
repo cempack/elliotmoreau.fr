@@ -1,8 +1,7 @@
-/** A model for each app and both desktop utilities. */
+/** A model for each app and the Terminal. */
 export const objects = {
   home: "house",
   terminal: "console",
-  overview: "windows",
   work: "crt",
   writing: "books",
   atlas: "globe",

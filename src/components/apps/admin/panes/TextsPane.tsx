@@ -13,7 +13,7 @@ const LANGS = ["en", "fr"] as const;
 
 /** the parts of the site, as the dictionary's paths group them (the README first: it's what gets edited most) */
 const AREAS = [
-  { id: "readme", match: (k: string) => k === "home.name" || k === "home.role" || k.startsWith("system.term.readme.") },
+  { id: "readme", match: (k: string) => k === "home.name" || k === "home.role" },
   { id: "desktop", match: (k: string) => k.startsWith("home.") },
   { id: "dock", match: (k: string) => k.startsWith("dock.") },
   { id: "work", match: (k: string) => k.startsWith("work.") },
@@ -22,7 +22,7 @@ const AREAS = [
   { id: "now", match: (k: string) => k.startsWith("now.") },
   { id: "contact", match: (k: string) => k.startsWith("contact.") },
   { id: "menus", match: (k: string) => k.startsWith("shell.") || k.startsWith("windowing.") },
-  { id: "terminal", match: (k: string) => k.startsWith("system.") },
+  { id: "terminal", match: (k: string) => k.startsWith("terminal.") || k.startsWith("system.") },
   { id: "notfound", match: (k: string) => k.startsWith("notfound.") },
   { id: "meta", match: (k: string) => k.startsWith("meta.") },
   { id: "all", match: () => true },

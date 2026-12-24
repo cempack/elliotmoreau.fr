@@ -10,7 +10,7 @@ export const isPhone = () => window.matchMedia(PHONE).matches;
 
 /** Where the shell's menu bar ends, in px: its height plus any top inset (a home-screen app runs under the status bar). */
 export function menubarPx() {
-  const bar = document.querySelector(".os-menubar");
+  const bar = document.querySelector("[data-os-menubar]");
   if (bar) return bar.getBoundingClientRect().bottom;
   const root = getComputedStyle(document.documentElement);
   const rem = parseFloat(root.fontSize) || 16;

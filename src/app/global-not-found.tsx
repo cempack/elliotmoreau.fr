@@ -1,7 +1,7 @@
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
-import { inter, mono } from "@/app/fonts";
+import { inter, show, mono, type } from "@/app/fonts";
 import { getDict, getNamespaces, getShellDict, hasLocale, LANG_COOKIE, SITE_URL, type Locale } from "@/i18n";
 import { I18nProvider } from "@/i18n/client";
 import { getShellData } from "@/lib/data";
@@ -21,7 +21,7 @@ import { SNAPSHOT_THEME, themeCss } from "@/lib/theme";
  * `/old.html`). The root layout lives under [lang], so Next can't compose
  * a not-found page from it: this file is the whole document instead,
  * server-rendered with the same <html>, pre-paint scripts and OS shell as
- * [lang]/layout.tsx, with the alert as its one app. Next sends it with a
+ * [lang]/layout.tsx, with the dark room as its one app. Next sends it with a
  * 404 status and adds `noindex` itself.
  *
  * Its language comes from the locale proxy (`x-em-lang`, set on every
@@ -64,7 +64,7 @@ export default async function GlobalNotFound() {
   const dict = { ...getShellDict(lang), ...getNamespaces(lang, "notfound") };
   const [data, theme] = await Promise.all([getShellData(), getTheme()]);
   return (
-    <html lang={lang} suppressHydrationWarning className={`${inter.variable} ${mono.variable}`}>
+    <html lang={lang} suppressHydrationWarning className={`${inter.variable} ${show.variable} ${mono.variable} ${type.variable}`}>
       <head>
         <InlineScript html={SKY_SCRIPT + INTRO_SCRIPT + CURSOR_SCRIPT} />
         {/* the live Dos Moos palette, as on every other page */}

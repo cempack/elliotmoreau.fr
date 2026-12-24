@@ -190,8 +190,8 @@ export type ProjectNote = {
 };
 
 /** Edited in the admin panel: each repo's note (keyed by its lowercased
-    name) and the order Projects lists them in within each shelf (lowercased
-    names; repos not listed follow, most recently worked on first). */
+    name) and the order Projects shows them in (lowercased names; lib/ranking.ts
+    places the ones it leaves out). */
 export type ProjectsContent = {
   notes: Record<string, ProjectNote>;
   order: string[];

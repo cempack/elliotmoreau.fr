@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { getNamespaces, hasLocale } from "@/i18n";
 import { I18nScope } from "@/i18n/client";
 import { appMetadata } from "@/i18n/metadata";
-import { AtlasApp } from "@/components/apps/atlas/AtlasApp";
+import { Journey } from "@/components/apps/atlas/Journey";
 
 export const revalidate = 300;
 
@@ -16,7 +16,7 @@ export default async function AtlasPage({ params }: PageProps<"/[lang]/atlas">) 
   // the app reads live data from the shell's SiteData; the page sends only its strings
   return (
     <I18nScope dict={getNamespaces(lang, "atlas")}>
-      <AtlasApp />
+      <Journey />
     </I18nScope>
   );
 }

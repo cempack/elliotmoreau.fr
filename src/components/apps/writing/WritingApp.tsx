@@ -20,7 +20,8 @@ import { SubscribeForm } from "./SubscribeForm";
 import { BLOG_URL, dateLong, fmt, primaryTag } from "./util";
 import { useContextMenu, useCopy } from "@/components/os/context/ContextMenu";
 
-import { useBookmarks, Volume } from "./Volumes";
+import { useBookmarks } from "./bookmarks";
+import { Volume } from "./Volumes";
 import { Library } from "./Library";
 import { useClassic } from "../home/deskMode";
 

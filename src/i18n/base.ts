@@ -11,6 +11,7 @@ import notfound from "./dict/notfound";
 import dock from "./dict/dock";
 import windowing from "./dict/windowing";
 import system from "./dict/system";
+import terminal from "./dict/terminal";
 import admin from "./dict/admin";
 import type { Locale } from "./config";
 
@@ -32,13 +33,14 @@ export const baseDict = (l: Locale) => ({
   dock: dock[l],
   windowing: windowing[l],
   system: system[l],
+  terminal: terminal[l],
   admin: admin[l],
 });
 
 export type Dict = ReturnType<typeof baseDict>;
 
 /** the namespaces the Texts section can change (the panel's own words stay as written, so it can't be broken from inside) */
-export const EDITABLE = ["home", "system", "dock", "work", "writing", "atlas", "now", "contact", "shell", "windowing", "notfound", "meta"] as const;
+export const EDITABLE = ["home", "system", "dock", "work", "writing", "atlas", "now", "contact", "shell", "windowing", "notfound", "terminal", "meta"] as const;
 
 const flat = new Map<Locale, Record<string, string>>();
 

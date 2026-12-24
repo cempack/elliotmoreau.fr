@@ -57,18 +57,14 @@ const TONE = ["var(--color-label-3)", "", "var(--color-signal)", "var(--color-em
 export function RepoArt({
   name,
   language,
-  caret = false,
   className = "",
 }: {
   name: string;
   language?: string | null;
-  /** a blinking cursor after the last token, as if the file were open */
-  caret?: boolean;
   className?: string;
 }) {
   const accent = langColor(language ?? "");
   const toks = tokens(name);
-  const last = toks[toks.length - 1];
   return (
     <svg viewBox={`0 0 ${W} ${W}`} shapeRendering="crispEdges" aria-hidden focusable="false" className={`em-repo ${className}`}>
       <rect x={0} y={0} width={W} height={W} fill="var(--color-ink-900)" />
@@ -79,9 +75,6 @@ export function RepoArt({
       {[...byFill(toks, (t) => (t.tone === 1 ? accent : TONE[t.tone]))].map(([fill, runs]) => (
         <path key={fill} d={pxPath(runs)} fill={fill} />
       ))}
-      {caret && last && (
-        <rect className="em-repo-caret" x={Math.min(W - 2, last.x + last.w + 1)} y={last.y - 0.5} width={0.75} height={2} fill="var(--color-label)" />
-      )}
     </svg>
   );
 }

@@ -18,7 +18,7 @@ import { env } from "./env";
  * development renders every request anyway.
  */
 
-const ROUTES = ["", "/work", "/blog", "/atlas", "/now", "/contact", "/admin"];
+const ROUTES = ["", "/work", "/blog", "/atlas", "/now", "/contact", "/terminal", "/admin"];
 /** the posts the Blog shows first, the ones a visitor opens */
 const POSTS = 6;
 /** two at a time, so a visitor arriving meanwhile isn't kept waiting behind a queue */

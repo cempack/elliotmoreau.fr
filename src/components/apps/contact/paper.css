@@ -1,0 +1,860 @@
+/* ───────────────────── Mail: the sheet in the typewriter ─────────────────────
+   The paper is the room's own (room/machine.ts). What's here is only what is
+   written on it, laid over it to the pixel, the buttons over it, and Send
+   beside the machine. useMachine.ts sets where all of it is. */
+.tw {
+  --ink: #0a1f4d;
+  --faded: #4a5878;
+  --red: #b3261e;
+  --rule: #0a1f4d40;
+  --sun: #ffc531;
+  /* the same sums as place.ts, for the time before it runs: a phone first */
+  --foot-h: var(--foot, 84px);
+  --w: calc(100vw - 32px);
+  --x: calc(50vw - var(--w) / 2);
+  --top: 104px;
+  --base: calc(100svh - var(--foot-h) - var(--w) * 0.66);
+  position: relative;
+  height: 100%;
+  font: 500 17px/26px var(--font-show);
+  color: var(--ink);
+  color-scheme: light;
+}
+/* the sheet is placed against the window: an animation on what holds it, even
+   a finished one, would become its frame instead */
+body:has(.room-layer) .os-win.os-win[data-app="contact"]:has(.tw) {
+  animation: none;
+}
+.tw-stand {
+  position: fixed;
+  z-index: 1;
+  left: var(--x);
+  top: var(--top);
+  width: var(--w);
+  height: calc(var(--base) - var(--top));
+}
+/* the sheet: it slides when paper comes out of the roller */
+.tw-slip {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.os-win .tw-sheet.tw-sheet {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  margin: 0;
+  padding: 10px 0 6px;
+}
+.tw-view:not([data-off]),
+.tw-letter {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+/* in the room the words only show once the paper is there to carry them */
+.tw[data-room]:not([data-there]) :is(.tw-sheet, .tw-foot, .tw-tabs) {
+  opacity: 0;
+  pointer-events: none;
+}
+.tw-foot,
+.tw-tabs {
+  transition: opacity 0.2s;
+}
+/* without one, the sheet is its own paper */
+.tw:not([data-room]) .tw-sheet {
+  background: #fffdf8;
+  box-shadow: 0 12px 40px #0a1f4d40;
+}
+
+/* ── what to press: flat, round, and it says what it does ── */
+.tw-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 99px;
+  color: var(--ink);
+  background: #fffdf8;
+  font: 650 16px/1 var(--font-show);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    scale 0.15s;
+}
+.tw-btn svg {
+  flex: none;
+}
+.tw-do .tw-btn {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.tw-btn:is([aria-current="page"], [data-main]),
+.tw-do .tw-btn:is([data-main], [data-copied]) {
+  color: #fffdf8;
+  background: var(--ink);
+  box-shadow: none;
+}
+.tw-btn:active {
+  scale: 0.96;
+}
+.tw :is(a, button, summary):focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #fffdf8;
+}
+.tw-tabs {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  display: flex;
+  gap: 6px;
+}
+.tw-tabs .tw-btn {
+  height: 40px;
+  padding: 0 13px;
+  font-size: 15px;
+}
+.tw-tabs .tw-btn::after {
+  content: "";
+  position: absolute;
+  inset: -4px -3px;
+}
+.tw-tabs b {
+  display: grid;
+  min-width: 20px;
+  height: 20px;
+  place-items: center;
+  padding: 0 5px;
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--sun);
+}
+
+/* ── the page ── */
+.tw-scroll,
+.tw-roll {
+  scrollbar-width: none;
+}
+:is(.tw-scroll, .tw-roll)::-webkit-scrollbar {
+  display: none;
+}
+/* one thing scrolls, all of it, and goes out under the edges of the sheet */
+.tw-scroll,
+.tw-view > .tw-roll {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 24px 18px;
+  mask: linear-gradient(transparent, #000 8px calc(100% - 12px), transparent);
+}
+/* what another button brings is there at once, and settles */
+.tw-view:not([data-off]) > .tw-roll {
+  animation: tw-in 0.2s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+@keyframes tw-in {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+.tw :is(input, textarea) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: 0;
+  caret-color: #e0341f;
+}
+.tw :is(input, textarea)::placeholder {
+  color: var(--faded);
+  opacity: 1;
+}
+.tw :is(input, textarea)::selection {
+  background: #ffc53199;
+}
+.tw-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 20px;
+  align-items: start;
+}
+.tw-line {
+  position: relative;
+  height: 44px;
+  border-bottom: 2px solid var(--rule);
+}
+.tw-line input {
+  height: 42px;
+}
+.tw-line:focus-within {
+  border-color: var(--ink);
+}
+.tw-line[data-bad] {
+  border-color: var(--red);
+}
+.tw .tw-subject {
+  grid-column: 1 / -1;
+  height: 52px;
+  margin-top: 8px;
+  font: 700 30px/52px var(--font-show);
+  letter-spacing: -0.02em;
+}
+.tw .tw-subject[data-long] {
+  font-size: 25px;
+}
+.tw .tw-subject[data-long="very"] {
+  font-size: 20px;
+  letter-spacing: -0.01em;
+}
+.tw .tw-body {
+  field-sizing: content;
+  min-height: 78px;
+  margin-top: 4px;
+  resize: none;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+.tw-stamp {
+  position: relative;
+  display: block;
+  width: 78px;
+  margin-top: 6px;
+  rotate: 3deg;
+}
+.tw-stamp svg {
+  display: block;
+  width: 100%;
+}
+.tw-stamp > svg:first-child {
+  filter: drop-shadow(0 1px 1px #0a1f4d59);
+}
+.tw-small {
+  min-height: 22px;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--faded);
+}
+.tw-small[data-same] {
+  color: #17633a;
+  font-weight: 700;
+}
+.tw :is(.tw-small[data-wrong], .tw-error) {
+  color: var(--red);
+  font-weight: 700;
+}
+.tw-word {
+  text-decoration: underline 2px;
+  text-underline-offset: 4px;
+}
+
+/* ── Send, and what it may have to say. On a phone it's a bar under the sheet ── */
+.tw-foot {
+  position: fixed;
+  z-index: 2;
+  left: var(--x);
+  top: calc(var(--base) + 14px);
+  width: var(--w);
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tw-send {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 48px;
+  margin-left: auto;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 99px;
+  color: var(--ink);
+  background: var(--sun);
+  font: 750 20px/1 var(--font-show);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    scale 0.15s,
+    background 0.15s;
+}
+.tw-send svg {
+  width: 21px;
+  height: 21px;
+  transition: translate 0.2s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.tw-send:active:not(:disabled) {
+  scale: 0.94;
+}
+.tw-send:disabled {
+  opacity: 0.75;
+}
+@media (hover: hover) {
+  .tw-send:hover:not(:disabled) {
+    background: #ffd55e;
+  }
+  .tw-send:hover:not(:disabled) svg {
+    translate: 4px -2px;
+  }
+  .tw-btn:hover:not([aria-current], [data-main]) {
+    color: #fffdf8;
+    background: var(--ink);
+  }
+}
+.tw-note {
+  position: relative;
+  padding: 10px 16px;
+  border-radius: 18px;
+  color: #fffdf8;
+  background: var(--ink);
+  font: 600 15px/20px var(--font-show);
+  text-wrap: balance;
+}
+.tw-note[data-bad] {
+  background: var(--red);
+}
+.tw-note ~ .tw-private {
+  display: none;
+}
+.tw-private {
+  position: relative;
+}
+.tw-private summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 99px;
+  color: var(--ink);
+  background: #fffdf8;
+  font: 650 15px/1 var(--font-show);
+  cursor: pointer;
+  list-style: none;
+}
+.tw-private summary::-webkit-details-marker {
+  display: none;
+}
+.tw-private p {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  bottom: calc(100% + 10px);
+  width: min(300px, calc(100vw - 40px));
+  padding: 16px 18px;
+  border-radius: 18px;
+  color: #fffdf8;
+  background: var(--ink);
+  font: 500 15px/21px var(--font-show);
+}
+.tw-human[data-asking] {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  width: 300px;
+  padding: 8px;
+  border-radius: 12px;
+  background: #fffdf8;
+  box-shadow: 0 8px 30px #0a1f4d40;
+}
+
+/* the keys of the machine, under the sheet */
+.tw-keys {
+  position: fixed;
+  left: calc(var(--x) - 20px);
+  top: calc(var(--base) + 24px);
+  width: calc(var(--w) + 40px);
+  bottom: var(--foot-h);
+  touch-action: manipulation;
+}
+.tw:not([data-there]) .tw-keys {
+  display: none;
+}
+
+/* ── what became of the letter ── */
+.tw-said h2,
+.tw-key h2,
+.tw .app-contact-title,
+.tw .app-contact-thread-title {
+  margin: 0 0 10px;
+  font: 700 38px/42px var(--font-show);
+  letter-spacing: -0.025em;
+  color: var(--ink);
+  outline: none;
+}
+.tw-said .tw-stamp {
+  float: right;
+  width: 92px;
+  margin: 6px 0 22px 172px;
+}
+.tw-said p {
+  text-wrap: pretty;
+}
+.tw-do {
+  display: flex;
+  clear: both;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 22px 0 4px;
+}
+.tw-mark {
+  /* beside the stamp, never over it: Poupie has to stay in full view */
+  position: absolute;
+  top: 12px;
+  right: calc(100% + 14px);
+  width: 146px !important;
+  overflow: visible;
+  color: #1c3f8f;
+  opacity: 0.88;
+  mix-blend-mode: multiply;
+  rotate: -9deg;
+  font: 700 20px/1 var(--font-show);
+}
+.tw[data-there] .tw-mark {
+  animation: tw-mark 0.18s cubic-bezier(0.3, 0, 0.9, 0.4) 0.25s backwards;
+}
+@keyframes tw-mark {
+  from {
+    opacity: 0;
+    scale: 1.7;
+  }
+}
+
+/* ── the profiles ── */
+.tw-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+}
+.tw-list a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 58px;
+  padding: 0 16px;
+  border-radius: 14px;
+  color: var(--ink);
+  background: #0a1f4d12;
+  font: 650 17px/1 var(--font-show);
+  text-decoration: none;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    scale 0.15s;
+}
+.tw-list svg {
+  flex: none;
+  width: 27px;
+  height: 27px;
+}
+.tw-list b {
+  font-weight: inherit;
+}
+.tw-list a:hover {
+  color: #fffdf8;
+  background: var(--ink);
+}
+.tw-list a:active {
+  scale: 0.97;
+}
+
+/* ── the key ── */
+.tw .tw-fp {
+  margin: 6px 0;
+  font-size: 23px;
+  line-height: 33px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  word-spacing: 0.3ch;
+}
+.tw-fp [data-match="ok"] {
+  color: #17633a;
+}
+.tw-fp [data-match="bad"] {
+  color: var(--red);
+  text-decoration: line-through 2px;
+}
+.tw-key .tw-line {
+  margin: 8px 0 6px;
+}
+.tw-key .tw-do {
+  padding-top: 8px;
+}
+
+/* ── letters already sent ── */
+.tw .app-contact-sent {
+  display: block;
+}
+.tw .app-contact-sent[data-open] > .app-contact-sent-list,
+.tw .app-contact-sent:not([data-open]) > .app-contact-sent-pane,
+.tw
+  :is(
+    .app-contact-sent-lead,
+    .app-contact-sent-list > .app-contact-sent-note,
+    .app-contact-sent-list .app-contact-eyebrow,
+    .app-contact-letter-env,
+    .app-contact-msg-avatar,
+    .app-contact-replybox-label,
+    .app-contact-replybox-foot .tabular
+  ) {
+  display: none;
+}
+.tw
+  :is(
+    .app-contact-eyebrow,
+    .app-contact-sent-note,
+    .app-contact-sent-pane .app-contact-sent-note,
+    .app-contact-letter-meta,
+    .app-contact-letter-state,
+    .app-contact-msg-time,
+    .app-contact-thread-wait,
+    .app-contact-status
+  ) {
+  margin: 0;
+  font: 500 15px/21px var(--font-show);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--faded);
+}
+.tw :is(.app-contact-letters, .app-contact-msgs) {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 14px;
+}
+.tw .app-contact-letter {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 11px 16px;
+  border-radius: 14px;
+  background: #0a1f4d12;
+  box-shadow: none;
+}
+.tw .app-contact-letter-text {
+  gap: 0;
+}
+.tw :is(.app-contact-letter-subject, .app-contact-msg-from) {
+  font: 650 17px/24px var(--font-show);
+  letter-spacing: 0;
+  color: var(--ink);
+}
+.tw .app-contact-letter-state {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.tw
+  :is(.app-contact-letter-state, .app-contact-eyebrow)[data-state="new"] {
+  width: max-content;
+  padding: 3px 10px;
+  border-radius: 99px;
+  color: var(--ink);
+  background: var(--sun);
+  font-weight: 700;
+}
+.tw :is(.app-contact-thread-back, .app-contact-btn) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: auto;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 99px;
+  color: var(--ink);
+  font: 650 16px/1 var(--font-show);
+  text-shadow: none;
+  background: none;
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.tw .app-contact-btn--primary {
+  background: var(--sun);
+  box-shadow: none;
+}
+.tw .app-contact-thread-back {
+  margin: 0 0 16px;
+}
+.tw .app-contact-msg,
+.tw .app-contact-msg[data-dir="out"] {
+  padding: 12px 16px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: #0a1f4d12;
+  box-shadow: none;
+}
+.tw .app-contact-msg[data-dir="out"] {
+  background: #ffc53159;
+}
+.tw .app-contact-msg-body {
+  margin-top: 2px;
+  font: inherit;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+.tw .app-contact-replybox {
+  margin: 10px 0 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.tw .app-contact-replybox-text {
+  min-height: 78px;
+  field-sizing: content;
+  border-bottom: 2px solid var(--rule);
+}
+.tw .app-contact-replybox-foot {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+  border: 0;
+  background: none;
+}
+
+/* with the visitor's own keyboard up there is only the letter, and Send */
+.tw[data-typing] .tw-tabs {
+  visibility: hidden;
+}
+.tw[data-typing] .tw-foot {
+  top: calc(var(--base) + 9px);
+}
+body:has(.tw[data-typing]) :is(.corner, .shelf),
+body:has(.tw[data-typing]) .os-win[data-app="contact"] .os-bare-tools {
+  visibility: hidden;
+}
+/* a stamp takes the room of a word there */
+@media (max-width: 719px) {
+  .tw .tw-stamp {
+    width: 70px;
+  }
+  .tw[data-typing] .tw-head .tw-stamp {
+    display: none;
+  }
+}
+@media (max-width: 719px) {
+  .tw-tabs:has(:nth-child(4)) svg {
+    display: none;
+  }
+  .tw-said h2 {
+    clear: both;
+  }
+  .tw-said .tw-mark {
+    top: 4px;
+    width: 124px !important;
+  }
+}
+@media (max-width: 359px) {
+  .tw {
+    --w: calc(100vw - 24px);
+  }
+}
+/* the way back is the Dock's; the cross is there when the Dock isn't */
+@media (min-height: 680px), (max-width: 719px) and (orientation: portrait) {
+  .os-win[data-app="contact"]:has(.tw) .os-bare-tools {
+    display: none;
+  }
+}
+
+/* a phone on its side: Send stands next to the sheet, and the Dock waits outside */
+@media (max-height: 559px) and (orientation: landscape) {
+  .tw {
+    --w: min(560px, calc(100vw - 210px));
+    --x: min(calc(50vw - var(--w) / 2), calc(100vw - var(--w) - 178px));
+    --base: calc(100svh - 26px);
+  }
+  .tw .tw-foot {
+    left: calc(var(--x) + var(--w) + 16px);
+    top: auto;
+    bottom: 26px;
+    width: 146px;
+    height: auto;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .tw[data-typing] .tw-foot {
+    top: auto;
+    bottom: calc(100% - var(--base));
+  }
+  .tw-send {
+    margin: 0;
+  }
+  .tw-private summary {
+    width: 100%;
+    justify-content: center;
+  }
+  .tw-private p {
+    left: auto;
+    right: 0;
+  }
+  .tw-who {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  body:has(.tw) .shelf {
+    visibility: hidden;
+  }
+}
+
+/* wider: the sheet is as long as the letter, and Send is a key beside it */
+@media (min-width: 720px) and (min-height: 560px) {
+  .tw {
+    --w: min(
+      600px,
+      max(380px, calc((100svh - var(--foot-h)) * 0.56)),
+      calc((50vw - 124px) / 0.67)
+    );
+  }
+  .tw-stand {
+    /* what's still in the roller doesn't show */
+    clip-path: inset(-60px -60px 0);
+  }
+  .os-win .tw-sheet.tw-sheet {
+    flex: 0 1 auto;
+    padding: 24px 0 18px;
+  }
+  .tw-scroll {
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+    padding: 0;
+    mask: none;
+  }
+  .tw-head {
+    flex: none;
+    padding: 0 34px;
+  }
+  .tw .tw-roll {
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 6px 34px 24px;
+    /* a line fades out well before it could touch the metal bar */
+    mask: linear-gradient(
+      transparent,
+      #000 8px calc(100% - 24px),
+      transparent calc(100% - 2px)
+    );
+  }
+  .tw-line {
+    height: 40px;
+  }
+  .tw-line input {
+    height: 38px;
+  }
+  .tw .tw-subject {
+    margin-top: 12px;
+  }
+  .tw .tw-subject:not([data-long]) {
+    font-size: 34px;
+  }
+  .tw .tw-body {
+    min-height: 52px;
+    margin-top: 0;
+  }
+  .tw-foot {
+    left: calc(var(--x) + var(--w) * 1.17);
+    top: auto;
+    bottom: calc(100svh - var(--base) - 8px);
+    width: min(260px, calc(100vw - var(--x) - var(--w) * 1.17 - 16px));
+    height: auto;
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 14px;
+  }
+  /* a round key, ring and all */
+  .tw-send {
+    order: 1;
+    width: 108px;
+    height: 108px;
+    margin: 0;
+    padding: 0;
+    flex-direction: column;
+    gap: 9px;
+    box-shadow:
+      inset 0 0 0 5px var(--sun),
+      inset 0 0 0 8px var(--ink);
+    font-size: 18px;
+  }
+  .tw-send svg {
+    width: 28px;
+    height: 28px;
+  }
+  .tw-private {
+    order: 0;
+  }
+  .tw-note {
+    order: 2;
+  }
+  .tw-private p {
+    bottom: auto;
+    top: calc(100% + 8px);
+    width: 250px;
+  }
+  .tw-human[data-asking] {
+    right: auto;
+    left: 0;
+    bottom: calc(100% + 12px);
+  }
+  .tw[data-typing] .tw-foot {
+    top: auto;
+  }
+}
+/* not much height: who it's from on one line, and the Dock steps out for the keys */
+@media (min-width: 720px) and (min-height: 560px) and (max-height: 679px) {
+  .tw {
+    --foot-h: 16px;
+  }
+  .tw-who {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .tw-head .tw-stamp {
+    width: 56px;
+    margin-top: 0;
+  }
+  body:has(.tw) .shelf {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tw :is(.tw-btn, .tw-send, .tw-send svg, .tw-list a, .tw-foot, .tw-tabs) {
+    transition: none;
+  }
+  .tw-view:not([data-off]) > .tw-roll,
+  .tw[data-there] .tw-mark {
+    animation: none;
+  }
+}
