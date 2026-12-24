@@ -1,5 +1,6 @@
 "use client";
 
+import { released } from "../press";
 import Link, { useLinkStatus } from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -87,10 +88,16 @@ export function Shelf() {
   useEffect(() => {
     const is = (el: EventTarget | null) => el instanceof HTMLElement && el.matches(KBD_FIELDS);
     const on = (e: FocusEvent) => setTyping(is(e.target));
-    const off = (e: FocusEvent) => setTyping(is(e.relatedTarget));
+    let un = () => {};
+    // (it comes back once the button that took the focus has been pressed, not under the finger)
+    const off = () => {
+      un();
+      un = released(() => setTyping(is(document.activeElement)));
+    };
     document.addEventListener("focusin", on);
     document.addEventListener("focusout", off);
     return () => {
+      un();
       document.removeEventListener("focusin", on);
       document.removeEventListener("focusout", off);
     };

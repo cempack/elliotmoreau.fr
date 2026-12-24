@@ -4,7 +4,7 @@ import "./context.css";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
-import { rememberLocale, switchLocaleHref, useI18n } from "@/i18n/client";
+import { rememberLocale, switchLocaleHere, useI18n } from "@/i18n/client";
 import { usePalette } from "@/components/ui/palette";
 import { useToast } from "@/components/Toasts";
 import { PixelGlyph, type Cells } from "@/components/glyphs";
@@ -195,7 +195,7 @@ export function ContextMenu() {
             const to = lang === "en" ? "fr" : "en";
             sound.blip("toggle");
             rememberLocale(to);
-            router.push(switchLocaleHref(pathname, to), { scroll: false });
+            router.push(switchLocaleHere(pathname, to), { scroll: false });
           },
         },
       ],

@@ -71,3 +71,6 @@ export function rememberLocale(lang: Locale) {
 export function switchLocaleHref(pathname: string, to: Locale) {
   return localePath(to, stripLocale(pathname));
 }
+
+/** The same, down to the project, trip or sheet that is open now (only known in the browser, when it's pressed). */
+export const switchLocaleHere = (pathname: string, to: Locale) => switchLocaleHref(pathname, to) + window.location.search + window.location.hash;

@@ -332,6 +332,7 @@ export function TerminalApp() {
     <section
       ref={root}
       className="scene code"
+      data-flat={flat || undefined}
       aria-label={w.label}
       data-help={help || undefined}
       onPointerDown={(e) => {

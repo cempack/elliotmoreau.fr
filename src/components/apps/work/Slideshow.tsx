@@ -145,8 +145,10 @@ export function Slideshow() {
       if (name === repo?.name) return;
       blip("select");
       visit({ repo: name }, !!where.repo);
+      // (without the room, what's said about it stands over the pictures)
+      if (flat) window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
     },
-    [blip, repo, where.repo]
+    [blip, flat, repo, where.repo]
   );
   const along = useCallback(
     (by: number) => {
@@ -160,7 +162,7 @@ export function Slideshow() {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
-      if ((e.target as Element | null)?.closest?.("input, textarea, select, [contenteditable]") || document.querySelector('[role="dialog"], [role="menu"]')) return;
+      if ((e.target as Element | null)?.closest?.("input, textarea, select, video, [contenteditable]") || document.querySelector('[role="dialog"], [role="menu"]')) return;
       if (e.key === "Escape" && close) {
         e.stopPropagation();
         setClose(false);
@@ -275,6 +277,9 @@ export function Slideshow() {
           machine.current?.shadow();
         }}
       />
+      {!flat && repo && (
+        <button type="button" className="show-canvas" data-slide="" aria-pressed={close} aria-label={w.enlarge} onClick={() => setClose(!close)} />
+      )}
       <ul className="show-slides">
         {all.map((r) => (
           <li key={r.name}>

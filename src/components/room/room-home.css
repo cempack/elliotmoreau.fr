@@ -152,3 +152,15 @@
 .room-ball:active {
   cursor: grabbing;
 }
+/* it lies still for who asked for less movement */
+@media (prefers-reduced-motion: reduce) {
+  .room-ball {
+    display: none;
+  }
+}
+/* what an upright photo leaves out isn't there for the keyboard either */
+@media (max-aspect-ratio: 115 / 100) {
+  .room-home:not([data-live]) .room-spot[data-beside] {
+    visibility: hidden;
+  }
+}

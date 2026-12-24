@@ -17,6 +17,19 @@
 .lib-book .bk {
   box-shadow: 3px 1px 0 -1px #fffdf8, 0 8px 18px rgb(8 10 40 / 0.45);
 }
+@media (max-width: 340px) {
+  .sign.lib-sign div {
+    gap: 6px;
+  }
+}
+/* without the room, the chosen one stands out by itself */
+.lib-book .bk {
+  transition: translate 0.24s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.lib-book[data-picked] .bk {
+  translate: 0 -10px;
+  outline: 4px solid #ffc531;
+}
 /* the light of the hour, on covers drawn over the photo */
 html[data-sky="night"] .lib-book .bk::after,
 html[data-sky="dusk"] .lib-book .bk::after {

@@ -322,6 +322,11 @@ export function RoomLayer() {
       if (typeof cancelIdleCallback === "function") cancelIdleCallback(idle as number);
       else window.clearTimeout(idle as number);
       quit();
+      // (another language brings another layer, on a canvas of its own: it starts behind the photo too)
+      if (status.get() === "on") {
+        loaded.set(0);
+        status.set("wait");
+      }
     };
   }, [life]);
 

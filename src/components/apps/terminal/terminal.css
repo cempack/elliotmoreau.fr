@@ -146,6 +146,32 @@
   opacity: 1;
   scale: 1;
 }
+/* without the room there is nothing to point at: the names stand in rows */
+.code[data-flat][data-help] .code-things {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--safe-top, 0px) + 84px);
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 8px;
+  max-width: 760px;
+  margin-inline: auto;
+  padding: 0 18px;
+}
+.code[data-flat][data-help] .code-things button {
+  position: relative;
+  visibility: visible;
+}
+.code[data-flat][data-help] .code-things b {
+  position: static;
+  display: block;
+  padding: 11px 14px 12px;
+  translate: none;
+  pointer-events: auto;
+}
 .code-flat {
   position: absolute;
   inset: 0;
