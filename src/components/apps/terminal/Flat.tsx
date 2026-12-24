@@ -15,7 +15,7 @@ let source: Promise<string> | null = null;
 export function Flat({ named, said, phase }: { named: Thing | null; said: string; phase: SkyPhase }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   // (Poupie moves about: the photo can't say where she is)
-  const spot = named?.id === "poupie" ? undefined : named?.spot ?? ({ globe: "atlas", records: "now", typewriter: "contact", computer: "work", neon: "neon", lantern: "lantern", window: "window" } as Record<string, keyof typeof seats.wide | undefined>)[named?.id ?? ""];
+  const spot = named?.id === "poupie" ? undefined : named?.spot ?? ({ globe: "atlas", records: "now", typewriter: "contact", computer: "work", letters: "letters", lantern: "lantern", window: "window" } as Record<string, keyof typeof seats.wide | undefined>)[named?.id ?? ""];
   useEffect(() => {
     const cv = canvas.current;
     if (!cv) return;

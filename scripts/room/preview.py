@@ -102,7 +102,7 @@ s.collection.objects.link(fill)
 for m, k in room.material.__globals__["GLOW"].items():
     mt = bpy.data.materials.get(m)
     if mt:
-        mt.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = k[1] * {"neon": max(lamps * 2.2, 0.8), "lampglow": lamps * 0.5, "lantern": lamps * 0.32}[m]
+        mt.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = k[1] * {"washi": lamps * 0.4, "lampglow": lamps * 0.5, "lantern": lamps * 0.32}[m]
 v = bpy.data.materials["view"].node_tree.nodes["Principled BSDF"]
 nt = bpy.data.materials["view"].node_tree
 for k in list(v.inputs["Base Color"].links):

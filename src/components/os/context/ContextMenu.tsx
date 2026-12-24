@@ -60,7 +60,7 @@ const LEAVE = 130;
 /** a right button held from the click and released over an item picks it, once it has had time to be seen */
 const HOLD_PICK = 260;
 
-const LAMPS = ["lantern", "desk", "shelf", "neon"] as const;
+const LAMPS = ["lantern", "desk", "shelf", "letters"] as const;
 
 type Open = {
   id: number;

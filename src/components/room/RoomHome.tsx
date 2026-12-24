@@ -29,9 +29,9 @@ const DOORS: Door[] = [
   { spot: "now", app: "now" },
   { spot: "atlas", app: "atlas" },
 ];
-const SWITCHES: { spot: Extract<Spot, "lantern" | "neon">; lamp: Lamp; text: "lamp" | "neon" }[] = [
+const SWITCHES: { spot: Extract<Spot, "lantern" | "letters">; lamp: Lamp; text: "lamp" | "letters" }[] = [
   { spot: "lantern", lamp: "lantern", text: "lamp" },
-  { spot: "neon", lamp: "neon", text: "neon" },
+  { spot: "letters", lamp: "letters", text: "letters" },
 ];
 
 /** a phone's four views of the room (room.ts, STOPS), and the one it opens on */

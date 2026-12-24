@@ -18,7 +18,7 @@ import { useKeyboardRoom } from "./useKeyboardRoom";
 import { Flat } from "./Flat";
 import { THINGS, meant, nameOf, plain, promising, type Order, type Thing } from "./things";
 
-const LAMPS: Lamp[] = ["lantern", "shelf", "desk", "neon"];
+const LAMPS: Lamp[] = ["lantern", "shelf", "desk", "letters"];
 /** what it types by itself while nobody does ("": hello, which nothing answers to) */
 const SHOWN = ["poupie", "globe", "typewriter", "", "duck", "records", "croissant"];
 const narrow = () => window.innerWidth / window.innerHeight < 1.15;

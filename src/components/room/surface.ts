@@ -35,7 +35,7 @@ import { fill, unpack, type RoomFile, type RoomMaterial } from "./load";
 /**
  * What things in the room are made of. The light on them was worked out
  * ahead of time in layers (the sky, the flat behind you, the sun's bounce,
- * each lamp, the neon), as a shared picture for the big surfaces and on the
+ * each lamp, the name on the wall), as a shared picture for the big surfaces and on the
  * corners of the small ones. Here the layers are added up again, each as
  * strong as it is right now, so every lamp is a switch and the day can turn.
  */
@@ -243,6 +243,44 @@ export function dress(m: MeshStandardMaterial, shared: Shared, groups: number, o
   };
   m.customProgramCacheKey = () => `room-${o.mapped}-${!!o.print}-${!!o.paper}-${!!o.creased}`;
   return m;
+}
+
+/** the space between two ribs of the letters, in metres (scripts/room/letters.py) */
+const RIB = 0.0135;
+/**
+ * The paper of the letters on the wall: ribs, fibres and a cloudy thickness,
+ * which the daylight falls on and the bulbs shine through. How near a bulb is
+ * comes with every corner; far away, where a rib is finer than a pixel, the
+ * ribs melt into the sheet.
+ */
+export function washi(shared: Shared, groups: number) {
+  const l = lightDecl(groups);
+  return new ShaderMaterial({
+    uniforms: { ...shared, uOn: { value: 0 } },
+    vertexShader: `attribute vec4 aColor; ${l.decl} varying vec3 vN, vV, vAt; varying float vGlow;
+      void main(){ vec4 w = modelMatrix*vec4(position, 1.); vN = normal; vV = cameraPosition - w.xyz; vAt = w.xyz; vGlow = aColor.r*aColor.r*1.1; ${l.sum} gl_Position = projectionMatrix*viewMatrix*w; }`,
+    fragmentShader: `varying vec3 vN, vV, vAt, vBaked; varying float vGlow; uniform float uOn;
+      float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
+      float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f *= f*(3. - 2.*f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }
+      float hair(vec2 p, float a){ vec2 q = vec2(p.x*cos(a) - p.y*sin(a), (p.x*sin(a) + p.y*cos(a))*.13); return max(1. - abs(noise(q*150.) - .5)*30., 0.); }
+      void main(){
+        vec3 n = normalize(vN); float rib = vAt.y/${RIB}, wide = fwidth(rib), near = 1. - smoothstep(.22, .6, wide), fine = 1. - smoothstep(.06, .25, wide);
+        float t = fract(rib) - .5;
+        float wire = mix(.06, smoothstep(.4 - wide*.5, .5, abs(t)), near);
+        vec3 b = normalize(n + vec3(0., t*1.1*near, 0.));
+        float cloud = noise(vAt.xy*46.)*.65 + noise(vAt.xy*130.)*.35;
+        float fibre = fine > 0. ? max(hair(vAt.xy, .5), max(hair(vAt.xy + 3., -.9), hair(vAt.xy + 7., 1.7)))*fine : 0.;
+        float sheet = clamp(.8 + .44*(cloud - .1) - .16*fibre - .5*wire, 0., 1.2);
+        vec3 body = mix(vec3(.42, .31, .19), vec3(.95, .87, .71), min(sheet, 1.));
+        const vec3 L = vec3(-.62, .5, .6);
+        vec3 c = body*vBaked*max(1. + .6*(dot(b, L) - dot(n, L)), 0.);
+        // turned away, the light comes through more paper: warmer and dimmer; and the letters come on one after the other
+        float on = smoothstep(0., 1., uOn*1.8 - .8*clamp((vAt.x - 1.4)/1.25, 0., 1.));
+        float face = 1. - .6*pow(1. - max(dot(n, normalize(vV)), 0.), 1.5);
+        float g = vGlow*face;
+        c += mix(vec3(1., .36, .05), vec3(1., .7, .33), clamp(g*.95 - .1, 0., 1.))*g*sheet*on*LIT;
+        gl_FragColor = vec4(c, 1.); }`.replace("LIT", "1.6"),
+  });
 }
 
 const coming: Promise<Texture | null>[] = [];
