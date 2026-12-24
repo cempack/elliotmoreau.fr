@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
 
 export type Signup = "idle" | "sending" | "done" | "exists" | "invalid" | "error";
@@ -10,9 +11,10 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /**
  * Being told about new posts: sends { email } to /api/newsletter, which
- * creates the Ghost member and answers { ok, already, reason }.
+ * keeps the address and answers { ok, already, reason }.
  */
 export function useSignup() {
+  const { lang } = useI18n();
   const { blip } = useSound();
   const [email, setEmail] = useState("");
   const [state, setState] = useState<Signup>("idle");
@@ -26,7 +28,7 @@ export function useSignup() {
     if (!EMAIL_RE.test(email.trim())) return end("invalid");
     setState("sending");
     try {
-      const res = await fetch("/api/newsletter", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: email.trim() }) });
+      const res = await fetch("/api/newsletter", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: email.trim(), lang }) });
       const json = (await res.json().catch(() => null)) as { ok?: boolean; already?: boolean; reason?: string } | null;
       end(json?.ok ? (json.already ? "exists" : "done") : json?.reason === "invalid" ? "invalid" : "error");
     } catch {

@@ -1,11 +1,11 @@
 "use client";
-import { Bookmark, Chevron, Out } from "@/components/Out";
+import { Bookmark, Chevron } from "@/components/Out";
 
 import "./writing.css";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { GhostPost } from "@/lib/ghost";
+import type { Post } from "@/lib/posts";
 import { SITE_URL } from "@/i18n/config";
 import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
@@ -22,7 +22,7 @@ import { useClassic } from "../home/deskMode";
 import { G_COPY } from "./glyphs";
 import { dateLong, fmt, primaryTag } from "./util";
 
-type Props = { post: GhostPost; html: string; newer: Neighbour; older: Neighbour; sample: boolean };
+type Props = { post: Post; html: string; newer: Neighbour; older: Neighbour; sample: boolean };
 
 /** In the room a post is a book you hold; the classic desktop keeps its window. */
 export function Article(props: Props) {
@@ -31,9 +31,9 @@ export function Article(props: Props) {
 
 /**
  * A post read in full, in the Writing window: its facing page, the post as
- * Elliot wrote it (from the blog, cleaned on the server), then a way to
+ * Elliot wrote it (cleaned on the server), then a way to
  * answer (Write back opens Mail with the subject filled), the next and
- * previous posts, and the newsletter. The blog stays one link away.
+ * previous posts, and the newsletter.
  */
 function ArticleWindow({ post, html, newer, older, sample }: Props) {
   const { saved, toggle } = useBookmarks();
@@ -81,14 +81,11 @@ function ArticleWindow({ post, html, newer, older, sample }: Props) {
     }
   };
 
-  // right-click in a post: the blog's page, back to the list (its link is the window's)
+  // right-click in a post: back to the list (its link is the window's)
   const articleRef = useRef<HTMLElement>(null);
   const router = useRouter();
   useContextMenu(articleRef, () => ({
     items: [
-      ...(post.url
-        ? [{ label: t.shell.context.blogPost, onSelect: () => window.open(post.url, "_blank", "noopener") }]
-        : []),
       { label: w.allPosts, onSelect: () => router.push(back) },
     ],
   }));
@@ -162,20 +159,6 @@ function ArticleWindow({ post, html, newer, older, sample }: Props) {
               {post.excerpt && <p className="app-writing-dek">{post.excerpt}</p>}
               <p className="app-writing-article-by">
                 <span className="app-writing-author-name">{w.author}</span>
-                {post.url && !sample && (
-                  <a
-                    href={post.url}
-                    target="_blank"
-                    rel="noopener"
-                    className="app-writing-article-blog"
-                    aria-label={fmt(w.onBlogLabel, { title: post.title })}
-                  >
-                    {w.onBlog}{" "}
-                    <span aria-hidden>
-                      <Out />
-                    </span>
-                  </a>
-                )}
               </p>
               {sample && <p className="app-writing-article-sample">{w.sampleBody}</p>}
             </div>
@@ -183,7 +166,7 @@ function ArticleWindow({ post, html, newer, older, sample }: Props) {
 
           <div className="app-writing-body">
             {/* cleaned on the server (src/lib/postHtml.ts): an allowlist, no scripts or handlers */}
-            <div ref={proseRef} className="app-writing-prose" dangerouslySetInnerHTML={{ __html: html }} />
+            <div ref={proseRef} className="app-writing-prose" lang={post.lang} dangerouslySetInnerHTML={{ __html: html }} />
 
             <div className="reader-reply">
               <Link href={reply} className="app-writing-writeback-cta">

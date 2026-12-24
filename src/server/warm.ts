@@ -5,8 +5,8 @@ import { env } from "./env";
 /**
  * Render every page ahead of its visitors. Marking the pages stale (at
  * boot, after an edit in the admin panel, after a theme push) makes each
- * one's next visit wait for its render, one to two seconds when GitHub,
- * Spotify and Ghost have to be asked again. So the server makes those
+ * one's next visit wait for its render, one to two seconds when GitHub
+ * and Spotify have to be asked again. So the server makes those
  * visits itself, in the background, right after: the Desktop, every app,
  * the admin panel and the newest posts, in both languages. A page load and
  * the prefetches behind it then find everything rendered.
@@ -83,10 +83,10 @@ async function markStale() {
   }
 }
 
-/** the newest posts' paths ("/blog/slug"), or none without Ghost */
+/** the newest posts' paths ("/blog/slug") */
 async function posts() {
-  const { getLatestPosts } = await import("@/lib/ghost");
-  return ((await getLatestPosts(POSTS)) ?? []).map((p) => `/blog/${p.slug}`);
+  const { getLatestPosts } = await import("./blog");
+  return (getLatestPosts(POSTS) ?? []).map((p) => `/blog/${p.slug}`);
 }
 
 async function visit(path: string) {

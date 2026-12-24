@@ -1,0 +1,261 @@
+/* ───────────── the blog: its shelf, and the sheet a post is written on ───────────── */
+
+.blog-shelf {
+  display: grid;
+  gap: 32px;
+  max-width: 760px;
+}
+.blog-shelf .adm-h2 {
+  margin-bottom: 6px;
+}
+.blog-row {
+  gap: 16px;
+}
+.blog-row-book {
+  flex: none;
+  width: 42px;
+}
+.blog-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 22px;
+  color: var(--soft);
+}
+
+.blog-edit {
+  /* the reader's own colours (writing/reader.css) */
+  --text: #0a1f4d;
+  --cloth: #2f2b8f;
+  --tint: rgb(10 31 77 / 0.07);
+  display: grid;
+  gap: 32px;
+}
+.blog-sheet {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--paper);
+  border-radius: var(--round);
+}
+.blog-acts {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.blog-acts p {
+  margin-right: auto;
+  color: var(--soft);
+}
+.blog-acts p[data-state="bad"] {
+  color: var(--bad);
+  font-weight: 600;
+}
+.blog-sheet > .adm-notice {
+  margin: 14px 0;
+}
+.blog-page {
+  flex: 1;
+  width: 100%;
+  max-width: 612px;
+  margin-inline: auto;
+  color: var(--text);
+}
+.adm-input.blog-title {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: 760 44px/1.04 var(--font-show);
+  letter-spacing: -0.025em;
+  resize: none;
+}
+.adm-input.blog-title:focus-visible {
+  outline: 0;
+}
+.blog-title::placeholder,
+.blog-body .is-editor-empty:first-child::before {
+  color: #44507a;
+  opacity: 0.72;
+}
+.blog-body .is-editor-empty:first-child::before {
+  float: left;
+  height: 0;
+  content: attr(data-placeholder);
+  pointer-events: none;
+}
+.blog-body .prose {
+  min-height: 46svh;
+  margin-top: 22px;
+  padding-bottom: 40px;
+  outline: 0;
+  font-family: var(--font-book), Georgia, serif;
+  white-space: pre-wrap;
+}
+.blog-body .prose a {
+  cursor: text;
+}
+.blog-body .prose img {
+  height: auto;
+  margin-block: 1.6em;
+}
+.blog-body .prose img.ProseMirror-selectednode {
+  outline: 3px solid var(--press);
+  outline-offset: 3px;
+}
+
+.blog-tools {
+  position: sticky;
+  z-index: 10;
+  bottom: 0;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px;
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: 0 0 var(--round) var(--round);
+}
+.blog-tools > :is(form, div) {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  max-width: 612px;
+}
+.blog-tools button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--ctl);
+  height: var(--ctl);
+  border-radius: var(--round);
+  color: var(--press);
+}
+.blog-tools button svg {
+  width: 23px;
+  height: 23px;
+}
+.blog-tools button[aria-pressed="true"] {
+  background: var(--press);
+  color: #fff;
+}
+.blog-tools button:disabled {
+  color: var(--soft);
+  opacity: 0.6;
+}
+@media (hover: hover) {
+  .blog-tools button:not([aria-pressed="true"], :disabled):hover {
+    background: #2f2b8f17;
+  }
+}
+
+.blog-side {
+  display: grid;
+  align-content: start;
+  gap: 24px;
+  min-width: 0;
+}
+.blog-book {
+  width: 190px;
+  box-shadow: 0 14px 30px #2b0f2438;
+}
+.blog-cover {
+  display: grid;
+  gap: 8px;
+}
+.blog-cover img {
+  width: 100%;
+  max-height: 200px;
+  border-radius: var(--round);
+  object-fit: cover;
+}
+.blog-more {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+@media (min-width: 1024px) {
+  .blog-edit {
+    grid-template-columns: minmax(0, 1fr) 270px;
+    gap: 48px;
+    max-width: 1180px;
+    width: 100%;
+    margin-inline: auto;
+  }
+  /* over the edge of the river, like a letter */
+  .blog-sheet,
+  .blog-side {
+    margin-top: -83px;
+  }
+  .blog-side {
+    position: relative;
+  }
+  .blog-acts {
+    padding: 18px 24px;
+  }
+  .blog-sheet > .adm-notice {
+    margin: 0 24px 14px;
+  }
+  .blog-page {
+    padding-top: 26px;
+  }
+}
+
+@media (max-width: 1023px) {
+  /* a phone is the sheet */
+  .adm-page:has(.blog-edit) .adm-main {
+    padding-top: 0;
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+  .adm:has(.blog-edit) .adm-tabs {
+    display: none;
+  }
+  .blog-sheet {
+    margin-inline: calc(var(--adm-pad) * -1);
+    padding: 0 var(--adm-pad);
+    border-radius: 0;
+  }
+  .blog-acts {
+    position: sticky;
+    z-index: 12;
+    top: 0;
+    margin-inline: calc(var(--adm-pad) * -1);
+    padding: 10px var(--adm-pad);
+    background: var(--paper);
+  }
+  .blog-acts p {
+    font-size: 15px;
+    line-height: 1.25;
+  }
+  /* (the way back is for the river's part of the page: the bar needs the room) */
+  .adm-page:has(.blog-edit) .adm-back {
+    position: absolute;
+  }
+  .adm-input.blog-title {
+    margin-top: 14px;
+    font-size: 34px;
+  }
+  .blog-tools {
+    position: fixed;
+    z-index: 30;
+    inset: auto 0 var(--up);
+    justify-content: space-between;
+    gap: 0;
+    padding: 6px max(8px, env(safe-area-inset-left)) max(6px, calc(env(safe-area-inset-bottom) - var(--up)));
+    border-radius: 0;
+  }
+  .blog-tools button {
+    width: auto;
+    min-width: 36px;
+    flex: 1;
+  }
+  .blog-tools > :is(form, div) button {
+    flex: 0 0 46px;
+  }
+}

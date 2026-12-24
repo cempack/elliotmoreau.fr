@@ -65,7 +65,6 @@ export function SystemPane({ data, onChanged }: { data: Overview; onChanged: () 
     [t.admin.mail.smtp, integ.smtp, state(integ.smtp)],
     [t.admin.mail.imap, integ.imap, state(integ.imap)],
     [s.github, integ.github, state(integ.github)],
-    [s.ghost, integ.ghost, state(integ.ghost)],
     [s.spotify, integ.spotify, state(integ.spotify)],
     [s.turnstile, integ.turnstile, state(integ.turnstile)],
   ];

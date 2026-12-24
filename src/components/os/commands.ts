@@ -11,7 +11,7 @@ import { APPS, type PublicAppId } from "./apps";
 import { useSiteData } from "./SiteData";
 import { skySound, useSky, type SkyMode } from "./sky";
 import { useTerminal } from "./Terminal";
-import { BLOG_URL, fill, replayArrival, restartOS } from "./menubar/util";
+import { fill, replayArrival, restartOS } from "./menubar/util";
 import { shutdownOS } from "./Intro";
 import { useFullscreen } from "@/lib/fullscreen";
 import { setSystemCursor, useSystemCursor } from "@/lib/cursorPref";
@@ -28,7 +28,6 @@ import { trail } from "./trail";
 
 const SKY_MODES: SkyMode[] = ["auto", "dawn", "day", "dusk", "night"];
 const ext = (href: string) => () => window.open(href, "_blank", "noopener,noreferrer");
-const host = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
 /** the same pictures as in the Dock */
 const PICTURE: Record<PublicAppId | "terminal", string> = { home: "house", work: "crt", writing: "books", atlas: "globe", now: "tape", contact: "letter", terminal: "console" };
@@ -236,7 +235,6 @@ export function useSearchCards(): Card[] {
         ["ln-youtube", "YouTube", "@cempack", SOCIALS.youtube, "video"],
         ["ln-x", "X", "@cempack_", SOCIALS.x, "twitter"],
         ["ln-spotify", "Spotify", "elliot", SOCIALS.spotifyUser, "music musique playlists"],
-        ["ln-blog", sp.blog, host(BLOG_URL), BLOG_URL, "ghost writing articles rss"],
       ] as const
     ).map(([id, label, hint, href, keywords]) => ({ id, group: sp.links, label, hint, keywords, perform: ext(href) }));
 

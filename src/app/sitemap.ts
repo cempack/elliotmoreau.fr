@@ -4,7 +4,7 @@ import { getSiteData } from "@/lib/data";
 import { getNowContent, markContent } from "@/server/content";
 
 /**
- * Every app in both languages, each entry carrying its hreflang
+ * Every app in both languages (then the newest posts), each entry carrying its hreflang
  * alternates (en, fr, x-default → en). `lastModified` is only set where
  * there’s a real date behind it: the newest post (the Blog), the latest
  * push (Projects), the /now date (edited in the admin panel), and the newest of those for
@@ -40,7 +40,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/blog": writing,
     "/now": now,
   };
-  return ROUTES.flatMap((route) =>
+  const posts = (data?.sources.posts === "live" ? data.posts : []).map((p) => ({
+    url: new URL(localePath("en", `/blog/${p.slug}`), SITE_URL).toString(),
+    lastModified: new Date(p.published_at),
+  }));
+  const apps = ROUTES.flatMap((route) =>
     LOCALES.map((lang) => ({
       url: url(lang, route),
       ...(lastModified[route] && { lastModified: lastModified[route] }),
@@ -49,4 +53,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       },
     }))
   );
+  return [...apps, ...posts];
 }

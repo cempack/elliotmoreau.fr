@@ -2,11 +2,11 @@ import "server-only";
 import sanitizeHtml from "sanitize-html";
 
 /**
- * A Ghost post's HTML, made safe to put in the page: an allowlist of
+ * A post's HTML, made safe to put in the page: an allowlist of
  * elements and attributes (no scripts, styles, forms or event handlers),
  * links to other sites open in a new tab, images load lazily, and only
- * video embeds from YouTube and Vimeo survive, sandboxed. Ghost's own card
- * classes (kg-*) are kept so wide images and galleries keep their layout.
+ * video embeds from YouTube and Vimeo survive, sandboxed. The card
+ * classes of posts brought from Ghost (kg-*) are kept, for their layout.
  * Headings get ids so a section can be linked.
  */
 
@@ -32,7 +32,7 @@ const unescaped = (s: string) => {
   }
 };
 
-/** where the blog lives and which of its posts are on this site: a link to one opens the book here, not another tab */
+/** where the blog used to live and which of its posts are on this site: a link to one opens the book here, not another tab */
 type Home = { blog: string; has: (slug: string) => boolean; path: (slug: string) => string };
 
 export function cleanPostHtml(html: string, siteOrigin: string, home?: Home): string {

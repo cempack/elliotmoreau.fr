@@ -11,7 +11,7 @@ import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simp
 import { db, nowIso, tx, type DB } from "../db";
 import { env } from "../env";
 import { saltedHash, safeEqual } from "../mail/crypto";
-import { clientIp, json, readJson } from "../mail/http";
+import { clientIp, fromHere, json, readJson } from "../mail/http";
 
 /**
  * The admin's front door. One person signs in, with a passkey, and nobody
@@ -637,19 +637,27 @@ function crossSite(req: Request) {
  * Parse an admin API request: same-origin JSON POST only. Returns the body
  * or the Response to send as is.
  */
-export async function readAdminJson(req: Request): Promise<Record<string, unknown> | Response> {
+export async function readAdminJson(req: Request, max?: number): Promise<Record<string, unknown> | Response> {
   if (crossSite(req)) return json({ ok: false }, 403);
-  return readJson(req);
+  return readJson(req, max);
 }
 
 /**
  * Every admin read and write goes through here: a same-origin JSON POST
- * from a live session, or a bare 401 / 403.
+ * from a live session, or a bare 401 / 403. `max`: the body's size, in bytes,
+ * where more than the usual is expected.
  */
-export async function requireAdmin(req: Request): Promise<AdminCtx | Response> {
-  const body = await readAdminJson(req);
+export async function requireAdmin(req: Request, max?: number): Promise<AdminCtx | Response> {
+  const body = await readAdminJson(req, max);
   if (body instanceof Response) return body;
   const session = await currentSession();
   if (!session) return json({ ok: false }, 401);
   return { session, ip: ipKey(req), body };
+}
+
+/** the same guard for a file sent as it is; its type can't come from a plain form, so another site can't send it unasked */
+export async function requireAdminUpload(req: Request): Promise<Omit<AdminCtx, "body"> | Response> {
+  if (crossSite(req) || !fromHere(req) || req.headers.get("content-type") !== "application/octet-stream") return json({ ok: false }, 403);
+  const session = await currentSession();
+  return session ? { session, ip: ipKey(req) } : json({ ok: false }, 401);
 }

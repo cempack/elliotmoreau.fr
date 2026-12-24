@@ -7,6 +7,7 @@ import { Chevron } from "@/components/Out";
 import { rememberLocale, switchLocaleHref, useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
 import { rpc, type Overview } from "./api";
+import { BlogPane } from "./blog/BlogPane";
 import { MailPane } from "./panes/MailPane";
 import { NowPane } from "./panes/NowPane";
 import { OverviewPane } from "./panes/OverviewPane";
@@ -24,6 +25,7 @@ import { useReason } from "./useSave";
 const ART: Record<View, string> = {
   overview: "house",
   mail: "letter",
+  blog: "books",
   stats: "admin-stats",
   projects: "admin-projects",
   texts: "admin-texts",
@@ -34,12 +36,12 @@ const ART: Record<View, string> = {
   menu: "admin-menu",
 };
 const GROUPS: Pane[][] = [
-  ["overview", "mail", "stats"],
+  ["overview", "mail", "blog", "stats"],
   ["projects", "texts", "places", "now"],
   ["settings", "system"],
 ];
 /** the phone's bar: what's looked at most, and the page with the rest */
-const TABS: View[] = ["overview", "mail", "stats", "menu"];
+const TABS: View[] = ["overview", "mail", "blog", "stats", "menu"];
 
 function Art({ of, size }: { of: View; size: number }) {
   // eslint-disable-next-line @next/next/no-img-element
@@ -49,7 +51,7 @@ function Art({ of, size }: { of: View; size: number }) {
 /**
  * The admin, signed in: the sections, and the one that's open.
  * Wide: the sections stand in a line over the river, and stay at the top
- * once it has scrolled away. Narrow: four tabs at the thumb, the last one
+ * once it has scrolled away. Narrow: five tabs at the thumb, the last one
  * a page with everything.
  */
 export function Desk({ first, onLock }: { first: Overview | null; onLock: () => void }) {
@@ -177,6 +179,7 @@ export function Desk({ first, onLock }: { first: Overview | null; onLock: () => 
           <>
             {pane === "overview" && <OverviewPane data={data} onSaved={refresh} />}
             {pane === "mail" && <MailPane data={data} id={id} onChanged={refresh} />}
+            {pane === "blog" && <BlogPane id={id} canSend={data.mail.health.smtp} />}
             {pane === "stats" && <StatsPane />}
             {pane === "projects" && <ProjectsPane data={data} onSaved={refresh} />}
             {pane === "texts" && <TextsPane />}

@@ -6,7 +6,7 @@ import "./library.css";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { GhostPost } from "@/lib/ghost";
+import type { Post } from "@/lib/posts";
 import { Chevron } from "@/components/Out";
 import { useSiteData } from "@/components/os/SiteData";
 import { useContextMenu, useCopy } from "@/components/os/context/ContextMenu";
@@ -32,7 +32,7 @@ const MANY = 8;
  * The one that leans out is dated under the shelf; its cover says the rest. A
  * tap on a book takes it down and opens it.
  */
-export function Library({ catalog }: { catalog: GhostPost[] | null }) {
+export function Library({ catalog }: { catalog: Post[] | null }) {
   const data = useSiteData();
   const { t, path, lang } = useI18n();
   const w = t.writing;
@@ -45,9 +45,9 @@ export function Library({ catalog }: { catalog: GhostPost[] | null }) {
   const silent = data.sources.posts === "none";
   /** how many things stand on the shelf: the posts, and a blank one for the next */
   const n = Math.min(HOLDS, out.length + 1);
-  const href = (p: GhostPost) => path(`/blog/${encodeURIComponent(p.slug)}`);
+  const href = (p: Post) => path(`/blog/${encodeURIComponent(p.slug)}`);
   const [picked, pick] = useState(0);
-  const post = out[Math.min(picked, out.length - 1)] as GhostPost | undefined;
+  const post = out[Math.min(picked, out.length - 1)] as Post | undefined;
   const [asking, ask] = useState(false);
 
   // a cover on the page for each book on the shelf: over the photo it is the book, over the room it is only its link
@@ -131,7 +131,7 @@ export function Library({ catalog }: { catalog: GhostPost[] | null }) {
     r.lend(from ? Number(from.getAttribute("data-slot")) : null);
   }, [r]);
 
-  const open = (p: GhostPost, e: React.MouseEvent<HTMLElement>) => {
+  const open = (p: Post, e: React.MouseEvent<HTMLElement>) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
     const i = slotOf(out, p.slug);
     // from the shelf if it stands there, else from the list
@@ -156,7 +156,6 @@ export function Library({ catalog }: { catalog: GhostPost[] | null }) {
         { label: w.read, onSelect: () => link.click() },
         { label: c.newTab, onSelect: () => window.open(link.href, "_blank", "noopener,noreferrer") },
         { label: c.copyLink, onSelect: () => copy(link.href, c.linkCopied) },
-        ...(it.url ? [{ label: c.blogPost, onSelect: () => window.open(it.url, "_blank", "noopener") }] : []),
       ],
     };
   });
@@ -238,7 +237,7 @@ export function Library({ catalog }: { catalog: GhostPost[] | null }) {
 }
 
 /** the posts that are no longer on the shelf too, once there are more than it holds */
-function Everything({ posts, href, open }: { posts: GhostPost[]; href: (p: GhostPost) => string; open: (p: GhostPost, e: React.MouseEvent<HTMLElement>) => void }) {
+function Everything({ posts, href, open }: { posts: Post[]; href: (p: Post) => string; open: (p: Post, e: React.MouseEvent<HTMLElement>) => void }) {
   const w = useI18n().t.writing;
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();

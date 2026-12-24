@@ -6,7 +6,7 @@ import "@/components/room/pill.css";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { GhostPost } from "@/lib/ghost";
+import type { Post } from "@/lib/posts";
 import { SITE_URL } from "@/i18n/config";
 import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
@@ -17,7 +17,7 @@ import { useRoomEffect } from "@/components/room/stage";
 import { WinIcon } from "@/components/os/window/WinIcon";
 import { PixelGlyph } from "@/components/glyphs";
 import { G_PEN } from "../contact/glyphs";
-import { Bookmark, Chevron, Out } from "@/components/Out";
+import { Bookmark, Chevron } from "@/components/Out";
 import { Book } from "./Book";
 import { useBookmarks } from "./bookmarks";
 import { clothOf, pictureOf } from "./cloth";
@@ -28,7 +28,7 @@ import { NextPost } from "./NextPost";
 import { Spacing } from "./Spacing";
 import { dateLong, fmt, primaryTag, realImage } from "./util";
 
-export type Neighbour = Pick<GhostPost, "slug" | "title" | "tags"> | null;
+export type Neighbour = Pick<Post, "slug" | "title" | "tags"> | null;
 type Chapter = { id: string; title: string; sub: boolean };
 
 /**
@@ -39,8 +39,8 @@ type Chapter = { id: string; title: string; sub: boolean };
  * chapters on it. A phone has the book's board at the foot of the screen
  * instead: back to the shelf, the chapters, and the ribbon.
  */
-export function Reader({ post, html, newer, older, sample }: { post: GhostPost; html: string; newer: Neighbour; older: Neighbour; sample: boolean }) {
-  const { t, path, lang } = useI18n();
+export function Reader({ post, html, newer, older, sample }: { post: Post; html: string; newer: Neighbour; older: Neighbour; sample: boolean }) {
+  const { t, path } = useI18n();
   const w = t.writing;
   const { blip } = useSound();
   const { notify } = useToast();
@@ -204,7 +204,6 @@ export function Reader({ post, html, newer, older, sample }: { post: GhostPost; 
   useContextMenu(page, () => ({
     items: [
       { label: w.copyLink, onSelect: copy },
-      ...(post.url && !sample ? [{ label: t.shell.context.blogPost, onSelect: () => window.open(post.url, "_blank", "noopener") }] : []),
       { label: w.allPosts, onSelect: () => router.push(back) },
     ],
   }));
@@ -284,7 +283,7 @@ export function Reader({ post, html, newer, older, sample }: { post: GhostPost; 
         </header>
         {post.slug === "pixel-font-spacing" && <Spacing />}
         {/* cleaned on the server (src/lib/postHtml.ts): an allowlist, no scripts or handlers */}
-        <div ref={prose} className="prose" lang={lang === "fr" && sample ? "en" : undefined} dangerouslySetInnerHTML={{ __html: html }} />
+        <div ref={prose} className="prose" lang={post.lang} dangerouslySetInnerHTML={{ __html: html }} />
 
         <footer className="tome-end">
           <div className="tome-answer">
@@ -327,17 +326,7 @@ export function Reader({ post, html, newer, older, sample }: { post: GhostPost; 
             <h2>{w.memberTitle}</h2>
             <NextPost />
           </section>
-          {sample ? (
-            <p className="tome-source">{w.sampleBody}</p>
-          ) : (
-            post.url && (
-              <p className="tome-source">
-                <a href={post.url} target="_blank" rel="noopener" aria-label={fmt(w.onBlogLabel, { title: post.title })}>
-                  {w.onBlog} <Out />
-                </a>
-              </p>
-            )
-          )}
+          {sample && <p className="tome-source">{w.sampleBody}</p>}
         </footer>
       </article>
 

@@ -75,7 +75,7 @@ and Ireland. Home and upcoming places have no routes. Regenerate the
 detailed terrain with `npx tsx --conditions=react-server scripts/route-relief.ts`. The globe keeps the selected place, live sunlight, city
 lights and animated routes. Trips holds the stats and postcards.
 
-Now tunes through Spotify, GitHub, Ghost and the status from Admin.
+Now tunes through Spotify, GitHub, the Blog and the status from Admin.
 Use the dial, the arrow keys or the list to browse a channel. Activity
 groups plays, pushes and posts by date in Toulouse. Scrub the skyline
 to revisit the day. Widgets keeps the rearrangeable dashboard.
@@ -89,8 +89,11 @@ folds the sheet into a paper plane that leaves by the window; if the
 letter can't leave, it unfolds and goes back in. Without the 3D room, or
 with reduced motion, the same sheet simply sends.
 
-Blog searches the latest 100 public Ghost posts including their text
-when available. Books use feature images or typeset and illustrated
+Posts are written in Admin → Blog: they keep themselves as drafts, and
+only Publish or Update changes the site. Pictures are resized and kept
+in the database with them. /rss.xml is the feed, with whole posts, and a
+post goes out by email only when Send is pressed. Blog searches the
+latest 100 posts including their text. Books use feature images or typeset and illustrated
 covers. Saved books and reading positions stay in this browser.
 
 ## Rebuilding the artwork
@@ -133,9 +136,7 @@ the empty states locally.
 | --- | --- |
 | `GITHUB_TOKEN` | Projects + last push (higher rate limit, README screenshots) |
 | `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` / `SPOTIFY_REFRESH_TOKEN` | Now playing (top bar, Now app) |
-| `GHOST_API_URL` / `GHOST_CONTENT_KEY` | Latest posts (the Blog app, Desktop, Spotlight) |
-| `GHOST_ADMIN_KEY` | Newsletter subscribe (server-side only) |
-| `NEXT_PUBLIC_BLOG_URL` | Links out to the blog |
+| `GHOST_API_URL` / `GHOST_ADMIN_KEY` | Only to move out of Ghost, once (Admin → Blog); remove them after |
 | `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile on Mail's Send (see "Mail: spam and senders") |
 | `IPINFO_TOKEN` / `IP_LOOKUP` | Who a letter's IP belongs to, in the admin (optional token; `off` to never ask) |
 
@@ -193,11 +194,12 @@ src/
     not-found.tsx        the 404 app, for notFound() inside a locale
   app/global-not-found.tsx  the 404 for every unmatched address (own <html>, same shell)
   app/sitemap.ts robots.ts manifest.ts
-  app/api/               newsletter (Ghost Admin), spotify/status (live now playing),
+  app/api/               newsletter (subscribe, leave), media/ (the posts' pictures), spotify/status (live now playing),
                          hit (the page-view beacon), oops (crash reports), relief
                          (a place's land as a heightmap, for the Atlas card), admin/
                          (passkeys, the panel's RPC, the sources' icons)
-  server/                SQLite (content, mail, admin auth, stats): content/ holds
+  server/                SQLite (blog, content, mail, admin auth, stats): blog/ holds
+                         posts, pictures and email readers; content/ holds
                          places, status, /now, live overrides, Projects' notes and
                          the words edited from admin (Texts, laid over i18n/dict);
                          stats/ counts visits without cookies (a daily-salted visitor
@@ -224,7 +226,7 @@ src/
   components/            pixel bits: PixelLabel, PixelWordmark, Monogram, glyphs
   lib/motion.ts          house springs (physics-defined so gesture velocity is
                          handed off), project() momentum, rubberband()
-  lib/data.ts            server data for every app (Ghost, GitHub, Spotify),
+  lib/data.ts            server data for every app (posts, GitHub, Spotify),
                          sample fallbacks in lib/fixtures.ts
   lib/og.tsx             share cards + app icons (ImageResponse; fonts in assets/og)
   lib/ttfx.ts pixelword.ts   the pixel wordmark: glyphs, bands, living field
