@@ -167,6 +167,27 @@ html[data-sky="night"] {
   --ink: #fef3ee;
   --ink-inverse: #311507;
 }
+/* (until the room can say so itself: the lights are out in Projects, and the Blog is all wall) */
+html:is([data-sky], :root):has(.scene.show) {
+  --paint: #0e1123;
+  --ink: #f1f2fc;
+  --ink-inverse: #090e2f;
+}
+html:has(.scene.lib) {
+  --paint: #4792e0;
+  --ink: #071c31;
+  --ink-inverse: #eff6fd;
+}
+html:is([data-sky="dusk"], [data-sky="dawn"]):has(.scene.lib) {
+  --paint: #d76a6e;
+  --ink: #2e0a0b;
+  --ink-inverse: #fbf1f1;
+}
+html[data-sky="night"]:has(.scene.lib) {
+  --paint: #364591;
+  --ink: #f0f2fc;
+  --ink-inverse: #080e30;
+}
 
 @media (max-width: 599px) {
   :root {

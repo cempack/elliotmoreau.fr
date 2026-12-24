@@ -44,7 +44,7 @@ export class Disc implements Fixture {
 
   constructor(
     private readonly host: Host,
-    private readonly dog: { perch: Perch | null; readonly stands: Stand }
+    private readonly dog: { perch: Perch | null; readonly stands: Stand; readonly unseen: boolean }
   ) {
     this.rug = host.part("rug");
     const rug = wool(host);
@@ -136,7 +136,8 @@ export class Disc implements Fixture {
   show(on: boolean) {
     if (on && !this.up) this.from = { ...this.dog.stands };
     this.up = on;
-    if (this.host.calm) this.k = on ? 1 : 0;
+    // (a record already, if that's how the photo in front of the room has it)
+    if (this.host.calm || this.dog.unseen) this.k = on ? 1 : 0;
     this.wake();
   }
   /** a picture for the middle; `way`: which side it's turned over to, 0 to just put it there */
@@ -192,7 +193,7 @@ export class Disc implements Fixture {
     this.landed += dt;
     const art = this.u.uArt.value;
     const printing = !!this.cover && art < 1 && this.k > 0.4;
-    if (printing) this.u.uArt.value = calm ? 1 : c01(art + dt / 0.8);
+    if (printing) this.u.uArt.value = calm || this.dog.unseen ? 1 : c01(art + dt / 0.8);
     let tilt = 0;
     let lift = 0;
     if (this.flip < 1) {

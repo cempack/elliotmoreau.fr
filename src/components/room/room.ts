@@ -799,7 +799,7 @@ export class Room {
     if (lasts === 0) return;
     this.bow.set(0, 0, 0);
     this.lasts = lasts;
-    this.travel = this.o.calm ? 1 : 0;
+    this.travel = this.o.calm || this.unseen ? 1 : 0;
   }
   private leaning = 0.4;
   /** 0 while a fault has the lights out, 1 once the hour's light is back */
@@ -1372,7 +1372,8 @@ export class Room {
   }
 
   frame(now: number, dt: number) {
-    const calm = this.o.calm;
+    // (behind the photo everything is where it's going at once: what comes into view is what the photo shows)
+    const calm = this.o.calm || this.unseen;
     if (!this.hour) return false;
     // what moved this time; nothing did: nothing is drawn, and the phone stays cool
     let moved = this.stale || this.nudged || (this.wake < 1 && !this.fault) || this.travel < 1;
