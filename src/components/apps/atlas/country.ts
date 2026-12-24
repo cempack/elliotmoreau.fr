@@ -38,6 +38,8 @@ export class Country implements Fixture {
   /** the trip: the road, the last stop she came to and the next, how far along she is and has been */
   private road: Road | null = null;
   private readonly car: Car;
+  /** the rug all water, between two lands */
+  private readonly sea = blank();
   private riding = false;
   /** nobody has asked for a stop: she goes from one to the next by herself */
   private alone = true;
@@ -51,6 +53,8 @@ export class Country implements Fixture {
   private facing = 1;
   private tilt = 0;
   private parked = 0;
+  /** the car of the trip before is still going away */
+  private leaving = false;
   private spot: Leg = { ...HOME };
   private from: Paws = { ...HOME, size: 1 };
   private to = { ...this.from };
@@ -61,6 +65,8 @@ export class Country implements Fixture {
   private landed = 9;
   private turn = -0.3;
   private turned = -0.3;
+  /** the car's own */
+  private heading = 0;
   /** the place it gave Poupie last: another scene may have taken over since */
   private mine: Perch | null = null;
   private told: ((leg: number, here: boolean) => void) | null = null;
@@ -83,6 +89,7 @@ export class Country implements Fixture {
             else if (aMark.y > .5) vInk = ${DASH};
           }`,
     });
+    for (let i = 0; i < this.sea.paint.length; i += 3) SEA[0].toArray(this.sea.paint, i);
     this.car = new Car(host, wool(host));
   }
 
@@ -96,13 +103,27 @@ export class Country implements Fixture {
     return r ? r.stops.map((far) => along(r, far)) : [];
   }
 
+  /** The land goes flat at once, and the trip on it is over: the next one may still be on its way here. */
+  leave() {
+    if (!this.up || !this.ground.mesh.visible) return;
+    this.told?.(-1, false);
+    this.ground.become(this.sea, this.paws);
+    this.end();
+    this.jump({ x: this.paws.x, y: TOP, z: this.paws.z, size: 1 }, 0.5);
+    this.wake();
+  }
+  private end() {
+    this.leaving = this.parked > 0;
+    this.road = null;
+    this.riding = false;
+  }
   /** this land next; null: a rug again */
   become(d: ReliefData | null, place: { lat: number; lon: number }, stops: Stop[]) {
     const made = d ? raise(d, stops) : null;
     this.ground.become(made?.field ?? this.ground.rug, this.paws);
     this.t = this.host.calm ? 9 : 0;
+    this.end();
     this.road = made?.road ?? null;
-    this.riding = false;
     this.far = this.reach = this.speed = 0;
     this.leg = this.goal = this.rest = 0;
     this.alone = true;
@@ -116,8 +137,8 @@ export class Country implements Fixture {
     if (this.road) {
       const a = along(this.road, 0);
       const b = along(this.road, AHEAD);
-      this.turn = this.turned = Math.atan2(b.x - a.x, b.z - a.z);
-      this.jump(this.seat(a), 0.95);
+      this.turn = Math.atan2(b.x - a.x, b.z - a.z);
+      this.jump(this.seat(a, this.turn), 0.95);
     } else this.jump(made ? { ...made.spot(place.lat, place.lon), size: 1 } : { ...HOME, size: 1 }, made ? 0.95 : 0.6);
     this.wake();
   }
@@ -136,8 +157,8 @@ export class Country implements Fixture {
   }
 
   /** where she sits when the car is there */
-  private seat(p: Leg): Paws {
-    return { x: p.x + Math.sin(this.turned) * SEAT.z, y: p.y + SEAT.y, z: p.z + Math.cos(this.turned) * SEAT.z, size: SEAT.size };
+  private seat(p: Leg, turn = this.turned): Paws {
+    return { x: p.x + Math.sin(turn) * SEAT.z, y: p.y + SEAT.y, z: p.z + Math.cos(turn) * SEAT.z, size: SEAT.size };
   }
   private jump(to: Paws, lasts = HOP) {
     this.from = { ...this.paws };
@@ -155,6 +176,7 @@ export class Country implements Fixture {
     if (!this.up) return;
     if (!this.road) return this.told?.(-1, true);
     this.riding = true;
+    this.turned = this.turn;
     if (this.host.calm) {
       this.goal = this.leg = this.road.stops.length - 1;
       this.far = this.reach = this.road.stops[this.goal];
@@ -218,24 +240,27 @@ export class Country implements Fixture {
       if (k === 1) this.land();
     }
     if (road && this.riding) this.ride(road, dt);
-    else if (!road) {
-      if (this.hop >= 1 && this.landed > 0.8) this.turn = Math.max(-0.35, Math.min(0.35, (0.2 - this.paws.x) * 0.3));
-      this.turned += (this.turn - this.turned) * (calm ? 1 : 1 - Math.exp(-8 * dt));
+    else {
+      if (!road && this.hop >= 1 && this.landed > 0.8) this.turn = Math.max(-0.35, Math.min(0.35, (0.2 - this.paws.x) * 0.3));
+      const d = Math.atan2(Math.sin(this.turn - this.turned), Math.cos(this.turn - this.turned));
+      this.turned += d * (calm ? 1 : 1 - Math.exp(-8 * dt));
     }
     this.uWay.value = this.reach;
     this.landed += dt;
-    // the car waits for her at the first stop, and drives off the page with the country
-    const out = +(!!road && (calm || this.t > 0.4));
-    this.parked = calm ? out : this.parked + Math.sign(out - this.parked) * Math.min(Math.abs(out - this.parked), dt / 0.3);
+    // the car waits for her at the first stop, once the one of the trip before is gone
+    if (this.leaving && (calm || this.parked <= 0)) this.leaving = false;
+    const out = +(!!road && !this.leaving && (calm || this.t > 0.5));
+    this.parked = calm ? out : this.parked + Math.sign(out - this.parked) * Math.min(Math.abs(out - this.parked), dt / (out ? 0.3 : 0.16));
     const bump = 0.16 * Math.exp(-this.landed * 13) * Math.cos(this.landed * 22);
-    if (road) {
+    if (road && !this.leaving) {
       const p = along(road, this.far);
       const [x, y, z] = [p.x, p.y - (this.riding ? bump * 0.06 : 0), p.z];
       this.spot = { x, y, z };
       if (this.riding) this.paws = this.seat(this.spot);
+      this.heading = this.riding ? this.turned : this.turn;
     }
     const pop = this.parked * (1 + 0.35 * Math.sin(this.parked * Math.PI));
-    this.car.place(this.spot.x, this.spot.y, this.spot.z, this.turned, this.tilt, pop, this.rolled * this.facing, this.riding && !calm ? this.t : 0);
+    this.car.place(this.spot.x, this.spot.y, this.spot.z, this.heading, this.tilt, pop, this.rolled * this.facing, this.riding && !calm ? this.t : 0);
     const squash = this.hop < 1 ? 1 + 0.09 * Math.sin(this.hop * Math.PI) : 1 - bump;
     // (let go of, she finds her own way home: room/gait.ts)
     if (this.up) this.dog.perch = this.mine = { ...this.paws, turn: this.turned, squash };

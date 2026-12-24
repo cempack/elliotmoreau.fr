@@ -31,6 +31,9 @@ const LOOK: Record<string, { h: number; s: number; view: number }> = {
 };
 const hue = (id: string) => LOOK[id] ?? { h: ([...id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 97) / 97, s: 0.5, view: 0 };
 
+/** ms without another press before a land rises */
+const SETTLE = 170;
+
 const asked = () => {
   try {
     return decodeURIComponent(window.location.hash.slice(1)).split("/")[0];
@@ -56,8 +59,9 @@ export function Journey() {
   const place = byId(id) ?? home;
   const at = ordered.indexOf(place);
   const stops = useMemo(() => tripStops(place, lang === "fr"), [place, lang]);
-  /** the last stop she came to, and whether she is still there */
-  const [{ leg, here }, setTrip] = useState({ leg: -1, here: false });
+  /** the last stop of which trip she came to, and whether she is still there */
+  const [trip, setTrip] = useState({ of: "", leg: -1, here: false });
+  const { leg, here } = trip.of === place.id ? trip : { leg: -1, here: false };
   const [land, setLand] = useState<Country | null>(null);
 
   /* ── the address ── */
@@ -93,7 +97,15 @@ export function Journey() {
     },
     [id, blip]
   );
-  const step = useCallback((by: number) => go(ordered[(at + by + ordered.length) % ordered.length].id), [go, ordered, at]);
+  // (a line with two ends, not a circle)
+  const [first, last] = [at <= 0, at === ordered.length - 1];
+  const step = useCallback(
+    (by: number) => {
+      const to = ordered[at + by];
+      if (to) go(to.id);
+    },
+    [go, ordered, at]
+  );
 
   /* ── the room ── */
   useEffect(() => {
@@ -123,11 +135,14 @@ export function Journey() {
     const here = room.gather("rug");
     if (!land) return here;
     let dead = false;
-    land.whenThere((leg, here) => setTrip({ leg, here }));
-    void loadRelief(place, false).then((d) => {
-      if (dead) return;
-      setTrip({ leg: -1, here: false });
+    // the trip before is over the moment another is asked for, and only the last one asked for begins
+    land.whenThere(null);
+    land.leave();
+    const quiet = new Promise((f) => window.setTimeout(f, SETTLE));
+    void Promise.all([loadRelief(place, false), quiet]).then(([d]) => {
       here();
+      if (dead) return;
+      land.whenThere((leg, here) => setTrip({ of: place.id, leg, here }));
       land.become(d, place, stops);
     });
     return () => {
@@ -197,12 +212,12 @@ export function Journey() {
       />
       <Whereabouts name={stop?.[0]} />
       <article className="sign" aria-live="polite">
-        <header key={place.id}>
+        <header key={`${place.id} words`}>
           <h2>{place.name[lang]}</h2>
           {place.note && <p>{place.note[lang]}</p>}
         </header>
         {land && stops.length > 1 && (
-          <ol className="journey-way" key={place.id}>
+          <ol className="journey-way" key={`${place.id} way`}>
             {stops.map(([name], n) => (
               <li key={n} data-been={n <= leg || undefined}>
                 <button type="button" onClick={() => drive(n)} aria-label={name} aria-current={here && n === leg ? "step" : undefined} />
@@ -211,10 +226,10 @@ export function Journey() {
           </ol>
         )}
         <div>
-          <button type="button" data-round onClick={() => step(-1)} aria-label={a.card.prev}>
+          <button type="button" data-round aria-disabled={first || undefined} onClick={() => step(-1)} aria-label={a.card.prev}>
             <Chevron back />
           </button>
-          <button type="button" data-round onClick={() => step(1)} aria-label={a.card.next}>
+          <button type="button" data-round aria-disabled={last || undefined} onClick={() => step(1)} aria-label={a.card.next}>
             <Chevron />
           </button>
         </div>
