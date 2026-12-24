@@ -69,11 +69,13 @@ export class Country implements Fixture {
   private heading = 0;
   /** the place it gave Poupie last: another scene may have taken over since */
   private mine: Perch | null = null;
+  /** the land that waits for Poupie to get up from the rug */
+  private pending: (() => void) | null = null;
   private told: ((leg: number, here: boolean) => void) | null = null;
 
   constructor(
     private readonly host: Host,
-    private readonly dog: { perch: Perch | null; readonly stands: Stand }
+    private readonly dog: { perch: Perch | null; readonly stands: Stand; readonly asleep: boolean; rouse(): void }
   ) {
     this.ground = new Columns(host, {
       key: "country",
@@ -105,6 +107,7 @@ export class Country implements Fixture {
 
   /** The land goes flat at once, and the trip on it is over: the next one may still be on its way here. */
   leave() {
+    this.pending = null;
     if (!this.up || !this.ground.mesh.visible) return;
     this.told?.(-1, false);
     this.ground.become(this.sea, this.paws);
@@ -119,6 +122,12 @@ export class Country implements Fixture {
   }
   /** this land next; null: a rug again */
   become(d: ReliefData | null, place: { lat: number; lon: number }, stops: Stop[]) {
+    this.pending = null;
+    if (d && !this.up && this.dog.asleep) {
+      this.pending = () => this.become(d, place, stops);
+      this.dog.rouse();
+      return this.host.redraw();
+    }
     const made = d ? raise(d, stops) : null;
     this.ground.become(made?.field ?? this.ground.rug, this.paws);
     this.t = this.host.calm ? 9 : 0;
@@ -225,6 +234,13 @@ export class Country implements Fixture {
   }
 
   frame(_now: number, dt: number) {
+    if (this.pending) {
+      if (!this.dog.asleep) this.pending();
+      else {
+        this.dog.rouse();
+        return true;
+      }
+    }
     if (!this.ground.mesh.visible) return false;
     const { calm } = this.host;
     const { road } = this;
