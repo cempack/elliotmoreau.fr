@@ -104,6 +104,25 @@ describe("seed", () => {
     }
   });
 
+  test("the dragon game becomes Incendera, first, and the other notes stay as edited", () => {
+    const d = core.db();
+    const before = d.prepare("SELECT key, value FROM kv WHERE key IN ('projects', 'live')").all() as { key: string; value: string }[];
+    const put = (k: string, v: unknown) => d.prepare("UPDATE kv SET value = ? WHERE key = ?").run(JSON.stringify(v), k);
+    put("projects", { notes: { "jeu-du-dragon": { kind: "game" }, euclide: { kind: "app", title: "Mine" } }, order: ["euclide", "jeu-du-dragon"] });
+    put("live", { hiddenRepos: ["dotfiles"], showSpotify: true, featuredRepo: "euclide" });
+    const up = schema.contentMigrations.find((m) => m.id === "content-005")!.up;
+    if (typeof up === "string") throw new Error("expected a function");
+    up(d);
+    const { projects, live } = c.getSiteContent();
+    assert.deepEqual(projects.order, ["incendera", "euclide"]);
+    assert.deepEqual(Object.keys(projects.notes).sort(), ["euclide", "incendera"]);
+    assert.equal(projects.notes.euclide.title, "Mine");
+    assert.equal(projects.notes.incendera.site, "https://incendera.com/");
+    assert.equal(live.featuredRepo, "incendera");
+    assert.deepEqual(live.hiddenRepos, ["dotfiles"]);
+    for (const r of before) d.prepare("UPDATE kv SET value = ? WHERE key = ?").run(r.value, r.key);
+  });
+
   test("Russia has both notes and the migration respects edits and deletions", () => {
     const db = core.db();
     const migration = schema.contentMigrations.find((m) => m.id === "content-003")!;
@@ -340,7 +359,7 @@ describe("status, now and live", () => {
   test("setLive merges, clears and validates", () => {
     c.setLive({ hiddenRepos: ["dotfiles", "Dotfiles", "scratch"], showSpotify: false });
     assert.deepEqual(c.getLive().hiddenRepos, ["dotfiles", "scratch"]);
-    assert.equal(c.getLive().featuredRepo, "Jeu-du-Dragon");
+    assert.equal(c.getLive().featuredRepo, "incendera");
     c.setLive({ featuredRepo: "", pinnedPost: "hello-world" });
     assert.equal(c.getLive().featuredRepo, undefined);
     assert.equal(c.getLive().pinnedPost, "hello-world");

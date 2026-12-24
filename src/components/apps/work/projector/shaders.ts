@@ -7,14 +7,26 @@ export const flatVertex = POINT;
 
 /**
  * GLSL: the slide at `p`: a picture as it is, crystals as far as they have
- * grown, under a lamp that leaves them their colour. `past` is the one before
- * it, on its way out: `uShift` goes from 0 to 1, and is 1 with only one there.
+ * grown, under a lamp that leaves them their colour. `uRun`: how far its film
+ * has taken over; out of focus, that is seen in `uAir`, its thumbnail. `past`
+ * is the slide before it, on its way out with what was playing on it: `uShift`
+ * goes from 0 to 1, and is 1 with only one there.
  */
 const SLIDE = `
-uniform sampler2D uPic, uLie, uPic0, uLie0; uniform vec2 uGrow, uGrow0; uniform float uShift;
+uniform sampler2D uPic, uLie, uFilm, uAir, uPic0, uLie0, uFilm0, uAir0; uniform vec2 uGrow, uGrow0; uniform vec4 uCell, uCell0; uniform float uRun, uRun0, uShift;
 ${LIT}
-vec3 slide(vec2 p, float lod){ vec3 c = textureLod(uPic, p, lod).rgb; return uGrow.x < 0. ? c : lit(c, textureLod(uLie, p, lod).rgb, uGrow)*.7; }
-vec3 past(vec2 p, float lod){ vec3 c = textureLod(uPic0, p, lod).rgb; return uGrow0.x < 0. ? c : lit(c, textureLod(uLie0, p, lod).rgb, uGrow0)*.7; }
+// (a film's frames come as they are on a screen, not as light)
+vec3 light(vec3 c){ return mix(c/12.92, pow((c + .055)/1.055, vec3(2.4)), step(.04045, c)); }
+vec3 slide(vec2 p, float lod){
+  vec3 c = textureLod(uPic, p, lod).rgb;
+  if (uGrow.x >= 0.) c = lit(c, textureLod(uLie, p, lod).rgb, uGrow)*.7;
+  return uRun > 0. ? mix(c, light(textureLod(uAir, p, 0.).rgb), uRun) : c;
+}
+vec3 past(vec2 p, float lod){
+  vec3 c = textureLod(uPic0, p, lod).rgb;
+  if (uGrow0.x >= 0.) c = lit(c, textureLod(uLie0, p, lod).rgb, uGrow0)*.7;
+  return uRun0 > 0. ? mix(c, light(textureLod(uAir0, p, 0.).rgb), uRun0) : c;
+}
 vec3 both(vec2 p, float lod){ vec3 c = slide(p, lod); return uShift < 1. ? mix(past(p, lod), c, uShift) : c; }`;
 
 /** the canvas: linen, and the picture on it as sharp as the lens is set. Poupie can walk through the beam. */
@@ -39,7 +51,10 @@ void main(){
     vec2 p = on/uSize + .5;
     vec3 pic;
     if (uShift < 1.) {
-      pic = slide(p, 0.)*in_ + past(off/uSize0 + .5, 0.)*out_;
+      vec2 p0 = off/uSize0 + .5;
+      vec3 was = past(p0, 0.);
+      if (uRun0 > 0.) was = mix(was, light(textureLod(uFilm0, uCell0.xy + clamp(p0, .002, .998)*uCell0.zw, 0.).rgb), uRun0);
+      pic = slide(p, 0.)*in_ + was*out_;
       in_ = 1.;
     } else if (uBlur > .01) {
       // out of focus every point is a small disc
@@ -48,6 +63,7 @@ void main(){
       for (int i = 0; i < 14; i++) { float a = float(i)*2.399963; float k = sqrt((float(i) + .5)/14.); pic += slide(p + vec2(cos(a), sin(a)*uSize.x/uSize.y)*r*k, uBlur*2.6); }
       pic /= 14.;
     } else { pic = texture2D(uPic, p).rgb; if (uGrow.x >= 0.) pic = lit(pic, texture2D(uLie, p).rgb, uGrow)*.7; }
+    if (uRun > 0. && uShift >= 1.) pic = mix(pic, light(textureLod(uFilm, uCell.xy + clamp(p, .002, .998)*uCell.zw, 0.).rgb), uRun);
     if (uWalk.z != 0.) {
       vec2 s = vec2((at.x - uWalk.x)*uWalk.z/.96 + .5, (at.y + uSize.y*.5 - .02)/.72);
       if (s.x > 0. && s.x < 1. && s.y > 0. && s.y < 1.) pic *= 1. - .93*step(.5, texture2D(uDog, vec2((s.x + uWalk.y)/4., s.y)).a);

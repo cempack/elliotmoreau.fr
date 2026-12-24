@@ -202,18 +202,6 @@ export const FIXTURE_REPOS: RepoInfo[] = [
     topics: ["flask", "javascript", "opensky-network"],
     preview: "/api/repo/screen?name=2026_1584_Stratus&file=%2Fcempack%2F2026_1584_Stratus%2Fmain%2Fexample%2Fscreenshots%2Fglobe-overview.png",
   },
-  {
-    name: "Jeu-du-Dragon",
-    description: "Explorez des niveaux variés, collectez des pièces, répondez aux quiz et affrontez un dragon légendaire dans ce jeu de plateforme rétro 2D.",
-    url: "https://github.com/cempack/Jeu-du-Dragon",
-    homepage: "https://nsi-edmond.fr/Dragon",
-    language: "Python",
-    stars: 0,
-    forks: 0,
-    pushedAt: daysAgo(561),
-    topics: ["game", "game-development", "pygame", "python"],
-    preview: "/api/repo/screen?name=Jeu-du-Dragon&file=%2Fcempack%2FJeu-du-Dragon%2Fmain%2Fdocs%2Faccueil.png",
-  },
 ];
 
 export const FIXTURE_SPOTIFY: SpotifyStatus = {

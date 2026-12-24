@@ -18,7 +18,7 @@ const STATUS: Status = {
 
 const LIVE: LiveOverrides = {
   // the slide Projects opens on
-  featuredRepo: "Jeu-du-Dragon",
+  featuredRepo: "incendera",
   hiddenRepos: [],
   showSpotify: true,
 };

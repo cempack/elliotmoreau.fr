@@ -1,6 +1,7 @@
 import { RUSSIA_NOTE } from "@/lib/places";
+import type { LiveOverrides, ProjectsContent } from "@/lib/content";
 import type { Migration, Seed } from "../db/types";
-import { writeKv, writePlace } from "./rows";
+import { readKv, writeKv, writePlace } from "./rows";
 import { seedLive, seedNow, seedPlaces, seedProjects, seedStatus } from "./seed";
 import { validatePlace } from "./validate";
 
@@ -144,6 +145,24 @@ export const contentMigrations: Migration[] = [
         const [en, fr] = before;
         update.run(en, p.note.en, fr, p.note.fr, now, p.id, p.iso, en, fr);
       }
+    },
+  },
+  {
+    // The dragon game left GitHub and became Incendera: it takes that one's place, the first
+    id: "content-005",
+    up: (d) => {
+      const [was, is] = ["jeu-du-dragon", "incendera"];
+      const at = new Date().toISOString();
+      const projects = readKv(d, "projects") as Partial<ProjectsContent> | undefined;
+      if (projects) {
+        const notes = { [is]: seedProjects().notes[is], ...projects.notes };
+        delete notes[was];
+        const order = (projects.order ?? []).filter((n) => n !== was && n !== is);
+        writeKv(d, "projects", { ...projects, notes, order: order.length ? [is, ...order] : [] }, at);
+      }
+      const live = readKv(d, "live") as Partial<LiveOverrides> | undefined;
+      // (Euclide stood in while the game couldn't be listed; Dos Moos came first before the order did)
+      if (live && [was, "euclide", "omarchy-dos-moos-theme"].includes(live.featuredRepo?.toLowerCase() ?? "")) writeKv(d, "live", { ...live, featuredRepo: is }, at);
     },
   },
 ];

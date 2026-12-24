@@ -23,6 +23,7 @@ import {
   TextureLoader,
   Vector2,
   Vector3,
+  Vector4,
   Euler,
 } from "three";
 import { c01, smooth } from "@/components/room/ease";
@@ -34,6 +35,7 @@ import { CLOTH, fitted, LENS, PANEL, rows, TALL, TRAY, upright, WIDE } from "./l
 import { loadProjector } from "./model";
 import { beamFragment, beamVertex, clothFragment, dustFragment, dustVertex, flatVertex, poolFragment, slideFragment, slideVertex } from "./shaders";
 import { Crystals } from "./crystals";
+import { open, type Film } from "./film";
 import { cast, PER_ROW, Sheet, type Cast, type Slide } from "./slides";
 
 type Theatre = { perch: Perch | null; readonly stands: Stand; readonly moving: boolean; dim(c: Color | null): void; gather(stage: "canvas"): () => void };
@@ -48,6 +50,12 @@ const PUSH = 0.44;
 const GROWTH = 2.4;
 const SLOT = (Math.PI * 2) / 44;
 const HOP = 0.62;
+
+/** seconds: a slide on its own before its film, and the one turning into the other */
+const LOOK = 0.8;
+const TAKEOVER = 0.7;
+/** the visitor's browser is counting every megabyte */
+const saving = () => !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
 
 type Laid = { slide: Slide; x: number; z: number; /** 0 to 1: pointed at; out of its place, in the machine */ near: number; out: number; /** its picture is there, and how far it has lit up */ here: boolean; lit: number };
 
@@ -64,6 +72,11 @@ export class Projector implements Fixture {
     uLie: { value: null as Texture | null },
     /** crystals: how far they have grown and how far the polariser has turned; a picture is -1 */
     uGrow: { value: new Vector2(-1, 0) },
+    /** its film: the frames, the present one's place among them, its colours in the air, and how far it has taken over */
+    uFilm: { value: null as Texture | null },
+    uCell: { value: new Vector4(0, 0, 1, 1) },
+    uAir: { value: null as Texture | null },
+    uRun: { value: 0 },
     /** the slide before, while it's pushed out: `uShift` 0 to 1, to the side `uWay` */
     uPic0: { value: new Texture() as Texture },
     uLie0: { value: null as Texture | null },
@@ -71,6 +84,10 @@ export class Projector implements Fixture {
     uSize0: { value: new Vector2(2.6, 1.6) },
     uShift: { value: 1 },
     uWay: { value: 1 },
+    uFilm0: { value: null as Texture | null },
+    uCell0: { value: new Vector4(0, 0, 1, 1) },
+    uAir0: { value: null as Texture | null },
+    uRun0: { value: 0 },
     uOn: { value: 0 },
     /** the beam is there for whoever looks at it from behind the machine, not from inside it */
     uHaze: { value: 1 },
@@ -117,6 +134,17 @@ export class Projector implements Fixture {
   /** ends the wait for the chosen picture */
   private late = () => {};
   private focus = 1;
+  /** the size of the picture on the canvas, before its film */
+  private readonly own = new Vector2(2.6, 1.6);
+  private film: Film | null = null;
+  /** the one before, while its light goes out */
+  private past: Film | null = null;
+  /** ends the wait for a film; null when none was asked for since the slide was chosen */
+  private asked: AbortController | null = null;
+  private stopping = false;
+  /** how far the film has taken over from the slide, and how long that one has been looked at, in seconds */
+  private run = 0;
+  private held = 0;
   /** seconds since the crystals on the canvas began to grow, or -1 */
   private grown = -1;
   private step = 0;
@@ -214,7 +242,7 @@ export class Projector implements Fixture {
 
   /** one slide for every project, however many there are */
   fill(slides: Slide[]) {
-    if (this.laid.length === slides.length && slides.every((s, i) => s.name === this.laid[i].slide.name && s.src === this.laid[i].slide.src)) return;
+    if (this.laid.length === slides.length && slides.every((s, i) => s.name === this.laid[i].slide.name && s.src === this.laid[i].slide.src && s.film?.url === this.laid[i].slide.film?.url)) return;
     this.sheet?.dispose();
     if (this.slides) {
       this.slides.removeFromParent();
@@ -241,6 +269,59 @@ export class Projector implements Fixture {
     this.wake();
   }
 
+  /** told whether a film can be heard right now */
+  heard: (on: boolean) => void = () => {};
+  /**
+   * The chosen project's film with its sound, from the beginning, or silent
+   * again. For a visitor who asked for less movement it only runs meanwhile.
+   */
+  hear(on: boolean) {
+    this.stopping = !on && this.host.calm;
+    if (!this.film && on) void this.roll(true);
+    else this.film?.hear?.(on);
+    this.heard(on && (!this.film || !!this.film.hear));
+    this.wake();
+  }
+  private async roll(aloud: boolean) {
+    const src = this.laid[this.chosen]?.slide.film;
+    if (!src) return;
+    this.asked?.abort();
+    const { signal } = (this.asked = new AbortController());
+    const film = await open(src, signal, aloud);
+    if (film && src.kind === "gif") {
+      // (all its frames are one large picture)
+      await this.still();
+      if (!signal.aborted) this.host.gl.initTexture(film.texture);
+    }
+    if (signal.aborted) return film?.dispose();
+    this.film = film;
+    if (!film) this.heard(false);
+    this.wake();
+  }
+  /** the film goes on, silent, for as long as its slide is on the canvas */
+  private leave() {
+    this.asked?.abort();
+    this.asked = null;
+    this.stopping = false;
+    if (!this.film) return;
+    this.film.hear?.(false);
+    this.heard(false);
+    this.past?.dispose();
+    this.past = this.film;
+    this.film = null;
+  }
+  private cut() {
+    const { u } = this;
+    if (!this.film) {
+      u.uRun.value = this.run = 0;
+      u.uFilm.value = u.uAir.value = null;
+    }
+    u.uRun0.value = 0;
+    u.uFilm0.value = u.uAir0.value = null;
+    this.past?.dispose();
+    this.past = null;
+  }
+
   show(on: boolean) {
     if (on === this.up) return;
     this.up = on;
@@ -258,6 +339,7 @@ export class Projector implements Fixture {
       this.room.dim(this.mean);
     } else {
       this.late();
+      this.leave();
       this.chosen = this.near = -1;
       this.ready = null;
       this.room.dim(null);
@@ -269,6 +351,7 @@ export class Projector implements Fixture {
   choose(name: string) {
     const i = this.laid.findIndex((l) => l.slide.name === name);
     if (i < 0 || i === this.chosen) return;
+    this.leave();
     const n = this.laid.length;
     // the shorter way round, so that the last and the first are neighbours too
     const by = (i - this.chosen + n) % n;
@@ -399,20 +482,34 @@ export class Projector implements Fixture {
     if (this.shift < 1) {
       this.shift = Math.min(1, this.shift + (dt / PUSH) * (this.ready ? 2.4 : 1));
       if (this.shift === 1) {
+        this.cut();
         for (const x of this.over) if (x.texture !== u.uPic.value) x.free();
         this.over = this.over.filter((x) => x.texture === u.uPic.value);
       }
+    } else if (this.ready?.name === this.showing && this.ready) {
+      // back to the one that's still there
+      this.ready = null;
+      this.film ??= this.past;
+      this.past = null;
     } else if (this.ready && this.up && (calm || this.t > DOWN)) {
       const { name, cast: c, way } = this.ready;
       const first = !this.showing;
       this.ready = null;
       this.showing = name;
-      this.rest = 0;
-      if (!first && !calm) {
+      this.rest = this.held = this.run = 0;
+      if (first || calm) this.cut();
+      else {
         u.uPic0.value = u.uPic.value;
         u.uLie0.value = u.uLie.value;
         u.uGrow0.value.copy(u.uGrow.value);
         u.uSize0.value.copy(this.size);
+        // (what was playing on it goes on until it's off the canvas)
+        u.uFilm0.value = u.uFilm.value;
+        u.uAir0.value = u.uAir.value;
+        u.uCell0.value.copy(u.uCell.value);
+        u.uRun0.value = u.uRun.value;
+        u.uRun.value = 0;
+        u.uFilm.value = u.uAir.value = null;
         u.uWay.value = way;
         this.shift = 0;
       }
@@ -421,7 +518,8 @@ export class Projector implements Fixture {
       // (pushed in, crystals have begun to grow on the way)
       this.grown = c.lie ? (first ? 0 : 0.5) : -1;
       const f = fitted(c.aspect);
-      this.size.set(f.w, f.h);
+      this.own.set(f.w, f.h);
+      this.size.copy(this.own);
       this.focus = calm || !first ? 0 : 1;
       this.lamp = calm || !first ? 1 : 0;
       // (a white page mustn't light the room up: the words on the floor are white too)
@@ -449,6 +547,32 @@ export class Projector implements Fixture {
     // past the point, and back
     const f = this.focus;
     u.uBlur.value = Math.abs(f > 0 ? 3 * f * f * Math.cos((1 - f) * 5.2) : 0);
+    if (this.past) {
+      this.past.step(dt);
+      (this.shift < 1 ? u.uCell0 : u.uCell).value.set(...this.past.cell);
+    }
+    // once it has been looked at, the picture starts to move
+    if (this.showing && !dark) {
+      this.held += dt;
+      const mine = this.laid[this.chosen]?.slide.name === this.showing;
+      if (mine && this.held > LOOK && !this.asked && !this.film && !this.room.moving && !calm && !saving()) void this.roll(false);
+      const it = this.film;
+      if (it) {
+        u.uFilm.value = it.texture;
+        u.uAir.value = it.air;
+        this.run = calm ? +!this.stopping : c01(this.run + (this.stopping ? -dt : dt) / TAKEOVER);
+        it.step(dt);
+        u.uCell.value.set(...it.cell);
+        const to = fitted(it.aspect);
+        u.uRun.value = smooth(this.run);
+        this.size.copy(this.own).lerp(new Vector2(to.w, to.h), u.uRun.value);
+        if (this.stopping && !this.run) {
+          it.dispose();
+          this.film = null;
+          this.stopping = false;
+        }
+      }
+    }
     if (this.step > 0) this.step = Math.max(0, this.step - dt / 0.22);
     this.tray.rotation.y = smooth(1 - this.step) * SLOT;
 
@@ -499,15 +623,18 @@ export class Projector implements Fixture {
     if (!this.up && k >= 1 && u.uUp.value < 0.004 && this.hop >= 1) {
       this.all.visible = false;
       this.showing = "";
+      this.cut();
       this.live = true;
     }
-    const moves = this.live || this.shift < 1 || (!calm && (this.up || this.all.visible));
+    const moves = this.live || !!this.film || !!this.past || this.shift < 1 || (!calm && (this.up || this.all.visible));
     this.live = false;
     return moves;
   }
 
   dispose() {
     this.all.removeFromParent();
+    this.leave();
+    this.cut();
     this.sheet?.dispose();
     for (const c of this.casts.values()) void c.then((x) => x.free());
     this.crystals.dispose();

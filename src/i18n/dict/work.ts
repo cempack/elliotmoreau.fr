@@ -22,6 +22,9 @@ const en = {
     source: "GitHub",
     newTab: "(opens in a new tab)",
   },
+  /** a round button with a loudspeaker on it, pressed or not */
+  sound: "Sound",
+  filmOf: "The film of {title}",
   pictures: "Pictures",
   prevPicture: "Previous picture",
   nextPicture: "Next picture",
@@ -51,6 +54,8 @@ const fr: typeof en = {
     source: "GitHub",
     newTab: "(s’ouvre dans un nouvel onglet)",
   },
+  sound: "Son",
+  filmOf: "Le film de {title}",
   pictures: "Images",
   prevPicture: "Image précédente",
   nextPicture: "Image suivante",

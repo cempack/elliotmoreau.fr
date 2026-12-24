@@ -6,6 +6,7 @@ import { useI18n } from "@/i18n/client";
 import { PROJECT_KINDS, type L10n, type ProjectKind, type ProjectNote } from "@/lib/content";
 import { Chevron, Out } from "@/components/Out";
 import { guessKind } from "@/components/apps/work/kind";
+import { publicAddress } from "@/lib/pageMedia";
 import { rpc, type Overview } from "../api";
 import { useDraft, useReason, useSave } from "../useSave";
 import { Btn, MoveBtn, Page, Pair, SaveBar, Select, Text, Toggle, Waiting, fill } from "../ui";
@@ -34,6 +35,8 @@ const norm = (d: Draft) =>
         d.notes[k].title ?? "",
         d.notes[k].plain?.en ?? "",
         d.notes[k].plain?.fr ?? "",
+        d.notes[k].site ?? "",
+        d.notes[k].film ?? "",
       ]),
     order: d.order,
     hidden: d.hidden.map(keyOf).sort(),
@@ -43,7 +46,8 @@ const norm = (d: Draft) =>
 const sameDraft = (a: Draft, b: Draft) => norm(a) === norm(b);
 
 /**
- * Projects: every repo GitHub lists, on the shelves the site shows them on.
+ * Projects: every repo GitHub lists, and those added here by their own
+ * address, on the shelves the site shows them on.
  * Each one gets a readable title, a sentence for anyone (EN and FR), a
  * shelf, a place in the order and whether it shows at all; the
  * project the page opens on is picked at the top. One save writes it all.
@@ -62,7 +66,10 @@ export function ProjectsPane({ data, onSaved }: { data: Overview; onSaved: () =>
     [data],
   );
   const { draft, setDraft, dirty, revert, commit } = useDraft<Draft>(initial, sameDraft);
-  const [repos, setRepos] = useState<Repo[] | null>(null);
+  const [listed, setRepos] = useState<Repo[] | null>(null);
+  /** the project being added, by its address */
+  const [adding, setAdding] = useState<string | null>(null);
+  const [refused, setRefused] = useState("");
   const [search, setSearch] = useState("");
   const [failed, setFailed] = useState("");
   const [sorting, setSorting] = useState(false);
@@ -78,6 +85,35 @@ export function ProjectsPane({ data, onSaved }: { data: Overview; onSaved: () =>
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, and again on Try again
   }, []);
+
+  // GitHub's, and those that live elsewhere
+  const repos = useMemo(() => {
+    const there = new Set(listed?.map((r) => keyOf(r.name)));
+    const sites = Object.entries(draft.notes).flatMap(([name, n]): Repo[] =>
+      n.site && !there.has(name) ? [{ name, description: "", homepage: n.site, topics: [], language: "", pushedAt: "", url: n.site }] : [],
+    );
+    return listed && [...listed, ...sites];
+  }, [listed, draft.notes]);
+
+  /** "https://incendera.com/en" becomes the project "incendera", ready to be described */
+  const add = () => {
+    const typed = (adding ?? "").trim();
+    const site = publicAddress(/^[a-z]+:\/\//i.test(typed) ? typed : `https://${typed}`);
+    const k = site && new URL(site).hostname.replace(/^www\./, "").split(".")[0].toLowerCase();
+    if (!site || !k) return setRefused(p.notAddress);
+    if (repos?.some((r) => keyOf(r.name) === k)) return setRefused(fill(p.already, { name: k }));
+    setDraft((d) => ({ ...d, notes: { ...d.notes, [k]: { kind: "app", title: k.charAt(0).toUpperCase() + k.slice(1), site } }, order: d.order.length ? [k, ...d.order] : d.order }));
+    setAdding(null);
+    setRefused("");
+    setSearch("");
+    setOpen(k);
+  };
+  const drop = (name: string) =>
+    setDraft((d) => {
+      const notes = { ...d.notes };
+      delete notes[keyOf(name)];
+      return { notes, order: d.order.filter((n) => n !== keyOf(name)), hidden: d.hidden.filter((n) => keyOf(n) !== keyOf(name)), featured: keyOf(d.featured) === keyOf(name) ? "" : d.featured };
+    });
 
   const kindOf = (r: Repo): ProjectKind => draft.notes[keyOf(r.name)]?.kind ?? guessKind(r);
 
@@ -126,6 +162,7 @@ export function ProjectsPane({ data, onSaved }: { data: Overview; onSaved: () =>
       const k = keyOf(r.name);
       const next: ProjectNote = { ...(d.notes[k] ?? { kind: guessKind(r) }), ...patch };
       if (!next.title) delete next.title;
+      if (!next.film) delete next.film;
       if (!next.plain || (!next.plain.en && !next.plain.fr)) delete next.plain;
       return { ...d, notes: { ...d.notes, [k]: next } };
     });
@@ -158,16 +195,19 @@ export function ProjectsPane({ data, onSaved }: { data: Overview; onSaved: () =>
       title={p.title}
       actions={
         repos && repos.length > 1 ? (
-          <Btn
-            kind={sorting ? "primary" : "plain"}
-            onClick={() => {
-              setSorting(!sorting);
-              setOpen(null);
-              setSearch("");
-            }}
-          >
-            {sorting ? t.admin.desk.reorderDone : t.admin.desk.reorder}
-          </Btn>
+          <>
+            {!sorting && adding === null && <Btn onClick={() => setAdding("")}>{p.add}</Btn>}
+            <Btn
+              kind={sorting ? "primary" : "plain"}
+              onClick={() => {
+                setSorting(!sorting);
+                setOpen(null);
+                setSearch("");
+              }}
+            >
+              {sorting ? t.admin.desk.reorderDone : t.admin.desk.reorder}
+            </Btn>
+          </>
         ) : undefined
       }
     >
@@ -196,6 +236,42 @@ export function ProjectsPane({ data, onSaved }: { data: Overview; onSaved: () =>
               <Text label={p.find} type="search" value={search} placeholder={p.search} onChange={setSearch} />
             </div>
           )}
+          {adding !== null && !sorting && (
+            <form
+              className="adm-tools"
+              onSubmit={(e) => {
+                e.preventDefault();
+                add();
+              }}
+            >
+              <Text
+                label={p.address}
+                value={adding}
+                onChange={(v) => {
+                  setAdding(v);
+                  setRefused("");
+                }}
+                placeholder="https://"
+                inputMode="url"
+                autoCapitalize="none"
+                autoFocus
+                error={refused}
+              />
+              <div className="adm-tools-go">
+                <Btn type="submit" kind="primary" disabled={!adding.trim()}>
+                  {t.admin.common.add}
+                </Btn>
+                <Btn
+                  onClick={() => {
+                    setAdding(null);
+                    setRefused("");
+                  }}
+                >
+                  {t.admin.common.cancel}
+                </Btn>
+              </div>
+            </form>
+          )}
           {!results.length && <p className="adm-quiet">{p.noMatch}</p>}
           {results.map((s) => (
             <section key={s.kind ?? "all"} className="adm-shelf" aria-label={s.kind ? shelfName(s.kind) : p.title}>
@@ -212,7 +288,7 @@ export function ProjectsPane({ data, onSaved }: { data: Overview; onSaved: () =>
                       <span className="adm-row-title">
                         {title} {hidden && <span className="adm-tag">{p.hiddenTag}</span>}
                       </span>
-                      <span className="adm-row-sub">{note?.plain?.[lang] || r.description || p.noDescription}</span>
+                      <span className="adm-row-sub">{note?.plain?.[lang] || r.description || (note?.site ? p.noSentence : p.noDescription)}</span>
                     </span>
                   );
                   return (
@@ -256,12 +332,27 @@ export function ProjectsPane({ data, onSaved }: { data: Overview; onSaved: () =>
                             onChange={(v: L10n) => setNote(r, { plain: v })}
                             error={save.fieldError(`notes.${k}.plain`)}
                           />
+                          <Text
+                            label={p.film}
+                            hint={p.filmHint}
+                            value={note?.film ?? ""}
+                            placeholder="https://"
+                            inputMode="url"
+                            autoCapitalize="none"
+                            onChange={(v) => setNote(r, { film: v.trim() })}
+                            error={save.fieldError(`notes.${k}.film`)}
+                          />
                           <p className="adm-hint">
-                            {p.github} {r.description || p.noDescription}{" "}
+                            {!note?.site && `${p.github} ${r.description || p.noDescription} `}
                             <a href={r.url} target="_blank" rel="noopener noreferrer" className="adm-link">
-                              {r.url.replace(/^https:\/\/github\.com\//, "")} <Out />
+                              {r.url.replace(/^https:\/\/(?:github\.com\/)?/, "")} <Out />
                             </a>
                           </p>
+                          {note?.site && (
+                            <Btn kind="danger" onClick={() => drop(r.name)}>
+                              {t.admin.common.remove}
+                            </Btn>
+                          )}
                         </div>
                       )}
                     </li>

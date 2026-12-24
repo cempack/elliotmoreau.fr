@@ -1,5 +1,6 @@
 import "server-only";
-import { repoScreens, readmeExample, screenPath } from "./repoMedia";
+import { repoFilm, repoScreens, readmeExample, screenPath } from "./repoMedia";
+import { filmPath, type FilmSource } from "./pageMedia";
 import type { ProjectNote } from "@/lib/content";
 import { deployedByCoolify, deployedSha } from "@/lib/deploy";
 // Server-only GitHub helper with minute-scale in-memory cache.
@@ -34,6 +35,8 @@ export type RepoInfo = {
   topics: string[];
   /** The first real screenshot of its README, served from here; null without one, or until it has been found. */
   preview: string | null;
+  /** A video or GIF of it, served from here too. */
+  film?: FilmSource | null;
   /** set on the server from the admin panel's Projects: what it is, in plain words */
   note?: ProjectNote;
   /** its place in the hand-set order (lower first), when it has one */
@@ -78,10 +81,10 @@ async function readmeOf(name: string): Promise<{ md: string; base: string } | nu
 export async function getReadme(name: string) {
   const doc = await readmeOf(name).catch(()=>null);
   if (!doc) return null;
-  return {intro: readmeIntro(doc.md), images: repoScreens(doc.md,doc.base,name), example: readmeExample(doc.md)};
+  return {intro: readmeIntro(doc.md), images: repoScreens(doc.md,doc.base,name), film: repoFilm(doc.md,doc.base,name), example: readmeExample(doc.md)};
 }
-/** each project's picture, the first real screenshot of its README, and the push it was found at */
-const pictures = new Map<string, { path: string | null; pushedAt: string }>();
+/** each project's picture, the first real screenshot of its README, its film, and the push they were found at */
+const pictures = new Map<string, { path: string | null; film: FilmSource | null; pushedAt: string }>();
 let looking: Promise<void> | null = null;
 
 /** Looks through the READMEs, a few at a time, and only after a push. One round at a time. */
@@ -92,17 +95,23 @@ function findPictures(repos: RepoInfo[]) {
       const doc = await getReadme(r.name);
       if (!doc) continue;
       const shot = doc.images[0];
-      pictures.set(r.name, { path: shot ? screenPath(r.name, shot) : null, pushedAt: r.pushedAt });
+      pictures.set(r.name, { path: shot ? screenPath(r.name, shot) : null, film: doc.film && filmPath(r.name, doc.film.kind), pushedAt: r.pushedAt });
     }
   };
   return (looking ??= Promise.all(Array.from({ length: 5 }, next))
     .then(() => {}, () => {})
     .finally(() => (looking = null)));
 }
-/** each of these projects' picture, looked for now if it hasn't been found yet */
-export async function getPictures(repos: RepoInfo[]): Promise<Record<string, string>> {
+export type Found = { preview: string | null; film: FilmSource | null };
+/** each of these projects' picture and film, looked for now if they haven't been yet */
+export async function getPictures(repos: RepoInfo[]): Promise<Record<string, Found>> {
   await Promise.race([findPictures(repos), new Promise((r) => setTimeout(r, FIRST_LOOK))]);
-  return Object.fromEntries(repos.flatMap((r) => (pictures.get(r.name)?.path ? [[r.name, pictures.get(r.name)!.path!]] : [])));
+  return Object.fromEntries(
+    repos.flatMap((r) => {
+      const it = pictures.get(r.name);
+      return it?.path || it?.film ? [[r.name, { preview: it.path, film: it.film }]] : [];
+    }),
+  );
 }
 /** the first time, a page made without its pictures would show none until it's made again: worth this wait, in ms */
 const FIRST_LOOK = 6000;
@@ -136,7 +145,7 @@ export async function getRepos(): Promise<RepoInfo[] | null> {
     // history loads on demand in Projects; but for the first time, the pictures arrive behind the page's back
     const found = findPictures(data);
     if (data.some((r) => !pictures.has(r.name))) await Promise.race([found, new Promise((r) => setTimeout(r, FIRST_LOOK))]);
-    for (const r of data) r.preview = pictures.get(r.name)?.path ?? null;
+    for (const r of data) [r.preview, r.film] = [pictures.get(r.name)?.path ?? null, pictures.get(r.name)?.film ?? null];
     // one that couldn't be read is asked for again soon
     const all = data.every((r) => pictures.has(r.name));
     reposCache = { at: Date.now() - (all ? 0 : REPOS_TTL - 60 * 1000), data };

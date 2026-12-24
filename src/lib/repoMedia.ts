@@ -1,3 +1,5 @@
+import type { FilmSource } from "./pageMedia";
+
 /** Only public images checked into this repository. Ignore badges, external trackers and decorations. */
 export function repoScreens(md: string, base: string, repo: string) {
   const seen = new Set<string>();
@@ -9,31 +11,50 @@ export function repoScreens(md: string, base: string, repo: string) {
     const alt = m[1] ?? m[0].match(/\balt=["']([^"']*)["']/i)?.[1] ?? "";
     const width = Number(m[0].match(/\bwidth=["']?(\d+)/i)?.[1]);
     if (width > 0 && width < 196) continue;
-    try {
-      const u = new URL(raw, base);
-      if (u.origin === "https://github.com") {
-        u.hostname = "raw.githubusercontent.com";
-        u.pathname = u.pathname.replace(/^([^/]*\/[^/]+\/[^/]+)\/(blob|raw)\//, "$1/");
-      }
-      if (
-        u.origin !== "https://raw.githubusercontent.com" ||
-        u.username ||
-        u.password ||
-        !u.pathname.toLowerCase().startsWith("/cempack/" + repo.toLowerCase() + "/") ||
-        /(?:^|[\/._-])(?:badge|icon|logo|subtitle|avatar|favicon)(?:[._-]|$)/i.test(u.pathname)
-      )
-        continue;
-      u.search = u.hash = "";
-      if (!seen.has(u.href)) {
-        seen.add(u.href);
-        shots.push({ url: u.href, alt: alt.slice(0, 160) });
-      }
-      if (shots.length === 10) break;
-    } catch {
-      continue;
-    }
+    const url = own(raw, base, repo);
+    if (!url || seen.has(url) || /(?:^|[\/._-])(?:badge|icon|logo|subtitle|avatar|favicon)(?:[._-]|$)/i.test(new URL(url).pathname)) continue;
+    seen.add(url);
+    shots.push({ url, alt: alt.slice(0, 160) });
+    if (shots.length === 10) break;
   }
   return shots;
+}
+
+/**
+ * The film of a README: the first video it shows, else its first GIF. Videos
+ * are files checked into this repository, or ones dropped into the README on
+ * GitHub, which gives those an address without a name.
+ */
+export function repoFilm(md: string, base: string, repo: string): FilmSource | null {
+  const source = md.replace(/<!--[\s\S]*?-->|```[\s\S]*?```/g, "");
+  const seen = [
+    ...source.matchAll(/<(?:video|source)\b[^>]*\bsrc=["']([^"']+)["']/gi),
+    ...source.matchAll(/\]\(<?([^\s)>]+\.(?:mp4|webm|mov))>?[^)]*\)/gi),
+    // on a line of its own, GitHub turns the address into a player
+    ...source.matchAll(/^[ \t]*(https:\/\/github\.com\/(?:user-attachments\/assets\/[\w-]+|\S+\.(?:mp4|webm|mov)))[ \t]*$/gim),
+  ].sort((a, b) => a.index - b.index);
+  for (const [, raw] of seen) {
+    const url = own(raw, base, repo) ?? (/^https:\/\/github\.com\/user-attachments\/assets\/[\w-]+$/.test(raw) ? raw : null);
+    if (url) return { url, kind: "video" };
+  }
+  const gif = repoScreens(md, base, repo).find((s) => /\.gif$/i.test(s.url));
+  return gif ? { url: gif.url, kind: "gif" } : null;
+}
+
+/** the address of a file of this repository, or null for anything else */
+function own(raw: string, base: string, repo: string) {
+  try {
+    const u = new URL(raw, base);
+    if (u.origin === "https://github.com") {
+      u.hostname = "raw.githubusercontent.com";
+      u.pathname = u.pathname.replace(/^([^/]*\/[^/]+\/[^/]+)\/(blob|raw)\//, "$1/");
+    }
+    if (u.origin !== "https://raw.githubusercontent.com" || u.username || u.password || !u.pathname.toLowerCase().startsWith("/cempack/" + repo.toLowerCase() + "/")) return null;
+    u.search = u.hash = "";
+    return u.href;
+  } catch {
+    return null;
+  }
 }
 
 /** Preserve whitespace in shell examples and diagrams. Render these as text only. */

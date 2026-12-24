@@ -86,7 +86,7 @@ export function miniature(id: Model, size: number) {
     block(12.55,1.43,11.44,2.78,.26,2.26,"paper")
     block(12.55,.36,7.35,.35,.36,5.3,"black")
     block(11.02,.36,4.7,3.37,.36,.35,"black")
-    scale=.91
+    scale=.84
   } else if (id === "books") {
     for (const [i, m] of ["blue", "red", "gold"].entries()) {
       const x = [0, -1, 1.5][i],
@@ -189,7 +189,7 @@ export function miniature(id: Model, size: number) {
     // A one-cell ink contour holds the silhouette against any sky.
     const copy = raster.c.slice();
     for (let i = size; i < copy.length - size; i++)
-      if (!copy[i] && (copy[i + 1] || copy[i - 1] || copy[i - size] || copy[i + size])) raster.c[i] = dark;
+      if (!copy[i] && ((i % size < size - 1 && copy[i + 1]) || (i % size && copy[i - 1]) || copy[i - size] || copy[i + size])) raster.c[i] = dark;
     return image;
   };
 }

@@ -4,11 +4,13 @@ import "@/components/room/scene.css";
 import "@/components/room/sign.css";
 import "./slideshow.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Chevron } from "@/components/Out";
+import { Chevron, Speaker } from "@/components/Out";
+import { listening, stop as stopMusic, toggle as toggleMusic } from "@/components/os/listen/player";
 import { useLive, useSiteData } from "@/components/os/SiteData";
 import { useRoom, useRoomStatus } from "@/components/room/stage";
 import { Picture } from "@/components/ui/Picture";
 import { useI18n } from "@/i18n/client";
+import type { Found } from "@/lib/github";
 import { useSound } from "@/lib/sound";
 import { SOCIALS } from "@/lib/socials";
 import { actionOf, kindOf, plainOf, siteOf, titleOf } from "./kind";
@@ -29,7 +31,7 @@ const REACH = 26;
 export function Slideshow() {
   const { repos: listed, sources } = useSiteData();
   // a page made before the pictures were found asks for them itself
-  const [found, setFound] = useState<Record<string, string> | null>(null);
+  const [found, setFound] = useState<Record<string, Found> | null>(null);
   const lacking = sources.repos === "live" && listed.some((r) => !r.preview);
   useEffect(() => {
     if (!lacking) return;
@@ -37,12 +39,12 @@ export function Slideshow() {
     fetch("/api/repos/pictures", { signal: AbortSignal.timeout(8000) })
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null)
-      .then((j: { pictures: Record<string, string> } | null) => gone || setFound(j?.pictures ?? {}));
+      .then((j: { pictures: Record<string, Found> } | null) => gone || setFound(j?.pictures ?? {}));
     return () => {
       gone = true;
     };
   }, [lacking]);
-  const repos = useMemo(() => listed.map((r) => (!r.preview && found?.[r.name] ? { ...r, preview: found[r.name] } : r)), [listed, found]);
+  const repos = useMemo(() => listed.map((r) => (!r.preview && found?.[r.name] ? { ...r, preview: found[r.name].preview, film: r.film ?? found[r.name].film } : r)), [listed, found]);
   const { featuredRepo } = useLive();
   const { t, lang } = useI18n();
   const w = t.work;
@@ -55,6 +57,8 @@ export function Slideshow() {
   const [running, setRunning] = useState(false);
   const [near, setNear] = useState("");
   const [close, setClose] = useState(false);
+  /** the film on the canvas has its sound on */
+  const [aloud, setAloud] = useState(false);
 
   const all = useMemo(() => {
     const first = featuredRepo?.toLowerCase();
@@ -62,7 +66,7 @@ export function Slideshow() {
       (a, b) =>
         Number(b.name.toLowerCase() === first) - Number(a.name.toLowerCase() === first) ||
         (a.rank ?? Infinity) - (b.rank ?? Infinity) ||
-        Date.parse(b.pushedAt) - Date.parse(a.pushedAt)
+        (Date.parse(b.pushedAt) || 0) - (Date.parse(a.pushedAt) || 0)
     );
   }, [repos, featuredRepo]);
   const repo = (where.repo ? all.find((r) => r.name.toLowerCase() === where.repo.toLowerCase()) : undefined) ?? all[0];
@@ -77,6 +81,7 @@ export function Slideshow() {
       if (gone) return;
       const it = room.fix("projector", (h) => new Projector(h, room));
       it.show(true);
+      it.heard = setAloud;
       machine.current = it;
       setRunning(true);
       here();
@@ -103,10 +108,19 @@ export function Slideshow() {
   const waiting = lacking && !found && !repo?.preview;
   useEffect(() => {
     if (!running) return;
-    machine.current?.fill(all.map((r) => ({ name: r.name, src: r.preview ?? null })));
+    machine.current?.fill(all.map((r) => ({ name: r.name, src: r.preview ?? null, film: r.film })));
     // (the photo shown while the room loads has the canvas empty: scripts/room/stills.mjs)
     if (repo && !waiting && !sessionStorage.getItem("em-still")) machine.current?.choose(repo.name);
   }, [running, all, repo, waiting]);
+
+  // one thing to listen to at a time: the record waits while a film speaks, and silences it when it goes on
+  useEffect(() => {
+    if (!aloud) return;
+    const { state } = listening.get();
+    if (state === "playing") toggleMusic();
+    else if (state === "waiting") stopMusic();
+    return listening.subscribe(() => listening.get().state === "playing" && machine.current?.hear(false));
+  }, [aloud]);
 
   // the buttons follow the slides, and the canvas, they stand for
   useEffect(() => {
@@ -193,10 +207,17 @@ export function Slideshow() {
           <span className="sr-only"> {fmt(w.openNamed, { title: titleOf(repo) })}</span>
         </a>
       )}
-      <a href={repo.url} data-main={action === "code" || undefined} target="_blank" rel="noopener noreferrer">
-        {action === "code" ? w.actions.code : w.actions.source}
-        <span className="sr-only"> {fmt(w.openNamed, { title: titleOf(repo) })}</span>
-      </a>
+      {repo.url && (
+        <a href={repo.url} data-main={action === "code" || undefined} target="_blank" rel="noopener noreferrer">
+          {action === "code" ? w.actions.code : w.actions.source}
+          <span className="sr-only"> {fmt(w.openNamed, { title: titleOf(repo) })}</span>
+        </a>
+      )}
+      {running && repo.film?.kind === "video" && (
+        <button type="button" data-sound aria-pressed={aloud} onClick={() => machine.current?.hear(!aloud)} aria-label={w.sound}>
+          <Speaker on={aloud} />
+        </button>
+      )}
     </div>
   );
 
@@ -278,6 +299,17 @@ export function Slideshow() {
             <h2>{titleOf(repo)}</h2>
             <p>{plainOf(repo, lang)}</p>
           </header>
+          {flat && repo.film?.kind === "video" && (
+            <video
+              key={repo.film.url}
+              controls
+              playsInline
+              preload="none"
+              src={repo.film.url}
+              poster={repo.preview ? `/_next/image?url=${encodeURIComponent(repo.preview)}&w=1080&q=75` : undefined}
+              aria-label={fmt(w.filmOf, { title: titleOf(repo) })}
+            />
+          )}
           {ways}
         </article>
       )}
