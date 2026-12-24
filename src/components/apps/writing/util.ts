@@ -1,11 +1,9 @@
-import type { GhostPost } from "@/lib/ghost";
+import type { Post } from "@/lib/posts";
 import type { Dict } from "@/i18n";
 
 export type WritingDict = Dict["writing"];
 
-export const BLOG_URL = (process.env.NEXT_PUBLIC_BLOG_URL || "https://blog.elliotmoreau.fr").replace(/\/$/, "");
-export const SIGNUP_URL = `${BLOG_URL}/#/portal/signup`;
-export const RSS_URL = `${BLOG_URL}/rss/`;
+export const RSS_URL = "/rss.xml";
 
 /** "{n} posts" style templates. */
 export function fmt(template: string, vars: Record<string, string | number>) {
@@ -33,11 +31,10 @@ export function dateLong(t: WritingDict, iso: string) {
   return fmt(t.dateLong, { d, m: t.months[m], y });
 }
 
-/** Ghost's stock placeholder art isn't a real cover. */
-export function realImage(p: Pick<GhostPost, "feature_image">) {
-  return p.feature_image && !p.feature_image.includes("static.ghost.org") ? p.feature_image : null;
+export function realImage(p: Pick<Post, "feature_image">) {
+  return p.feature_image || null;
 }
 
-export function primaryTag(p: Pick<GhostPost, "tags">) {
+export function primaryTag(p: Pick<Post, "tags">) {
   return (p.tags ?? []).find((tag) => tag?.slug && !tag.slug.startsWith("hash-")) ?? null;
 }

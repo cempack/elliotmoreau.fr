@@ -174,7 +174,6 @@ const en = {
     systemCursor: "Use the system cursor",
     pixelCursor: "Use the pixel cursor",
     minRead: "{n} min",
-    blog: "The blog’s own address",
     /** nothing matches: the search becomes the subject of a letter */
     letter: "Ask me about “{query}”",
     been: "been",
@@ -229,7 +228,6 @@ const en = {
     showProject: "Show this project",
     copyCoords: "Copy coordinates",
     coordsCopied: "Coordinates copied",
-    blogPost: "Open on the blog",
     spotify: "Open “{title}” in Spotify",
   },
   toast: {
@@ -423,7 +421,6 @@ const fr: typeof en = {
     systemCursor: "Utiliser le curseur du système",
     pixelCursor: "Utiliser le curseur pixel",
     minRead: "{n} min",
-    blog: "L’adresse du blog",
     letter: "Posez-moi la question : « {query} »",
     been: "visité",
     want: "à visiter",
@@ -476,7 +473,6 @@ const fr: typeof en = {
     showProject: "Afficher ce projet",
     copyCoords: "Copier les coordonnées",
     coordsCopied: "Coordonnées copiées",
-    blogPost: "Ouvrir sur le blog",
     spotify: "Ouvrir « {title} » dans Spotify",
   },
   crash: {

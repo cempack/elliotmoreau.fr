@@ -2,7 +2,8 @@ import "server-only";
 import { ranking } from "./ranking";
 import { sampleAllowed } from "./deploy";
 import { cache } from "react";
-import { getLatestPosts, type GhostPost } from "./ghost";
+import type { Post } from "./posts";
+import { getLatestPosts } from "@/server/blog";
 import { getActivity, getDayPushes, getPushes, getReadme, getRepos, type ActivityInfo, type DayPush, type PushHistory, type RepoInfo } from "./github";
 import { getDayTracks, getSpotifyStatus, type DayTrack, type SpotifyStatus } from "./spotify";
 import { getWeather, type Weather } from "./weather";
@@ -17,7 +18,7 @@ import type { CurrentAway, NowContent, PlaceRow, PublicLive, Status } from "./co
 export type Source = "live" | "sample" | "none";
 
 export type SiteData = {
-  posts: GhostPost[];
+  posts: Post[];
   spotify: SpotifyStatus | null;
   /** without the repos hidden from the admin panel */
   repos: RepoInfo[];

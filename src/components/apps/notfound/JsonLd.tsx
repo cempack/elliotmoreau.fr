@@ -3,7 +3,6 @@ import { SITE_URL, localePath } from "@/i18n/config";
 import { SOCIALS } from "@/lib/socials";
 import { homeOf } from "@/lib/content";
 import { getPlaces } from "@/server/content";
-import { BLOG_URL } from "@/components/apps/writing/util";
 
 /**
  * Structured data for the home page (server component: render it from a
@@ -30,7 +29,7 @@ export function PersonJsonLd({ lang }: { lang: Locale }) {
         description: t.meta.description,
         address: { "@type": "PostalAddress", addressCountry: country },
         knowsLanguage: ["fr", "en"],
-        sameAs: [SOCIALS.github, SOCIALS.linkedin, SOCIALS.mastodon, SOCIALS.youtube, SOCIALS.x, SOCIALS.spotifyUser, BLOG_URL],
+        sameAs: [SOCIALS.github, SOCIALS.linkedin, SOCIALS.mastodon, SOCIALS.youtube, SOCIALS.x, SOCIALS.spotifyUser],
       },
       {
         "@type": "WebSite",

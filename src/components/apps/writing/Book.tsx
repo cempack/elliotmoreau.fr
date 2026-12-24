@@ -1,5 +1,5 @@
 import "./book.css";
-import type { GhostPost } from "@/lib/ghost";
+import type { Post } from "@/lib/posts";
 import { STAMP } from "../contact/stamp";
 import { clothOf, lettering, printOf } from "./cloth";
 import { FACES } from "./cover";
@@ -9,7 +9,7 @@ import { FACES } from "./cover";
  * title in the list, and in your hands on the way open. The room prints the
  * same one on the real book (cover.ts).
  */
-export function Book({ post, band, small }: { post: Pick<GhostPost, "slug" | "title" | "tags">; band?: string; /** too small for words: the colour and its picture */ small?: boolean }) {
+export function Book({ post, band, small }: { post: Pick<Post, "slug" | "title" | "tags">; band?: string; /** too small for words: the colour and its picture */ small?: boolean }) {
   const { size, lines } = lettering(post.title);
   return (
     <span className="bk" data-small={small || undefined} style={{ "--cloth": clothOf(post), "--size": size } as React.CSSProperties} aria-hidden>

@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useState, type RefObject } from "react";
 import { useI18n } from "@/i18n/client";
-import type { GhostPost } from "@/lib/ghost";
+import type { Post } from "@/lib/posts";
 import { Cover, design } from "./Cover";
 import { Spacing } from "./Spacing";
 import "./volumes.css";
 
-export function Volume({ post }: { post: GhostPost }) {
+export function Volume({ post }: { post: Post }) {
   return (
     <>
       <span className="backbone" aria-hidden />
@@ -27,7 +27,7 @@ export function Volume({ post }: { post: GhostPost }) {
     </>
   );
 }
-export function Plate({ post, prose }: { post: GhostPost; prose: RefObject<HTMLDivElement | null> }) {
+export function Plate({ post, prose }: { post: Post; prose: RefObject<HTMLDivElement | null> }) {
   const { lang } = useI18n(),
     fr = lang === "fr";
   const [sections, setSections] = useState<HTMLElement[]>([]);
