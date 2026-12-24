@@ -302,7 +302,7 @@ html:not([data-ink])[data-sky="day"] .player-apple img[data-for="deep"] {
   }
   .player-shade {
     inset: 0 auto auto 0;
-    width: calc(46px * 1.42 + 146px);
+    width: calc(46px * 1.42 + 158px);
     height: 46px;
     background: color-mix(in srgb, var(--paint) 88%, transparent);
     border-radius: 5px 23px 23px 5px;
@@ -335,7 +335,7 @@ html:not([data-ink])[data-sky="day"] .player-apple img[data-for="deep"] {
     left: 55px;
   }
   .player[data-home] .player-shade {
-    width: 200px;
+    width: 213px;
   }
   .player-rest > b {
     display: none;
@@ -440,6 +440,9 @@ html:not([data-ink])[data-sky="day"] .player-apple img[data-for="deep"] {
   html[data-record] .tome-page {
     margin-top: 0;
     padding-top: calc(var(--safe-top) + 62px);
+  }
+  html[data-record] .tome-out {
+    margin-top: 14px;
   }
 }
 /* hardly any room beside the corner's buttons: the record stays in its sleeve */

@@ -83,6 +83,8 @@ function keepUp() {
   let gaps: number[] = [];
   let spent = 0;
   let before = 0;
+  /** how many times in a row it was hopeless: a photo is for good, so not on a bad moment */
+  let hopeless = 0;
   /** as fast as it goes, as far as we know */
   let floor = 22;
   return (drawing: boolean, gap: number, step: number): number | "photo" => {
@@ -104,9 +106,10 @@ function keepUp() {
       }
       before = 0;
     }
+    if (step < SOFTER.length - 1 || mid <= 220) hopeless = 0;
+    else if (++hopeless > 5) return "photo";
     if (mid <= floor) return step;
     if (step >= SOFTER.length - 1) {
-      if (mid > 180) return "photo";
       floor = mid * 1.3;
       return step;
     }
