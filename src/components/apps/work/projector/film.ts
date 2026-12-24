@@ -10,8 +10,9 @@ import type { Reel } from "@/server/projects/reel";
 export interface Film {
   readonly texture: Texture;
   readonly air: Texture;
-  /** x, y, width and height of the present frame, in parts of the texture */
+  /** x, y, width and height of the present frame, in parts of the texture, without the black bars some films carry */
   readonly cell: readonly [number, number, number, number];
+  /** (it can still change while the first seconds go by: a dark scene hides where the picture ends) */
   readonly aspect: number;
   /** called while it's shown, before each drawing; dt in seconds */
   step(dt: number): void;
@@ -43,20 +44,103 @@ class Air {
   }
 }
 
-/** Resolves once there is a frame to show; null when it can't play here (a phone saving its battery, a film that's gone). */
-export function open(film: FilmSource, gone: AbortSignal, aloud: boolean): Promise<Film | null> {
-  return film.kind === "gif" ? reel(film.url, gone) : video(film.url, gone, aloud);
+/** what is known of a film's shape from the last time it was shown */
+const shapes = new Map<string, number>();
+export const shapeOf = (film: FilmSource) => shapes.get(film.url);
+
+/** how much of each side is a black bar: left, top, right, bottom, in parts of the frame */
+type Bars = [number, number, number, number];
+const FULL: Bars = [0, 0, 0, 0];
+const BARS = { w: 40, h: 240, black: 14, least: 0.02, most: 0.27 } as const;
+let sheet: CanvasRenderingContext2D | null = null;
+/** The dark lines this frame begins and ends with, the fewer of the two; `sure`: as many at both ends, the way bars are. Null when it's too dark to tell. */
+function barsOf(from: CanvasImageSource, x: number, y: number, w: number, h: number): { bars: Bars; sure: boolean } | null {
+  sheet ??= Object.assign(document.createElement("canvas"), { width: BARS.w, height: BARS.h }).getContext("2d", { willReadFrequently: true })!;
+  sheet.drawImage(from, x, y, w, h, 0, 0, BARS.w, BARS.h);
+  const d = sheet.getImageData(0, 0, BARS.w, BARS.h).data;
+  const black = (c: number, r: number) => {
+    const i = (r * BARS.w + c) * 4;
+    return Math.max(d[i], d[i + 1], d[i + 2]) <= BARS.black;
+  };
+  const ends = (n: number, across: number, at: (i: number, k: number) => boolean) => {
+    const line = (i: number) => {
+      for (let k = 0; k < across; k++) if (!at(i, k)) return false;
+      return true;
+    };
+    let [a, b] = [0, 0];
+    while (a < n && line(a)) a++;
+    while (b < n - a && line(n - 1 - b)) b++;
+    const k = Math.min(a, b) / n;
+    // (one line more: there the bar and the picture run into each other)
+    return { part: k < BARS.least ? 0 : k + 1 / n, sure: Math.abs(a - b) <= 2, dark: k > BARS.most };
+  };
+  const v = ends(BARS.h, BARS.w, (r, c) => black(c, r));
+  const u = ends(BARS.w, BARS.h, black);
+  if (v.dark || u.dark) return null;
+  return { bars: [u.part, v.part, u.part, v.part], sure: v.sure && u.sure };
+}
+/** Looks for bars now and again while a film's first seconds go by: they are what stays black in all of them. */
+class Mask {
+  bars: Bars | null = null;
+  private due = 0;
+  private gap = 0.2;
+  step(dt: number, from: CanvasImageSource, x: number, y: number, w: number, h: number) {
+    if (this.gap > 15 || (this.due -= dt) > 0) return;
+    this.gap *= 1.6;
+    this.due = this.gap;
+    this.look(from, x, y, w, h);
+  }
+  look(from: CanvasImageSource, x: number, y: number, w: number, h: number) {
+    const now = barsOf(from, x, y, w, h);
+    if (!now || (!this.bars && !now.sure)) return;
+    const was = this.bars ?? now.bars;
+    this.bars = was.map((v, i) => Math.min(v, now.bars[i])) as Bars;
+  }
 }
 
-function video(src: string, gone: AbortSignal, aloud: boolean) {
+/** Resolves once there is a frame to show; null when it can't play here (a phone saving its battery, a film that's gone). */
+export function open(film: FilmSource, gone: AbortSignal, aloud: boolean, /** it is fetched at once, and only plays from then on */ from?: Promise<void>): Promise<Film | null> {
+  return film.kind === "gif" ? reel(film.url, gone) : video(film.url, gone, aloud, from);
+}
+
+const waiting = new Map<string, HTMLVideoElement>();
+function player(src: string) {
+  const v = waiting.get(src) ?? document.createElement("video");
+  if (waiting.delete(src)) return v;
+  v.loop = v.playsInline = true;
+  // (Safari on an iPhone goes by the attribute)
+  v.setAttribute("playsinline", "");
+  v.muted = true;
+  v.preload = "auto";
+  v.src = src;
+  return v;
+}
+/** gets the beginnings of these, probably shown next, and lets go of any other */
+export function prepare(films: FilmSource[]) {
+  const urls = films.filter((f) => f.kind === "video").map((f) => f.url);
+  for (const [url, v] of waiting)
+    if (!urls.includes(url)) {
+      waiting.delete(url);
+      v.removeAttribute("src");
+      v.load();
+    }
+  for (const url of urls) if (!waiting.has(url)) waiting.set(url, player(url));
+}
+
+function video(src: string, gone: AbortSignal, aloud: boolean, from?: Promise<void>) {
   return new Promise<Film | null>((done) => {
-    const v = document.createElement("video");
-    v.loop = v.playsInline = true;
+    const v = player(src);
     v.muted = !aloud;
-    // (Safari on an iPhone goes by the attribute)
-    v.setAttribute("playsinline", "");
-    v.preload = "auto";
     const air = new Air();
+    const mask = new Mask();
+    const cell: [number, number, number, number] = [0, 0, 1, 1];
+    let aspect = 1;
+    const cut = () => {
+      const [l, t, r, b] = mask.bars ?? FULL;
+      [cell[0], cell[1], cell[2], cell[3]] = [l, b, 1 - l - r, 1 - t - b];
+      aspect = (v.videoWidth * cell[2]) / (v.videoHeight * cell[3]);
+      if (mask.bars) shapes.set(src, aspect);
+    };
     let texture: VideoTexture | null = null;
     /** where it was at the last drawing, and for how long it has been there, in seconds */
     let at = -1;
@@ -84,11 +168,15 @@ function video(src: string, gone: AbortSignal, aloud: boolean) {
       texture = new VideoTexture(v);
       texture.generateMipmaps = false;
       document.addEventListener("visibilitychange", seen);
+      mask.step(0, v, 0, 0, v.videoWidth, v.videoHeight);
+      cut();
       done({
         texture,
         air: air.texture,
-        cell: [0, 0, 1, 1],
-        aspect: v.videoWidth / v.videoHeight,
+        cell,
+        get aspect() {
+          return aspect;
+        },
         step(dt) {
           // (three waits for the browser to announce each frame, which WebKit only does for a video that's on the page)
           if (v.currentTime !== at) texture!.needsUpdate = true;
@@ -100,7 +188,9 @@ function video(src: string, gone: AbortSignal, aloud: boolean) {
             v.currentTime = v.duration - at < 0.4 ? 0 : at + 0.01;
             void v.play().catch(() => {});
           }
-          air.step(dt, v, 0, 0, v.videoWidth, v.videoHeight);
+          mask.step(dt, v, 0, 0, v.videoWidth, v.videoHeight);
+          cut();
+          air.step(dt, v, cell[0] * v.videoWidth, (1 - cell[1] - cell[3]) * v.videoHeight, cell[2] * v.videoWidth, cell[3] * v.videoHeight);
         },
         hear(on) {
           v.muted = !on;
@@ -110,8 +200,8 @@ function video(src: string, gone: AbortSignal, aloud: boolean) {
         dispose,
       });
     };
-    v.src = src;
-    v.play().catch(no);
+    if (from) void from.then(() => void (gone.aborted || v.play().catch(no)));
+    else v.play().catch(no);
   });
 }
 
@@ -131,21 +221,33 @@ async function reel(src: string, gone: AbortSignal): Promise<Film | null> {
     texture.minFilter = LinearFilter;
     texture.needsUpdate = true;
     const air = new Air();
-    const cell: [number, number, number, number] = [0, 1 - 1 / rows, 1 / cols, 1 / rows];
     const [w, h] = [im.naturalWidth / cols, im.naturalHeight / rows];
+    // (all of it is here: a few frames tell whether it has bars)
+    const mask = new Mask();
+    for (let i = 0; i < 5; i++) {
+      const n = Math.floor((i * stays.length) / 5);
+      mask.look(im, (n % cols) * w, Math.floor(n / cols) * h, w, h);
+    }
+    const [l, t, r, b] = mask.bars ?? FULL;
+    const cell: [number, number, number, number] = [0, 0, (1 - l - r) / cols, (1 - t - b) / rows];
+    const lay = () => {
+      [cell[0], cell[1]] = [((at % cols) + l) / cols, 1 - (Math.floor(at / cols) + 1 - b) / rows];
+    };
     let [at, left] = [0, stays[0]];
+    lay();
+    const aspect = (how.aspect * (1 - l - r)) / (1 - t - b);
+    shapes.set(src, aspect);
     return {
       texture,
       air: air.texture,
       cell,
-      aspect: how.aspect,
+      aspect,
       step(dt) {
         // (a tab that was away doesn't catch up)
         left -= Math.min(dt, 0.25) * 1000;
         while (left <= 0) left += stays[(at = (at + 1) % stays.length)];
-        const [c, r] = [at % cols, Math.floor(at / cols)];
-        [cell[0], cell[1]] = [c / cols, 1 - (r + 1) / rows];
-        air.step(dt, im, c * w, r * h, w, h);
+        lay();
+        air.step(dt, im, ((at % cols) + l) * w, (Math.floor(at / cols) + t) * h, w * (1 - l - r), h * (1 - t - b));
       },
       dispose() {
         texture.dispose();

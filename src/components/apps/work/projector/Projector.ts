@@ -35,7 +35,7 @@ import { CLOTH, fitted, LENS, PANEL, rows, TALL, TRAY, upright, WIDE } from "./l
 import { loadProjector } from "./model";
 import { beamFragment, beamVertex, clothFragment, dustFragment, dustVertex, flatVertex, poolFragment, slideFragment, slideVertex } from "./shaders";
 import { Crystals } from "./crystals";
-import { open, type Film } from "./film";
+import { open, prepare, shapeOf, type Film } from "./film";
 import { cast, PER_ROW, Sheet, type Cast, type Slide } from "./slides";
 
 type Theatre = { perch: Perch | null; readonly stands: Stand; readonly moving: boolean; dim(c: Color | null): void; gather(stage: "canvas"): () => void };
@@ -52,8 +52,8 @@ const SLOT = (Math.PI * 2) / 44;
 const HOP = 0.62;
 
 /** seconds: a slide on its own before its film, and the one turning into the other */
-const LOOK = 0.8;
-const TAKEOVER = 0.7;
+const LOOK = 0.12;
+const TAKEOVER = 0.5;
 /** the visitor's browser is counting every megabyte */
 const saving = () => !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
 
@@ -75,6 +75,8 @@ export class Projector implements Fixture {
     /** its film: the frames, the present one's place among them, its colours in the air, and how far it has taken over */
     uFilm: { value: null as Texture | null },
     uCell: { value: new Vector4(0, 0, 1, 1) },
+    /** how much of the slide there is room for, across and down, when its film has another shape */
+    uHold: { value: new Vector2(1, 1) },
     uAir: { value: null as Texture | null },
     uRun: { value: 0 },
     /** the slide before, while it's pushed out: `uShift` 0 to 1, to the side `uWay` */
@@ -86,6 +88,7 @@ export class Projector implements Fixture {
     uWay: { value: 1 },
     uFilm0: { value: null as Texture | null },
     uCell0: { value: new Vector4(0, 0, 1, 1) },
+    uHold0: { value: new Vector2(1, 1) },
     uAir0: { value: null as Texture | null },
     uRun0: { value: 0 },
     uOn: { value: 0 },
@@ -127,6 +130,8 @@ export class Projector implements Fixture {
   private shift = 1;
   /** how large the slide is that is on its way in */
   private readonly size = new Vector2(2.6, 1.6);
+  /** and how large it's meant to be: a film can turn out to have another shape */
+  private readonly want = new Vector2(2.6, 1.6);
   /** seconds the canvas has held still with this slide on it */
   private rest = 0;
   private readonly crystals: Crystals;
@@ -264,6 +269,7 @@ export class Projector implements Fixture {
     this.slides = new InstancedMesh(g, m, slides.length);
     this.slides.frustumCulled = false;
     this.table.add(this.slides);
+    this.leave();
     this.chosen = -1;
     this.showing = "";
     this.wake();
@@ -287,13 +293,14 @@ export class Projector implements Fixture {
     if (!src) return;
     this.asked?.abort();
     const { signal } = (this.asked = new AbortController());
-    const film = await open(src, signal, aloud);
+    // on its way at once, and playing as soon as nothing else moves
+    const film = await open(src, signal, aloud, aloud ? undefined : this.quiet());
     if (film && src.kind === "gif") {
       // (all its frames are one large picture)
       await this.still();
       if (!signal.aborted) this.host.gl.initTexture(film.texture);
     }
-    if (signal.aborted) return film?.dispose();
+    if (signal.aborted || this.film) return film?.dispose();
     this.film = film;
     if (!film) this.heard(false);
     this.wake();
@@ -306,9 +313,16 @@ export class Projector implements Fixture {
     if (!this.film) return;
     this.film.hear?.(false);
     this.heard(false);
-    this.past?.dispose();
-    this.past = this.film;
+    // (one that never got onto the canvas isn't missed, and the one that's still there goes on)
+    if (this.on) {
+      this.past?.dispose();
+      this.past = this.film;
+    } else this.film.dispose();
     this.film = null;
+  }
+  /** the chosen slide is the one on the canvas */
+  private get on() {
+    return this.laid[this.chosen]?.slide.name === this.showing;
   }
   private cut() {
     const { u } = this;
@@ -362,7 +376,10 @@ export class Projector implements Fixture {
     // (with a picture on the canvas already, that one stays until this one is here)
     if (!this.showing) this.late = this.room.gather("canvas");
     // the tray turns at once, whatever the picture does
-    if (!this.host.calm) this.step = 1;
+    if (!this.host.calm) {
+      this.step = 1;
+      if (!saving()) void this.roll(false);
+    }
     void this.picture(i).then((c) => {
       if (this.chosen !== i || !this.up) return;
       this.ready = { name, cast: c, way };
@@ -374,6 +391,9 @@ export class Projector implements Fixture {
   /** once nothing here is on its way anywhere: the time for what would hold it up */
   private readonly still = async () => {
     while (this.room.moving || (this.up && (this.shift < 1 || this.t < DOWN))) await new Promise((f) => window.setTimeout(f, 60));
+  };
+  private readonly quiet = async () => {
+    while (this.room.moving) await new Promise((f) => window.setTimeout(f, 30));
   };
   private picture(i: number) {
     const w = this.host.small ? 1080 : 1200;
@@ -489,8 +509,12 @@ export class Projector implements Fixture {
     } else if (this.ready?.name === this.showing && this.ready) {
       // back to the one that's still there
       this.ready = null;
-      this.film ??= this.past;
-      this.past = null;
+      if (this.past) {
+        this.asked?.abort();
+        this.film?.dispose();
+        this.film = this.past;
+        this.past = null;
+      }
     } else if (this.ready && this.up && (calm || this.t > DOWN)) {
       const { name, cast: c, way } = this.ready;
       const first = !this.showing;
@@ -507,6 +531,7 @@ export class Projector implements Fixture {
         u.uFilm0.value = u.uFilm.value;
         u.uAir0.value = u.uAir.value;
         u.uCell0.value.copy(u.uCell.value);
+        u.uHold0.value.copy(u.uHold.value);
         u.uRun0.value = u.uRun.value;
         u.uRun.value = 0;
         u.uFilm.value = u.uAir.value = null;
@@ -519,11 +544,20 @@ export class Projector implements Fixture {
       this.grown = c.lie ? (first ? 0 : 0.5) : -1;
       const f = fitted(c.aspect);
       this.own.set(f.w, f.h);
-      this.size.copy(this.own);
+      // in the shape of its film from the start, where that is known
+      const film = !calm && this.laid[this.chosen]?.slide.film;
+      const shape = this.film?.aspect ?? (film && shapeOf(film)) ?? 0;
+      const { w, h } = fitted(shape || c.aspect);
+      this.want.set(w, h);
+      this.size.copy(this.want);
+      // (one that's there already is what comes on)
+      if (this.film && !calm) this.run = 1;
       this.focus = calm || !first ? 0 : 1;
       this.lamp = calm || !first ? 1 : 0;
       // (a white page mustn't light the room up: the words on the floor are white too)
-      this.mean.setRGB(...c.mean).multiplyScalar(Math.min(1, 0.26 / Math.max(...c.mean)));
+      // (nor may a dark one leave nothing of it)
+      const most = Math.max(...c.mean, 0.02);
+      this.mean.setRGB(...c.mean).multiplyScalar(Math.min(0.26, Math.max(0.17, most)) / most);
       this.room.dim(this.mean);
     }
     const pushed = smooth(this.shift);
@@ -535,6 +569,7 @@ export class Projector implements Fixture {
       void this.picture((this.chosen + 1) % n).then(() => {
         if (this.up && this.chosen >= 0) void this.picture((this.chosen - 1 + n) % n);
       });
+      if (!calm && !saving()) prepare([1, n - 1].flatMap((d) => this.laid[(this.chosen + d) % n].slide.film ?? []));
     }
     if (this.grown >= 0) this.grown += dt;
     if (this.grown < 0) u.uGrow.value.set(-1, 0);
@@ -549,28 +584,41 @@ export class Projector implements Fixture {
     u.uBlur.value = Math.abs(f > 0 ? 3 * f * f * Math.cos((1 - f) * 5.2) : 0);
     if (this.past) {
       this.past.step(dt);
-      (this.shift < 1 ? u.uCell0 : u.uCell).value.set(...this.past.cell);
+      if (this.shift < 1) u.uCell0.value.set(...this.past.cell);
     }
     // once it has been looked at, the picture starts to move
     if (this.showing && !dark) {
       this.held += dt;
-      const mine = this.laid[this.chosen]?.slide.name === this.showing;
-      if (mine && this.held > LOOK && !this.asked && !this.film && !this.room.moving && !calm && !saving()) void this.roll(false);
-      const it = this.film;
+      const it = this.on ? this.film : null;
       if (it) {
         u.uFilm.value = it.texture;
         u.uAir.value = it.air;
-        this.run = calm ? +!this.stopping : c01(this.run + (this.stopping ? -dt : dt) / TAKEOVER);
         it.step(dt);
-        u.uCell.value.set(...it.cell);
-        const to = fitted(it.aspect);
+        if (calm) this.run = +!this.stopping;
+        else if (this.stopping || (this.shift === 1 && this.focus < 0.15 && this.held > LOOK)) this.run = c01(this.run + (this.stopping ? -dt : dt) / TAKEOVER);
         u.uRun.value = smooth(this.run);
-        this.size.copy(this.own).lerp(new Vector2(to.w, to.h), u.uRun.value);
+        if (this.run > 0) {
+          const { w, h } = fitted(it.aspect);
+          this.want.set(w, h);
+        }
         if (this.stopping && !this.run) {
           it.dispose();
           this.film = null;
           this.stopping = false;
+          this.want.copy(this.own);
         }
+      }
+      this.size.x = ease(this.size.x, this.want.x, 7);
+      this.size.y = ease(this.size.y, this.want.y, 7);
+      // whatever is on the canvas fills it, and loses a little at the sides rather than being stretched
+      const shape = this.size.x / this.size.y;
+      const by = (own: number) => (shape > own ? [1, own / shape] : [shape / own, 1]);
+      u.uHold.value.set(...(by(this.own.x / this.own.y) as [number, number]));
+      const film = it ?? (this.shift === 1 ? this.past : null);
+      if (film) {
+        const [x, y, cw, ch] = film.cell;
+        const [kx, ky] = by(film.aspect);
+        u.uCell.value.set(x + (cw * (1 - kx)) / 2, y + (ch * (1 - ky)) / 2, cw * kx, ch * ky);
       }
     }
     if (this.step > 0) this.step = Math.max(0, this.step - dt / 0.22);
