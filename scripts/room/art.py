@@ -1,4 +1,4 @@
-"""Pictures the room needs: the neon's letters, the rug, the screen, the airmail paper. All on a pixel grid."""
+"""Pictures the room needs: the rug, the screen, the airmail paper. All on a pixel grid."""
 import os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -7,18 +7,6 @@ from kit import CACHE, REPO
 FONT = os.path.join(REPO, "public/studio/pixel.ttf")
 OUT = os.path.join(CACHE, "art")
 os.makedirs(OUT, exist_ok=True)
-
-
-def letters(text):
-    """the pixels of a line in the site's font: EmPixel sits on a grid of 0.09 em"""
-    em, cell = 200, 18
-    f = ImageFont.truetype(FONT, em)
-    im = Image.new("L", (int(f.getlength(text)) + 80, 340))
-    ImageDraw.Draw(im).text((30, 40), text, 255, font=f)
-    x0, y0, x1, y1 = im.point(lambda v: 255 if v > 127 else 0).getbbox()
-    cols, rows = round((x1 - x0) / cell), round((y1 - y0) / cell)
-    at = lambda c, r: im.getpixel((min(im.width - 1, int(x0 + 1 + (c + 0.5) * cell)), min(im.height - 1, int(y0 + 1 + (r + 0.5) * cell)))) > 127
-    return [[at(c, r) for c in range(cols)] for r in range(rows)]
 
 
 CROSS = """

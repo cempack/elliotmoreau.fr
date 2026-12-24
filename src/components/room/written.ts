@@ -77,7 +77,7 @@ export class Written {
           gl_FragColor = vec4(c, 1.);
           #include <tonemapping_fragment>
           vec3 g = gl_FragColor.rgb; float l = dot(g, vec3(.2126,.7152,.0722));
-          g = mix(vec3(l), g, 1.16 + .3*coded); g = mix(g, g*g*(3.-2.*g), .34); gl_FragColor.rgb = max(g, 0.);
+          g = mix(vec3(l), g, 1.16 + .3*coded); g = mix(g, g*g*(3.-2.*g), .55); gl_FragColor.rgb = max(g, 0.);
           #include <colorspace_fragment>
           if (coded > 0.) {
             vec3 p = gl_FragColor.rgb; float lum = dot(p, vec3(.3, .59, .11));

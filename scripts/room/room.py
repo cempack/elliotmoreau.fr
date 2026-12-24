@@ -443,7 +443,7 @@ def desk():
     for k in range(7):
         a = k * 0.9
         s.rod((0.79 + 0.012 * math.cos(a), -0.2 + 0.012 * math.sin(a), 0.795), (0.79 + 0.045 * math.cos(a), -0.2 + 0.035 * math.sin(a), 0.93 + (k % 3) * 0.015), 0.0036, SPINES[k], 7)
-    # the picture ledge under the neon
+    # the picture ledge under the board
     t.box(1.82, -0.075, 1.6, 2.0, 0.13, 0.024, "oak", bevel=0.004)
     t.box(1.82, -0.136, 1.62, 2.0, 0.01, 0.016, "oak", bevel=0.003)
     g = t.child("ledge", (0, 0, 1.624))

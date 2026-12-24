@@ -414,8 +414,8 @@ export class Room {
          gl_FragColor = vec4(c/12.*.9 + texture2D(uAdd, vUv).rgb, 1.); }`
     );
     this.finish = pass(
-      { uTex: { value: null }, uWas: { value: null }, uNew: { value: 1 }, uPx: { value: new Vector2() }, uSharp: { value: 0.3 }, uBloom: { value: null }, uSeed: { value: 0 }, uAspect: { value: 1.6 }, uGlow: { value: this.o.small ? 0.19 : 0.16 } },
-      `uniform sampler2D uTex, uWas, uBloom; uniform float uSeed, uAspect, uGlow, uNew, uSharp; uniform vec2 uPx; varying vec2 vUv;
+      { uTex: { value: null }, uWas: { value: null }, uNew: { value: 1 }, uPx: { value: new Vector2() }, uSharp: { value: 0.3 }, uBloom: { value: null }, uSeed: { value: 0 }, uDeep: { value: 0.55 }, uAspect: { value: 1.6 }, uGlow: { value: this.o.small ? 0.19 : 0.16 } },
+      `uniform sampler2D uTex, uWas, uBloom; uniform float uSeed, uDeep, uAspect, uGlow, uNew, uSharp; uniform vec2 uPx; varying vec2 vUv;
        // (as bright as the eye would find it: the sun would drown everything next to it)
        vec3 at(vec2 o){ vec3 c = max(texture2D(uTex, vUv + o*uPx).rgb, 0.); if (uNew < 1.) c = mix(max(texture2D(uWas, vUv + o*uPx).rgb, 0.), c, uNew); return c/(1. + max(c.r, max(c.g, c.b))); }
        vec3 crisp(){
@@ -434,7 +434,7 @@ export class Room {
          #include <tonemapping_fragment>
          // a touch of the darkroom: deeper shadows, richer middle
          vec3 g = gl_FragColor.rgb; float l = dot(g, vec3(.2126,.7152,.0722));
-         g = mix(vec3(l), g, 1.16); g = mix(g, g*g*(3.-2.*g), .55); gl_FragColor.rgb = max(g, 0.);
+         g = mix(vec3(l), g, 1.16); g = mix(g, g*g*(3.-2.*g), uDeep); gl_FragColor.rgb = max(g, 0.);
          #include <colorspace_fragment>
          gl_FragColor.rgb += (hash(gl_FragCoord.xy + uSeed) - .5)*.018;
        }`
@@ -997,6 +997,8 @@ export class Room {
     const out = smooth(this.dark);
     const up = smooth(this.wake);
     paint.copy(h.paint).lerp(this.worked, smooth(this.worn)).lerp(DARK.paint, out);
+    // (what's on the screen is to be read: less contrast in the dark)
+    this.finish.uniforms.uDeep.value = 0.55 - 0.21 * out;
     for (const m of this.painted) m.color.copy(paint).multiplyScalar(COAT[m.name] ?? 1);
     // painted walls throw their colour back at everything else
     const lum = 0.3 * paint.r + 0.55 * paint.g + 0.15 * paint.b;
