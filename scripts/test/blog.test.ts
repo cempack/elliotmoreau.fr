@@ -43,11 +43,9 @@ test("the language is told from the text", () => {
   assert.equal(lib.langOf("My site is a room now, and most of it can be clicked."), "en");
 });
 
-test("it starts with the first post, in French", () => {
-  const [p] = blog.getLatestPosts(5)!;
-  assert.equal(p.slug, "j-ai-refait-mon-site");
-  assert.equal(p.lang, "fr");
-  assert.ok(!("html" in p));
+test("it starts empty, which isn't the same as unreadable", () => {
+  assert.deepEqual(blog.getLatestPosts(5), []);
+  assert.equal(blog.getPost("anything"), null);
 });
 
 test("a draft is private, publishing copies it, edits wait for an update", () => {
@@ -55,7 +53,7 @@ test("a draft is private, publishing copies it, edits wait for an update", () =>
   assert.ok(!blog.listPosts().some((p) => p.id === id), "an empty draft isn't listed");
   assert.throws(() => blog.publishPost(id, 1), field("title"));
   let rev = blog.savePost(id, 1, doc());
-  assert.equal(blog.getLatestPosts(9)!.length, 1);
+  assert.equal(blog.getLatestPosts(9)!.length, 0);
   blog.publishPost(id, rev);
   assert.equal(blog.getPost("un-ete-a-toulouse")?.title, "Un été à Toulouse");
   rev = blog.savePost(id, blog.getEntry(id)!.rev, doc({ title: "Deux étés" }));
@@ -65,7 +63,9 @@ test("a draft is private, publishing copies it, edits wait for an update", () =>
   blog.publishPost(id, rev, "deux-etes");
   assert.equal(blog.getPost("un-ete-a-toulouse")?.slug, "deux-etes", "the old address leads to the new one");
   assert.equal(blog.getEntry(id)!.publishedAt, at);
-  assert.throws(() => blog.publishPost(id, blog.getEntry(id)!.rev, "j-ai-refait-mon-site"), field("slug"));
+  const other = blog.newPost();
+  assert.throws(() => blog.publishPost(other, blog.savePost(other, 1, doc()), "deux-etes"), field("slug"));
+  blog.deletePost(other);
   blog.unpublishPost(id);
   assert.equal(blog.getPost("deux-etes"), null);
   blog.deletePost(id);

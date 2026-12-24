@@ -1,5 +1,4 @@
 import type { Migration } from "../db/types";
-import { firstPost } from "./first";
 
 /**
  * blog_posts: one row per post. `doc` is what the admin is writing (JSON,
@@ -14,8 +13,7 @@ import { firstPost } from "./first";
 export const blogMigrations: Migration[] = [
   {
     id: "blog-001",
-    up: (d) => {
-      d.exec(`
+    up: `
         CREATE TABLE blog_posts (
           id           TEXT PRIMARY KEY,
           slug         TEXT UNIQUE,
@@ -45,11 +43,8 @@ export const blogMigrations: Migration[] = [
           created_at TEXT NOT NULL,
           last_post  TEXT
         ) STRICT;
-      `);
-      const { id, slug, at, doc } = firstPost;
-      const json = JSON.stringify(doc);
-      d.prepare(`INSERT INTO blog_posts (id, slug, doc, live, created_at, updated_at, published_at) VALUES (?, ?, ?, ?, ?, ?, ?)`).run(id, slug, json, json, at, at, at);
-      d.prepare(`INSERT INTO blog_slugs (slug, post_id) VALUES (?, ?)`).run(slug, id);
-    },
+      `,
   },
+  // the post the blog opened with, taken down on request
+  { id: "blog-002", up: `DELETE FROM blog_posts WHERE id = 'first'` },
 ];
