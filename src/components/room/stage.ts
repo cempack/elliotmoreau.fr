@@ -36,6 +36,8 @@ export const opened = () =>
       f();
     });
   });
+/** a scene of its own hides the room (the 404's clouds): it neither loads nor draws meanwhile */
+export const hidden = store(false);
 /** the letter being written in Mail: the typewriter in the room types it too */
 export const draft = store({ subject: "", body: "" });
 

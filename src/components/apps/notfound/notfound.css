@@ -1,173 +1,141 @@
-/* ────────────────────────────── 404: a power cut ──────────────────────────────
-   The dark room is the room's own (NotFoundApp.tsx, sign.ts), or its photo.
-   Under the sign: the one switch that works. */
+/* ─────────────────────── 404: lost above the clouds ───────────────────────
+   The scene is aloft.ts; before it is there, and wherever it can't be, its
+   picture (scripts/room/aloft/still.mjs). */
 
-/* nothing scrolls here: the room goes to the edge */
+/* nothing scrolls here: the sky goes to the edge */
 html:has(.nf) {
   scrollbar-gutter: auto;
-}
-/* the photo, in the dark: before the room is there, and wherever it can't be */
-html:has(.nf:not([data-lit])) .room-layer.room-layer[data-place] .room-photo {
-  background: url("/room/still-404.webp") 50% 22.5% / cover;
-}
-@media (max-aspect-ratio: 115 / 100) {
-  html:has(.nf:not([data-lit])) .room-layer.room-layer[data-place] .room-photo {
-    background-image: url("/room/still-404-tall.webp");
-    background-position-y: 20%;
-  }
-}
-@media (max-height: 500px) and (min-aspect-ratio: 12 / 10) {
-  html:has(.nf:not([data-lit])) .room-layer.room-layer[data-place] .room-photo {
-    background-size: 150% auto;
-    background-position: 100% 0;
-  }
-}
-
-/* the Dock's shade and names are in the dark too */
-html:has(.nf:not([data-lit])) {
-  --paint: #0c0a1e !important;
+  background: #54407f;
+  /* the Dock and the bar lie on the near clouds, in the shade */
+  --paint: #4a3673 !important;
   --ink: #fffdf8 !important;
-  --ink-inverse: #0c0a1e !important;
+  --ink-inverse: #0a1f4d !important;
+}
+.nf-sky {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background: #c0708a url("/room/aloft-wide.webp") 50% 50% / cover;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (max-aspect-ratio: 1 / 1) {
+  .nf-sky {
+    background-image: url("/room/aloft-tall.webp");
+  }
+}
+.nf-sky canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.nf[data-live] canvas {
+  opacity: 1;
+  transition: opacity 0.45s;
+}
+/* the light of the window, once it is all there is */
+.nf-sky::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: #ffc678;
+  pointer-events: none;
+}
+.nf[data-off] .nf-sky::after {
+  opacity: 1;
+  transition: opacity 0.42s 1.32s ease-in;
 }
 
 .nf {
   position: relative;
+  z-index: 0;
   display: flex;
   flex: 1;
   flex-direction: column;
-  align-items: center;
-  gap: 30px;
+  align-items: flex-start;
+  gap: clamp(18px, 2.4vw, 30px);
   min-height: 100svh;
-  /* under the sign (seat(), in NotFoundApp.tsx), over the Dock */
-  padding: max(196px, 37svh) 22px calc(var(--dock-h) + 24px);
-  text-align: center;
+  padding: clamp(56px, 11svh, 120px) clamp(24px, 5.4vw, 92px) var(--dock-h);
   color: #fffdf8;
-}
-.nf::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: radial-gradient(60% 34% at 50% 56%, rgb(12 10 30 / 0.72), transparent);
   pointer-events: none;
 }
+.nf > .nf-sky,
+.nf a {
+  pointer-events: auto;
+}
 .nf h1 {
-  margin: 0;
-  max-width: 18em;
-  font: 700 clamp(28px, 3.3vw, 46px) / 1.04 var(--font-show);
-  letter-spacing: -0.025em;
-  text-wrap: balance;
+  margin: 0 0 0 -0.04em;
+  font: 800 clamp(76px, 12.4vw, 190px) / 0.82 var(--font-show);
+  font-stretch: 118%;
+  letter-spacing: -0.045em;
 }
-.nf bdi {
-  overflow-wrap: anywhere;
-  color: #ffc531;
-}
-
-/* ── the switch ── */
-.nf-switch {
-  display: grid;
-  justify-items: center;
-  gap: 14px;
-  font: 650 19px/1 var(--font-show);
-  text-decoration: none;
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-.nf-switch i {
-  position: relative;
-  width: 148px;
-  height: 78px;
-  border-radius: 99px;
-  background: #fffdf826;
-  box-shadow: inset 0 0 0 3px #fffdf8;
-  transition: background 0.2s;
-}
-.nf-switch i::before {
-  content: "";
-  position: absolute;
-  left: 11px;
-  top: 11px;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: #ffc531;
-  box-shadow: 0 0 34px 6px rgb(255 197 49 / 0.45);
-  transition: translate 0.24s cubic-bezier(0.3, 1.4, 0.5, 1);
-}
-.nf[data-lit] .nf-switch i {
-  background: #ffc53166;
-}
-.nf[data-lit] .nf-switch i::before {
-  translate: 70px 0;
-}
-.nf :is(a, button):focus-visible {
-  outline: 3px solid #fffdf8;
-  outline-offset: 5px;
-}
-.nf-switch:focus-visible {
-  border-radius: 24px;
-}
-@media (hover: hover) {
-  .nf:not([data-lit]) .nf-switch:hover i::before {
-    translate: 12px 0;
-  }
+html:lang(fr) .nf h1 {
+  font-stretch: 92%;
 }
 .nf-keys {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: 10px;
 }
+.nf .pill {
+  min-height: 56px;
+  padding: 0 26px;
+  font-size: 19px;
+}
+.nf .pill[data-main] {
+  color: #0a1f4d;
+  background: #ffc531;
+}
+.nf .nf-guess {
+  color: #0a1f4d;
+  background: #fffdf8;
+  box-shadow: none;
+}
+.nf a:focus-visible {
+  outline: 3px solid #fffdf8;
+  outline-offset: 4px;
+}
 .nf-guess {
-  max-width: min(100%, 420px);
+  max-width: min(100%, 360px);
 }
 .nf-guess span {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* the light is back */
-.nf > * {
+.nf[data-off] > :is(h1, .nf-keys) {
+  opacity: 0;
   transition: opacity 0.35s;
 }
-.nf[data-lit] > * {
-  opacity: 0;
-}
-.nf[data-lit] > .nf-switch {
-  transition-delay: 0.35s;
-}
 
-/* a phone held sideways: the sign on the left, the rest on the right */
+@media (max-aspect-ratio: 1 / 1) {
+  .nf {
+    gap: 22px;
+    padding: calc(var(--menubar-bottom, 56px) + 30px) 22px var(--dock-h);
+  }
+  .nf h1 {
+    font-size: min(24.5vw, 150px);
+  }
+  html:lang(fr) .nf h1 {
+    font-stretch: 74%;
+  }
+}
+/* a phone held sideways */
 @media (max-height: 500px) and (min-aspect-ratio: 12 / 10) {
   .nf {
     gap: 16px;
-    padding: calc(var(--menubar-bottom) + 14px) max(20px, env(safe-area-inset-right)) calc(var(--dock-h) + 8px) 46%;
+    padding: 34px max(28px, env(safe-area-inset-left)) var(--dock-h);
   }
   .nf h1 {
-    font-size: 24px;
+    font-size: 84px;
   }
-  .nf-switch {
-    grid-auto-flow: column;
-    align-items: center;
-  }
-  .nf-switch i {
-    width: 104px;
-    height: 54px;
-  }
-  .nf-switch i::before {
-    left: 8px;
-    top: 8px;
-    width: 38px;
-    height: 38px;
-  }
-  .nf[data-lit] .nf-switch i::before {
-    translate: 50px 0;
+  .nf .pill {
+    min-height: 48px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .nf > *,
-  .nf-switch i,
-  .nf-switch i::before {
+  .nf[data-live] canvas {
     transition: none;
   }
 }

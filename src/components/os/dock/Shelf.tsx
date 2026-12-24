@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
-import { APPS, appForPath, type AppId } from "../apps";
+import { APPS, appForPath, nowhere, type AppId } from "../apps";
 import type { DeskApp } from "./objects";
 import { DockModel } from "./DockModel";
 import { useTerminal } from "../Terminal";
@@ -59,6 +59,7 @@ export function Shelf() {
   const router = useRouter();
   const pathname = usePathname();
   const active = appForPath(pathname);
+  const here = nowhere(pathname) ? null : active.id;
   const term = useTerminal();
   const { blip } = useSound();
   const home = active.id === "home";
@@ -105,7 +106,7 @@ export function Shelf() {
     if (!item || !app) return null;
     const href = path(app.path);
     const items: MenuItem[] = [];
-    if (app.id !== active.id) items.push({ label: c.open, onSelect: () => item.querySelector("a")?.click() });
+    if (app.id !== here) items.push({ label: c.open, onSelect: () => item.querySelector("a")?.click() });
     items.push({ label: c.newTab, onSelect: () => window.open(href, "_blank", "noopener,noreferrer") });
     const back = lastIn(trail.get(), app.id, window.location);
     if (back) items.push({ label: c.lastThere, onSelect: () => router.push(back.href, { transitionTypes: ["app-open"] }) });
@@ -130,7 +131,7 @@ export function Shelf() {
 
   const launch = (e: React.MouseEvent<HTMLElement>, id: AppId) => {
     if (!isPlainClick(e)) return;
-    if (id === active.id) {
+    if (id === here) {
       // already here: back to the top of it
       e.preventDefault();
       blip("tap");
@@ -161,7 +162,7 @@ export function Shelf() {
               scroll={false}
               transitionTypes={["app-open"]}
               className="shelf-link"
-              aria-current={app.id === active.id ? "page" : undefined}
+              aria-current={app.id === here ? "page" : undefined}
               aria-keyshortcuts={app.key}
               tabIndex={i === stop ? 0 : -1}
               onFocus={() => setAt(i)}

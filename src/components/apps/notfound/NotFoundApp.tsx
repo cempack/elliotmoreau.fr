@@ -7,23 +7,21 @@ import { usePathname, useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/client";
 import { stripLocale } from "@/i18n/config";
 import { useSound } from "@/lib/sound";
-import { usePalette } from "@/components/ui/palette";
 import { APPS } from "@/components/os/apps";
 import { useSiteData } from "@/components/os/SiteData";
-import { room, useRoomEffect } from "@/components/room/stage";
-import type { Clear } from "@/components/room/room";
-import type { Sign } from "./sign";
+import { hidden } from "@/components/room/stage";
+import type { Aloft } from "./aloft";
 import { commandFor, middleTruncate, suggest } from "./suggest";
 
-/** how long the light gets to come back before the page goes home, in ms */
-const LIGHT = 1000;
+/** the way home, in ms: the page changes once the window's light is everywhere (aloft.ts, FLIGHT) */
+const HOME = 1750;
 
 /**
- * 404: a power cut. The room is dark whatever the hour, the neon that
- * spells the name spells 404, and under it is what the address probably
- * meant. The switch brings the light back and leads home: a plain link underneath, so it works before any
- * script does. A photo of the dark room (room/still-404) stands there
- * from the first paint, with the sign already on it.
+ * 404: lost, high above the clouds at sunset, with Poupie on the flying rug
+ * and the house far ahead, one window lit. "Fly home" flies there: a plain
+ * link underneath, so it works before any script does. A picture of the
+ * scene (room/aloft-wide, -tall) stands there from the first paint, and
+ * stays where the real one can't run.
  *
  * Rendered by app/global-not-found.tsx as a page of its own, and by
  * [lang]/not-found.tsx for a notFound() inside an app.
@@ -32,13 +30,15 @@ export function NotFoundApp({ standalone = false }: {
   /** its own document: every way out is a page load (the apps have another root layout) */
   standalone?: boolean;
 }) {
-  const { t, path } = useI18n();
+  const { t, path, lang } = useI18n();
   const s = t.notfound;
   const router = useRouter();
-  const palette = usePalette();
   const { blip } = useSound();
   const { posts, repos } = useSiteData();
-  const [lit, setLit] = useState(false);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const air = useRef<Aloft | null>(null);
+  const [live, setLive] = useState(false);
+  const [off, setOff] = useState(false);
   const leaving = useRef(0);
 
   const command = commandFor(stripLocale(usePathname() ?? "/"));
@@ -49,28 +49,38 @@ export function NotFoundApp({ standalone = false }: {
     href: path(meant.kind === "app" ? (APPS.find((a) => a.id === meant.app)?.path ?? "/") : meant.href),
   };
 
-  // the room itself: no power, the camera in front of the sign, and the wrong thing on it
-  useRoomEffect(
-    (r) => {
-      if (lit) return;
-      let sign: Sign | null = null;
-      let gone = false;
-      r.short(true, 0.3);
-      const leave = r.seat(r.at, (W, H) => seat(W, H, r.clear));
-      import("./sign").then(({ makeSign }) => {
-        if (gone) return;
-        sign = r.fix("404", makeSign);
-        sign.fail((v) => r.short(true, v));
-      });
-      return () => {
-        gone = true;
-        sign?.mend();
-        r.short(false);
-        leave();
-      };
-    },
-    [lit]
-  );
+  // the room has nothing to do up here
+  useEffect(() => {
+    hidden.set(true);
+    return () => hidden.set(false);
+  }, []);
+
+  useEffect(() => {
+    const cv = canvas.current;
+    if (!cv) return;
+    let dead = false;
+    const stop: (() => void)[] = [];
+    void (async () => {
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: sessionStorage.getItem("em-room") !== "on" });
+      gl?.getExtension("WEBGL_lose_context")?.loseContext();
+      if (!gl || typeof DecompressionStream !== "function" || sessionStorage.getItem("em-room") === "off") return;
+      const { Aloft } = await import("./aloft");
+      if (dead) return;
+      const it = new Aloft(cv);
+      stop.push(() => it.dispose());
+      await it.load();
+      if (dead) return;
+      air.current = it;
+      stop.push(() => (air.current = null));
+      stop.push(fly(it, cv, calm));
+      setLive(true);
+    })().catch((e) => console.warn("The clouds could not start:", e));
+    return () => {
+      dead = true;
+      stop.reverse().forEach((f) => f());
+    };
+  }, []);
 
   // home is fetched before anyone asks for it
   useEffect(() => {
@@ -85,29 +95,30 @@ export function NotFoundApp({ standalone = false }: {
   useEffect(() => () => window.clearTimeout(leaving.current), []);
 
   const goHome = () => (standalone ? window.location.assign(home) : router.push(home, { transitionTypes: ["app-close"] } as never));
-  const flip = (e: React.MouseEvent) => {
+  const flyHome = (e: React.MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    // a second tap doesn't wait for the show
-    if (lit) return goHome();
-    blip("on");
-    setLit(true);
+    // a second tap doesn't wait for the flight
+    if (off) return goHome();
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    leaving.current = window.setTimeout(goHome, still ? 120 : room.get() ? LIGHT : 420);
+    if (!air.current || still) return goHome();
+    blip("whirl");
+    setOff(true);
+    air.current.home();
+    leaving.current = window.setTimeout(goHome, HOME);
   };
 
   return (
-    <div className="nf" data-lit={lit || undefined}>
-      <h1>
-        {s.title.split("{path}")[0]}
-        <bdi>{middleTruncate(command === "/" ? "/" : `/${command}`, 34)}</bdi>
-        {s.title.split("{path}")[1]}
-      </h1>
-      <a className="nf-switch" href={home} onClick={flip}>
-        <i aria-hidden />
-        <span>{s.light}</span>
-      </a>
+    <div className="nf" data-live={live || undefined} data-off={off || undefined}>
+      <div className="nf-sky" aria-hidden>
+        <canvas ref={canvas} />
+      </div>
+      <h1>{s.lost}</h1>
+      <p className="sr-only">{s.title.replace("{path}", middleTruncate(command === "/" ? "/" : `/${command}`, 60))}</p>
       <div className="nf-keys">
+        <a className="pill" data-main href={home} onClick={flyHome}>
+          {s.fly}
+        </a>
         {guess && (
           <a
             className="pill nf-guess"
@@ -119,32 +130,72 @@ export function NotFoundApp({ standalone = false }: {
               router.push(guess.href, { transitionTypes: ["app-open"] } as never);
             }}
           >
-            <span>{guess.name}?</span>
+            <span>{guess.name + (lang === "fr" ? "\u202f?" : "?")}</span>
           </a>
         )}
-        <button type="button" className="pill" onClick={palette.open}>
-          {s.search}
-        </button>
       </div>
     </div>
   );
 }
 
-/**
- * In front of the sign: across a third of a wide window with the desk
- * under it, two thirds of a phone's width, and to the left of the note on
- * a phone held sideways.
- */
-function seat(W: number, H: number, [l, t, r, b]: Clear) {
-  const fov = 34;
-  const a = W / H;
-  const high = Math.max(2.35, 1.95 / a);
-  const far = high / 2 / Math.tan((fov * Math.PI) / 360);
-  const flat = H < 500 && a > 1.2;
-  // how far down the window the sign's middle hangs
-  const down = flat ? 0.42 : a > 1 ? 0.225 : 0.2;
-  // (the picture is slid along to whatever part of the window the place under it leaves clear)
-  const y = 2.21 - (0.5 - down + (t + b) / 2 - 0.5) * high;
-  const x = 1.95 + (flat ? 0.24 * high * a : 0) + ((l + r) / 2 - 0.5) * high * a;
-  return { eye: [x, y, far] as [number, number, number], look: [x, y, 0] as [number, number, number], fov, lean: 0.12, gain: 1 };
+/** draws the scene for as long as it is there, and hands it the pointer; returns how to stop */
+function fly(it: Aloft, cv: HTMLCanvasElement, calm: boolean) {
+  const most = Math.min(window.devicePixelRatio || 1, Math.min(window.innerWidth, window.innerHeight) < 700 ? 1.6 : 2);
+  let sharp = most;
+  const fit = () => {
+    it.size(cv.clientWidth, cv.clientHeight, sharp);
+    if (calm) it.frame(0);
+  };
+  fit();
+  const watch = new ResizeObserver(fit);
+  watch.observe(cv);
+
+  const place = (e: PointerEvent) => [(e.clientX / window.innerWidth) * 2 - 1, 1 - (e.clientY / window.innerHeight) * 2] as const;
+  const move = (e: PointerEvent) => {
+    const [x, y] = place(e);
+    it.ask(x, y);
+    cv.style.cursor = it.touches(x, y) ? "pointer" : "";
+  };
+  const press = (e: PointerEvent) => {
+    move(e);
+    if (it.touches(...place(e))) it.pet();
+  };
+  // a finger that lets go lets the rug go too
+  const free = (e: PointerEvent) => e.pointerType !== "mouse" && it.ask(0, 0);
+  let raf = 0;
+  if (!calm) {
+    window.addEventListener("pointermove", move, { passive: true });
+    window.addEventListener("pointerup", free);
+    window.addEventListener("pointercancel", free);
+    cv.addEventListener("pointerdown", press);
+    let last = performance.now();
+    let slow = 0;
+    let seen = 0;
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      const gap = now - last;
+      last = now;
+      if (document.hidden) return;
+      it.frame(Math.min(0.05, Math.max(0, gap) / 1000));
+      // a machine that can't follow gets a softer picture, not a slower one
+      if (gap > 400 || sharp <= most * 0.5) return;
+      seen++;
+      if (gap > 27) slow++;
+      if (seen < 40) return;
+      if (slow > 24) {
+        sharp *= 0.75;
+        fit();
+      }
+      seen = slow = 0;
+    };
+    raf = requestAnimationFrame(loop);
+  }
+  return () => {
+    cancelAnimationFrame(raf);
+    watch.disconnect();
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", free);
+    window.removeEventListener("pointercancel", free);
+    cv.removeEventListener("pointerdown", press);
+  };
 }

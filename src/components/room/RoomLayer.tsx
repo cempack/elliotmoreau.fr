@@ -8,7 +8,7 @@ import { useSky } from "../os/sky";
 import { pinnedMs, sunScrub } from "../os/wallpaper/sunClock";
 import { publishSky } from "../os/wallpaper/publish";
 import type { Clear, Place, Room } from "./room";
-import { hold, holding, loaded, room, share, status, useRoom } from "./stage";
+import { hidden, hold, holding, loaded, room, share, status, useRoom } from "./stage";
 import { Prints } from "./Prints";
 import { Idle } from "./Idle";
 import "./room.css";
@@ -234,7 +234,7 @@ export function RoomLayer() {
           if (document.hidden) return void (last = now);
           settled(now);
           // ready and still covered by the opening: leave the machine to it
-          if (status.get() === "on" && document.documentElement.dataset.introUp) return void (last = now);
+          if ((status.get() === "on" && document.documentElement.dataset.introUp) || hidden.get()) return void (last = now);
           if (calm() && !it.stale) return;
           // (a picture's own time can be a little before the moment the room was ready)
           const gap = Math.max(0, now - last);
@@ -267,7 +267,16 @@ export function RoomLayer() {
         fail();
       }
     };
-    const idle = typeof requestIdleCallback === "function" ? requestIdleCallback(start, { timeout: 700 }) : window.setTimeout(start, 150);
+    const begin = () => {
+      if (!hidden.get()) return void start();
+      const un = hidden.subscribe(() => {
+        if (hidden.get()) return;
+        un();
+        void start();
+      });
+      off.push(un);
+    };
+    const idle = typeof requestIdleCallback === "function" ? requestIdleCallback(begin, { timeout: 700 }) : window.setTimeout(begin, 150);
     return () => {
       dead = true;
       if (typeof cancelIdleCallback === "function") cancelIdleCallback(idle as number);

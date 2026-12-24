@@ -14,7 +14,8 @@ let source: Promise<string> | null = null;
 
 export function Flat({ named, said, phase }: { named: Thing | null; said: string; phase: SkyPhase }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const spot = named?.spot ?? ({ globe: "atlas", records: "now", typewriter: "contact", computer: "work", neon: "neon", lantern: "lantern", window: "window" } as Record<string, keyof typeof seats.wide | undefined>)[named?.id ?? ""];
+  // (Poupie moves about: the photo can't say where she is)
+  const spot = named?.id === "poupie" ? undefined : named?.spot ?? ({ globe: "atlas", records: "now", typewriter: "contact", computer: "work", neon: "neon", lantern: "lantern", window: "window" } as Record<string, keyof typeof seats.wide | undefined>)[named?.id ?? ""];
   useEffect(() => {
     const cv = canvas.current;
     if (!cv) return;
@@ -53,17 +54,20 @@ export function Flat({ named, said, phase }: { named: Thing | null; said: string
       for (let y = 0; y < rows; y++)
         for (let x = 0; x < cols; x++) {
           const [X, Y] = [x * cw, y * ch];
-          if (hole && X > hole[0] && Y > hole[1] && X < hole[0] + hole[2] && Y < hole[1] + hole[3]) continue;
+          // the code thins out towards what was named
+          const off = hole ? Math.hypot((X - hole[0]) / hole[2] - 0.5, (Y - hole[1]) / hole[3] - 0.5) * 2 : 9;
+          g.globalAlpha = Math.min(1, Math.max(0, (off - 0.86) / 0.42));
+          if (!g.globalAlpha) continue;
           const i = (y * cols + x) * 4;
           const p = [of[i], of[i + 1], of[i + 2]];
           const mean = (p[0] + p[1] + p[2]) / 3;
           const vivid = Math.min(1, (Math.max(...p) - Math.min(...p)) / (mean + 20));
           const near = Math.min(1, Math.hypot(X - W * 0.06, (Y - H * 0.88) * 1.6) / far / 0.4);
-          const s = (0.35 + 0.65 * Math.min(1, vivid * 0.8 + Math.max(0, mean / 255 - 0.4) * 2)) * (0.14 + 0.86 * near);
+          const s = (0.35 + 0.65 * Math.min(1, vivid * 0.8 + Math.max(0, mean / 255 - 0.4) * 2)) * (0.3 + 0.7 * near);
           const mix = (a: number, gain: number) => `rgb(${p.map((v, n) => Math.round(PAINT[n] + (Math.min(255, v * gain + 16) - PAINT[n]) * a)).join()})`;
           g.fillStyle = mix(0.32 * s, 1);
           g.fillRect(X, Y, cw + 0.5, ch + 0.5);
-          g.fillStyle = mix(s, 1.35);
+          g.fillStyle = mix(Math.min(1, s * 1.15), 1.6);
           g.fillText(code[(y * cols + x) % code.length], X, Y + ch / 2);
         }
     };

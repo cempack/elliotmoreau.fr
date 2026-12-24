@@ -3,9 +3,9 @@
  *
  * Photographs the live room for each place and light, for the first paint
  * and for whoever can't run it, and notes where its objects are on the
- * photo so the links work before (or without) the real thing. "404" is the
- * room in a power cut, the same at any hour. Needs the site running and
- * Playwright's Chromium.
+ * photo so the links work before (or without) the real thing. "404" is no
+ * room but the clouds of a wrong address (apps/notfound/aloft.ts), the same
+ * at any hour. Needs the site running and Playwright's Chromium.
  */
 import { createRequire } from "node:module";
 import { writeFileSync } from "node:fs";
@@ -15,7 +15,7 @@ const sharp = require("sharp");
 
 const BASE = process.argv[2] ?? "http://localhost:3000";
 const only = process.argv[3];
-const PLACES = { home: "/", work: "/work", blog: "/blog", now: "/now", atlas: "/atlas", contact: "/contact", 404: "/404" };
+const PLACES = { home: "/", work: "/work", blog: "/blog", now: "/now", atlas: "/atlas", contact: "/contact" };
 const SKIES = ["day", "dusk", "night"];
 /** wide enough for any desktop; tall for a phone held upright */
 const SHAPES = { "": [2064, 960], "-tall": [798, 1680] };
@@ -41,7 +41,7 @@ async function shoot({ place, shape, size: [width, height, deviceScaleFactor = 1
     sessionStorage.setItem("em-still", "1");
   });
   const page = await context.newPage();
-  for (const sky of place === "404" ? ["night"] : SKIES) {
+  for (const sky of SKIES) {
     await page.addInitScript((s) => localStorage.setItem("em-sky", s), sky);
     await page.goto(BASE + PLACES[place], { waitUntil: "load", timeout: 90000 });
     await page.waitForSelector("html[data-room]", { timeout: 120000 });
@@ -62,17 +62,32 @@ async function shoot({ place, shape, size: [width, height, deviceScaleFactor = 1
     await page.addStyleTag({ content: "body > *:not(:has(.room-layer)):not(.room-layer), .corner, .shelf, .os-stage, nextjs-portal { visibility: hidden !important }" });
     await page.waitForTimeout(200);
     const png = await page.screenshot();
-    await sharp(png).webp({ quality: shape ? 74 : 78, effort: 6 }).toFile(`${OUT}still-${place}${place === "404" ? "" : `-${sky}`}${shape}.webp`);
+    await sharp(png).webp({ quality: shape ? 74 : 78, effort: 6 }).toFile(`${OUT}still-${place}-${sky}${shape}.webp`);
   }
   // Mail lies its sheet on the one in the photo (apps/contact/place.ts, TALL and BROAD)
   if (place === "contact") console.log(shape || "wide", await page.evaluate(() => document.querySelector(".tw").style.cssText));
   await context.close();
   console.log(place + shape);
 }
+async function clouds() {
+  for (const [name, width, height] of [["wide", 1920, 1000], ["tall", 760, 1500]]) {
+    const context = await browser.newContext({ viewport: { width: width / 2, height: height / 2 }, deviceScaleFactor: 2, reducedMotion: "reduce" });
+    await context.addInitScript(() => sessionStorage.setItem("em-room", "on"));
+    const page = await context.newPage();
+    await page.goto(`${BASE}/404`, { waitUntil: "load", timeout: 90000 });
+    await page.waitForSelector(".nf[data-live]", { timeout: 60000 });
+    await page.addStyleTag({ content: "body *:not(:has(.nf-sky), .nf-sky, .nf-sky *) { visibility: hidden !important }" });
+    await page.waitForTimeout(600);
+    await sharp(await page.screenshot()).webp({ quality: 72, effort: 6 }).toFile(`${OUT}aloft-${name}.webp`);
+    await context.close();
+    console.log(`404 ${name}`);
+  }
+}
 // two at a time: each draws the whole room in software
 const next = async () => {
   for (let j; (j = jobs.shift()); ) await shoot(j);
 };
 await Promise.all([next(), next()]);
+if (!only || only === "404") await clouds();
 if (seats.wide && seats.tall) writeFileSync(new URL("../../src/components/room/seats.json", import.meta.url), JSON.stringify(seats, null, 1) + "\n");
 await browser.close();

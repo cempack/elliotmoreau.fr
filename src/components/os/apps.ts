@@ -53,4 +53,7 @@ export function appForPath(pathname: string): AppDef {
   return ALL_APPS.find((a) => a.path !== "/" && (p === a.path || p.startsWith(`${a.path}/`))) ?? APPS[0];
 }
 
+/** no app and not the room either: a wrong address */
+export const nowhere = (pathname: string) => stripLocale(pathname) !== "/" && appForPath(pathname).id === "home";
+
 export type { Locale };

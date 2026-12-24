@@ -4,15 +4,14 @@
 // French typography: U+202F (narrow no-break space) inside « » and
 // before : ; ? !, so no line ever starts with a lone mark.
 const en = {
-  /** h1. `{path}` is the address that failed, set in its own colour */
+  /** for screen readers. `{path}` is the address that failed */
   title: "There’s nothing at {path}",
-  body: "And now the lights have gone too.",
+  body: "Nothing here but clouds. Poupie knows the way home.",
+  /** what is written in the sky */
+  lost: "Lost?",
+  fly: "Fly home",
   /** when the address looks like a typo of something real: the note's key says what */
   meant: "Maybe you meant this:",
-  search: "Search",
-  /** on the switch, which leads home */
-  light: "Turn the light on",
-  home: "and go home",
   seo: {
     /** share-image alt text */
     homeAlt: "“Elliot Moreau” in pixel letters: {tagline}",
@@ -22,11 +21,10 @@ const en = {
 
 const fr: typeof en = {
   title: "Il n’y a rien à {path}",
-  body: "Et voilà que la lumière a sauté.",
+  body: "Rien ici, à part des nuages. Poupie connaît le chemin du retour.",
+  lost: "Perdus ?",
+  fly: "Rentrer",
   meant: "Vous cherchiez peut-être :",
-  search: "Rechercher",
-  light: "Rallumer la lumière",
-  home: "et rentrer",
   seo: {
     homeAlt: "« Elliot Moreau » en lettres de pixels sur un ciel de nuit étoilé : {tagline}",
     appAlt: "{app}, par Elliot Moreau : l’icône de l’app en pixels. {description}",
