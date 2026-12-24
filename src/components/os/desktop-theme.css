@@ -157,9 +157,11 @@ button > .os-chevron:only-child {
   border-radius: 6px;
   border: 0;
 }
-:is(.shelfdesk) button:has(.os-chevron):hover {
-  color: var(--accent);
-  background: #ffffff0b;
+@media (hover: hover) {
+  :is(.shelfdesk) button:has(.os-chevron):hover {
+    color: var(--accent);
+    background: #ffffff0b;
+  }
 }
 @media (pointer: coarse) {
   :is(.shelfdesk) button:has(.os-chevron) {
@@ -167,10 +169,12 @@ button > .os-chevron:only-child {
     min-width: 40px;
   }
 }
-.studio-tabs button:not([aria-pressed="true"]):hover,
-.studio-btn:hover {
-  color: var(--cream);
-  background: #ffffff0c;
+@media (hover: hover) {
+  .studio-tabs button:not([aria-pressed="true"]):hover,
+  .studio-btn:hover {
+    color: var(--cream);
+    background: #ffffff0c;
+  }
 }
 .studio-field {
   min-width: 0;
@@ -205,9 +209,11 @@ button > .os-chevron:only-child {
   font-size: 14px;
   padding: 10px 12px;
 }
-.empty-results button:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+@media (hover: hover) {
+  .empty-results button:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
 }
 .studio-field::placeholder {
   color: var(--quiet);

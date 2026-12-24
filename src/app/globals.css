@@ -149,6 +149,14 @@
   inherits: true;
   initial-value: #0a1f4d;
 }
+@property --ink-inverse {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f4f9ff;
+}
+html[data-room] {
+  transition: --paint 0.5s ease-out, --ink 0.5s ease-out, --ink-inverse 0.5s ease-out;
+}
 html:is([data-sky="dusk"], [data-sky="dawn"]) {
   --paint: #a2453e;
   --ink: #fff3ee;

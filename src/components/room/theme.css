@@ -97,10 +97,12 @@ body:has(.room-layer) .os-win:not([data-app="admin"]) .os-win-light,
 body:has(.room-layer) .os-win:not([data-app="admin"]) .os-win-lights {
   gap: 4px;
 }
-body:has(.room-layer) .os-win:not([data-app="admin"]) .os-win-light:hover,
-.os-bare-tools > :hover {
-  color: #fff6e6;
-  background: #ad3521;
+@media (hover: hover) {
+  body:has(.room-layer) .os-win:not([data-app="admin"]) .os-win-light:hover,
+  .os-bare-tools > :hover {
+    color: #fff6e6;
+    background: #ad3521;
+  }
 }
 body:has(.room-layer) .os-win:not([data-app="admin"]) .os-win-light:active,
 .os-bare-tools > :active {
@@ -131,9 +133,11 @@ body:has(.room-layer) .os-bare-tools > * {
     color 0.15s,
     background 0.15s;
 }
-body:has(.room-layer) .os-bare-tools > :hover {
-  color: #fffdf8;
-  background: #0a1f4d;
+@media (hover: hover) {
+  body:has(.room-layer) .os-bare-tools > :hover {
+    color: #fffdf8;
+    background: #0a1f4d;
+  }
 }
 body:has(.room-layer) .os-bare-tools > :active {
   scale: 0.94;

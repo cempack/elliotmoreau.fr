@@ -47,8 +47,10 @@
   text-decoration: underline 1.5px;
   text-underline-offset: 0.18em;
 }
-.prose a:hover {
-  color: var(--text);
+@media (hover: hover) {
+  .prose a:hover {
+    color: var(--text);
+  }
 }
 .prose ul,
 .prose ol {

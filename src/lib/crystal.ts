@@ -29,7 +29,7 @@ export const glassOf = (name: string) => GLASS[(seedOf(name) >>> 9) % GLASS.leng
 
 /** `still`: the finished slide. `ink` and `lie`: its colours, and how its needles lie, for `LIT` to light. */
 type Kind = "still" | "ink" | "lie";
-const KINDS: Kind[] = ["still", "ink", "lie"];
+export const KINDS: Kind[] = ["still", "ink", "lie"];
 
 /** how far the last crystal has to grow before the slide is full */
 export const FULL = 1.6;
@@ -42,10 +42,11 @@ vec3 lit(vec3 ink, vec3 lie, vec2 grow){
   return ink*(.012 + x*(.4 + .6*x))*smoothstep(-.004, .008, grow.x - lie.z*${FULL.toFixed(1)});
 }`;
 
-const VERTEX = "#version 300 es\nvoid main(){ gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1)*4. - 1., 0., 1.); }";
-const FRAGMENT = `#version 300 es
-precision highp float; precision highp int;
-uniform vec2 uSize; uniform vec3 uGlass; uniform uint uSeed; uniform int uKind; out vec4 o;
+const VERSION = "#version 300 es\n";
+export const VERTEX = "void main(){ gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1)*4. - 1., 0., 1.); }";
+/** `uRaw`: the light itself, for a picture that does its own encoding */
+export const FRAGMENT = `precision highp float; precision highp int;
+uniform vec2 uSize; uniform vec3 uGlass; uniform uint uSeed; uniform int uKind; uniform bool uRaw; out vec4 o;
 const float TAU = 6.2831853;
 vec2 rand(ivec2 p){ uvec2 v = uvec2(p)*1664525u + 1013904223u + uSeed; v.x += v.y*1664525u; v.y += v.x*1664525u; v ^= v >> 16u; v.x += v.y*1664525u; v.y += v.x*1664525u; v ^= v >> 16u; return vec2(v & 0xffffffu)/16777215.; }
 float one(int n){ return rand(ivec2(n, 977)).x; }
@@ -85,30 +86,57 @@ void main(){
     sum += uKind == 2 ? lie : uKind == 1 ? ink : lit(ink, lie, vec2(9., .5));
   }
   sum /= 4.;
-  o = vec4(uKind == 2 ? sum : pow(min(sum, 1.), vec3(1./2.2)), 1.);
+  o = vec4(uKind == 2 ? sum : uRaw ? min(sum, 1.) : pow(min(sum, 1.), vec3(1./2.2)), 1.);
 }`;
 
-type Bench = { gl: WebGL2RenderingContext; at: (name: string) => WebGLUniformLocation | null };
+/** what a slide does to white light on the whole, before the lamp and the polariser take their part */
+export function tintOf(name: string): [number, number, number] {
+  const [thin, thick, lamp] = glassOf(name);
+  const sum: [number, number, number] = [0, 0, 0];
+  const n = 16;
+  for (let k = 0; k < n; k++) {
+    const g = thin + ((thick - thin) * (k + 0.5)) / n;
+    const c = [0, 0, 0];
+    for (let i = 0; i < 9; i++) {
+      const l = 410 + i * 32;
+      const s = Math.sin((Math.PI * g) / l) ** 2;
+      const w = [Math.exp(-(((l - 605) / 42) ** 2)) + 0.28 * Math.exp(-(((l - 442) / 20) ** 2)), Math.exp(-(((l - 548) / 40) ** 2)), Math.exp(-(((l - 455) / 28) ** 2))];
+      for (let j = 0; j < 3; j++) c[j] += s * w[j];
+    }
+    [2.55, 2.2, 1.6].forEach((all, j) => (sum[j] += (Math.min(1, (c[j] / all) ** 1.6 * 1.3 * lamp) * 0.8) / n));
+  }
+  return sum;
+}
+
+type Bench = { gl: WebGL2RenderingContext; program: WebGLProgram; ready: boolean; at: (name: string) => WebGLUniformLocation | null };
 let bench: Bench | null | undefined;
-/** one small context for all of them, however many there are */
-function open(): Bench | null {
-  if (bench && !bench.gl.isContextLost()) return bench;
-  if (bench === null) return null;
+/** Gets the one small context they are all drawn in going, without waiting for its shader: called ahead, the first slide needs no wait. */
+export function brew() {
+  if (bench === null || (bench && !bench.gl.isContextLost())) return;
   bench = null;
   const gl = document.createElement("canvas").getContext("webgl2", { alpha: false, antialias: false, depth: false });
   const program = gl?.createProgram();
-  if (!gl || !program) return null;
+  if (!gl || !program) return;
   for (const [kind, text] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
     const s = gl.createShader(kind);
-    if (!s) return null;
-    gl.shaderSource(s, text);
+    if (!s) return;
+    gl.shaderSource(s, VERSION + text);
     gl.compileShader(s);
     gl.attachShader(program, s);
   }
   gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
-  gl.useProgram(program);
-  return (bench = { gl, at: (name) => gl.getUniformLocation(program, name) });
+  bench = { gl, program, ready: false, at: (name) => gl.getUniformLocation(program, name) };
+}
+function open(): Bench | null {
+  brew();
+  if (bench && !bench.ready) {
+    const { gl, program } = bench;
+    if (gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      gl.useProgram(program);
+      bench.ready = true;
+    } else bench = null;
+  }
+  return bench ?? null;
 }
 
 /** This project's slide on `c`, at the size it has. False when this browser can't draw it. */

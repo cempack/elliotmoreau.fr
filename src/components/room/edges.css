@@ -1,0 +1,21 @@
+/* what Safari colours its bars after (Edges.tsx): the page's own colour, and a trace of it along each edge */
+html:has(.edge),
+html:has(.edge) body {
+  background: var(--paint);
+}
+.edge {
+  position: fixed;
+  z-index: 99;
+  inset: -4px 0 auto;
+  height: 11px;
+  background-color: color-mix(in srgb, var(--paint) 2%, transparent);
+  pointer-events: none;
+}
+.edge[data-foot] {
+  inset: auto 0 -4px;
+}
+@media print {
+  .edge {
+    display: none;
+  }
+}

@@ -96,7 +96,7 @@ export async function loadRoom(url: string, progress?: (part: number) => void): 
   };
 
   const lights = head.groups.length * 3;
-  const parts = head.meshes.map((m): RoomPart => {
+  const part = (m: MeshHead): RoomPart => {
     const g = new BufferGeometry();
     const N = m.verts;
     const p = columns(m.at.p!, N, 3, true);
@@ -157,7 +157,16 @@ export async function loadRoom(url: string, progress?: (part: number) => void): 
     }
     g.setIndex(new BufferAttribute(index, 1));
     return { node: m.node, mat: m.mat, mapped: !!m.map, geometry: g };
-  });
+  };
+  // a few milliseconds at a time: the page goes on living meanwhile
+  const parts: RoomPart[] = [];
+  let since = performance.now();
+  for (const m of head.meshes) {
+    parts.push(part(m));
+    if (performance.now() - since < 7) continue;
+    await new Promise((f) => window.setTimeout(f));
+    since = performance.now();
+  }
   const pivots = new Map(Object.entries(head.pivots).map(([k, v]) => [k, new Matrix4().fromArray(v)]));
   return { groups: head.groups, peak: head.peak, vpeak: head.vpeak, materials: head.materials, parts, pivots };
 }

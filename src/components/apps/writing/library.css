@@ -121,8 +121,10 @@ body:has(.lib, .tome) .room-photo {
   padding: 9px 12px;
   border-radius: 14px;
 }
-.lib-all a:hover {
-  background: #0a1f4d12;
+@media (hover: hover) {
+  .lib-all a:hover {
+    background: #0a1f4d12;
+  }
 }
 .lib-all strong {
   display: block;

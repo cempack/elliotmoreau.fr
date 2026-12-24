@@ -58,8 +58,10 @@
   color: var(--accent);
   flex: none;
 }
-.journal-row:hover h3 {
-  color: var(--accent);
+@media (hover: hover) {
+  .journal-row:hover h3 {
+    color: var(--accent);
+  }
 }
 @container (width<735px) {
   .journal-row {
@@ -140,8 +142,13 @@
   padding: 7px 0;
   overflow-wrap: anywhere;
 }
-.story-plate button:is([aria-current], :hover) {
+.story-plate button[aria-current] {
   color: var(--accent);
+}
+@media (hover: hover) {
+  .story-plate button:is([aria-current], :hover) {
+    color: var(--accent);
+  }
 }
 
 .open-volume[data-plain="true"] {
@@ -201,8 +208,10 @@
   gap: 6px;
   text-decoration: none;
 }
-.journal-story .app-writing-article-blog:hover {
-  color: var(--accent);
+@media (hover: hover) {
+  .journal-story .app-writing-article-blog:hover {
+    color: var(--accent);
+  }
 }
 .os-win .journal-story .app-writing-article-sample {
   display: block;
@@ -259,8 +268,10 @@
   background: none;
   padding: 8px 0;
 }
-.os-win .app-writing-article-turn:hover .app-writing-article-turn-t {
-  color: var(--accent);
+@media (hover: hover) {
+  .os-win .app-writing-article-turn:hover .app-writing-article-turn-t {
+    color: var(--accent);
+  }
 }
 .letter-desk {
   min-height: 100%;
@@ -318,9 +329,11 @@
   font: 14px var(--font-sans);
   color: var(--quiet);
 }
-.journal-site:hover,
-.os-win .app-writing-letters-rss:hover {
-  color: var(--accent);
+@media (hover: hover) {
+  .journal-site:hover,
+  .os-win .app-writing-letters-rss:hover {
+    color: var(--accent);
+  }
 }
 .letter-panel .journal-site {
   display: inline-block;

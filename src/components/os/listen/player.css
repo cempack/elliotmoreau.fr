@@ -142,8 +142,10 @@ html:not([data-ink])[data-sky="day"] .player {
   opacity: 1;
   scale: 1;
 }
-.player[data-open] .player-vinyl:hover svg {
-  scale: 1.08;
+@media (hover: hover) {
+  .player[data-open] .player-vinyl:hover svg {
+    scale: 1.08;
+  }
 }
 .player[data-open] .player-vinyl:active svg {
   scale: 0.94;
@@ -256,10 +258,12 @@ html:not([data-ink])[data-sky="day"] .player-apple img[data-for="deep"] {
   cursor: pointer;
   transition: scale 0.2s cubic-bezier(0.2, 1.5, 0.4, 1);
 }
-.player-more button:hover {
-  color: var(--own);
-  background: var(--ink);
-  box-shadow: none;
+@media (hover: hover) {
+  .player-more button:hover {
+    color: var(--own);
+    background: var(--ink);
+    box-shadow: none;
+  }
 }
 .player-more button:active {
   scale: 0.92;
@@ -289,27 +293,24 @@ html:not([data-ink])[data-sky="day"] .player-apple img[data-for="deep"] {
 }
 
 @media (max-width: 1023px), (max-height: 559px) {
+  /* in the corner's row, and no taller than its buttons: nothing else is up there */
   .player {
     --big: 170px;
-    --rest: 0.34;
+    --rest: 0.271;
     z-index: 49;
-    inset: calc(var(--safe-top) + 10px) auto auto max(14px, env(safe-area-inset-left));
+    inset: calc(var(--safe-top) + 6px) auto auto max(8px, env(safe-area-inset-left));
   }
   .player-shade {
-    inset: calc(var(--safe-top) * -1 - 10px) auto auto calc(max(14px, env(safe-area-inset-left)) * -1);
-    width: 100vw;
-    height: calc(var(--safe-top) + 118px);
-    background: linear-gradient(var(--paint) 48%, color-mix(in srgb, var(--paint) 70%, transparent) 72%, transparent);
-  }
-  /* what's read scrolls by under it: a plain edge */
-  html:has(.tome) .player-shade {
-    height: calc(var(--safe-top) + 78px);
-    background: var(--paint);
+    inset: 0 auto auto 0;
+    width: calc(46px * 1.42 + 146px);
+    height: 46px;
+    background: color-mix(in srgb, var(--paint) 88%, transparent);
+    border-radius: 5px 23px 23px 5px;
   }
   .player-shade::after {
-    inset: 0 auto auto 0;
+    inset: calc(var(--safe-top) * -1 - 6px) auto auto calc(max(8px, env(safe-area-inset-left)) * -1);
     width: 100vw;
-    height: min(600px, 100vh);
+    height: min(600px, 100svh);
     background: var(--own);
     mask: linear-gradient(#000 74%, transparent);
   }
@@ -320,24 +321,30 @@ html:not([data-ink])[data-sky="day"] .player-apple img[data-for="deep"] {
     transform-origin: 0 0;
   }
   .player[data-open] .player-object {
-    transform: translateY(58px);
+    transform: translate(6px, 58px);
   }
   .player-rest {
-    inset: 0 auto auto calc(var(--big) * 1.42 * var(--rest) + 13px);
+    inset: 0 auto auto calc(46px * 1.42 + 9px);
     justify-items: start;
-    gap: 6px;
+    height: 46px;
+  }
+  .player-rest .player-credit {
+    gap: 3px;
   }
   .player[data-home] .player-rest {
-    left: calc(var(--big) * var(--rest) + 13px);
+    left: 55px;
+  }
+  .player[data-home] .player-shade {
+    width: 200px;
   }
   .player-rest > b {
     display: none;
   }
   .player-rest small {
-    font-size: 10px;
+    font-size: 9.5px;
   }
   .player-more {
-    inset: calc(58px + var(--big) + 20px) auto auto 0;
+    inset: calc(58px + var(--big) + 20px) auto auto 6px;
     justify-items: start;
     width: calc(100vw - 28px);
     text-align: left;
@@ -430,27 +437,23 @@ html:not([data-ink])[data-sky="day"] .player-apple img[data-for="deep"] {
 }
 /* the way out of the book is under the strip */
 @media (max-width: 1023px), (max-height: 559px) {
-  html[data-record] .tome-out {
-    margin-top: 26px;
-  }
   html[data-record] .tome-page {
     margin-top: 0;
-    padding-top: calc(var(--safe-top) + 78px);
+    padding-top: calc(var(--safe-top) + 62px);
   }
 }
-/* the corner's own buttons are beside it: the words take two lines */
-@media (max-width: 599px) {
-  .player-rest small span {
-    display: block;
+/* hardly any room beside the corner's buttons: the record stays in its sleeve */
+@media (max-width: 374px) {
+  .player:not([data-open]) .player-vinyl {
+    visibility: hidden;
   }
-  .player-rest .player-credit {
-    gap: 5px;
+  .player-rest,
+  .player[data-home] .player-rest {
+    left: 52px;
   }
-}
-@media (max-width: 384px) {
-  .player {
-    --rest: 0.3;
-    left: 10px;
+  .player-shade,
+  .player[data-home] .player-shade {
+    width: 184px;
   }
 }
 /* a phone held sideways: side by side */

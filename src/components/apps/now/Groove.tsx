@@ -209,22 +209,24 @@ export function Groove(sources: Sources) {
         }}
       />
       {flat && art && <Flat art={art.canvas} on={sounding || live_} />}
-      <article className="sign" key={keyOf(record)} aria-live="polite">
-        <h2>{record?.title ?? h.silence}</h2>
-        <p>{record?.body ?? h.silenceBody}</p>
+      <article className="sign" aria-live="polite">
+        <header key={keyOf(record)}>
+          <h2>{record?.title ?? h.silence}</h2>
+          <p>{record?.body ?? h.silenceBody}</p>
+        </header>
         {record && (
           <div>
-            {(on || here !== null) && (
-              <button type="button" data-main data-unknown={(!on && !here) || undefined} onClick={play} onPointerEnter={reach} onFocus={reach} aria-pressed={sounding}>
-                {label}
-              </button>
-            )}
             <button type="button" data-round disabled={front === 0} onClick={() => turn(-1)} aria-label={h.previous}>
               <Chevron back />
             </button>
             <button type="button" data-round disabled={front >= count - 1} onClick={() => turn(1)} aria-label={h.next}>
               <Chevron />
             </button>
+            {(on || here !== null) && (
+              <button type="button" data-main data-unknown={(!on && !here) || undefined} onClick={play} onPointerEnter={reach} onFocus={reach} aria-pressed={sounding}>
+                {label}
+              </button>
+            )}
           </div>
         )}
         <small role="status" data-late={waiting || undefined}>
