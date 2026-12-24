@@ -124,7 +124,13 @@ export class Board {
     const up = elevation < -3 ? null : c01(elevation / 40);
     const other = (up == null) !== (this.up == null);
     this.up = up;
-    if (other && this.scene === "name") this.show(name(up), null);
+    if (!other || this.scene !== "name") return;
+    this.show(name(up), null);
+    // nobody has seen it yet: it starts right
+    if (!this.news) {
+      this.at.set(this.want);
+      this.write();
+    }
   }
 
   private scenes(): Scene[] {
