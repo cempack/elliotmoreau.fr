@@ -81,13 +81,14 @@ const SHOTS: Record<Place, Shot> = {
 /**
  * A phone held upright is too narrow for the whole room, so it gets four
  * views of its own, side by side, and a swipe steps from one to the next.
+ * They look high enough for the name to hang clear of the bar at the top.
  */
 const STOPS: Shot[] = [
-  { eye: [-1.6, 1.5, 6.2], look: [-2.3, 0.98, 0], fov: 40, lean: 0.4 },
-  { eye: [-0.3, 1.5, 6.4], look: [-0.36, 0.95, 0], fov: 40, lean: 0.4 },
+  { eye: [-1.6, 1.5, 6.2], look: [-2.3, 1.2, 0], fov: 40, lean: 0.4 },
+  { eye: [-0.3, 1.5, 6.4], look: [-0.36, 1.17, 0], fov: 40, lean: 0.4 },
   // from the middle of the room, so the globe stays out of one and the name out of the other
-  { eye: [0.05, 1.5, 6.3], look: [1.95, 0.95, 0], fov: 40, lean: 0.4 },
-  { eye: [0.3, 1.5, 5.6], look: [3.95, 0.7, 0], fov: 40, lean: 0.4 },
+  { eye: [0.05, 1.5, 6.3], look: [1.95, 1.17, 0], fov: 40, lean: 0.4 },
+  { eye: [0.3, 1.5, 5.6], look: [3.95, 0.92, 0], fov: 40, lean: 0.4 },
 ];
 /** from here you see the paper plane all the way out */
 const LOOKOUT = new Vector3(0.42, 1.56, 4.7);
@@ -1231,11 +1232,13 @@ export class Room {
   /** her place on the rug, and where she naps; on a phone she waits by the desk, where the first view looks */
   private spots(): [Stand, Stand] {
     const by = upright(this.W / this.H) ? 1.42 : 0;
+    // (and a little further off, clear of the Dock)
+    const off = by ? 0.24 : 0;
     const e = this.joints.get("dog")?.pivot.elements;
     const rest = { y: 0.012, turn: 0, squash: 1, size: 1 };
     return [
-      { x: (e?.[12] ?? 0.1) + by, z: e?.[14] ?? 2.5, ...rest },
-      { x: 0.77 + by * 0.34, z: 2.68 + NAP, ...rest },
+      { x: (e?.[12] ?? 0.1) + by, z: (e?.[14] ?? 2.5) - off, ...rest },
+      { x: 0.77 + by * 0.34, z: 2.68 + NAP - off, ...rest },
     ];
   }
   /** called away: for a moment she stays where she was let go of, in case it's to somewhere else */
@@ -1607,10 +1610,12 @@ export class Room {
     if (plain) return this.onFloor(plain);
     const mean = this.shared.uMeanLight.value as number;
     const seen = this.floors.get(this.at);
-    // (the boards are the same brown whatever the walls wear)
+    this.onFloor(seen ? seen.floor.clone().multiplyScalar(mean / seen.mean) : this.wood());
+  }
+  /** the boards at this hour, the same brown whatever the walls wear */
+  private wood() {
     const e = this.hour.elevation;
-    const low = c01((e + 10) / 10);
-    this.onFloor(seen ? seen.floor.clone().multiplyScalar(mean / seen.mean) : new Color(0.058, 0.0127, 0.003).lerp(new Color(0.158, 0.019, 0.0015), low).lerp(new Color(0.14, 0.05, 0.02), c01(e / 14)));
+    return new Color(0.058, 0.0127, 0.003).lerp(new Color(0.158, 0.019, 0.0015), c01((e + 10) / 10)).lerp(new Color(0.14, 0.05, 0.02), c01(e / 14));
   }
   /** where the paint alone says it better than what is seen of the floor */
   private plain(): Color | null {
@@ -1624,8 +1629,8 @@ export class Room {
       const c = paint.clone().multiplyScalar(0.62);
       return c.r > c.b ? c.setRGB(c.r, c.g * 0.92, c.b * 0.7) : c;
     }
-    // upright, the rug lies right under the Dock and the bar is on the wall: the wall it is
-    if (upright(this.W / this.H) && this.at === "home") return paint.clone().multiplyScalar(0.55);
+    // upright, the rug lies right under the Dock: the boards around it
+    if (upright(this.W / this.H) && this.at === "home") return this.wood();
     return null;
   }
   /** told the colour of the picture where the page writes on it and where the Dock stands, as it was just drawn */
