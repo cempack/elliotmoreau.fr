@@ -1236,8 +1236,11 @@ export class Room {
     this.left = on;
     // tired, she goes to where she naps first, and only then curls up; and that is where she gets up again
     const to = tired && (was < 1 || (!gait.busy && Math.hypot(gait.at!.x - nap.x, gait.at!.z - nap.z) < 0.02)) ? 0 : 1;
-    this.pose = this.o.calm ? +!tired : was + Math.sign(to - was) * Math.min(Math.abs(to - was), dt * 2.8);
-    if (this.o.calm) gait.stand(on ? { size: 1, ...on } : tired ? nap : home);
+    // (at night only the sleeping one is here at first: she takes no step before she can get up)
+    const alone = !this.parts.has("dog");
+    this.pose = this.o.calm || alone ? +!tired : was + Math.sign(to - was) * Math.min(Math.abs(to - was), dt * 2.8);
+    if (alone) gait.stand(nap);
+    else if (this.o.calm) gait.stand(on ? { size: 1, ...on } : tired ? nap : home);
     else if (this.pose > 0.72) gait.step(on ? { size: 1, ...on } : tired ? nap : home, dt);
     const at = gait.at!;
     // she stretches out of one pose into a crouch of the other, both as high at that moment
