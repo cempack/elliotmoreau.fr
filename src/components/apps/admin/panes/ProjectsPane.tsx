@@ -244,8 +244,20 @@ export function ProjectsPane({ data, onSaved }: { data: Overview; onSaved: () =>
                 add();
               }}
             >
-              <Text label={p.address} value={adding} onChange={setAdding} placeholder="https://" inputMode="url" autoCapitalize="none" autoFocus error={refused} />
-              <div className="adm-item-actions">
+              <Text
+                label={p.address}
+                value={adding}
+                onChange={(v) => {
+                  setAdding(v);
+                  setRefused("");
+                }}
+                placeholder="https://"
+                inputMode="url"
+                autoCapitalize="none"
+                autoFocus
+                error={refused}
+              />
+              <div className="adm-tools-go">
                 <Btn type="submit" kind="primary" disabled={!adding.trim()}>
                   {t.admin.common.add}
                 </Btn>

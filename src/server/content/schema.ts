@@ -161,8 +161,8 @@ export const contentMigrations: Migration[] = [
         writeKv(d, "projects", { ...projects, notes, order: order.length ? [is, ...order] : [] }, at);
       }
       const live = readKv(d, "live") as Partial<LiveOverrides> | undefined;
-      // (Euclide stood in while the game couldn't be listed)
-      if (live && [was, "euclide"].includes(live.featuredRepo?.toLowerCase() ?? "")) writeKv(d, "live", { ...live, featuredRepo: is }, at);
+      // (Euclide stood in while the game couldn't be listed; Dos Moos came first before the order did)
+      if (live && [was, "euclide", "omarchy-dos-moos-theme"].includes(live.featuredRepo?.toLowerCase() ?? "")) writeKv(d, "live", { ...live, featuredRepo: is }, at);
     },
   },
 ];

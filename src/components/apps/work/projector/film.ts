@@ -58,6 +58,9 @@ function video(src: string, gone: AbortSignal, aloud: boolean) {
     v.preload = "auto";
     const air = new Air();
     let texture: VideoTexture | null = null;
+    /** where it was at the last drawing, and for how long it has been there, in seconds */
+    let at = -1;
+    let stuck = 0;
     // out of sight it waits, sound and all
     const seen = () => void (document.hidden ? v.pause() : v.play().catch(() => {}));
     const dispose = () => {
@@ -75,8 +78,9 @@ function video(src: string, gone: AbortSignal, aloud: boolean) {
     };
     gone.addEventListener("abort", no, { once: true });
     v.onerror = no;
-    v.onplaying = () => {
-      if (texture || gone.aborted || !v.videoWidth) return;
+    // (Safari says it's playing before it knows how large the picture is, and doesn't say it again)
+    v.onplaying = v.onresize = v.ontimeupdate = () => {
+      if (texture || gone.aborted || !v.videoWidth || v.paused || v.readyState < v.HAVE_CURRENT_DATA) return;
       texture = new VideoTexture(v);
       texture.generateMipmaps = false;
       document.addEventListener("visibilitychange", seen);
@@ -85,7 +89,19 @@ function video(src: string, gone: AbortSignal, aloud: boolean) {
         air: air.texture,
         cell: [0, 0, 1, 1],
         aspect: v.videoWidth / v.videoHeight,
-        step: (dt) => air.step(dt, v, 0, 0, v.videoWidth, v.videoHeight),
+        step(dt) {
+          // (three waits for the browser to announce each frame, which WebKit only does for a video that's on the page)
+          if (v.currentTime !== at) texture!.needsUpdate = true;
+          stuck = v.currentTime !== at || v.paused ? 0 : stuck + dt;
+          at = v.currentTime;
+          // (and WebKit can stop for good at the end of a loop, or under a heavy load, with all it needs)
+          if (stuck > 2 && v.buffered.length && (v.duration - at < 0.4 || v.buffered.end(v.buffered.length - 1) > at + 0.5)) {
+            stuck = 0;
+            v.currentTime = v.duration - at < 0.4 ? 0 : at + 0.01;
+            void v.play().catch(() => {});
+          }
+          air.step(dt, v, 0, 0, v.videoWidth, v.videoHeight);
+        },
         hear(on) {
           v.muted = !on;
           if (on) v.currentTime = 0;

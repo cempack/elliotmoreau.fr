@@ -57,8 +57,8 @@ export const PROJECTS: Record<string, ProjectNote> = {
     title: "Incendera",
     site: "https://incendera.com",
     plain: {
-      en: "An adventure game in your browser: go down into a temple where day never breaks, torch in hand, alone or up to four.",
-      fr: "Un jeu d’aventure dans le navigateur : descendez dans un temple où le jour ne se lève plus, une torche à la main, seul ou jusqu’à quatre.",
+      en: "An adventure game: go down into a temple without daylight, torch in hand.",
+      fr: "Un jeu d’aventure : entrez dans un temple sans lumière, une torche à la main.",
     },
   },
   "omarchy-dos-moos-theme": {

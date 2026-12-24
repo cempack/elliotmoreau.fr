@@ -1460,7 +1460,16 @@ input.adm-input::-webkit-date-and-time-value {
   display: grid;
   gap: 10px;
 }
+.adm-tools-go {
+  display: flex;
+  gap: 8px;
+}
 @media (min-width: 700px) {
+  /* next to the field, not to its label or what's wrong with it */
+  .adm-tools-go {
+    align-self: start;
+    margin-top: 29px;
+  }
   .adm-tools {
     grid-template-columns: minmax(0, 420px) minmax(0, 280px) auto;
     align-items: center;
