@@ -66,17 +66,29 @@ function grain() {
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   // three sizes of cloud, each tiling
   const noise = [16, 64, 256].map((n) => ({ n, v: Float32Array.from({ length: n * n }, rnd) }));
-  const at = ({ n, v }: (typeof noise)[number], x: number, y: number) => {
-    const [fx, fy] = [(x / N) * n, (y / N) * n];
-    const [ix, iy] = [Math.floor(fx), Math.floor(fy)];
-    const [u, w] = [fx - ix, fy - iy].map((t) => t * t * (3 - 2 * t));
-    const p = (a: number, b: number) => v[((iy + b) % n) * n + ((ix + a) % n)];
-    return (p(0, 0) * (1 - u) + p(1, 0) * u) * (1 - w) + (p(0, 1) * (1 - u) + p(1, 1) * u) * w;
-  };
+  const sum = new Float32Array(N * N).fill(255);
+  // (a line at a time: this is done while the page is still arriving)
+  const line = new Float32Array(N);
+  noise.forEach(({ n, v }, k) => {
+    const deep = [9, 9, 13][k];
+    const ease = (t: number) => t * t * (3 - 2 * t);
+    for (let y = 0; y < N; y++) {
+      const fy = (y / N) * n;
+      const [iy, w] = [Math.floor(fy), ease(fy % 1)];
+      const [up, down] = [iy * n, ((iy + 1) % n) * n];
+      for (let i = 0; i < n; i++) line[i] = v[up + i] * (1 - w) + v[down + i] * w;
+      line[n] = line[0];
+      for (let x = 0; x < N; x++) {
+        const fx = (x / N) * n;
+        const ix = fx | 0;
+        sum[y * N + x] -= deep * (line[ix] + (line[ix + 1] - line[ix]) * ease(fx - ix));
+      }
+    }
+  });
   const d = g.createImageData(N, N);
   for (let y = 0; y < N; y++)
     for (let x = 0; x < N; x++) {
-      const v = 255 - 9 * at(noise[0], x, y) - 9 * at(noise[1], x, y) - 13 * at(noise[2], x, y) - (y % 8 < 2 ? 4 : 0) - (x % 128 < 2 ? 4 : 0);
+      const v = sum[y * N + x] - (y % 8 < 2 ? 4 : 0) - (x % 128 < 2 ? 4 : 0);
       const i = (y * N + x) * 4;
       d.data[i] = v;
       d.data[i + 1] = v - 1;

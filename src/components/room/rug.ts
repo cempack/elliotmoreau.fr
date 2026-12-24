@@ -1,5 +1,7 @@
 import type { BufferGeometry, Mesh, MeshStandardMaterial } from "three";
 import type { Host } from "./fixture";
+import type { Unpacked } from "./load";
+import { printed } from "./surface";
 import { c01, smooth } from "./ease";
 
 /** The rug on the floor (scripts/room/room.py), in metres, and how many pixels it was drawn with. Apps turn it into something else. */
@@ -12,14 +14,21 @@ export const TOP = 0.012;
 export const HOME = { x: RUG.x - 0.1, y: TOP, z: RUG.z - 0.05 };
 
 export const wool = (host: Host): Mesh<BufferGeometry, MeshStandardMaterial> | undefined =>
-  host.part("rug").find((m) => m.geometry.hasAttribute("uv1") && (m.material as MeshStandardMaterial).map) as Mesh<BufferGeometry, MeshStandardMaterial> | undefined;
+  host.part("rug").find((m) => m.geometry.hasAttribute("uv1") && printed(m.material as MeshStandardMaterial)) as Mesh<BufferGeometry, MeshStandardMaterial> | undefined;
 
 /** its colours, pixel by pixel */
 export function pixels(rug: Mesh<BufferGeometry, MeshStandardMaterial> | undefined) {
   const pen = Object.assign(document.createElement("canvas"), { width: RUG.px, height: RUG.py }).getContext("2d", { willReadFrequently: true })!;
   pen.imageSmoothingEnabled = false;
-  const image = rug?.material.map?.image as CanvasImageSource | undefined;
-  if (image) pen.drawImage(image, 0, 0, RUG.px, RUG.py);
+  const image = rug?.material.map?.image as Unpacked | undefined;
+  if (image && "data" in image) {
+    // (upside down, as the graphics card has it)
+    const own = new OffscreenCanvas(image.width, image.height);
+    own.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(image.data), image.width, image.height), 0, 0);
+    pen.setTransform(1, 0, 0, -1, 0, RUG.py);
+    pen.drawImage(own, 0, 0, RUG.px, RUG.py);
+    pen.resetTransform();
+  } else if (image) pen.drawImage(image, 0, 0, RUG.px, RUG.py);
   return pen.getImageData(0, 0, RUG.px, RUG.py).data;
 }
 

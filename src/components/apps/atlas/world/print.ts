@@ -1,3 +1,4 @@
+import { fill, unpack } from "@/components/room/load";
 import { tinyOf } from "@/components/room/surface";
 import { opened } from "@/components/room/stage";
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, Matrix3, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, Texture, Vector3, type IUniform } from "three";
@@ -115,19 +116,13 @@ vec3 sheet(vec2 uv){
 }
 `;
 
-const picture = async (h: Host, name: string, first?: string | null) => {
-  const im = new Image();
-  im.decoding = "async";
-  im.src = first ?? `${BASE}${name}`;
-  await im.decode();
-  if (first) URL.revokeObjectURL(first);
-  const t = new Texture(im);
+const picture = async (h: Host, name: string, first?: Blob | null) => {
+  const t = fill(new Texture(), await unpack(first ?? `${BASE}${name}`, false), false);
   t.colorSpace = NoColorSpace;
   t.flipY = false;
   t.wrapS = RepeatWrapping;
   t.minFilter = LinearMipmapLinearFilter;
   t.magFilter = LinearFilter;
-  t.needsUpdate = true;
   h.gl.initTexture(t);
   return t;
 };
@@ -160,12 +155,10 @@ export class Print {
     const [world, ground] = await Promise.all([picture(h, "t-world.webp"), picture(h, whole, first)]);
     if (first)
       void opened()
-        .then(() => picture(h, whole))
-        .then((t) => {
+        .then(() => unpack(`${BASE}${whole}`, false))
+        .then((p) => {
           ground.dispose();
-          ground.image = t.image;
-          t.dispose();
-          ground.needsUpdate = true;
+          fill(ground, p, false);
         })
         .catch(() => {});
     return new Print(h, world, ground);

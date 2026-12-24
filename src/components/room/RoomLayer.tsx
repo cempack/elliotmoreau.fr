@@ -1,5 +1,6 @@
 "use client";
 
+import { breathe, turn } from "./breathe";
 import { wear } from "./tint";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -38,9 +39,7 @@ function able() {
   if (f === "off") return false;
   // seven megabytes is a lot to ask of someone who is counting them
   if (f !== "on" && (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return false;
-  const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: f !== "on" });
-  gl?.getExtension("WEBGL_lose_context")?.loseContext();
-  return !!gl && typeof DecompressionStream === "function";
+  return typeof WebGL2RenderingContext === "function" && typeof DecompressionStream === "function";
 }
 
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -153,7 +152,7 @@ export function RoomLayer() {
       if (!able()) return status.set("off");
       try {
         const small = life > 0 || Math.min(window.innerWidth, window.innerHeight) < 700 || (navigator.hardwareConcurrency ?? 8) < 4;
-        const [{ Room }, { loadRoom }, { loadLayer, loadTiny, ahead, refine }] = await Promise.all([import("./room"), import("./load"), import("./surface")]);
+        const [{ Room, pencil }, { loadRoom }, { loadLayer, loadTiny, ahead, refine }] = await Promise.all([import("./room"), import("./load"), import("./surface")]);
         // Poupie as she is at this hour comes with the room
         const [now, then] = document.documentElement.dataset.sky === "night" ? ["nap", "dog"] : ["dog", "nap"];
         const [file, poupie] = await Promise.all([loadRoom(`${BASE}room.bin`, (p) => loaded.set(p * BIN)), loadRoom(`${BASE}${now}.bin`), loadTiny(`${BASE}tiny.bin`)]);
@@ -167,7 +166,11 @@ export function RoomLayer() {
           })
         );
         if (dead) return;
-        const it = (made = new Room(cv, file, layers, { base: BASE, small, calm: calm() }));
+        // (a machine that would have to draw it in software has none: the photo stays)
+        const gl = pencil(cv, forced() !== "on");
+        await breathe();
+        if (dead) return gl.dispose();
+        const it = (made = new Room(gl, file, layers, { base: BASE, small, calm: calm() }));
         it.go(placeRef.current, true);
         // the globe's map (world/print.ts) comes with the rest, not after it
         ahead(`${BASE}t-world.webp`);
@@ -334,9 +337,11 @@ export function RoomLayer() {
       if (painter) r.outside(painter.texture);
     };
     void hold(
-      import("./outside").then(({ Outside }) => {
+      import("./outside").then(async ({ Outside }) => {
+        const view = r.view ?? (await Outside.make());
+        await turn(view);
         if (dead) return;
-        painter = r.view ?? new Outside();
+        painter = view;
         r.setPainter(painter);
         paint();
       })

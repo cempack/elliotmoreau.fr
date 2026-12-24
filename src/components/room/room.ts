@@ -39,13 +39,15 @@ import {
 import { hourAt, type Hour } from "./hours";
 import { Written } from "./written";
 import type { Fixture, Host } from "./fixture";
+import { near } from "./near";
+import { breathe } from "./breathe";
 import { Rehearsal, drained, oneByOne } from "./rehearse";
 import { Machine, type Page } from "./machine";
 import type { RoomFile } from "./load";
 import { facing } from "../apps/work/frame";
 import { Gait, round, type Perch, type Stand } from "./gait";
 import { RUG, TOP } from "./rug";
-import { dress, glass, LightMix, picture, pictures, surface, type Shared } from "./surface";
+import { dress, glass, LightMix, picture, pictured, pictures, surface, type Shared } from "./surface";
 
 
 /**
@@ -157,8 +159,10 @@ const NAP = -0.3;
 /** how much of the paint each surface takes: the floor is a shade deeper, and so is the inside of the bookcase */
 const COAT: Record<string, number> = { floorpaint: 0.9, green: 1.25, greenin: 1.1 };
 
+/** what it is all drawn with; `fast`: not on a machine without a graphics card of its own to do it */
+export const pencil = (canvas: HTMLCanvasElement, fast: boolean) => new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance", stencil: false, failIfMajorPerformanceCaveat: fast });
+
 export class Room {
-  readonly gl: WebGLRenderer;
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(37, 1.6, 0.05, 40);
   at: Place = "home";
@@ -251,12 +255,11 @@ export class Room {
   private spin = 0;
 
   constructor(
-    canvas: HTMLCanvasElement,
+    readonly gl: WebGLRenderer,
     readonly file: RoomFile,
     layers: Texture[],
     private readonly o: { base: string; small: boolean; calm: boolean }
   ) {
-    const gl = (this.gl = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance", stencil: false }));
     gl.outputColorSpace = "srgb";
     gl.toneMapping = AgXToneMapping;
     gl.shadowMap.enabled = true;
@@ -532,12 +535,8 @@ export class Room {
   /** swap the picture on something: the screen, the letter, a cover */
   show(material: string, t: Texture) {
     this.scene.traverse((x) => {
-      const m = (x as Mesh).material as { name?: string; map?: Texture; needsUpdate?: boolean } | undefined;
-      if (m?.name === material && "map" in m) {
-        m.map?.dispose();
-        m.map = t;
-        m.needsUpdate = true;
-      }
+      const m = (x as Mesh).material as MeshStandardMaterial | undefined;
+      if (m?.name === material && "map" in m) pictured(m, t);
     });
     this.stale = true;
   }
@@ -557,7 +556,7 @@ export class Room {
     const turned = new Matrix4().makeRotationY(Math.PI / 2).setPosition(x, (y0 + y1) / 2, (z0 + z1) / 2);
     g.applyMatrix4(turned);
     // where each corner's light is on the room's light picture: behind it, on the wall
-    const walls = (this.parts.get("room") ?? []).filter((m) => m.geometry.hasAttribute("uv1"));
+    const walls = near((this.parts.get("room") ?? []).filter((m) => m.geometry.hasAttribute("uv1")), new Box3(new Vector3(x - 0.3, y0 - 0.01, z0 - 0.01), new Vector3(x + 0.25, y1 + 0.01, z1 + 0.01)));
     const p = g.getAttribute("position");
     const uv = new Float32Array(p.count * 2);
     const ray = new Raycaster();
@@ -1747,9 +1746,8 @@ export class Room {
    */
   async ready(progress: (part: number) => void, gone: () => boolean) {
     const t = await pictures((p) => progress(p * 0.45));
-    const breathe = () => new Promise((f) => requestAnimationFrame(f));
     let since = performance.now();
-    for (const x of t) {
+    for (const x of [...this.mix.first, ...t]) {
       if (gone()) return;
       this.gl.initTexture(x);
       if (performance.now() - since < 7) continue;

@@ -7,6 +7,7 @@ import { useListening } from "../os/listen/useListening";
 import { usePlaces, useSiteData } from "../os/SiteData";
 import { clothOf, printOf } from "../apps/writing/cloth";
 import { HOLDS, SAID, standing } from "../apps/writing/shelf";
+import { turn } from "./breathe";
 import { draft, hold, useRoomEffect, writing } from "./stage";
 
 const EMPTY = { subject: "", body: "" };
@@ -32,7 +33,7 @@ export function Prints() {
     (r) => {
       let dead = false;
       const sweep = (books: Parameters<typeof r.shelve>[0]) =>
-        void hold(import("../apps/writing/shelf3d").then(({ makeShelf }) => !dead && r.fix("shelf", makeShelf).stand(books)));
+        void hold(import("../apps/writing/shelf3d").then(turn).then(({ makeShelf }) => !dead && r.fix("shelf", makeShelf).stand(books)));
       // the photos of the Blog are taken without books: the page lays today's over them (scripts/room/stills.mjs)
       if (r.at === "blog" && sessionStorage.getItem("em-still")) {
         r.shelve([]);
@@ -44,10 +45,11 @@ export function Prints() {
       r.shelve(books);
       sweep(books);
       hold(
-        Promise.all([import("./prints"), import("../apps/writing/cover")]).then(([{ printed }, draw]) =>
+        Promise.all([import("./prints"), import("../apps/writing/cover")]).then(turn).then(([{ printed }, draw]) =>
           Promise.all(
             row.map(async (_, i) => {
               const p = out[i];
+              await turn(i);
               const c = await (p
                 ? draw.cover({ title: p.title, cloth: clothOf(p), art: printOf(p), band: i ? undefined : newest })
                 : draw.blank(out.length || silent ? next : first));
@@ -77,6 +79,7 @@ export function Prints() {
       let dead = false;
       void hold(
         import("./prints")
+          .then(turn)
           .then(({ sleeve }) => sleeve(art, name, 256))
           .then((tex) => {
             if (tex && !dead) r.show("label", tex);
@@ -95,6 +98,7 @@ export function Prints() {
       let dead = false;
       void hold(
         import("./prints")
+          .then(turn)
           .then(({ letter }) => letter(typed.subject, typed.body, greeting))
           .then((tex) => {
             if (dead) return tex.dispose();
@@ -112,6 +116,7 @@ export function Prints() {
     (r) => {
       hold(
         import("../apps/atlas/world/world")
+          .then(turn)
           .then(({ worldOf }) => worldOf(r.fix.bind(r)))
           .then((w) => w.fill(places, lang, lang === "fr" ? "Le monde" : "The world"))
       ).catch((e) => console.warn("The globe could not be dressed:", e));
