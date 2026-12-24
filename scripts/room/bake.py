@@ -215,6 +215,7 @@ view = [o for o in joined if o["node"] == "view"]
 for o in view:
     o.hide_render = True
 lantern = [o for o in joined if o["node"] == "lantern"]
+name = [o for o in joined if o["node"] == "letters"]
 
 
 aim(side, (1.95, 0, 2.0))
@@ -243,6 +244,10 @@ def setup(g):
         b.hide_render = g != ("desk" if b.name == "desk" else "shelf")
     for o in lantern:
         o.visible_shadow = False
+    # the name leaves no trace in the room's own light, so it can change without lighting everything again
+    for o in name:
+        for k in ("visible_diffuse", "visible_glossy", "visible_shadow", "visible_transmission"):
+            setattr(o, k, g == "letters")
     emission({"letters": {"washi": 2.0}, "shelf": {"lampglow": 0.4}}.get(g, {}))
 
 
