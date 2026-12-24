@@ -3,7 +3,7 @@ import math, random
 import bpy, bmesh
 from mathutils import Matrix, Vector
 from kit import CACHE, REPO, Thing, picture, prop, rot, material
-import art, letters
+import art
 from dog import ball, curled, dog
 
 W2, D, H = 3.0, 8.4, 3.05  # half the width, the depth, the height
@@ -480,6 +480,26 @@ def desk():
         g.ball(2.26 + px, -0.075, pz, r, "leaf", (1, 1, sz), 14)
 
 
+def board():
+    """the board over the desk: a dark face the page fills with discs (src/components/room/board.ts), a slim case, a lamp"""
+    w, h = 1.632, 0.816
+    t = Thing("board", (1.95, 0, 2.03))
+    e = 0.009
+    t.box(0, -0.022, -e, w + 2 * e, 0.044, h + 2 * e, "black", bevel=0.002)
+    for z in (-e, h):
+        t.box(0, -0.029, z, w + 2 * e, 0.058, e, "black", bevel=0.0015)
+    for s in (-1, 1):
+        t.box(s * (w + e) / 2, -0.029, 0, e, 0.058, h, "black", bevel=0.0015)
+    t.sheet(0, -0.0446, h / 2, w, h, "dots", n=10)
+    # its light: a tube as long as the board, held out in front of its top edge
+    out, up = -0.205, h + 0.075
+    for s in (-1, 1):
+        x = s * w * 0.36
+        t.tube([(x, -0.03, h + e), (x, -0.06, up + 0.012), (x, out, up + 0.014)], 0.0055, "brass", 10)
+    t.cyl(-w * 0.46, out, up, 0.0125, w * 0.92, "brass", turn=(0, math.pi / 2, 0))
+    t.box(0, out + 0.004, up - 0.0145, w * 0.89, 0.013, 0.004, "tube", bevel=0)
+
+
 def records():
     """Now: the walnut cabinet on the left wall, the turntable on it"""
     t = Thing("records", (-2.72, -1.5, 0), math.pi / 2)  # its front faces the room (+x)
@@ -737,7 +757,7 @@ def build(sky="day"):
     window()
     library()
     desk()
-    letters.build()
+    board()
     records()
     globe()
     travels()

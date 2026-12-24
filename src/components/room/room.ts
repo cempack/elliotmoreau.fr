@@ -48,7 +48,8 @@ import type { RoomFile } from "./load";
 import { facing } from "../apps/work/frame";
 import { Gait, round, type Perch, type Stand } from "./gait";
 import { RUG, TOP } from "./rug";
-import { dress, glass, LightMix, picture, pictured, pictures, surface, washi, type Shared } from "./surface";
+import { dress, glass, LightMix, picture, pictured, pictures, surface, type Shared } from "./surface";
+import { Board } from "./board";
 
 
 /**
@@ -57,7 +58,7 @@ import { dress, glass, LightMix, picture, pictured, pictures, surface, washi, ty
  */
 
 export type Place = "home" | "work" | "blog" | "now" | "atlas" | "contact";
-export type Lamp = "lantern" | "shelf" | "desk" | "letters";
+export type Lamp = "lantern" | "shelf" | "desk" | "board";
 type Shot = { eye: [number, number, number]; look: [number, number, number]; fov: number; lean?: number; /** how far the eye opens up close to it */ gain?: number; /** never widened for a narrow window */ exact?: boolean; /** straight down at the floor */ down?: boolean };
 /** the part of the window a place leaves free for its object, as fractions: left, top, right, bottom */
 export type Clear = [number, number, number, number];
@@ -102,26 +103,26 @@ export const SPOTS = {
   atlas: [2.06, 0.3, 1.62, 2.88, 1.14, 2.4],
   poupie: [-0.16, 0.02, 2.24, 0.3, 0.5, 2.78],
   lantern: [0.41, 2.28, 2.09, 0.83, 2.72, 2.51],
-  letters: [1.0, 2.08, 0.02, 2.9, 2.36, 0.12],
+  board: [1.12, 2.02, 0, 2.78, 2.86, 0.06],
   window: [-0.98, 0.95, 0, 0.28, 2.4, 0],
   // the bare wall over the turntable, for the note (NOTE in now/places.ts)
   wall: [-2.99, 1.088, 1.515, -2.99, 1.392, 2.035],
 } as const;
 export type Spot = keyof typeof SPOTS;
 /** what shines by itself, and isn't lit like the rest */
-export type Shine = "washi" | "lantern" | "lampglow" | "screen" | "view";
+export type Shine = "dots" | "tube" | "lantern" | "lampglow" | "screen" | "view";
 /** a thing the Terminal can call by its name */
 export type Named = { spot?: Spot; parts?: readonly string[]; box?: readonly number[]; shines?: readonly Shine[] };
 
 /** the lights out, for a film: a little blue from the window, and the shelves' and the desk's lamps turned low */
 const DARK = { sky: new Vector3(0.028, 0.042, 0.1), flat: new Vector3(0.03, 0.036, 0.075), paint: new Color(0.075, 0.1, 0.36), exposure: 1.8 };
-const LOW: Record<Lamp, number> = { lantern: 0, shelf: 0.34, desk: 0.42, letters: 0 };
+const LOW: Record<Lamp, number> = { lantern: 0, shelf: 0.34, desk: 0.42, board: 0 };
 /** behind the words, when the room is written in code */
 const CODED = new Color().setRGB(0.026, 0.054, 0.15, "srgb");
 const UNLIT = new Color(0.0045, 0.0056, 0.0165);
 const DUSK = new Vector3(0.36, 0.31, 0.25);
-const LAMPS: Lamp[] = ["lantern", "shelf", "desk", "letters"];
-const LAMP_LEVEL: Record<Lamp, number> = { lantern: 0.62, shelf: 1.1, desk: 0.95, letters: 1.1 };
+const LAMPS: Lamp[] = ["lantern", "shelf", "desk", "board"];
+const LAMP_LEVEL: Record<Lamp, number> = { lantern: 0.62, shelf: 1.1, desk: 0.95, board: 1 };
 
 /** a part that turns about its own pivot, written in room coordinates */
 class Joint {
@@ -170,7 +171,7 @@ export class Room {
   /** something has to be drawn even if nothing moves */
   stale = true;
   hour!: Hour;
-  readonly lampOn: Record<Lamp, number> = { lantern: 0, shelf: 0, desk: 0, letters: 0 };
+  readonly lampOn: Record<Lamp, number> = { lantern: 0, shelf: 0, desk: 0, board: 0 };
 
   private readonly weights: Vector3[];
   private readonly mix: LightMix;
@@ -189,7 +190,9 @@ export class Room {
   /** the sheers, drawn (1) while there is something to look at on the rug: at noon the sun falls right across it */
   private veil = 0;
   private wearing = false;
-  private readonly glow: Record<"washi" | "lantern" | "lampglow", ShaderMaterial>;
+  private readonly glow: Record<"dots" | "tube" | "lantern" | "lampglow", ShaderMaterial>;
+  /** the name over the desk, and what else it has to say */
+  readonly board: Board;
   private readonly pane: ShaderMaterial;
   private readonly crt: ShaderMaterial;
   /** Mail: the typewriter, its sheet, and the plane the sheet turns into */
@@ -316,7 +319,8 @@ export class Room {
              void main(){ float f = max(dot(normalize(vN), normalize(vV)), 0.); vec3 off = vec3(.75,.6,.56)*uDay + pow(1.-f, 3.)*uDay;
                vec3 c = mix(off, uTint*5. + vec3(3.2,1.9,1.5)*pow(f, 2.2), uOn); gl_FragColor = vec4(c, 1.); }`,
       });
-    this.glow = { washi: washi(this.shared, file.groups.length), lantern: glowing([2.1, 1.3, 0.66], true, [1.12, 1.0, 0.83]), lampglow: glowing([3, 1.15, 0.42], true, [0.62, 0.13, 0.05]) };
+    this.board = new Board(this.shared, file.groups.length, o.calm);
+    this.glow = { dots: this.board.material, tube: glowing([1.5, 1.15, 0.76], false), lantern: glowing([2.1, 1.3, 0.66], true, [1.12, 1.0, 0.83]), lampglow: glowing([3, 1.15, 0.42], true, [0.62, 0.13, 0.05]) };
 
     this.pane = new ShaderMaterial({
       uniforms: { uTex: { value: picture("/studio/day.png", { srgb: true, pixel: true }) }, uGain: { value: 1 }, uAt: { value: 0.8 }, uFit: { value: new Vector4(0, 0, 0, 0) } },
@@ -446,7 +450,7 @@ export class Room {
   private readonly tubes: Mesh[] = [];
   /** who stays alive in front of the still picture */
   private get alive(): Object3D[] {
-    return [this.awake, this.curled, ...this.tubes];
+    return [this.awake, this.curled, ...this.tubes, ...(this.parts.get("board") ?? []).filter((m) => m.material === this.board.material)];
   }
   private get lights(): Object3D[] {
     return this.scene.children.filter((x) => "isLight" in x);
@@ -497,7 +501,7 @@ export class Room {
       if (p.mat === "glass") m = pane;
       else if (p.mat === "view") m = this.pane;
       else if (p.mat === "screen") m = this.crt;
-      else if (p.mat === "washi" || p.mat === "lantern" || p.mat === "lampglow") m = this.glow[p.mat];
+      else if (p.mat === "dots" || p.mat === "tube" || p.mat === "lantern" || p.mat === "lampglow") m = this.glow[p.mat];
       else {
         m = materials.get(key) ?? surface(file, p.mat, o.base, p.mapped, this.mix, this.shared, aniso, o.small);
         if (!materials.has(key) && ["wallpaint", "green", "greenin"].includes(p.mat)) {
@@ -511,8 +515,8 @@ export class Room {
       const mesh = new Mesh(p.geometry, m);
       mesh.name = `${p.node}/${p.mat}`;
       // (what a phone's reflections are made of: the walls, the floor, and whatever shines)
-      mesh.userData.big = p.mapped || ["view", "screen", "washi", "lantern", "lampglow"].includes(p.mat);
-      const lit = !["glass", "view", "washi", "lantern", "lampglow"].includes(p.mat);
+      mesh.userData.big = p.mapped || ["view", "screen", "tube", "lantern", "lampglow"].includes(p.mat);
+      const lit = !["glass", "view", "dots", "tube", "lantern", "lampglow"].includes(p.mat);
       mesh.castShadow = lit;
       mesh.receiveShadow = lit;
       if (p.mat === "glass") mesh.renderOrder = 5;
@@ -929,6 +933,7 @@ export class Room {
     const was = this.hour?.paint;
     const h = (this.hour = hourAt(ms));
     if (was && Math.abs(was.r - h.paint.r) + Math.abs(was.g - h.paint.g) + Math.abs(was.b - h.paint.b) > 0.15) this.foretell();
+    this.board.sun(h.elevation);
     this.sun.color.copy(h.direct);
     this.sun.intensity = 1;
     this.sun.position.copy(this.sun.target.position).addScaledVector(h.toward, 11);
@@ -954,7 +959,7 @@ export class Room {
   }
   private goal(l: Lamp) {
     if (this.dimmed) return LOW[l];
-    if (this.fault) return l === "letters" ? this.lampOn.letters : 0;
+    if (this.fault) return l === "board" ? this.lampOn.board : 0;
     const h = this.hand[l];
     return h == null ? this.auto(l) : h ? 1 : 0;
   }
@@ -1005,24 +1010,24 @@ export class Room {
         w.lerp(g === "sun" ? new Vector3() : DARK[g], out);
         if (g === "flat") w.add(new Vector3(this.cast.r, this.cast.g, this.cast.b).multiplyScalar(0.2 * out));
         cast(w, 0.24 * (1 - out));
-      } else w.setScalar(this.lampOn[g as Lamp] * LAMP_LEVEL[g as Lamp] * (g === "letters" ? 1 : up));
+      } else w.setScalar(this.lampOn[g as Lamp] * LAMP_LEVEL[g as Lamp] * (g === "board" ? 1 : up));
     });
     const day = h.weight.flat.clone().multiplyScalar(0.5).addScaledVector(h.weight.sky, 0.32).multiplyScalar(up * (1 - 0.86 * out));
     this.sun.color.copy(h.direct).multiplyScalar(up * (1 - 0.62 * smooth(this.veil)) * (1 - out));
     for (const m of Object.values(this.glow)) m.uniforms.uDay.value.copy(day);
-    this.glow.washi.uniforms.uOn.value = this.lampOn.letters;
+    this.glow.dots.uniforms.uOn.value = this.glow.tube.uniforms.uOn.value = this.lampOn.board;
     this.glow.lantern.uniforms.uOn.value = this.lampOn.lantern * up;
     this.glow.lampglow.uniforms.uOn.value = this.lampOn.shelf * up;
     this.pane.uniforms.uGain.value = h.view * up * (1 - 0.9 * out);
     this.crt.uniforms.uDay.value = h.weight.flat.x * (1 - out);
     // the lamp and the name on the wall would hang right in the picture: the one goes up, the other out of sight
     for (const m of this.parts.get("lantern") ?? []) m.position.y = out * 1.1;
-    for (const m of this.parts.get("letters") ?? []) m.visible = out < 0.6 && !m.userData.away;
+    for (const m of this.parts.get("board") ?? []) m.visible = out < 0.6 && !m.userData.away;
     // and Poupie sits in the light of the film
     for (const m of this.coat) m.color.setScalar(1 + 1.9 * out);
     this.exposure = (1.9 + (h.exposure - 1.9) * up) * (1 + 0.24 * this.tuned * (1 - h.evening));
     this.exposure += (DARK.exposure - this.exposure) * out;
-    const mean = up * (1 - 0.8 * out) * (0.16 * h.weight.sky.y + 0.3 * h.weight.flat.y + 0.03 * h.weight.sun.y + 0.12 * this.lampOn.lantern + 0.04 * (this.lampOn.shelf + this.lampOn.desk)) + 0.02 * this.lampOn.letters;
+    const mean = up * (1 - 0.8 * out) * (0.16 * h.weight.sky.y + 0.3 * h.weight.flat.y + 0.03 * h.weight.sun.y + 0.12 * this.lampOn.lantern + 0.04 * (this.lampOn.shelf + this.lampOn.desk)) + 0.02 * this.lampOn.board;
     this.shared.uMeanLight.value = mean;
     this.machine?.bright(2.5 - 1.32 * h.evening);
     this.mixDue = true;
@@ -1339,7 +1344,7 @@ export class Room {
   short(on: boolean, glow = 0) {
     if (this.fault !== on) this.wake = on ? 0.25 : this.o.calm ? 1 : this.wake;
     this.fault = on;
-    this.lampOn.letters = glow;
+    this.lampOn.board = glow;
     this.relight();
   }
 
@@ -1353,13 +1358,13 @@ export class Room {
       moved = true;
       return calm || Math.abs(to - v) < near ? to : toward(v, to, rate, dt);
     };
-    // lamps warm up, and the name one letter after the other
+    // lamps warm up
     let changed = false;
     for (const l of LAMPS) {
       const to = this.goal(l);
       const v = this.lampOn[l];
       if (Math.abs(to - v) > 0.002) {
-        this.lampOn[l] = calm ? to : toward(v, to, l === "letters" ? 2.6 : 7, dt);
+        this.lampOn[l] = calm ? to : toward(v, to, 7, dt);
         if (Math.abs(to - this.lampOn[l]) <= 0.004) this.lampOn[l] = to;
         changed = true;
       }
@@ -1437,6 +1442,7 @@ export class Room {
     // a letter on its way: the eye steps back and goes with it
     if (this.machine.frame(now, dt)) moved = true;
     for (const f of this.fixtures.values()) if (f.frame(now, dt)) moved = true;
+    const turned = this.board.frame(dt, this.at === "home" && this.travel >= 1 && !this.dimmed && !this.fault && !this.elsewhere && !this.written?.on && !!this.rect("board"));
     const rewriting = !!this.written?.move(dt, !!calm);
     if (rewriting) moved = this.again = true;
     const flying = this.machine.airborne;
@@ -1528,13 +1534,13 @@ export class Room {
         still.step(this.gl, this.camera, this.alive, (m, to) => this.pass(m, to));
         this.stale = calm;
         // (she goes on in between, in the pictures that are due)
-        if (calm || !(ambient && now - this.drawn > 30)) return false;
+        if (!turned && (calm || !(ambient && now - this.drawn > 30))) return false;
       }
     } else if (still.shown < 1) {
       still.shown = calm ? 1 : Math.min(1, still.shown + dt / 0.28);
       rising = true;
     }
-    if (!moved && !rising && !(ambient && now - this.drawn > 30)) return false;
+    if (!moved && !rising && !turned && !(ambient && now - this.drawn > 30)) return false;
     // While the eye stands still, 30 pictures a second do for what plays in front of it;
     // the way somewhere has them all.
     if (moved && !calm && now - this.drawn < 30 && this.travel >= 1 && this.panNow === this.pan && Math.abs(this.lean.x - this.pointer.x) + Math.abs(this.lean.y - this.pointer.y) < 0.02 && !this.machine.busy && !this.chase && !this.back && !rewriting && !this.gait.busy) {
@@ -1908,6 +1914,7 @@ export class Room {
     this.mix.dispose();
     this.rt?.dispose();
     this.still.dispose();
+    this.board.dispose();
     [...this.bloom, ...this.wide].forEach((b) => b?.dispose());
     this.gl.dispose();
   }

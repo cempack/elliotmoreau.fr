@@ -80,6 +80,8 @@ export type SoundKind =
   | "sleeve"
   /** a split-flap row turning over */
   | "flap"
+  /** the board of discs over the desk: a whole picture of them turning over */
+  | "clatter"
 
   /* ── the Projects machine ── */
   /** the screen’s power switch */

@@ -78,12 +78,13 @@ MATERIALS = {
     "petal": ("#e4475a", 0.7, 0, None, 1, 0),
     "glasspost": ("#cfd8d8", 0.15, 0, None, 1, 0),
     # lit from inside: the page drives how bright
-    # the name on the wall: paper, with bulbs inside
-    "washi": ("#f2e0bd", 0.95, 0, None, 1, 0),
+    # the board over the desk: its discs, and the tube that lights them
+    "dots": ("#3a3020", 0.6, 0, None, 1, 0),
+    "tube": ("#fff2dc", 0.6, 0, None, 1, 0),
     "lampglow": ("#ffd9a0", 0.6, 0, None, 1, 0),
     "lantern": ("#fff0d6", 0.9, 0, None, 1, 0),
 }
-GLOW = {"washi": ((1.0, 0.62, 0.28), 2.0), "lampglow": ((1.0, 0.62, 0.28), 14.0), "lantern": ((1.0, 0.72, 0.42), 3.2)}
+GLOW = {"tube": ((1.0, 0.8, 0.56), 9.0), "lampglow": ((1.0, 0.62, 0.28), 14.0), "lantern": ((1.0, 0.72, 0.42), 3.2)}
 
 
 def srgb(h):

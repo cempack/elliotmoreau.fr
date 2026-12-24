@@ -136,6 +136,10 @@ export function play(b: Bus, kind: SoundKind, at: number, o: PlayOpts = {}) {
     case "flap":
       touch("snap", 0.01);
       return touch("press", 0.009, 1.14, 20 + random() * 7);
+    case "clatter":
+      // the magnets run across it: thick at first, then the last few
+      for (let i = 0; i < 22; i++) touch(i % 3 ? "tick" : "snap", (0.0055 + random() * 0.004) * (1 - i / 34), 1.15 + random() * 0.5, i * i * 1.15 + random() * 22);
+      return;
     case "power":
       return touch("switch", 0.022, 0.68);
     case "disk":
@@ -215,6 +219,7 @@ export const LENGTH: Record<SoundKind, number> = {
   whirl: 0.2,
   sleeve: 0.09,
   flap: 0.08,
+  clatter: 0.75,
   power: 0.09,
   disk: 0.08,
   zoom: 0.14,
