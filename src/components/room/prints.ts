@@ -1,3 +1,4 @@
+import { breathe } from "./breathe";
 import { CanvasTexture, LinearFilter, MirroredRepeatWrapping, NearestFilter, SRGBColorSpace } from "three";
 import { SHEET_W } from "./sheet";
 import { sleeveGrid } from "../apps/now/Cover";
@@ -56,12 +57,11 @@ function wrap(g: CanvasRenderingContext2D, text: string, width: number) {
 
 /** laid paper, close up: a cloudy pulp, fine lines from the mould, and here and there a fibre */
 let pulp: HTMLCanvasElement | null = null;
-function grain() {
-  if (pulp) return pulp;
+function* pulping() {
   const N = 512;
-  pulp = document.createElement("canvas");
-  pulp.width = pulp.height = N;
-  const g = pulp.getContext("2d")!;
+  const c = document.createElement("canvas");
+  c.width = c.height = N;
+  const g = c.getContext("2d")!;
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   // three sizes of cloud, each tiling
@@ -69,7 +69,8 @@ function grain() {
   const sum = new Float32Array(N * N).fill(255);
   // (a line at a time: this is done while the page is still arriving)
   const line = new Float32Array(N);
-  noise.forEach(({ n, v }, k) => {
+  for (const [k, { n, v }] of noise.entries()) {
+    yield;
     const deep = [9, 9, 13][k];
     const ease = (t: number) => t * t * (3 - 2 * t);
     for (let y = 0; y < N; y++) {
@@ -84,7 +85,8 @@ function grain() {
         sum[y * N + x] -= deep * (line[ix] + (line[ix + 1] - line[ix]) * ease(fx - ix));
       }
     }
-  });
+  }
+  yield;
   const d = g.createImageData(N, N);
   for (let y = 0; y < N; y++)
     for (let x = 0; x < N; x++) {
@@ -105,7 +107,15 @@ function grain() {
     g.quadraticCurveTo(x + Math.cos(a) * 9, y + Math.sin(a) * 9, x + Math.cos(a + 0.7) * (10 + rnd() * 12), y + Math.sin(a + 0.7) * (10 + rnd() * 12));
     g.stroke();
   }
-  return pulp;
+  pulp = c;
+}
+function grain() {
+  if (!pulp) for (const it = pulping(); !it.next().done; );
+  return pulp!;
+}
+/** the same, made between two answers of the page */
+async function paper() {
+  if (!pulp) for (const it = pulping(); !it.next().done; ) await breathe();
 }
 
 /** a clean sheet, `w` by `h` CSS px */
@@ -147,6 +157,7 @@ export const typeFace = async () => {
 export async function letter(subject: string, body: string, greeting: string) {
   const face = getComputedStyle(document.documentElement).getPropertyValue("--font-show").trim() || "sans-serif";
   await Promise.all([500, 700].map((w) => document.fonts.load(`${w} 22px ${face}`).catch(() => [])));
+  await paper();
   const [w, h] = [560, 458];
   const { c, g } = sheetOf(w, h, 1.6);
   g.fillStyle = "#071433";

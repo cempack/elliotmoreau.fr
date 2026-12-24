@@ -16,8 +16,15 @@ export const HOME = { x: RUG.x - 0.1, y: TOP, z: RUG.z - 0.05 };
 export const wool = (host: Host): Mesh<BufferGeometry, MeshStandardMaterial> | undefined =>
   host.part("rug").find((m) => m.geometry.hasAttribute("uv1") && printed(m.material as MeshStandardMaterial)) as Mesh<BufferGeometry, MeshStandardMaterial> | undefined;
 
+let known: { of: unknown; data: Uint8ClampedArray } | null = null;
+
 /** its colours, pixel by pixel */
 export function pixels(rug: Mesh<BufferGeometry, MeshStandardMaterial> | undefined) {
+  const of = rug?.material.map?.image;
+  if (!known || !of || known.of !== of) known = { of, data: read(rug) };
+  return known.data;
+}
+function read(rug: Mesh<BufferGeometry, MeshStandardMaterial> | undefined) {
   const pen = Object.assign(document.createElement("canvas"), { width: RUG.px, height: RUG.py }).getContext("2d", { willReadFrequently: true })!;
   pen.imageSmoothingEnabled = false;
   const image = rug?.material.map?.image as Unpacked | undefined;

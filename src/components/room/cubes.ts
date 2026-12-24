@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, MeshStandardMaterial } from "three";
 import type { Host } from "./fixture";
-import { lay } from "./rug";
+import { lay, RUG } from "./rug";
 import { dress } from "./surface";
 
 /** one little cube of a landmark (m) */
@@ -108,6 +108,9 @@ export class Cubes {
   }
 }
 
+/** where the rug surely is, for whatever has left it */
+const span = (at: number, size: number) => [at - size * 0.47, at + size * 0.47].map((n) => n.toFixed(4));
+
 /**
  * What the cubes are made of: painted wood, in the light that falls on the
  * floor where they stand, wherever they go. `lamp` is how bright their
@@ -125,10 +128,12 @@ export function cubeMaterial(host: Host, rug: Parameters<typeof lay>[0]) {
     s.uniforms.uLamp = lamp;
     s.vertexShader = s.vertexShader
       .replace("#include <common>", "#include <common>\nattribute float aGlow; varying float vGlow;")
-      .replace("#include <worldpos_vertex>", `#include <worldpos_vertex>\nvGlow = aGlow; { vec4 on = modelMatrix * vec4(transformed, 1.); vLightMapUv = vec2(dot(vec3(${u}), vec3(on.x, on.z, 1.)), dot(vec3(${v}), vec3(on.x, on.z, 1.))); }`);
+      .replace("#include <worldpos_vertex>", `#include <worldpos_vertex>\nvGlow = aGlow; { vec4 on = modelMatrix * vec4(transformed, 1.); on.xz = clamp(on.xz, vec2(${span(RUG.x, RUG.w)[0]}, ${span(RUG.z, RUG.d)[0]}), vec2(${span(RUG.x, RUG.w)[1]}, ${span(RUG.z, RUG.d)[1]})); vLightMapUv = vec2(dot(vec3(${u}), vec3(on.x, on.z, 1.)), dot(vec3(${v}), vec3(on.x, on.z, 1.))); }`);
     s.fragmentShader = s.fragmentShader
       .replace("#include <common>", "#include <common>\nvarying float vGlow; uniform float uLamp;")
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow * uLamp;");
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * max(vGlow, 0.) * uLamp;")
+      // (a ball has no sides to paint: it is darker below)
+      .replace("#include <lights_physical_fragment>", "if (vGlow < 0.) { float up = dot(normal, (viewMatrix*vec4(0., 1., 0., 0.)).xyz); gBaked *= .74 + .42*up + .1*up*up; }\n#include <lights_physical_fragment>");
   };
   m.customProgramCacheKey = () => "cubes";
   return Object.assign(m, { lamp });

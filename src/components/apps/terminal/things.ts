@@ -43,7 +43,7 @@ export const THINGS: readonly Thing[] = [
   { id: "cassette", en: ["cassette", "walkman", "tape"], fr: ["cassette", "walkman"], parts: ["prop.portable_cassette_player"], view: 0, sound: "flip" },
   { id: "duck", en: ["duck", "quack"], fr: ["canard", "coin"], parts: ["prop.rubber_duck_toy"], view: 0, sound: "chime" },
   { id: "croissant", en: ["croissant", "breakfast", "eat"], fr: ["croissant", "manger"], parts: ["prop.croissant"], view: 1, act: "eat" },
-  { id: "ball", en: ["ball"], fr: ["balle"], parts: ["ball"], view: 1, act: "pet" },
+  { id: "ball", en: ["ball"], fr: ["balle"], spot: "poupie", view: 1, act: "pet" },
 ];
 
 export type Order = "night" | "day" | "dawn" | "dusk" | "dark" | "light" | "play" | "pause" | "next" | "help" | "exit" | "admin" | "en" | "fr" | "clear";

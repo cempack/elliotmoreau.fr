@@ -63,8 +63,10 @@ function clearFor(place: Place): Clear {
 }
 /** sharpness, as a part of the best: a machine that can't keep up steps down */
 const SOFTER = [1, 0.8, 0.64, 0.5];
-/** more points than this and even a good laptop's fan starts */
+/** more points than this while things move and even a good laptop's fan starts */
 const MOST = 3.4e6;
+/** once they stand still it can take its time: up to all the points of a 4K screen */
+const FINEST = 8.3e6;
 /** how the way there divides: the room, its layers of light, then the pictures and getting it all ready to be drawn */
 const [BIN, LIGHT] = [0.55, 0.1];
 /** no longer than this for the last things the room wears, in ms */
@@ -179,8 +181,10 @@ export function RoomLayer() {
         const fit = () => {
           it.clear = clearFor(placeRef.current);
           const [w, h] = [cv.clientWidth, cv.clientHeight];
-          const best = Math.min(window.devicePixelRatio || 1, small ? 1.6 : 2, Math.sqrt(MOST / Math.max(1, w * h)));
-          it.size(w, h, Math.max(Math.min(best, 0.75), best * SOFTER[step]));
+          const own = window.devicePixelRatio || 1;
+          const fine = Math.min(own, small ? 2.5 : own, Math.sqrt(FINEST / Math.max(1, w * h)));
+          const best = Math.min(own, small ? 1.8 : 2, Math.sqrt(MOST / Math.max(1, w * h)));
+          it.size(w, h, fine, Math.min(1, Math.max(Math.min(best, 0.75), best * SOFTER[step]) / fine));
         };
         fit();
         const time = () => (modeRef.current === "auto" ? Date.now() : pinnedMs(modeRef.current, new Date()));
@@ -193,6 +197,7 @@ export function RoomLayer() {
           const ms = await it.trial(time(), () => dead);
           if (dead) return;
           while (step < SOFTER.length - 1 && ms * SOFTER[step] ** 2 > 20) step++;
+          it.slow(ms * Math.max(1, (window.devicePixelRatio || 1) / 1.8) ** 2);
           if (step) fit();
         }
 
@@ -265,7 +270,7 @@ export function RoomLayer() {
           last = now;
           const drew = it.frame(now, Math.min(0.05, gap / 1000));
           it.tell();
-          if (calm() || forced() === "on") return;
+          if (calm() || forced() === "on" || it.resting) return;
           if (drew) drawn = now;
           // (only half of them are drawn when nothing travels: the ones between count too)
           const to = pace(status.get() === "on" && now - drawn < 60, gap, step);
