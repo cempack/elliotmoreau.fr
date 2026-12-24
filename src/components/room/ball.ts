@@ -157,7 +157,8 @@ export class Ball implements Fixture {
   /** it lies in front of her, a little to one side */
   private lay() {
     const { x, z } = this.dog.place;
-    this.at.set(x - (this.h.small ? 0.36 : 0.5), FLOOR, z + 0.3);
+    // (on a phone in front of her is behind the Dock)
+    this.at.set(x - (this.h.small ? 0.44 : 0.5), FLOOR, z + (this.h.small ? -0.12 : 0.3));
     this.speed.set(0, 0, 0);
     this.asleep = true;
     this.idle = 4;

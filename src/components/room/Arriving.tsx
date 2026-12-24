@@ -1,9 +1,9 @@
 "use client";
 
 import "./arriving.css";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useI18n } from "@/i18n/client";
-import { loaded, useRoomStatus } from "./stage";
+import { hidden, loaded, useRoomStatus } from "./stage";
 
 /**
  * While what is behind the page is still a photo: Poupie runs along a line that fills up as the
@@ -13,14 +13,16 @@ import { loaded, useRoomStatus } from "./stage";
 export function Arriving() {
   const { lang } = useI18n();
   const status = useRoomStatus();
+  // (the 404's clouds hide the room, and then nothing is on its way)
+  const away = useSyncExternalStore(hidden.subscribe, hidden.get, () => false);
   const track = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    if (status !== "wait") return;
+    if (status !== "wait" || away) return;
     const tell = () => track.current?.style.setProperty("--done", loaded.get().toFixed(3));
     tell();
     return loaded.subscribe(tell);
-  }, [status]);
-  if (status === "off") return null;
+  }, [status, away]);
+  if (status === "off" || away) return null;
   return (
     <div className="arriving" data-there={status === "on" || undefined} role="status">
       <span ref={track} className="arriving-track" aria-hidden>
