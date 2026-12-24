@@ -1594,9 +1594,8 @@ export class Room {
   }
   private toned = false;
   private asking = 0;
-  /** how much of its paint's light the floor gives back: where the eye last rested, and in each place it has been to */
-  private shade = new Color(0.4, 0.4, 0.4);
-  private readonly shades = new Map<Place, Color>();
+  /** the floor's colour in each place the eye has rested, and how much light there was */
+  private readonly floors = new Map<Place, { floor: Color; mean: number }>();
   /**
    * Setting off, the page is told at once what colour the floor will have
    * where it's going, and turns to it in one go (globals.css): following the
@@ -1606,8 +1605,12 @@ export class Room {
     if (!this.onFloor || !this.hour || this.fault) return;
     const plain = this.plain();
     if (plain) return this.onFloor(plain);
-    const paint = this.wearing ? this.asked : this.hour.paint;
-    this.onFloor(paint.clone().multiply(this.shades.get(this.at) ?? this.shade));
+    const mean = this.shared.uMeanLight.value as number;
+    const seen = this.floors.get(this.at);
+    // (the boards are the same brown whatever the walls wear)
+    const e = this.hour.elevation;
+    const low = c01((e + 10) / 10);
+    this.onFloor(seen ? seen.floor.clone().multiplyScalar(mean / seen.mean) : new Color(0.058, 0.0127, 0.003).lerp(new Color(0.158, 0.019, 0.0015), low).lerp(new Color(0.14, 0.05, 0.02), c01(e / 14)));
   }
   /** where the paint alone says it better than what is seen of the floor */
   private plain(): Color | null {
@@ -1678,10 +1681,7 @@ export class Room {
     const c = [0, 1, 2].map((k) => mid.reduce((s, p) => s + p[k], 0) / mid.length / 255);
     if (c[0] + c[1] + c[2] <= 0.004) return;
     const floor = new Color().setRGB(c[0], c[1], c[2], "srgb");
-    const of = (k: "r" | "g" | "b") => Math.min(0.9, floor[k] / Math.max(0.02, this.paint[k]));
-    const shade = new Color().setRGB(of("r"), of("g"), of("b"));
-    this.shades.set(this.at, shade);
-    this.shade = shade;
+    this.floors.set(this.at, { floor, mean: Math.max(0.01, this.shared.uMeanLight.value as number) });
     this.onFloor(floor);
   }
   private pass(m: ShaderMaterial, to: WebGLRenderTarget | null) {

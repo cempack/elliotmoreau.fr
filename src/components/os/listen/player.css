@@ -15,8 +15,7 @@
   color: var(--ink);
   font-family: var(--font-show);
 }
-html[data-ink="deep"] .player,
-html:not([data-ink])[data-sky="day"] .player {
+html[data-ink="deep"] .player {
   --own: color-mix(in oklab, var(--paint) 45%, hsl(var(--hue, 260 40%) 78%));
 }
 
@@ -204,12 +203,10 @@ html:not([data-ink])[data-sky="day"] .player {
   display: block;
 }
 .player-apple img[data-for="deep"],
-html[data-ink="deep"] .player-apple img[data-for="pale"],
-html:not([data-ink])[data-sky="day"] .player-apple img[data-for="pale"] {
+html[data-ink="deep"] .player-apple img[data-for="pale"] {
   display: none;
 }
-html[data-ink="deep"] .player-apple img[data-for="deep"],
-html:not([data-ink])[data-sky="day"] .player-apple img[data-for="deep"] {
+html[data-ink="deep"] .player-apple img[data-for="deep"] {
   display: block;
 }
 

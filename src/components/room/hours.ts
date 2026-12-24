@@ -60,7 +60,7 @@ export function hourAt(ms: number): Hour {
     toward.set(-0.16, 0.6, -0.78).normalize();
     const m = c01((-4 - e) / 6);
     // the moon: enough to draw the window on the floor, not enough to bleach the rug
-    direct.setRGB(1.05 * m, 1.55 * m, 2.5 * m);
+    direct.setRGB(0.52 * m, 0.82 * m, 1.45 * m);
   }
   const div = (v: readonly number[], by: readonly number[], k = 1) => new Vector3((v[0] / by[0]) * k, (v[1] / by[1]) * k, (v[2] / by[2]) * k);
   return {

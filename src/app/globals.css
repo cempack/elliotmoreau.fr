@@ -98,12 +98,12 @@
    heavier (more blur, deeper shadow). The refracting Liquid Glass variant
    lives in components/os/Glass.tsx; these are the frosted base. */
 :root {
-  /* what is written straight on the room: the walls' colour at this hour
-     (room/hours.ts), and an ink that can be read on it */
+  /* what is written straight on the room: the floor's colour at this hour
+     (room.ts, foretell), and an ink that can be read on it */
   --font-show: var(--font-anybody), system-ui, sans-serif;
-  --paint: #64a0d4;
-  --ink: #0a1f4d;
-  --ink-inverse: #f4f9ff;
+  --paint: #693f27;
+  --ink: #fcf5f0;
+  --ink-inverse: #301708;
   --foot: calc(var(--dock-h) + 8px);
   /* hyprland.conf border_size (the theme overrides it) */
   --win-border: 1px;
@@ -142,30 +142,30 @@
 @property --paint {
   syntax: "<color>";
   inherits: true;
-  initial-value: #64a0d4;
+  initial-value: #693f27;
 }
 @property --ink {
   syntax: "<color>";
   inherits: true;
-  initial-value: #0a1f4d;
+  initial-value: #fcf5f0;
 }
 @property --ink-inverse {
   syntax: "<color>";
   inherits: true;
-  initial-value: #f4f9ff;
+  initial-value: #301708;
 }
 html[data-room] {
   transition: --paint 0.5s ease-out, --ink 0.5s ease-out, --ink-inverse 0.5s ease-out;
 }
 html:is([data-sky="dusk"], [data-sky="dawn"]) {
-  --paint: #a2453e;
-  --ink: #fff3ee;
-  --ink-inverse: #4d0b1c;
+  --paint: #6f2605;
+  --ink: #fef3ee;
+  --ink-inverse: #311407;
 }
 html[data-sky="night"] {
-  --paint: #1f266c;
-  --ink: #f3f1ff;
-  --ink-inverse: #1b1f63;
+  --paint: #441e0a;
+  --ink: #fef3ee;
+  --ink-inverse: #311507;
 }
 
 @media (max-width: 599px) {
