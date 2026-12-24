@@ -1,6 +1,7 @@
-import { BufferAttribute, Matrix4, Mesh, PlaneGeometry, Raycaster, ShaderMaterial, Vector3 } from "three";
+import { Box3, BufferAttribute, Matrix4, Mesh, PlaneGeometry, Raycaster, ShaderMaterial, Vector3 } from "three";
 import type { Fixture, Host } from "@/components/room/fixture";
 import type { Shelved } from "@/components/room/room";
+import { near } from "@/components/room/near";
 import { BOOK } from "./shelf";
 
 /**
@@ -17,7 +18,10 @@ const [TOP, CEILING, WALL, FRONT] = [1.488, 1.888, 0.022, 0.313];
 
 export function makeShelf(host: Host): Shelf3d {
   const { scene } = host;
-  const solid = host.part("room").filter((m) => m.geometry.hasAttribute("uv1") && m.geometry.hasAttribute("uv"));
+  const solid = near(
+    host.part("room").filter((m) => m.geometry.hasAttribute("uv1") && m.geometry.hasAttribute("uv")),
+    new Box3(new Vector3(LEFT - 0.01, TOP - 0.05, -0.1), new Vector3(BARE + 0.01, CEILING + 0.05, FRONT + 0.01))
+  );
   const made: Mesh[] = [];
   const ray = new Raycaster();
 

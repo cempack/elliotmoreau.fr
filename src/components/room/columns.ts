@@ -3,9 +3,15 @@ import type { Host } from "./fixture";
 import { HOME, lay, pixels, PX, RUG, TOP, wool } from "./rug";
 import { dress } from "./surface";
 
-/** how long the wave takes over the whole rug, and one column in it (s) */
-export const WAVE = 0.95;
-export const ONE = 0.5;
+/** s: what stands there goes down, all of it at once; then what comes next goes up, in a wave of so long over the whole rug, each column in so long */
+const SINK = 0.26;
+const PAUSE = 0.16;
+const WAVE = 0.72;
+const ONE = 0.42;
+/** the same sums as in the shader: how far a column is down, and up again (0 to 1) */
+const step = (v: number) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
+const part = (v: number) => Math.max(0, Math.min(1, v));
+const risen = (e: number) => (e <= 0 ? 0 : 1 - Math.exp(-6 * e) * Math.cos(8 * e) * (1 - step((e - 0.75) / 0.25)));
 const COUNT = RUG.px * RUG.py;
 
 /** what stands on each pixel of the rug: how high, in which colour, and two numbers for whoever draws on it */
@@ -17,7 +23,8 @@ export const spotOf = (i: number, j: number) => ({ x: RUG.x + (i + 0.5 - RUG.px 
 
 /**
  * The rug as 7,488 columns, one for each of its pixels: they go up or down
- * to a new landscape in a wave that starts at Poupie's paws. `ink` is GLSL
+ * to a new landscape in a wave that starts at Poupie's paws. There is only
+ * ever one of them: the one before goes flat first. `ink` is GLSL
  * run once a column stands (`e` ≥ .99): it may change `vInk` and `tall`,
  * and reads `aMark`, `seat` and `uTick`.
  */
@@ -54,11 +61,12 @@ export class Columns {
         .replace(
           "#include <begin_vertex>",
           `vec2 seat = vec2(instanceMatrix[3][0], instanceMatrix[3][2]);
-          float e = clamp((uGo - distance(seat, uFrom)*${(WAVE / 1.9).toFixed(3)})/${ONE.toFixed(2)}, 0., 1.);
-          // down first, a little below where it was, then up past its new height and back
-          float k = e < .4 ? 0. : 1. - exp(-6.*(e - .4)/.6)*cos(8.*(e - .4)/.6)*(1. - smoothstep(.85, 1., e));
-          float tall = e < .4 ? aA.a*(1. - smoothstep(0., .4, e)) : aB.a*k;
-          vInk = e < .4 ? aA.rgb : aB.rgb;
+          float e = clamp((uGo - ${PAUSE.toFixed(2)} - distance(seat, uFrom)*${(WAVE / 1.9).toFixed(3)})/${ONE.toFixed(2)}, 0., 1.);
+          // what was there goes flat; what comes lies there as a map, and then rises a little past its height and back
+          float sink = smoothstep(0., 1., uGo/${SINK.toFixed(2)});
+          float k = e <= 0. ? 0. : 1. - exp(-6.*e)*cos(8.*e)*(1. - smoothstep(.75, 1., e));
+          float tall = max(aA.a*(1. - sink), aB.a*k);
+          vInk = mix(aA.rgb, aB.rgb, sink);
           ${o.ink ?? ""}
           tall = max(tall, .001);
           vUp = normal;
@@ -110,9 +118,26 @@ export class Columns {
     this.at.mark.needsUpdate = true;
   }
 
-  /** this landscape next, starting from here; one still on its way counts as done */
+  /** what stands on the rug at this moment, as a landscape of its own */
+  private present(): Field {
+    if (this.settled) return this.next;
+    const f = blank();
+    const [a, b] = [this.now, this.next];
+    const sink = step(this.t / SINK);
+    const [x0, z0] = this.u.uFrom.value;
+    for (let j = 0, i = 0; j < RUG.py; j++)
+      for (let c = 0; c < RUG.px; c++, i++) {
+        const { x, z } = spotOf(c, j);
+        const e = part((this.t - PAUSE - (Math.hypot(x - x0, z - z0) * WAVE) / 1.9) / ONE);
+        f.high[i] = Math.max(a.high[i] * (1 - sink), b.high[i] * risen(e));
+        for (let n = i * 3; n < i * 3 + 3; n++) f.paint[n] = a.paint[n] + (b.paint[n] - a.paint[n]) * sink;
+      }
+    return f;
+  }
+
+  /** this landscape next, starting from here, whatever the one before had come to */
   become(next: Field, from: { x: number; z: number }) {
-    this.now = this.next;
+    this.now = this.present();
     this.next = next;
     this.write();
     this.t = this.host.calm ? 9 : 0;
@@ -121,7 +146,7 @@ export class Columns {
   }
   /** the wave has gone over the whole rug */
   get settled() {
-    return this.t > WAVE + ONE + 0.1;
+    return this.t > PAUSE + WAVE + ONE + 0.1;
   }
   frame(dt: number) {
     this.t += dt;

@@ -39,13 +39,16 @@ import {
 import { hourAt, type Hour } from "./hours";
 import { Written } from "./written";
 import type { Fixture, Host } from "./fixture";
+import { near } from "./near";
+import { Still } from "./still";
+import { breathe } from "./breathe";
 import { Rehearsal, drained, oneByOne } from "./rehearse";
 import { Machine, type Page } from "./machine";
 import type { RoomFile } from "./load";
 import { facing } from "../apps/work/frame";
 import { Gait, round, type Perch, type Stand } from "./gait";
 import { RUG, TOP } from "./rug";
-import { dress, glass, LightMix, picture, pictures, surface, type Shared } from "./surface";
+import { dress, glass, LightMix, picture, pictured, pictures, surface, type Shared } from "./surface";
 
 
 /**
@@ -157,8 +160,10 @@ const NAP = -0.3;
 /** how much of the paint each surface takes: the floor is a shade deeper, and so is the inside of the bookcase */
 const COAT: Record<string, number> = { floorpaint: 0.9, green: 1.25, greenin: 1.1 };
 
+/** what it is all drawn with; `fast`: not on a machine without a graphics card of its own to do it */
+export const pencil = (canvas: HTMLCanvasElement, fast: boolean) => new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance", stencil: false, failIfMajorPerformanceCaveat: fast });
+
 export class Room {
-  readonly gl: WebGLRenderer;
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(37, 1.6, 0.05, 40);
   at: Place = "home";
@@ -251,12 +256,11 @@ export class Room {
   private spin = 0;
 
   constructor(
-    canvas: HTMLCanvasElement,
+    readonly gl: WebGLRenderer,
     readonly file: RoomFile,
     layers: Texture[],
     private readonly o: { base: string; small: boolean; calm: boolean }
   ) {
-    const gl = (this.gl = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance", stencil: false }));
     gl.outputColorSpace = "srgb";
     gl.toneMapping = AgXToneMapping;
     gl.shadowMap.enabled = true;
@@ -406,11 +410,20 @@ export class Room {
          gl_FragColor = vec4(c/12.*.9 + texture2D(uAdd, vUv).rgb, 1.); }`
     );
     this.finish = pass(
-      { uTex: { value: null }, uBloom: { value: null }, uSeed: { value: 0 }, uAspect: { value: 1.6 }, uGlow: { value: this.o.small ? 0.19 : 0.16 } },
-      `uniform sampler2D uTex, uBloom; uniform float uSeed, uAspect, uGlow; varying vec2 vUv;
+      { uTex: { value: null }, uWas: { value: null }, uNew: { value: 1 }, uPx: { value: new Vector2() }, uSharp: { value: 0.3 }, uBloom: { value: null }, uSeed: { value: 0 }, uAspect: { value: 1.6 }, uGlow: { value: this.o.small ? 0.19 : 0.16 } },
+      `uniform sampler2D uTex, uWas, uBloom; uniform float uSeed, uAspect, uGlow, uNew, uSharp; uniform vec2 uPx; varying vec2 vUv;
+       // (as bright as the eye would find it: the sun would drown everything next to it)
+       vec3 at(vec2 o){ vec3 c = max(texture2D(uTex, vUv + o*uPx).rgb, 0.); if (uNew < 1.) c = mix(max(texture2D(uWas, vUv + o*uPx).rgb, 0.), c, uNew); return c/(1. + max(c.r, max(c.g, c.b))); }
+       vec3 crisp(){
+         vec3 c = at(vec2(0.)), n = at(vec2(0., 1.)), s = at(vec2(0., -1.)), e = at(vec2(1., 0.)), w = at(vec2(-1., 0.));
+         vec3 lo = min(c, min(min(n, s), min(e, w))), hi = max(c, max(max(n, s), max(e, w)));
+         // each edge a little steeper, never past its own two sides by more than a trace
+         vec3 r = clamp(c + (c - (n + s + e + w)*.25)*uSharp, lo - (hi - lo)*.08, hi + (hi - lo)*.08);
+         r = clamp(r, 0., .995); return r/(1. - max(r.r, max(r.g, r.b)));
+       }
        float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
        void main(){
-         vec3 c = texture2D(uTex, vUv).rgb + texture2D(uBloom, vUv).rgb*uGlow;
+         vec3 c = crisp() + texture2D(uBloom, vUv).rgb*uGlow;
          vec2 q = (vUv - .5)*vec2(min(uAspect, 1.4), 1.);
          c *= 1. - dot(q, q)*.42;
          gl_FragColor = vec4(c, 1.);
@@ -423,10 +436,35 @@ export class Room {
        }`
     );
     this.finish.toneMapped = true;
+    this.still = new Still(this.scene, o.small);
     this.rehearsal = new Rehearsal(gl, this.scene, [this.sun], o.small ? 2 : 4, (x) => !o.small || !!x.userData.big);
   }
 
   private readonly rehearsal: Rehearsal;
+  private readonly still: Still;
+  /** the old computer's glass: its lines run, and it has a screensaver */
+  private readonly tubes: Mesh[] = [];
+  /** who stays alive in front of the still picture */
+  private get alive(): Object3D[] {
+    return [this.awake, this.curled, ...this.tubes];
+  }
+  private get lights(): Object3D[] {
+    return this.scene.children.filter((x) => "isLight" in x);
+  }
+  private restless = 0;
+  private stirred = 0;
+  /** as sharp on the way as it is standing still, or nearly */
+  private brisk = false;
+  /** where the eye was in the last picture */
+  private eyed: number[] = [];
+  /** the picture a photograph comes over */
+  private under: WebGLRenderTarget | null = null;
+  /** it is standing still, and getting finer or as fine as it goes: how fast that is says nothing about the machine */
+  resting = false;
+  /** so many ms for one whole picture here */
+  slow(ms: number) {
+    this.still.strips = Math.max(1, Math.min(10, Math.ceil(ms / 9)));
+  }
   private readonly materials = new Map<string, Material>();
   /** Poupie as she isn't at this hour comes in after the room (scripts/room/lighten.py) */
   add(more: RoomFile) {
@@ -468,7 +506,8 @@ export class Room {
         materials.set(key, m);
       }
       // the coat hooks: bare, and only ever seen by very wide windows
-      if (p.node === "hooks") continue;
+      // (and the ball has a life of its own: ball.ts)
+      if (p.node === "hooks" || p.node === "ball") continue;
       const mesh = new Mesh(p.geometry, m);
       mesh.name = `${p.node}/${p.mat}`;
       // (what a phone's reflections are made of: the walls, the floor, and whatever shines)
@@ -477,7 +516,10 @@ export class Room {
       mesh.castShadow = lit;
       mesh.receiveShadow = lit;
       if (p.mat === "glass") mesh.renderOrder = 5;
-      if (p.mat === "screen") this.measureTube(p.geometry);
+      if (p.mat === "screen") {
+        this.measureTube(p.geometry);
+        this.tubes.push(mesh);
+      }
       if (p.mat.startsWith("cover")) this.evenLight(p.geometry);
       if (/^lp\d$/.test(p.mat)) this.sameLight(p.geometry);
       parent(p.node).add(mesh);
@@ -532,12 +574,8 @@ export class Room {
   /** swap the picture on something: the screen, the letter, a cover */
   show(material: string, t: Texture) {
     this.scene.traverse((x) => {
-      const m = (x as Mesh).material as { name?: string; map?: Texture; needsUpdate?: boolean } | undefined;
-      if (m?.name === material && "map" in m) {
-        m.map?.dispose();
-        m.map = t;
-        m.needsUpdate = true;
-      }
+      const m = (x as Mesh).material as MeshStandardMaterial | undefined;
+      if (m?.name === material && "map" in m) pictured(m, t);
     });
     this.stale = true;
   }
@@ -557,7 +595,7 @@ export class Room {
     const turned = new Matrix4().makeRotationY(Math.PI / 2).setPosition(x, (y0 + y1) / 2, (z0 + z1) / 2);
     g.applyMatrix4(turned);
     // where each corner's light is on the room's light picture: behind it, on the wall
-    const walls = (this.parts.get("room") ?? []).filter((m) => m.geometry.hasAttribute("uv1"));
+    const walls = near((this.parts.get("room") ?? []).filter((m) => m.geometry.hasAttribute("uv1")), new Box3(new Vector3(x - 0.3, y0 - 0.01, z0 - 0.01), new Vector3(x + 0.25, y1 + 0.01, z1 + 0.01)));
     const p = g.getAttribute("position");
     const uv = new Float32Array(p.count * 2);
     const ray = new Raycaster();
@@ -597,13 +635,19 @@ export class Room {
     this.stale = true;
   }
 
-  size(w: number, h: number, ratio: number) {
+  /** `ratio`: how fine the picture is once it stands still; `share`: how much of that it has while things move */
+  size(w: number, h: number, ratio: number, share = 1) {
     this.W = w;
     this.H = h;
-    this.gl.setPixelRatio(ratio);
-    this.gl.setSize(w, h, false);
-    const W = Math.round(w * ratio);
-    const H = Math.round(h * ratio);
+    // (to the very point: half of one more, and the browser would stretch it all and blur it)
+    this.gl.setDrawingBufferSize((Math.round(w * ratio) + 0.01) / ratio, (Math.round(h * ratio) + 0.01) / ratio, ratio);
+    this.brisk = share > 0.68;
+    this.under = null;
+    // (a machine that draws a whole one in time needn't cut it up)
+    if (this.brisk) this.still.strips = 1;
+    this.still.size(this.gl.domElement.width, this.gl.domElement.height);
+    const W = Math.round(w * ratio * share);
+    const H = Math.round(h * ratio * share);
     this.rt?.dispose();
     this.bloom.forEach((b) => b.dispose());
     const opt = { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, colorSpace: LinearSRGBColorSpace } as const;
@@ -622,8 +666,6 @@ export class Room {
   private bared = false;
   bare(on: boolean) {
     this.bared = on;
-    // Poupie's ball would be in the way of whatever the rug becomes
-    for (const m of this.parts.get("ball") ?? []) m.visible = !on;
     this.stale = true;
   }
   private measureTube(g: BufferGeometry) {
@@ -1146,7 +1188,28 @@ export class Room {
     if (!this.parts.has("dogsleep")) return false;
     return !this.perch && this.landing < 0 && this.hour.elevation < -8 && this.upUntil <= 0;
   }
+  /** curled up, or only just getting to her feet: nothing may come up from under her yet */
+  get asleep() {
+    return this.pose < 1 || !this.parts.has("dog");
+  }
+  /** wakes her for something; asked again and again until she is up */
+  rouse() {
+    // (without movement, one picture of her counts for ten seconds)
+    this.upUntil = Math.max(this.upUntil, this.o.calm ? 12 : 2);
+    this.rousing = true;
+  }
+  private rousing = false;
   private readonly gait = new Gait();
+  /** something that is worth more than a pointer: her ball */
+  eyeing: Vector3 | null = null;
+  /** where she belongs when nothing goes on */
+  get place(): Stand {
+    return this.spots()[0];
+  }
+  /** the rug is something else now */
+  get elsewhere() {
+    return this.bared || this.fault;
+  }
   /** where Poupie is this very moment, on her way or not */
   get stands(): Stand {
     return this.gait.at ?? this.spots()[0];
@@ -1184,8 +1247,11 @@ export class Room {
     this.left = on;
     // tired, she goes to where she naps first, and only then curls up; and that is where she gets up again
     const to = tired && (was < 1 || (!gait.busy && Math.hypot(gait.at!.x - nap.x, gait.at!.z - nap.z) < 0.02)) ? 0 : 1;
-    this.pose = this.o.calm ? +!tired : was + Math.sign(to - was) * Math.min(Math.abs(to - was), dt * 2.8);
-    if (this.o.calm) gait.stand(on ? { size: 1, ...on } : tired ? nap : home);
+    // (at night only the sleeping one is here at first: she takes no step before she can get up)
+    const alone = !this.parts.has("dog");
+    this.pose = this.o.calm || alone ? +!tired : was + Math.sign(to - was) * Math.min(Math.abs(to - was), dt * 2.8);
+    if (alone) gait.stand(nap);
+    else if (this.o.calm) gait.stand(on ? { size: 1, ...on } : tired ? nap : home);
     else if (this.pose > 0.72) gait.step(on ? { size: 1, ...on } : tired ? nap : home, dt);
     const at = gait.at!;
     // she stretches out of one pose into a crouch of the other, both as high at that moment
@@ -1226,6 +1292,7 @@ export class Room {
       const b = SPOTS[this.hot];
       see.set((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2 + 1.2);
     }
+    if (this.eyeing) see.copy(this.eyeing);
     // a paper plane is worth more than a pointer
     if (this.machine.airborne) {
       see.copy(this.machine.planeAt);
@@ -1407,8 +1474,11 @@ export class Room {
     cam.position.copy(this.eye).add(new Vector3(this.lean.x * 0.34 * lean, this.lean.y * 0.13 * lean, 0));
     // without a pointer to lean with, nothing would say this isn't a picture: at home the eye is never quite still
     if (this.o.small && !calm) {
-      this.sway = toward(this.sway, this.at === "home" ? 1 : 0, 1.5, dt);
+      // (after a while it is, and the picture gets as fine as it goes)
+      if (this.travel < 1 || this.panNow !== this.pan || this.pointer.lengthSq() > 0) this.stirred = now;
+      this.sway = toward(this.sway, this.at === "home" && now - this.stirred < 6000 ? 1 : 0, 0.9, dt);
       if (this.sway > 0.01) {
+        moved = true;
         cam.position.x += Math.sin(now * 0.00052) * 0.085 * this.sway;
         cam.position.y += Math.sin(now * 0.00037 + 1) * 0.035 * this.sway;
       }
@@ -1446,7 +1516,9 @@ export class Room {
 
     // Poupie and the globe never quite keep still: half as many pictures do for them
     let ambient = this.at === "home" || !!this.perch || (this.at === "blog" && !this.bared);
-    if (this.gait.busy || (this.pose > 0 && this.pose < 1) || this.lost > 0) ambient = moved = true;
+    if (this.rousing || this.gait.busy || (this.pose > 0 && this.pose < 1) || this.lost > 0) ambient = moved = true;
+    if (calm && this.rousing) this.stale = true;
+    this.rousing = false;
     if (!calm && (ambient || this.travel < 1 || this.tagged !== this.at)) {
       // (coming straight to an app, there is no way there during which they would go)
       this.tagged = this.at;
@@ -1457,7 +1529,25 @@ export class Room {
     if (this.deck(calm ? 10 : dt) && this.at === "now") moved = true;
     else if (this.spinning && this.at === "now") ambient = !calm;
     if (this.envDue && !this.fading && this.travel >= 1) moved = true;
-    if (!moved && !(ambient && now - this.drawn > 30)) return false;
+    let rising = false;
+    // nothing moves but her: the picture becomes a photograph, a little finer each time
+    const { still } = this;
+    this.resting = !moved && !changed && !this.envDue && !this.mixDue && this.wake >= 1 && !this.written?.on && !this.unseen;
+    if (!this.resting) {
+      still.reset();
+      this.restless = now;
+    } else if (!still.ready) {
+      if (now - this.restless > 90 || calm) {
+        still.step(this.gl, this.camera, this.alive, (m, to) => this.pass(m, to));
+        this.stale = calm;
+        // (she goes on in between, in the pictures that are due)
+        if (calm || !(ambient && now - this.drawn > 30)) return false;
+      }
+    } else if (still.shown < 1) {
+      still.shown = calm ? 1 : Math.min(1, still.shown + dt / 0.28);
+      rising = true;
+    }
+    if (!moved && !rising && !(ambient && now - this.drawn > 30)) return false;
     // While the eye stands still, 30 pictures a second do for what plays in front of it;
     // the way somewhere has them all.
     if (moved && !calm && now - this.drawn < 30 && this.travel >= 1 && this.panNow === this.pan && Math.abs(this.lean.x - this.pointer.x) + Math.abs(this.lean.y - this.pointer.y) < 0.02 && !this.machine.busy && !this.chase && !this.back && !rewriting && !this.gait.busy) {
@@ -1613,9 +1703,21 @@ export class Room {
       this.reflect();
     }
     this.framed();
-    gl.setRenderTarget(this.rt);
-    gl.render(this.scene, this.camera);
-    let src: WebGLRenderTarget = this.rt;
+    const { still, finish, camera } = this;
+    const settled = this.resting && still.shown > 0;
+    // something moves, but not the eye: no reason to see it any less sharply, if this machine can
+    const from = [...camera.matrixWorld.elements, ...camera.projectionMatrix.elements];
+    const fixed = this.brisk && !!still.full && this.travel >= 1 && from.every((v, i) => Math.abs(v - this.eyed[i]) < 1e-6);
+    this.eyed = from;
+    const seen = settled || fixed ? still.full! : this.rt;
+    if (settled) still.compose(gl, camera, this.alive, this.lights);
+    else {
+      seen.resolveDepthBuffer = false;
+      gl.setRenderTarget(seen);
+      gl.render(this.scene, camera);
+    }
+    if (!settled) this.under = seen;
+    let src: WebGLRenderTarget = seen;
     bloom.forEach((b, i) => {
       this.down.uniforms.uTex.value = src.texture;
       const far = src.width / b.width / 2;
@@ -1634,8 +1736,11 @@ export class Room {
       this.pass(this.up, to);
       src = to;
     }
-    this.finish.uniforms.uTex.value = this.rt.texture;
-    this.finish.uniforms.uBloom.value = src.texture;
+    finish.uniforms.uTex.value = seen.texture;
+    finish.uniforms.uWas.value = (this.under ?? this.rt).texture;
+    finish.uniforms.uNew.value = settled ? smooth(still.shown) : 1;
+    finish.uniforms.uPx.value.set(1 / seen.width, 1 / seen.height);
+    finish.uniforms.uBloom.value = src.texture;
     
     gl.toneMappingExposure = this.exposure * this.gain;
     if (this.written?.on) this.written.draw(this.rt.texture, src.texture, this.shared.uTime.value % 1000, (m, to) => this.pass(m, to));
@@ -1665,7 +1770,8 @@ export class Room {
   }
   private lettering() {
     const r = this.gl.getPixelRatio();
-    this.written?.size(this.rt.width, this.rt.height, r, this.W);
+    const { width, height } = this.gl.domElement;
+    this.written?.size(width, height, r, this.W);
   }
   /** a word all over the room, "" for its code again */
   spell(word: string) {
@@ -1747,9 +1853,8 @@ export class Room {
    */
   async ready(progress: (part: number) => void, gone: () => boolean) {
     const t = await pictures((p) => progress(p * 0.45));
-    const breathe = () => new Promise((f) => requestAnimationFrame(f));
     let since = performance.now();
-    for (const x of t) {
+    for (const x of [...this.mix.first, ...t]) {
       if (gone()) return;
       this.gl.initTexture(x);
       if (performance.now() - since < 7) continue;
@@ -1815,6 +1920,7 @@ export class Room {
     this.pm.dispose();
     this.mix.dispose();
     this.rt?.dispose();
+    this.still.dispose();
     [...this.bloom, ...this.wide].forEach((b) => b?.dispose());
     this.gl.dispose();
   }

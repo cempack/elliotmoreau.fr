@@ -90,3 +90,40 @@
     min-height: 44px;
   }
 }
+/* the first place and the last: nothing further that way, so the line ends in a dot */
+.journey .sign [data-round][aria-disabled] {
+  background: none;
+  box-shadow: none;
+  cursor: default;
+}
+.journey .sign [data-round] svg {
+  transition:
+    opacity 0.16s,
+    scale 0.16s;
+}
+.journey .sign [data-round][aria-disabled] svg {
+  opacity: 0;
+  scale: 0.4;
+}
+.journey .sign [data-round] {
+  position: relative;
+}
+.journey .sign [data-round]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 8px;
+  height: 8px;
+  margin: auto;
+  background: currentColor;
+  border-radius: 50%;
+  opacity: 0;
+  scale: 0.2;
+  transition:
+    opacity 0.16s,
+    scale 0.16s;
+}
+.journey .sign [data-round][aria-disabled]::after {
+  opacity: 0.45;
+  scale: 1;
+}

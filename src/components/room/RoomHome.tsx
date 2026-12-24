@@ -10,7 +10,8 @@ import { useSiteData } from "../os/SiteData";
 import { SKY_PHASES, useSky } from "../os/sky";
 import { appDef, type AppId } from "../os/apps";
 import type { Lamp, Spot } from "./room";
-import { useRoom } from "./stage";
+import type { Ball } from "./ball";
+import { hold, useRoom } from "./stage";
 import seats from "./seats.json";
 import "./room-home.css";
 
@@ -70,13 +71,28 @@ export function RoomHome() {
     };
   }, [w, data, track, playing]);
 
+  // Poupie's ball
+  const ball = useRef<Ball | null>(null);
+  useEffect(() => {
+    if (!r) return;
+    let dead = false;
+    void hold(import("./ball").then(({ Ball }) => !dead && (ball.current = r.fix("ball", (h) => new Ball(h, r)))));
+    return () => {
+      dead = true;
+      ball.current = null;
+    };
+  }, [r]);
+  const thrown = useRef<{ x: number; y: number; far: number; at: number } | null>(null);
+  const aim = (e: React.PointerEvent) => [(e.clientX / window.innerWidth) * 2 - 1, 1 - (e.clientY / window.innerHeight) * 2] as const;
+
   // the links follow what they cover
   useEffect(() => {
     if (!r || !root.current) return;
     const spots = Array.from(root.current.querySelectorAll<HTMLElement>("[data-spot]"), (el) => [el.dataset.spot as Spot, el] as const);
     const place = () => {
       for (const [s, el] of spots) {
-        const b = r.rect(s);
+        const own = (s as string) === "ball" ? ball.current?.box : s;
+        const b = own && r.rect(own);
         if (!b || r.at !== "home") {
           el.style.visibility = "hidden";
           continue;
@@ -144,6 +160,8 @@ export function RoomHome() {
     const narrow = () => window.innerWidth / window.innerHeight < 1.15;
     const down = (e: PointerEvent) => {
       moved = false;
+      // (the ball goes along with the finger, not the room)
+      if ((e.target as Element).closest?.("[data-spot='ball']")) return;
       if (narrow() && e.isPrimary) from = { x: e.clientX, pan: r.pan, id: e.pointerId, at: performance.now() };
     };
     const move = (e: PointerEvent) => {
@@ -256,6 +274,35 @@ export function RoomHome() {
           setMode(mode !== "auto" && next === live ? "auto" : next);
           blip("toggle");
         }}
+      />
+      <button
+        type="button"
+        className="room-spot room-switch room-ball"
+        data-spot="ball"
+        aria-label={w.ball}
+        onPointerDown={(e) => {
+          if (e.button || !ball.current) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          thrown.current = { x: e.clientX, y: e.clientY, far: 0, at: performance.now() };
+          ball.current.take(...aim(e));
+        }}
+        onPointerMove={(e) => {
+          const from = thrown.current;
+          if (!from) return;
+          from.far = Math.max(from.far, Math.hypot(e.clientX - from.x, e.clientY - from.y));
+          ball.current?.drag(...aim(e));
+        }}
+        onPointerUp={() => {
+          const from = thrown.current;
+          thrown.current = null;
+          if (from) ball.current?.drop(from.far < 9 && performance.now() - from.at < 500);
+        }}
+        onPointerCancel={() => {
+          thrown.current = null;
+          ball.current?.drop(false);
+        }}
+        // (a key: no pointer took it first)
+        onClick={(e) => e.detail === 0 && ball.current?.toss()}
       />
       <button type="button" className="room-spot room-switch" data-spot="poupie" style={seat("poupie")} aria-label={w.dog} onClick={() => r?.pet()} onPointerEnter={() => r?.pet()} />
     </section>

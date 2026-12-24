@@ -23,14 +23,14 @@ import {
   ShaderMaterial,
   SRGBColorSpace,
   Texture,
-  TextureLoader,
   Vector3,
+  Vector4,
   WebGLRenderTarget,
   type IUniform,
   type WebGLRenderer,
 } from "three";
 import { HALVED } from "./halved";
-import type { RoomFile, RoomMaterial } from "./load";
+import { fill, unpack, type RoomFile, type RoomMaterial } from "./load";
 
 /**
  * What things in the room are made of. The light on them was worked out
@@ -75,6 +75,10 @@ export class LightMix {
       fragmentShader: `uniform sampler2D uLayer[${n}]; ${to.length ? `uniform sampler2D uSharp[${n}];` : ""} uniform float uFade; uniform vec3 uWeight[${n}]; uniform float uPeak[${n}]; varying vec2 vUv;
         void main(){ vec3 c = vec3(0.), t; ${add("uLayer", "(1. - uFade)")} ${to.length ? add("uSharp", "uFade") : ""} gl_FragColor = vec4(c, 1.); }`,
     });
+  }
+  /** the pictures it starts with */
+  get first(): readonly Texture[] {
+    return this.layers;
   }
   private wear(m: ShaderMaterial) {
     this.mat.dispose();
@@ -146,8 +150,45 @@ const lightDecl = (n: number) => {
   };
 };
 
-export type SurfaceOptions = { mapped: boolean; painted?: boolean; worn?: boolean; /** something to read: the sun may not bleach it */ print?: boolean; /** a sheet of writing paper: its width and length in metres */ paper?: IUniform; /** the lines a sheet was folded along, 0 to 1 as they appear */ creased?: IUniform };
+/** which of the things a surface can have this one has: `x` colours, `y` a relief, `z` its own shine, as pictures */
+export type Wears = IUniform<Vector4>;
+export type SurfaceOptions = { mapped: boolean; /** something to read: the sun may not bleach it */ print?: boolean; /** a sheet of writing paper: its width and length in metres */ paper?: IUniform; /** the lines a sheet was folded along, 0 to 1 as they appear */ creased?: IUniform };
 
+/**
+ * Nearly everything in the room is drawn by this one shader, with switches for
+ * what each thing has. A shader takes a phone longer to build than all of the
+ * room's models take to arrive, and Safari holds the page meanwhile: one big
+ * one is ready long before twenty that are almost the same.
+ */
+function common(m: MeshStandardMaterial, shared: Shared, groups: number, o: { mapped: boolean; painted: boolean; worn: boolean; print: boolean }, wears: Wears) {
+  dress(m, shared, groups, { mapped: false });
+  const inner = m.onBeforeCompile;
+  const kind = new Vector4(+o.mapped, +o.painted, +o.worn, +o.print);
+  m.onBeforeCompile = (s, gl) => {
+    inner.call(m, s, gl);
+    Object.assign(s.uniforms, { uKind: { value: kind }, uWears: wears });
+    const paint = "varying vec3 vPaint; varying vec2 vSurface;\n#define MAPPED (uKind.x > .5)\n#define PAINTED (uKind.y > .5)";
+    s.vertexShader = s.vertexShader
+      .replace("#include <common>", `#include <common>\nuniform vec4 uKind; attribute vec4 aColor, aSurface; ${paint}`)
+      .replace("vBaked = vec3(0.); {", "vPaint = aColor.rgb*aColor.rgb; vSurface = aSurface.xy; vBaked = vec3(0.); if (!MAPPED) {");
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", `#include <common>\nuniform vec4 uKind, uWears; ${paint}`)
+      .replace("gBaked = vBaked;", "gBaked = MAPPED ? texture2D(lightMap, vLightMapUv).rgb : vBaked;")
+      .replace("#include <map_fragment>", "if (uWears.x > .5) diffuseColor *= texture2D(map, vMapUv);")
+      .replace("#include <color_fragment>", "if (PAINTED) diffuseColor.rgb *= vPaint;")
+      .replace("#include <roughnessmap_fragment>", "vec2 shine = vec2(roughness, metalness); if (uWears.z > .5) shine *= texture2D(roughnessMap, vRoughnessMapUv).gb; if (PAINTED) shine = vSurface; if (uKind.z > .5) shine.x = mix(.5 + .5*shine.x, shine.x, shine.y); float roughnessFactor = shine.x;")
+      .replace("#include <metalnessmap_fragment>", "float metalnessFactor = shine.y;")
+      .replace("#include <normal_fragment_maps>", "if (uWears.y > .5) {\n#include <normal_fragment_maps>\n}")
+      .replace(
+        "#include <lights_fragment_begin>",
+        `#include <lights_fragment_begin>
+        if (uKind.w > .5) { reflectedLight.directDiffuse *= .3; reflectedLight.directSpecular *= .2; }
+        if (PAINTED) { float pale = smoothstep(.3, .6, min(vPaint.r, min(vPaint.g, vPaint.b))); reflectedLight.directDiffuse *= 1. - .72*pale; reflectedLight.directSpecular *= 1. - .8*pale; }`
+      );
+  };
+  m.customProgramCacheKey = () => COMMON;
+}
+const COMMON = "room";
 /** teaches a standard material the baked light and the bent reflections */
 export function dress(m: MeshStandardMaterial, shared: Shared, groups: number, o: SurfaceOptions) {
   m.envMapIntensity = 1;
@@ -156,10 +197,10 @@ export function dress(m: MeshStandardMaterial, shared: Shared, groups: number, o
     const l = lightDecl(groups);
     let v = s.vertexShader;
     let f = s.fragmentShader;
-    v = v.replace("#include <common>", `#include <common>\nvarying vec3 vRoomPos;\n${o.mapped ? "" : l.decl}\n${o.painted ? "attribute vec4 aColor; attribute vec4 aSurface; varying vec3 vPaint; varying vec2 vSurface;" : ""}`);
-    v = v.replace("#include <worldpos_vertex>", `#include <worldpos_vertex>\nvRoomPos = (modelMatrix * vec4(transformed, 1.)).xyz;\n${o.mapped ? "" : l.sum}\n${o.painted ? "vPaint = aColor.rgb * aColor.rgb; vSurface = aSurface.xy;" : ""}`);
+    v = v.replace("#include <common>", `#include <common>\nvarying vec3 vRoomPos;\n${o.mapped ? "" : l.decl}\n`);
+    v = v.replace("#include <worldpos_vertex>", `#include <worldpos_vertex>\nvRoomPos = (modelMatrix * vec4(transformed, 1.)).xyz;\n${o.mapped ? "" : l.sum}`);
     f = f.replace("#include <envmap_physical_pars_fragment>", REFLECT);
-    f = f.replace("#include <common>", `#include <common>\n${o.mapped ? "" : "varying vec3 vBaked;"}\n${o.painted ? "varying vec3 vPaint; varying vec2 vSurface;" : ""}`);
+    f = f.replace("#include <common>", `#include <common>\n${o.mapped ? "" : "varying vec3 vBaked;"}`);
     f = f.replace("#include <lights_physical_fragment>", `gBaked = ${o.mapped ? "texture2D(lightMap, vLightMapUv).rgb" : "vBaked"};
       if (uHot > .001) { vec3 q = max(max(uHotMin - vRoomPos, vRoomPos - uHotMax), 0.); gBaked = gBaked*(1. + uHot*.75*exp(-dot(q,q)*90.)) + uHot*.05*vec3(1.,.8,.6)*exp(-dot(q,q)*90.); }
       #include <lights_physical_fragment>`);
@@ -169,8 +210,6 @@ export function dress(m: MeshStandardMaterial, shared: Shared, groups: number, o
       if (uReal > .5) { vec3 q = max(uRealMin - vRoomPos, vRoomPos - uRealMax); if (max(q.x, max(q.y, q.z)) < 0.) gl_FragColor.a = 0.; }
       #endif`);
     if (o.print) f = f.replace("#include <lights_fragment_begin>", "#include <lights_fragment_begin>\nreflectedLight.directDiffuse *= .3; reflectedLight.directSpecular *= .2;");
-    // nor may it burn out white paint
-    if (o.painted) f = f.replace("#include <lights_fragment_begin>", "#include <lights_fragment_begin>\nfloat pale = smoothstep(.3, .6, min(vPaint.r, min(vPaint.g, vPaint.b))); reflectedLight.directDiffuse *= 1. - .72*pale; reflectedLight.directSpecular *= 1. - .8*pale;");
     if (o.paper) {
       v = v.replace("#include <common>", "#include <common>\nvarying vec2 vSheet;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvSheet = uv;");
       f = f.replace("#include <common>", "#include <common>\nvarying vec2 vSheet; uniform vec2 uSheet;");
@@ -199,21 +238,12 @@ export function dress(m: MeshStandardMaterial, shared: Shared, groups: number, o
     }
     // the light picture is read once, above, for both kinds of light
     f = f.replace("#include <lights_fragment_maps>", "irradiance += PI * gBaked;\n#if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)\nradiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness);\n#endif");
-    if (o.painted) {
-      f = f.replace("#include <color_fragment>", "diffuseColor.rgb *= vPaint;");
-      f = f.replace("#include <roughnessmap_fragment>", "float roughnessFactor = vSurface.x;");
-      f = f.replace("#include <metalnessmap_fragment>", "float metalnessFactor = vSurface.y;");
-    }
-    // leather that has been sat on: a soft sheen, where the model has it wet; the steel legs keep their shine
-    if (o.worn) f = f.replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nroughnessFactor = mix(.5 + .5*roughnessFactor, roughnessFactor, metalnessFactor);");
     s.vertexShader = v;
     s.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => `room-${o.mapped}-${!!o.painted}-${!!o.worn}-${!!o.print}-${!!o.paper}-${!!o.creased}`;
+  m.customProgramCacheKey = () => `room-${o.mapped}-${!!o.print}-${!!o.paper}-${!!o.creased}`;
   return m;
 }
-
-const loader = new TextureLoader();
 
 const coming: Promise<Texture | null>[] = [];
 /** the small copies the room opens in, by name (scripts/room/lighten.py) */
@@ -232,30 +262,23 @@ export async function loadTiny(url: string) {
   }
 }
 /** where the small copy of a picture is, for as long as the page needs it */
-export const tinyOf = (name: string) => (tiny.has(name) ? URL.createObjectURL(tiny.get(name)!) : null);
+export const tinyOf = (name: string) => tiny.get(name) ?? null;
 
 /** the real pictures, one after the other, once the room is open; the small ones make way without a word */
 export async function refine(gl: WebGLRenderer, gone: () => boolean, put: () => void, quiet: () => Promise<void>, gently = false) {
   const all = small.splice(0);
   const next = async () => {
     for (let x; (x = all.shift()); ) {
-      const img = new Image();
-      img.decoding = "async";
-      img.src = x.url;
-      const ok = await img.decode().then(
-        () => true,
-        () => false
-      );
+      const p = await unpack(x.url).catch(() => null);
       if (gone()) return;
-      if (!ok) continue;
+      if (!p) continue;
       await new Promise((f) => (gently ? window.setTimeout(f, 120) : requestAnimationFrame(f)));
       // (never while the camera is on its way: each is a jolt)
       await quiet();
       if (gone()) return;
       // (another size needs another place on the graphics card)
       x.t.dispose();
-      x.t.image = img;
-      x.t.needsUpdate = true;
+      fill(x.t, p);
       gl.initTexture(x.t);
       put();
     }
@@ -288,20 +311,10 @@ export async function pictures(progress: (part: number) => void) {
 export function picture(url: string, o: { srgb?: boolean; wrap?: boolean; pixel?: boolean; aniso?: number; mips?: boolean; tiny?: string } = {}) {
   const t = new Texture();
   const first = o.tiny ? tiny.get(o.tiny) : undefined;
-  const from = first ? URL.createObjectURL(first) : url;
-  // unpacked away from the page's own work, so nothing stops while it happens
-  const img = new Image();
-  img.decoding = "async";
-  img.src = from;
   if (first) small.push({ t, url });
   coming.push(
-    img.decode().then(
-      () => {
-        if (first) URL.revokeObjectURL(from);
-        t.image = img;
-        t.needsUpdate = true;
-        return t;
-      },
+    unpack(first ?? url).then(
+      (p) => fill(t, p),
       () => null
     )
   );
@@ -318,32 +331,35 @@ export function picture(url: string, o: { srgb?: boolean; wrap?: boolean; pixel?
 
 /** a picture that is needed later on, fetched along with the rest */
 export function ahead(url: string) {
-  const img = new Image();
-  img.src = url;
   coming.push(
-    img.decode().then(
-      () => null,
-      () => null
-    )
+    fetch(url)
+      .then((r) => r.blob())
+      .then(
+        () => null,
+        () => null
+      )
   );
 }
 /** one layer of light; a download that fails or hangs is asked for once more */
 export const loadLayer = async (url: string) => {
-  const first = loader.loadAsync(url);
-  const hung = new Promise((_, no) => window.setTimeout(no, 30000));
-  const second = Promise.race([first, hung]).then(
-    () => first,
-    () => loader.loadAsync(`${url}?again`)
-  );
-  const t = await Promise.any([first, second]);
+  const first = unpack(url);
+  const hung = new Promise<never>((_, no) => window.setTimeout(no, 30000));
+  const second = Promise.race([first, hung]).catch(() => unpack(`${url}?again`));
+  const t = fill(new Texture(), await Promise.any([first, second]));
   t.colorSpace = LinearSRGBColorSpace;
   t.generateMipmaps = false;
   t.minFilter = LinearFilter;
   return t;
 };
 
-const flat = new DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1);
-flat.needsUpdate = true;
+/** stand-ins, for a shader that has a place for a picture and a thing that has none */
+const dot = (...rgba: number[]) => {
+  const t = new DataTexture(new Uint8Array(rgba), 1, 1);
+  t.needsUpdate = true;
+  return t;
+};
+const flat = dot(128, 128, 255, 255);
+const white = dot(255, 255, 255, 255);
 
 /** one material of the file, with its textures on the way */
 export function surface(file: RoomFile, name: string, base: string, mapped: boolean, mix: LightMix, shared: Shared, aniso: number, small = false) {
@@ -359,27 +375,34 @@ export function surface(file: RoomFile, name: string, base: string, mapped: bool
   if (name === "keys") Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
   // (the bookcase is built into the wall and painted with it: its own wood no longer shows)
   // (the globe wears the drawn map, apps/atlas/world/print.ts, and the page types the letter, Prints.tsx)
-  if (d.map && !name.startsWith("green") && d.map !== "t-earth" && d.map !== "t-letter") m.map = picture(at(d.map), { ...o, tiny: d.map, srgb: true, pixel: !!d.pixel });
-  if (d.normal) {
-    m.normalMap = picture(at(d.normal), { ...o, tiny: d.normal });
-    if (name === "brick") m.normalScale.setScalar(1.25);
-  }
-  if (d.orm) {
-    const t = picture(at(d.orm), { ...o, tiny: d.orm });
-    m.roughnessMap = t;
-    if (d.metal) m.metalnessMap = t;
-  }
-  if (mapped) {
-    m.lightMap = mix.target.texture;
-    m.lightMapIntensity = 0;
-  }
+  const drawn = !!d.map && !name.startsWith("green") && d.map !== "t-earth" && d.map !== "t-letter";
+  m.map = drawn ? picture(at(d.map!), { ...o, tiny: d.map, srgb: true, pixel: !!d.pixel }) : white;
+  if (d.normal && name === "brick") m.normalScale.setScalar(1.25);
+  if (mapped) m.lightMapIntensity = 0;
   if (name.includes("leaves") || name === "linen") m.side = DoubleSide;
-  return dress(m, shared, file.groups.length, { mapped, painted: plain, worn: name.endsWith("lounge_chair"), print: /^(lp|cover)\d/.test(name) });
+  // the sheet in the typewriter has a shader of its own (machine.ts)
+  if (name === "letter") return dress(m, shared, file.groups.length, { mapped });
+  m.normalMap = d.normal ? picture(at(d.normal), { ...o, tiny: d.normal }) : flat;
+  m.roughnessMap = d.orm ? picture(at(d.orm), { ...o, tiny: d.orm }) : white;
+  m.lightMap = mix.target.texture;
+  const wears: Wears = { value: new Vector4(+drawn, +!!d.normal, +!!d.orm, 0) };
+  m.userData.wears = wears;
+  common(m, shared, file.groups.length, { mapped, painted: plain, worn: name.endsWith("lounge_chair"), print: /^(lp|cover)\d/.test(name) }, wears);
+  return m;
+}
+/** whether it has a picture of its own */
+export const printed = (m: MeshStandardMaterial) => !!m.map && m.map !== white;
+/** puts another picture on it; the first one is let go of */
+export function pictured(m: MeshStandardMaterial, t: Texture) {
+  const wears = m.userData.wears as Wears | undefined;
+  if (m.map !== white) m.map?.dispose();
+  m.map = t;
+  if (wears) wears.value.x = 1;
 }
 
 /** window panes, the turntable's lid: only what they reflect */
 export function glass(): Material {
-  const m = new MeshStandardMaterial({ color: 0x9fb4b4, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.1, side: DoubleSide, depthWrite: false });
+  const m = new MeshStandardMaterial({ color: 0x9fb4b4, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.1, side: DoubleSide, depthWrite: false, forceSinglePass: true });
   m.blending = CustomBlending;
   m.blendEquation = AddEquation;
   m.blendSrc = OneFactor;

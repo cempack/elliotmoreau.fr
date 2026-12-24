@@ -21,6 +21,7 @@ import {
   Vector3,
   type Material,
 } from "three";
+import { breathe } from "@/components/room/breathe";
 import type { Fixture, Host } from "@/components/room/fixture";
 import { dress } from "@/components/room/surface";
 import type { PlaceRow } from "@/lib/content";
@@ -108,10 +109,10 @@ export class World implements Fixture, Stage {
   private readonly drift = new Vector2();
   private held = false;
   private flight: { a: Vector3; b: Vector3; wide: number; t: number; lasts: number; plane: boolean; from: [number, number]; to: [number, number] } | null = null;
-  private readonly plane: Mesh;
+  private plane!: Mesh;
   private trail: Mesh | null = null;
   private fading = 0;
-  private readonly mark: Mesh;
+  private mark!: Mesh;
   private pop = 1;
   private landed: ((id: string) => void) | null = null;
   /** asked for before the places were in */
@@ -120,7 +121,7 @@ export class World implements Fixture, Stage {
   /* the map */
   private readonly aim = { x: 0, y: 0, zoom: 1 };
   private readonly pan = { x: 0, y: 0, zoom: 1 };
-  private readonly wallMark: Mesh;
+  private wallMark!: Mesh;
 
   /* the board */
   private readonly board = new Group();
@@ -153,7 +154,7 @@ export class World implements Fixture, Stage {
   /** the picture lamp over the map: on while Atlas is open */
   private lamp = 0;
   private readonly glow: ShaderMaterial;
-  private readonly light: { ball: Cube; wall: Cube; chest: Cube };
+  private light!: { ball: Cube; wall: Cube; chest: Cube };
   private stirred = true;
 
   private constructor(
@@ -161,8 +162,6 @@ export class World implements Fixture, Stage {
     private readonly print: Print
   ) {
     this.paint = paint(h) ?? new MeshStandardMaterial();
-    // the light before anything of the old corner is taken away
-    this.light = { ball: new Cube(h, C, 0.42), wall: new Cube(h, new Vector3(2.9, 1.5, 1.24), 0.8), chest: new Cube(h, new Vector3(2.5, 0.6, 1.3), 1.1) };
     this.soft = new ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -178,10 +177,26 @@ export class World implements Fixture, Stage {
       fragmentShader: "varying vec2 vUv; uniform float uLamp; void main(){ vec2 a = 1. - smoothstep(vec2(.35, .2), vec2(1.), abs(vUv - vec2(0., .12))); gl_FragColor = vec4(vec3(1., .72, .42)*uLamp*.16*a.x*a.y, 1.); }",
     });
     this.stand(EYES.narrow);
-    this.clear();
-    this.globe();
-    this.chest();
-    this.lights();
+  }
+  /** a piece at a time, so the page never waits for it */
+  private async build() {
+    const { h } = this;
+    // the light before anything of the old corner is taken away
+    const ball = new Cube(h, C, 0.42);
+    await breathe();
+    const wall = new Cube(h, new Vector3(2.9, 1.5, 1.24), 0.8);
+    await breathe();
+    this.light = { ball, wall, chest: new Cube(h, new Vector3(2.5, 0.6, 1.3), 1.1) };
+    for (const piece of [this.clear, this.globe, this.chest, this.lights, this.marks]) {
+      await breathe();
+      piece.call(this);
+    }
+    this.pose();
+    return this;
+  }
+  /** what shows the place that's chosen, and the paper plane that goes there */
+  private marks() {
+    const { h } = this;
     this.plane = this.shape(new Pile().add(dart(), { color: "#fffaf0", rough: 0.8 }), this.light.ball, 1.5);
     this.plane.visible = false;
     const head = new Pile();
@@ -194,23 +209,12 @@ export class World implements Fixture, Stage {
     this.wallMark.quaternion.setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2 + 0.2);
     this.mark.visible = this.wallMark.visible = false;
     h.scene.add(this.wallMark);
-    this.pose();
   }
 
-  /** built away from the page's own work: the pictures first, then the shaders, then it all changes places at once */
+  /** once its pictures are here; its shaders are built with the room's (Room.prepare) */
   static async make(h: Host): Promise<World> {
     const print = await Print.load(h);
-    const test = new Group();
-    const earth = h.part("earth")[0];
-    const wall = h.part("room").find((m) => (m.material as Material).name === "relief");
-    for (const [m, mat_] of [[earth, print.globe], [wall, print.wall]] as const) {
-      if (!m) continue;
-      const t = new Mesh(m.geometry, mat_);
-      t.receiveShadow = true;
-      test.add(t);
-    }
-    await h.gl.compileAsync(test, h.camera, h.scene).catch(() => {});
-    return new World(h, print);
+    return new World(h, print).build();
   }
 
   /** the brass ring faces whoever stands there */
@@ -452,7 +456,10 @@ export class World implements Fixture, Stage {
     this.place();
     if (this.waiting && this.chosen) this.choose(this.chosen, this.waiting);
     this.stir();
-    const [words, faces] = await Promise.all([ink(title, h.small), postcards(been, lang, h.small)]);
+    await breathe();
+    const words = await ink(title, h.small);
+    await breathe();
+    const faces = await postcards(been, lang, h.small);
     if (this.places !== places) return void (words.dispose(), faces.dispose());
     this.print.write(words);
     this.hangCards(been, spots, faces, tacks);

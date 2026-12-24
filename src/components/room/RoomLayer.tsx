@@ -1,5 +1,6 @@
 "use client";
 
+import { breathe, turn } from "./breathe";
 import { wear } from "./tint";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -38,9 +39,7 @@ function able() {
   if (f === "off") return false;
   // seven megabytes is a lot to ask of someone who is counting them
   if (f !== "on" && (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return false;
-  const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: f !== "on" });
-  gl?.getExtension("WEBGL_lose_context")?.loseContext();
-  return !!gl && typeof DecompressionStream === "function";
+  return typeof WebGL2RenderingContext === "function" && typeof DecompressionStream === "function";
 }
 
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -64,8 +63,10 @@ function clearFor(place: Place): Clear {
 }
 /** sharpness, as a part of the best: a machine that can't keep up steps down */
 const SOFTER = [1, 0.8, 0.64, 0.5];
-/** more points than this and even a good laptop's fan starts */
+/** more points than this while things move and even a good laptop's fan starts */
 const MOST = 3.4e6;
+/** once they stand still it can take its time: up to all the points of a 4K screen */
+const FINEST = 8.3e6;
 /** how the way there divides: the room, its layers of light, then the pictures and getting it all ready to be drawn */
 const [BIN, LIGHT] = [0.55, 0.1];
 /** no longer than this for the last things the room wears, in ms */
@@ -153,7 +154,7 @@ export function RoomLayer() {
       if (!able()) return status.set("off");
       try {
         const small = life > 0 || Math.min(window.innerWidth, window.innerHeight) < 700 || (navigator.hardwareConcurrency ?? 8) < 4;
-        const [{ Room }, { loadRoom }, { loadLayer, loadTiny, ahead, refine }] = await Promise.all([import("./room"), import("./load"), import("./surface")]);
+        const [{ Room, pencil }, { loadRoom }, { loadLayer, loadTiny, ahead, refine }] = await Promise.all([import("./room"), import("./load"), import("./surface")]);
         // Poupie as she is at this hour comes with the room
         const [now, then] = document.documentElement.dataset.sky === "night" ? ["nap", "dog"] : ["dog", "nap"];
         const [file, poupie] = await Promise.all([loadRoom(`${BASE}room.bin`, (p) => loaded.set(p * BIN)), loadRoom(`${BASE}${now}.bin`), loadTiny(`${BASE}tiny.bin`)]);
@@ -167,7 +168,11 @@ export function RoomLayer() {
           })
         );
         if (dead) return;
-        const it = (made = new Room(cv, file, layers, { base: BASE, small, calm: calm() }));
+        // (a machine that would have to draw it in software has none: the photo stays)
+        const gl = pencil(cv, forced() !== "on");
+        await breathe();
+        if (dead) return gl.dispose();
+        const it = (made = new Room(gl, file, layers, { base: BASE, small, calm: calm() }));
         it.go(placeRef.current, true);
         // the globe's map (world/print.ts) comes with the rest, not after it
         ahead(`${BASE}t-world.webp`);
@@ -176,8 +181,10 @@ export function RoomLayer() {
         const fit = () => {
           it.clear = clearFor(placeRef.current);
           const [w, h] = [cv.clientWidth, cv.clientHeight];
-          const best = Math.min(window.devicePixelRatio || 1, small ? 1.6 : 2, Math.sqrt(MOST / Math.max(1, w * h)));
-          it.size(w, h, Math.max(Math.min(best, 0.75), best * SOFTER[step]));
+          const own = window.devicePixelRatio || 1;
+          const fine = Math.min(own, small ? 2.5 : own, Math.sqrt(FINEST / Math.max(1, w * h)));
+          const best = Math.min(own, small ? 1.8 : 2, Math.sqrt(MOST / Math.max(1, w * h)));
+          it.size(w, h, fine, Math.min(1, Math.max(Math.min(best, 0.75), best * SOFTER[step]) / fine));
         };
         fit();
         const time = () => (modeRef.current === "auto" ? Date.now() : pinnedMs(modeRef.current, new Date()));
@@ -190,6 +197,7 @@ export function RoomLayer() {
           const ms = await it.trial(time(), () => dead);
           if (dead) return;
           while (step < SOFTER.length - 1 && ms * SOFTER[step] ** 2 > 20) step++;
+          it.slow(ms * Math.max(1, (window.devicePixelRatio || 1) / 1.8) ** 2);
           if (step) fit();
         }
 
@@ -262,7 +270,7 @@ export function RoomLayer() {
           last = now;
           const drew = it.frame(now, Math.min(0.05, gap / 1000));
           it.tell();
-          if (calm() || forced() === "on") return;
+          if (calm() || forced() === "on" || it.resting) return;
           if (drew) drawn = now;
           // (only half of them are drawn when nothing travels: the ones between count too)
           const to = pace(status.get() === "on" && now - drawn < 60, gap, step);
@@ -334,9 +342,11 @@ export function RoomLayer() {
       if (painter) r.outside(painter.texture);
     };
     void hold(
-      import("./outside").then(({ Outside }) => {
+      import("./outside").then(async ({ Outside }) => {
+        const view = r.view ?? (await Outside.make());
+        await turn(view);
         if (dead) return;
-        painter = r.view ?? new Outside();
+        painter = view;
         r.setPainter(painter);
         paint();
       })

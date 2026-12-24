@@ -130,9 +130,12 @@ export class Machine {
     for (const m of this.h.part("keys")) {
       const at = m.geometry.getAttribute("position") as BufferAttribute;
       const key = new Uint8Array(at.count);
+      // (a key is many corners in a row: most often it is the one before)
+      let [x, y, last] = [NaN, NaN, 0];
       for (let i = 0; i < at.count; i++) {
         v.fromBufferAttribute(at, i).applyMatrix4(this.toMachine);
-        key[i] = this.nearest(v.x, -v.z);
+        if (Math.abs(v.x - x) + Math.abs(-v.z - y) > 0.0004) last = this.nearest((x = v.x), (y = -v.z));
+        key[i] = last;
       }
       this.keyMesh.push({ at, home: Float32Array.from(at.array), key });
     }
@@ -141,10 +144,13 @@ export class Machine {
     if (y < -0.1825) return SPACE;
     let best = 0;
     let far = 1e9;
-    KEYS.forEach((k, i) => {
-      const d = (k.x - x) ** 2 + (k.y - y) ** 2;
-      if (d < far) [best, far] = [i, d];
-    });
+    for (let i = 0; i < KEYS.length; i++) {
+      const [a, b] = [KEYS[i].x - x, KEYS[i].y - y];
+      const d = a * a + b * b;
+      if (d >= far) continue;
+      best = i;
+      far = d;
+    }
     return best;
   }
   /** a letter is typed */

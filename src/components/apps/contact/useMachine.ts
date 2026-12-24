@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { SHEET_L, SHEET_W } from "@/components/room/sheet";
-import { useRoom, writing } from "@/components/room/stage";
+import { status, useRoom, useRoomStatus, writing } from "@/components/room/stage";
 import { useReduced } from "@/hooks/env";
 import { useSound } from "@/lib/sound";
 import { onPhoto, pageFor, type Page, type View } from "./place";
@@ -44,6 +44,8 @@ const bars = (H: number): View["bars"] => {
 export function useMachine(root: El, slip: El, sheet: El, shown: string) {
   const read = shown !== "compose";
   const r = useRoom();
+  /** it can be there and still be getting ready: until it shows, the sheet is the photo's */
+  const seen = useRoomStatus() === "on" && !!r;
   const reduced = useReduced();
   const { blip } = useSound();
   /** no sheet in the machine, a new one on its way in (0 to 1), or null: it's in */
@@ -62,7 +64,10 @@ export function useMachine(root: El, slip: El, sheet: El, shown: string) {
 
   useEffect(() => {
     writing.set(true);
-    return () => writing.set(false);
+    return () => {
+      writing.set(false);
+      document.querySelector(".room-photo")?.removeAttribute("style");
+    };
   }, []);
 
   const lay = (p: Page) => {
@@ -116,8 +121,9 @@ export function useMachine(root: El, slip: El, sheet: El, shown: string) {
       if (r) {
         r.machine.stand(v);
         r.redraw();
-        if (free) lay(r.page());
-      } else {
+        if (free && seen) lay(r.page());
+      }
+      if (!seen) {
         const { page, photo } = onPhoto(W, H, pageFor(W, H, v));
         lay(page);
         const picture = document.querySelector<HTMLElement>(".room-photo");
@@ -138,7 +144,6 @@ export function useMachine(root: El, slip: El, sheet: El, shown: string) {
     el.addEventListener("focusout", left);
     return () => {
       more.disconnect();
-      document.querySelector(".room-photo")?.removeAttribute("style");
       vv?.removeEventListener("resize", place);
       vv?.removeEventListener("scroll", place);
       window.removeEventListener("resize", place);
@@ -146,7 +151,7 @@ export function useMachine(root: El, slip: El, sheet: El, shown: string) {
       el.removeEventListener("focusout", left);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [r, shown]);
+  }, [r, seen, shown]);
 
   useEffect(() => {
     const el = root.current;
@@ -181,6 +186,7 @@ export function useMachine(root: El, slip: El, sheet: El, shown: string) {
       const now = performance.now();
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
+      if (status.get() !== "on") return;
       const p = r.page();
       const key = `${p.x},${p.w},${p.base},${p.top}`;
       const moved = key !== was;
@@ -279,7 +285,7 @@ export function useMachine(root: El, slip: El, sheet: El, shown: string) {
   const fold = async () => {
     const m = r?.machine;
     const paper = sheet.current;
-    if (!m || !paper || reduced) return false;
+    if (!m || !paper || !seen || reduced) return false;
     began.current = performance.now();
     try {
       const { typeset } = await typesetting();
@@ -313,24 +319,24 @@ export function useMachine(root: El, slip: El, sheet: El, shown: string) {
   }, [r]);
   const fly = async () => {
     sound.current("send");
-    if (!r || reduced) return;
+    if (!r || !seen || reduced) return;
     gone.current = true;
     await r.machine.fly();
   };
   /** back as it was, to the line that was in sight */
   const unfold = async () => {
-    if (r && !reduced) await r.machine.open();
+    if (r && seen && !reduced) await r.machine.open();
     held.current.forEach(([e, y]) => (e.scrollTop = y));
   };
   /** a clean sheet after one has gone */
   const next = () => {
-    if (r && !reduced) {
+    if (seen && !reduced) {
       if (!gone.current) sound.current("page");
       feed.current = 0;
     }
     gone.current = false;
   };
 
-  return { on: !!r, strike, pull, follow, keyAt, fold, fly, unfold, next };
+  return { on: seen, strike, pull, follow, keyAt, fold, fly, unfold, next };
 }
 export type Machine = ReturnType<typeof useMachine>;

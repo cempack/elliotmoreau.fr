@@ -53,12 +53,23 @@ export function OSShell({ data, children }: { data: SiteData; children: React.Re
             <Suspense fallback={null}>
               <TrailRecorder />
             </Suspense>
-            <Backdrop />
-            <MenuBar />
-            <Player />
-            <div className="os-stage relative z-10 flex min-h-svh flex-col overflow-x-clip">{children}</div>
-            <Dock />
-            <ContextMenu />
+            {/* each wakes up in a turn of its own, so that the page answers in between */}
+            <Suspense fallback={null}>
+              <Backdrop />
+            </Suspense>
+            <Suspense fallback={null}>
+              <MenuBar />
+            </Suspense>
+            <Suspense fallback={null}>
+              <Player />
+            </Suspense>
+            <div className="os-stage relative z-10 flex min-h-svh flex-col overflow-x-clip">
+              <Suspense fallback={null}>{children}</Suspense>
+            </div>
+            <Suspense fallback={null}>
+              <Dock />
+              <ContextMenu />
+            </Suspense>
             <Intro />
           </PaletteProvider>
         </TerminalProvider>

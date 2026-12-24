@@ -1,4 +1,4 @@
-import { HalfFloatType, LinearSRGBColorSpace, WebGLRenderTarget, type Camera, type Light, type Object3D, type Scene, type WebGLRenderer } from "three";
+import { HalfFloatType, LinearSRGBColorSpace, WebGLRenderTarget, type Camera, type Light, type Material, type Object3D, type Scene, type WebGLRenderer } from "three";
 
 /**
  * A shader is only really built when something is first drawn with it, and a
@@ -18,23 +18,41 @@ export const oneByOne = () => /^Apple/.test(navigator.vendor);
 
 const beat = () => new Promise<void>((f) => window.setTimeout(f, 4));
 
-/** comes true once the graphics card has done all it was asked, without holding the page meanwhile; how long that took */
-export async function drained(r: WebGLRenderer) {
+/** how long the card is left alone before it is asked: learnt as it goes, by the kind of work */
+const patience = { build: 70, send: 6 };
+
+/**
+ * Comes true once the graphics card has done all it was asked; how long that
+ * took. Asking Safari is itself what holds the page, until everything before
+ * the question is done. So it is asked only when the work should be over, and
+ * a question that had to wait makes the next one come later.
+ */
+export async function drained(r: WebGLRenderer, kind: keyof typeof patience = "send") {
   const gl = r.getContext() as WebGL2RenderingContext;
   const from = performance.now();
   const end = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
   gl.flush();
   if (!end) return 0;
+  const slow = oneByOne();
+  if (slow) await new Promise<void>((f) => window.setTimeout(f, patience[kind]));
   for (let i = 0; i < 600; i++) {
-    await beat();
-    if (gl.isContextLost() || gl.clientWaitSync(end, 0, 0) !== gl.TIMEOUT_EXPIRED) break;
+    if (!slow || i) await beat();
+    const asked = performance.now();
+    const done = gl.isContextLost() || gl.clientWaitSync(end, 0, 0) !== gl.TIMEOUT_EXPIRED;
+    const held = performance.now() - asked;
+    if (slow && !i) patience[kind] = Math.min(400, Math.max(2, held > 3 ? patience[kind] + held * 1.2 : patience[kind] * 0.85));
+    if (done) break;
   }
   gl.deleteSync(end);
   return performance.now() - from;
 }
 
-type Drawn = Object3D & { isMesh?: boolean; isPoints?: boolean; isLine?: boolean; material?: { uuid: string } | { uuid: string }[] };
-const nameOf = (x: Drawn) => (Array.isArray(x.material) ? x.material[0] : x.material)?.uuid ?? "";
+type Drawn = Object3D & { isMesh?: boolean; isPoints?: boolean; isLine?: boolean; material?: Material | Material[] };
+/** the shader a thing is drawn with: most share one (surface.ts) */
+const nameOf = (x: Drawn) => {
+  const m = Array.isArray(x.material) ? x.material[0] : x.material;
+  return !m ? "" : m.userData.wears ? `${m.customProgramCacheKey()} ${m.side} ${m.polygonOffset}` : m.uuid;
+};
 
 export class Rehearsal {
   private readonly known = new WeakSet<Object3D>();
@@ -77,7 +95,7 @@ export class Rehearsal {
       }
     }
     let n = 0;
-    for (const [jobs, most] of [[first, 3], [rest, 24]] as const) {
+    for (const [jobs, most] of [[first, 1], [rest, 24]] as const) {
       let turn = 1;
       for (let i = 0; i < jobs.length; ) {
         await pause?.();
@@ -89,7 +107,7 @@ export class Rehearsal {
         }
         i += some.length;
         n += some.length;
-        const took = await drained(this.gl);
+        const took = await drained(this.gl, jobs === first ? "build" : "send");
         turn = took < SHORT ? Math.min(most, turn * 2) : took > LONG ? Math.max(1, turn >> 1) : turn;
         progress(n / (first.length + rest.length));
       }
