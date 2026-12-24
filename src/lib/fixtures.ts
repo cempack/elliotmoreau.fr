@@ -1,4 +1,4 @@
-import type { GhostPost } from "./ghost";
+import type { Post } from "./posts";
 import type { ActivityInfo, DayPush, PushHistory, RepoInfo, YearsInfo } from "./github";
 import type { DayTrack, SpotifyStatus } from "./spotify";
 
@@ -10,7 +10,7 @@ import type { DayTrack, SpotifyStatus } from "./spotify";
 
 const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();
 
-export const FIXTURE_POSTS: GhostPost[] = [
+export const FIXTURE_POSTS: Post[] = [
   {
     title: "Ricing a laptop until it feels like mine",
     slug: "ricing-a-laptop",
@@ -19,7 +19,7 @@ export const FIXTURE_POSTS: GhostPost[] = [
     published_at: daysAgo(6),
     reading_time: 7,
     feature_image: null,
-    url: "https://blog.elliotmoreau.fr/ricing-a-laptop/",
+    lang: "en",
     tags: [{ name: "Linux", slug: "linux" }],
   },
   {
@@ -29,7 +29,7 @@ export const FIXTURE_POSTS: GhostPost[] = [
     published_at: daysAgo(19),
     reading_time: 5,
     feature_image: null,
-    url: "https://blog.elliotmoreau.fr/pixel-font-spacing/",
+    lang: "en",
     tags: [{ name: "Design", slug: "design" }],
   },
   {
@@ -39,7 +39,7 @@ export const FIXTURE_POSTS: GhostPost[] = [
     published_at: daysAgo(41),
     reading_time: 9,
     feature_image: null,
-    url: "https://blog.elliotmoreau.fr/ireland-no-plan/",
+    lang: "en",
     tags: [{ name: "Travel", slug: "travel" }],
   },
 ];

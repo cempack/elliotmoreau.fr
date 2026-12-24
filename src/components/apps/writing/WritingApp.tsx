@@ -6,7 +6,7 @@ import "./writing.css";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { GhostPost } from "@/lib/ghost";
+import type { Post } from "@/lib/posts";
 import { AppWindow } from "@/components/os/AppWindow";
 import { useSiteData } from "@/components/os/SiteData";
 import { useI18n } from "@/i18n/client";
@@ -17,7 +17,7 @@ import { Cover, design } from "./Cover";
 import { Letters } from "./Letters";
 import { Room } from "./Room";
 import { SubscribeForm } from "./SubscribeForm";
-import { BLOG_URL, dateLong, fmt, primaryTag } from "./util";
+import { RSS_URL, dateLong, fmt, primaryTag } from "./util";
 import { useContextMenu, useCopy } from "@/components/os/context/ContextMenu";
 
 import { useBookmarks } from "./bookmarks";
@@ -26,11 +26,11 @@ import { Library } from "./Library";
 import { useClassic } from "../home/deskMode";
 
 /** In the room it's the bookcase itself; the classic desktop keeps its window. */
-export function WritingApp({ catalog }: { catalog: GhostPost[] | null }) {
+export function WritingApp({ catalog }: { catalog: Post[] | null }) {
   return useClassic() ? <WritingWindow catalog={catalog} /> : <Library catalog={catalog} />;
 }
 
-function WritingWindow({ catalog }: { catalog: GhostPost[] | null }) {
+function WritingWindow({ catalog }: { catalog: Post[] | null }) {
   const { saved, toggle } = useBookmarks();
   const [mode, view] = useState(0);
   const [topic, setTopic] = useState("");
@@ -68,11 +68,11 @@ function WritingWindow({ catalog }: { catalog: GhostPost[] | null }) {
     filtered.find((p) => p.slug === data.live.pinnedPost) ??
     filtered[0] ??
     posts[0];
-  const href = (p: GhostPost) => path(`/blog/${encodeURIComponent(p.slug)}`);
+  const href = (p: Post) => path(`/blog/${encodeURIComponent(p.slug)}`);
   const copy = useCopy();
   const rootRef = useRef<HTMLDivElement>(null);
 
-  // right-click a post: read it (here or in a new tab), its link, or the blog's own page
+  // right-click a post: read it (here or in a new tab), or its link
   useContextMenu(rootRef, ({ link }) => {
     const slug = link?.pathname.match(/\/blog\/([^/]+)\/?$/)?.[1];
     const post = slug ? posts.find((p) => p.slug === decodeURIComponent(slug)) : undefined;
@@ -84,9 +84,6 @@ function WritingWindow({ catalog }: { catalog: GhostPost[] | null }) {
         { label: w.read, onSelect: () => link.click() },
         { label: c.newTab, onSelect: () => window.open(link.href, "_blank", "noopener,noreferrer") },
         { label: c.copyLink, onSelect: () => copy(link.href, c.linkCopied) },
-        ...(post.url
-          ? [{ label: c.blogPost, onSelect: () => window.open(post.url, "_blank", "noopener") }]
-          : []),
       ],
     };
   });
@@ -101,8 +98,8 @@ function WritingWindow({ catalog }: { catalog: GhostPost[] | null }) {
   }, []);
 
   const toolbar = (
-    <a href={BLOG_URL} target="_blank" rel="noopener" className="journal-site" aria-label={w.openBlog}>
-      blog.elliotmoreau.fr
+    <a href={RSS_URL} target="_blank" rel="noopener" className="journal-site">
+      {w.rss}
     </a>
   );
 
@@ -117,7 +114,7 @@ function WritingWindow({ catalog }: { catalog: GhostPost[] | null }) {
               tone="offline"
               title={w.offlineTitle}
               body={w.offlineBody}
-              action={{ label: w.visitBlog, href: BLOG_URL }}
+              action={{ label: w.retry, onClick: () => window.location.reload() }}
             />
           </div>
         ) : (
@@ -145,14 +142,14 @@ function WritingWindow({ catalog }: { catalog: GhostPost[] | null }) {
     );
   }
 
-  const when = (p: GhostPost) =>
+  const when = (p: Post) =>
     `${dateLong(w, p.published_at)} · ${fmt(w.minRead, { n: Math.max(1, p.reading_time || 1) })}`;
   const fr = lang === "fr";
   const search = fr ? "Rechercher un article" : "Search articles";
 
   const i = filtered.indexOf(lead);
   const near = (step: number) => filtered[(i + step + filtered.length) % filtered.length];
-  const turn = (p: GhostPost) => {
+  const turn = (p: Post) => {
     choose(p.slug);
     blip("page");
     try {

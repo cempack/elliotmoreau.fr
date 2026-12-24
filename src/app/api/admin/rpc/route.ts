@@ -49,9 +49,21 @@ import {
 import { syncOnce } from "@/server/mail/sync";
 import { json } from "@/server/mail/http";
 import { env, imapReady, smtpReady, turnstileReady } from "@/server/env";
+import {
+  deletePost,
+  exportBlog,
+  getEntry,
+  getLatestPosts,
+  listPosts,
+  newPost,
+  publishPost,
+  savePost,
+  unpublishPost,
+} from "@/server/blog";
+import { ghostThere, moveFromGhost } from "@/server/blog/ghost";
+import { countReaders, sendToReaders } from "@/server/blog/readers";
 import { getRepos } from "@/lib/github";
 import { databaseKept, isLive } from "@/lib/deploy";
-import { getLatestPosts } from "@/lib/ghost";
 import { FIXTURE_POSTS, FIXTURE_REPOS } from "@/lib/fixtures";
 
 /**
@@ -98,7 +110,6 @@ function overview(ctx: AdminCtx) {
         smtp: smtpReady(),
         imap: imapReady(),
         github: Boolean(process.env.GITHUB_TOKEN),
-        ghost: Boolean(process.env.GHOST_API_URL && process.env.GHOST_CONTENT_KEY),
         spotify: Boolean(process.env.SPOTIFY_REFRESH_TOKEN),
         turnstile: turnstileReady(),
         siteUrl: env.siteUrl,
@@ -143,7 +154,7 @@ const OPS: Record<string, Handler> = {
     return write("live.set", Object.keys(patch).join(", "), ctx, () => setLive(patch));
   },
   "live.options": async () => {
-    const [repos, posts] = await Promise.all([getRepos(), getLatestPosts(30)]);
+    const [repos, posts] = [await getRepos(), getLatestPosts(30)];
     const r = repos?.length ? repos : sample() ? FIXTURE_REPOS : [];
     const p = posts?.length ? posts : sample() ? FIXTURE_POSTS : [];
     return {
@@ -195,6 +206,40 @@ const OPS: Record<string, Handler> = {
     const copy = ctx.body.copy as CopyContent;
     const n = Object.keys(copy?.en ?? {}).length + Object.keys(copy?.fr ?? {}).length;
     return write("copy.save", `${n} edits`, ctx, () => setCopy(copy));
+  },
+
+  /* ── blog: saving keeps a draft, only publishing touches the site ── */
+  "blog.list": () => ({ posts: listPosts(), readers: countReaders(), ghost: ghostThere() }),
+  "blog.get": (ctx) => {
+    const post = getEntry(str(ctx.body.id));
+    return post ? { post, readers: countReaders() } : { error: "notfound" };
+  },
+  "blog.new": () => ({ id: newPost() }),
+  "blog.save": (ctx) => ({ rev: savePost(str(ctx.body.id), Number(ctx.body.rev), ctx.body.doc) }),
+  "blog.publish": (ctx) => {
+    const id = str(ctx.body.id);
+    write("blog.publish", id, ctx, () => publishPost(id, Number(ctx.body.rev), str(ctx.body.slug)));
+    return { post: getEntry(id) };
+  },
+  "blog.unpublish": (ctx) => {
+    const id = str(ctx.body.id);
+    write("blog.unpublish", id, ctx, () => unpublishPost(id));
+    return { post: getEntry(id) };
+  },
+  "blog.delete": (ctx) => write("blog.delete", str(ctx.body.id), ctx, () => deletePost(str(ctx.body.id))),
+  /** email a published post to the readers it hasn't reached */
+  "blog.send": (ctx) => {
+    const id = str(ctx.body.id);
+    if (!sendToReaders(id)) return { error: "unavailable" };
+    audit("blog.send", true, id, ctx.ip);
+    return { post: getEntry(id) };
+  },
+  "blog.ghost": async (ctx) => {
+    if (!ghostThere()) return { error: "unavailable" };
+    const moved = await moveFromGhost();
+    revalidateContent();
+    audit("blog.ghost", true, `${moved.posts} posts, ${moved.readers} readers`, ctx.ip);
+    return { moved };
   },
 
   /* ── stats ── */
@@ -288,6 +333,7 @@ const OPS: Record<string, Handler> = {
         live: content.live,
         projects: content.projects,
         copy: getCopy(),
+        blog: exportBlog(),
         mail: [...threads, ...spam].filter(Boolean),
         audit: listAudit(500),
       },
@@ -296,7 +342,8 @@ const OPS: Record<string, Handler> = {
 };
 
 export async function POST(req: Request) {
-  const ctx = await requireAdmin(req);
+  // (a long post is the largest thing it takes)
+  const ctx = await requireAdmin(req, 1_000_000);
   if (ctx instanceof Response) return ctx;
   const op = OPS[str(ctx.body.op)];
   if (!op) return json({ ok: false, error: "invalid" }, 400);

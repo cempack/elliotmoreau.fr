@@ -319,7 +319,7 @@ export const markContent = unstable_cache(async () => true, ["content"], { tags:
 /**
  * Mark every page stale so it renders again from the database, then render
  * them all ahead of their visitors (../warm.ts). Only the pages: what they
- * fetched from GitHub, Spotify, Ghost and the weather stays cached, so the
+ * fetched from GitHub, Spotify and the weather stays cached, so the
  * new render takes milliseconds, not seconds. (revalidatePath("/",
  * "layout") would expire all of that too: every fetch is filed under the
  * path of the page that made it.) Call from a Route Handler or Server

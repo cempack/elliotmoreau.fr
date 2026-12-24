@@ -9,7 +9,7 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
  * of the admin. A section with unsaved changes asks before it is left.
  */
 
-export const PANES = ["overview", "mail", "stats", "projects", "texts", "places", "now", "settings", "system"] as const;
+export const PANES = ["overview", "mail", "blog", "stats", "projects", "texts", "places", "now", "settings", "system"] as const;
 export type Pane = (typeof PANES)[number];
 /** a section, or the phone's page of all sections */
 export type View = Pane | "menu";
@@ -30,7 +30,8 @@ function parse(hash: string): Route {
 const format = (r: Route) => `#${r.pane}${r.id ? `/${encodeURIComponent(r.id)}` : ""}`;
 
 let here: string | null = null;
-let unsaved = false;
+/** "ask": leaving would lose something; "kept": it saves itself on the way out (the blog), but not if the page is closed */
+let unsaved: false | "ask" | "kept" = false;
 /** somewhere to go once the unsaved changes are dealt with */
 let waiting: Route | null = null;
 const listeners = new Set<() => void>();
@@ -52,7 +53,7 @@ export const opensOnToday = () => parse(read()).pane === "overview";
 function moved() {
   const to = window.location.hash;
   if (to === here) return;
-  if (unsaved && parse(to).pane + (parse(to).id ?? "") !== parse(here ?? "").pane + (parse(here ?? "").id ?? "")) {
+  if (unsaved === "ask" && parse(to).pane + (parse(to).id ?? "") !== parse(here ?? "").pane + (parse(here ?? "").id ?? "")) {
     // Back was pressed over unsaved changes: stay, and ask
     waiting = parse(to);
     history.pushState(null, "", here || format({ pane: "overview" }));
@@ -78,7 +79,7 @@ function subscribe(cb: () => void) {
 export function go(to: Route, { replace = false, force = false } = {}) {
   const hash = format(to);
   if (hash === here) return;
-  if (unsaved && !force) waiting = to;
+  if (unsaved === "ask" && !force) waiting = to;
   else {
     here = hash;
     history[replace ? "replaceState" : "pushState"](null, "", hash);
@@ -110,12 +111,12 @@ export function settle(leave: boolean) {
   tell();
 }
 
-export const hasUnsaved = () => unsaved;
+export const hasUnsaved = () => !!unsaved;
 
 /** a section says whether it holds unsaved changes */
-export function useUnsaved(dirty: boolean) {
+export function useUnsaved(dirty: boolean, kept = false) {
   useEffect(() => {
-    unsaved = dirty;
+    unsaved = dirty && (kept ? "kept" : "ask");
     if (!dirty) return;
     const stop = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", stop);
@@ -123,5 +124,5 @@ export function useUnsaved(dirty: boolean) {
       unsaved = false;
       window.removeEventListener("beforeunload", stop);
     };
-  }, [dirty]);
+  }, [dirty, kept]);
 }
