@@ -28,7 +28,7 @@ export const THINGS: readonly Thing[] = [
   { id: "books", en: ["blog", "books", "posts", "articles", "shelf", "read", "writing"], fr: ["blog", "livres", "articles", "bibliothèque", "étagère", "lire"], spot: "blog", view: 0, open: "writing" },
   { id: "rug", en: ["rug", "carpet"], fr: ["tapis"], parts: ["rug"], view: 1, sound: "fold" },
   { id: "chair", en: ["armchair", "chair", "sit"], fr: ["fauteuil", "chaise"], parts: ["prop.mid_century_lounge_chair"], view: 0, sound: "seat" },
-  { id: "neon", en: ["neon", "elliot", "sign"], fr: ["néon", "elliot", "enseigne"], parts: ["neon"], shines: ["neon"], view: 2, lamp: "neon" },
+  { id: "board", en: ["name", "elliot", "board"], fr: ["nom", "elliot", "tableau"], spot: "board", parts: ["board"], shines: ["dots", "tube"], view: 2, lamp: "board" },
   { id: "lantern", en: ["lantern", "ceiling"], fr: ["lampion", "plafond"], parts: ["lantern"], shines: ["lantern"], view: 1, lamp: "lantern" },
   { id: "plant", en: ["plant"], fr: ["plante"], parts: ["prop.potted_plant_02"], view: 0, sound: "tap" },
   { id: "globe", en: ["atlas", "globe", "trips", "travel", "world", "earth", "map"], fr: ["atlas", "globe", "voyages", "monde", "terre", "carte"], box: [2.06, 0.01, 1.62, 2.88, 1.14, 2.4], view: 3, open: "atlas" },

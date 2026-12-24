@@ -34,7 +34,7 @@ export function hueOf(art: HTMLCanvasElement): { h: number; s: number } {
 export function coat({ h, s }: { h: number; s: number }, phase: SkyPhase) {
   const night = phase === "night";
   const of = (sat: number, l: number) => new Color().setHSL(h, sat, l, "srgb");
-  const wall = night ? of(s * 0.9, 0.27) : of(s, 0.64);
+  const wall = night ? of(s * 0.82, 0.36) : of(s, 0.64);
   // the floor, where the writing stands, is in the shade: that's the colour to be read against
   const paint = wall.clone().multiplyScalar(night ? 0.8 : phase === "day" ? 0.62 : 0.28);
   const light = 0.2126 * paint.r + 0.7152 * paint.g + 0.0722 * paint.b < 0.19;

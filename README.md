@@ -40,7 +40,11 @@ node stills.mjs <base url>   the photos, and where the links go on them (build a
 ```
 
 Each lamp is its own layer, so the page adds them up as they are switched. Poupie is
-lit apart from the room, because they move.
+lit apart from the room, because she moves. The board on the wall is a dark
+sheet in the model; the page fills it with discs that turn over (`src/components/room/board.ts`),
+and `dots.ts` next to it draws what they show: Elliot's name, the time in Toulouse, the sky over the
+Garonne, the song that is playing. The light across that wall comes from a window behind
+the visitor that nobody sees (`panes` in `room.py`); it belongs to the `flat` layer.
 
 ## Around it
 

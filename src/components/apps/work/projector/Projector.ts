@@ -38,7 +38,7 @@ import { Crystals } from "./crystals";
 import { open, prepare, shapeOf, type Film } from "./film";
 import { cast, PER_ROW, Sheet, type Cast, type Slide } from "./slides";
 
-type Theatre = { perch: Perch | null; readonly stands: Stand; readonly moving: boolean; dim(c: Color | null): void; gather(stage: "canvas"): () => void };
+type Theatre = { perch: Perch | null; readonly stands: Stand; readonly moving: boolean; readonly unseen: boolean; dim(c: Color | null): void; gather(stage: "canvas"): () => void };
 
 /** seconds: the canvas coming down, a slide on its way to the machine, the lens finding its focus */
 const DOWN = 0.75;
@@ -345,7 +345,8 @@ export class Projector implements Fixture {
       this.paws.set(x, y, z);
       this.turned = turn;
     }
-    this.t = this.host.calm ? 9 : 0;
+    // (already down, if that's how the photo in front of the room has it)
+    this.t = this.host.calm || this.room.unseen ? 9 : 0;
     this.settle();
     this.leap(on ? new Vector3(this.place.x, TOP, this.place.z) : new Vector3(HOME.x, HOME.y, HOME.z));
     if (on) {
@@ -456,8 +457,9 @@ export class Projector implements Fixture {
   private leap(to: Vector3) {
     this.from.copy(this.paws);
     this.to.copy(to);
-    this.hop = this.host.calm ? 1 : 0;
-    if (this.host.calm) this.paws.copy(to);
+    const there = this.host.calm || this.room.unseen;
+    this.hop = there ? 1 : 0;
+    if (there) this.paws.copy(to);
   }
 
   /** the pyramid's tip in the lens, its foot on the picture */

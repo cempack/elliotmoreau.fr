@@ -192,8 +192,8 @@ export function Library({ catalog }: { catalog: Post[] | null }) {
         </button>
       )}
       <article className="sign lib-sign" data-quiet={(post && !asking) || undefined} aria-live="polite">
-        {/* (its cover says it already, in large letters) */}
-        <h2 className={post && !asking ? "sr-only" : undefined}>{asking ? w.memberTitle : (post?.title ?? (silent ? w.slipBare : w.slipFirst))}</h2>
+        {/* (the cover says it already, in large letters: the title, or that the first one is coming) */}
+        <h2 className={asking || silent ? undefined : "sr-only"}>{asking ? w.memberTitle : (post?.title ?? (silent ? w.slipBare : w.slipFirst))}</h2>
         {post && !asking && (
           <p>
             <time dateTime={post.published_at}>{dateLong(w, post.published_at)}</time>

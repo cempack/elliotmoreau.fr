@@ -75,7 +75,7 @@ export class Country implements Fixture {
 
   constructor(
     private readonly host: Host,
-    private readonly dog: { perch: Perch | null; readonly stands: Stand; readonly asleep: boolean; rouse(): void }
+    private readonly dog: { perch: Perch | null; readonly stands: Stand; readonly asleep: boolean; readonly unseen: boolean; rouse(): void }
   ) {
     this.ground = new Columns(host, {
       key: "country",
@@ -130,7 +130,7 @@ export class Country implements Fixture {
     }
     const made = d ? raise(d, stops) : null;
     this.ground.become(made?.field ?? this.ground.rug, this.paws);
-    this.t = this.host.calm ? 9 : 0;
+    this.t = this.still ? 9 : 0;
     this.end();
     this.road = made?.road ?? null;
     this.far = this.reach = this.speed = 0;
@@ -165,6 +165,11 @@ export class Country implements Fixture {
     this.wake();
   }
 
+  /** nothing travels: not for a visitor who asked for that, nor behind the photo of the room */
+  private get still() {
+    return this.host.calm || this.dog.unseen;
+  }
+
   /** where she sits when the car is there */
   private seat(p: Leg, turn = this.turned): Paws {
     return { x: p.x + Math.sin(turn) * SEAT.z, y: p.y + SEAT.y, z: p.z + Math.cos(turn) * SEAT.z, size: SEAT.size };
@@ -173,10 +178,10 @@ export class Country implements Fixture {
     this.from = { ...this.paws };
     this.to = to;
     this.lasts = lasts;
-    this.hop = this.host.calm ? 1 : 0;
+    this.hop = this.still ? 1 : 0;
     const dx = to.x - this.from.x;
     if (!this.road && Math.abs(dx) > 0.02) this.turn = Math.max(-0.85, Math.min(0.85, Math.atan2(dx, 0.5)));
-    if (!this.host.calm) return;
+    if (!this.still) return;
     this.paws = { ...to };
     this.land();
   }

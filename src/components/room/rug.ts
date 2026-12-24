@@ -70,8 +70,8 @@ export function overRug(W: number, H: number, x: number = RUG.x) {
   type P = [number, number, number];
   if (a >= 1.15) {
     const fov = 37.5 + 6 * smooth(c01((1.6 - a) / 0.45));
-    // the picture stops just under the neon: half a name along the top, or behind the bar, reads as a mistake
-    const down = Math.tan(((fov / 2 + 0.4) * Math.PI) / 180);
+    // the picture stops just under the board: half a name along the top, or behind the bar, reads as a mistake
+    const down = Math.tan(((fov / 2 + 0.9) * Math.PI) / 180);
     return { eye: [-0.42, 2.02, 7] as P, look: [-0.48, 2.02 - 4.7 * down, 2.3] as P, fov, lean: 0.5, gain: 1.08 };
   }
   const to = RUG.x + Math.max(-0.42, Math.min(0.42, (x - RUG.x) * 0.62));

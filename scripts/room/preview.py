@@ -68,7 +68,7 @@ def lamp(x, y, z, k, c=(1, 0.62, 0.32), r=0.05):
     s.collection.objects.link(o)
 
 
-lamp(0.62, -2.3, 2.5, 30, r=0.2)
+lamp(0.22, -2.3, 2.5, 30, r=0.2)
 lamp(-2.805, -0.77, 1.235, 7, r=0.05)
 def spot(at, to, k, size, c=(1, 0.66, 0.36)):
     o = bpy.data.objects.new("spot", bpy.data.lights.new("spot", "SPOT"))
@@ -102,7 +102,7 @@ s.collection.objects.link(fill)
 for m, k in room.material.__globals__["GLOW"].items():
     mt = bpy.data.materials.get(m)
     if mt:
-        mt.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = k[1] * {"neon": max(lamps * 2.2, 0.8), "lampglow": lamps * 0.5, "lantern": lamps * 0.32}[m]
+        mt.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = k[1] * {"tube": lamps * 0.5, "lampglow": lamps * 0.5, "lantern": lamps * 0.32}[m]
 v = bpy.data.materials["view"].node_tree.nodes["Principled BSDF"]
 nt = bpy.data.materials["view"].node_tree
 for k in list(v.inputs["Base Color"].links):

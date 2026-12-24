@@ -1,4 +1,4 @@
-"""Half-size copies of the room's big pictures, for phones (public/room/t-*-s.webp).
+"""Half-size copies of the room's big pictures, for phones (public/room/t-*-s.webp, and the view, g-*-s.webp).
 
 Anything with lettering or pixels keeps its size. Also writes the list the
 site goes by, src/components/room/halved.ts. pack.py runs this at the end.
@@ -8,14 +8,14 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOM = os.path.join(HERE, "../../public/room")
-SHARP = ("keys", "sign", "lp", "cover", "label", "letter", "screen", "scene", "framed", "fuji", "rug", "earth")
+SHARP = ("keys", "sign", "lp", "cover", "label", "letter", "screen", "scene", "framed", "fuji", "rug", "earth", "ground", "world")
 
 
 def run():
     done = []
     for f in sorted(os.listdir(ROOM)):
         name = f[:-5]
-        if not f.startswith("t-") or not f.endswith(".webp") or name.endswith("-s") or name[2:].startswith(SHARP):
+        if not f.startswith(("t-", "g-")) or not f.endswith(".webp") or name.endswith("-s") or name[2:].startswith(SHARP):
             continue
         im = Image.open(os.path.join(ROOM, f))
         if max(im.size) < 768:

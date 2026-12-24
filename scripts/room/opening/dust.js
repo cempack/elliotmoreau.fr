@@ -132,7 +132,7 @@ void main(){
       sky = mix(sky, ph, uHas);
       float burn = 1.45 - .45*ss(.1, .8, uQ);
       sky = 1. - pow(max(1. - sky, 0.), vec3(burn));
-      c = mix(c, sky*uIn, in_);
+      c = mix(c, sky, in_*uIn);
     } else c += uSky*exp(-length(max(q, 0.))*5.)*.16*uIn*left;
   }
   c += (noise(gl_FragCoord.xy) - .5)/160.;

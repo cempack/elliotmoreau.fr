@@ -2,9 +2,10 @@
 
 The page adds the four up itself, so every lamp is a switch and the day can
 turn: `sky` (what comes in by the window), `flat` (the rest of the flat,
-behind the visitor), `sun` (its bounce only: the page casts the direct light,
+behind the visitor, and its window: the light that comes in there falls across
+the wall with the name), `sun` (its bounce only: the page casts the direct light,
 from where the sun really is), `lantern`, `shelf` (the bookcase
-light and the mushroom lamp), `desk` and `neon`. Big surfaces get a shared
+light and the mushroom lamp), `desk` and `board`. Big surfaces get a shared
 lightmap; small things carry their light on their corners.
 """
 import json, math, os, sys, time
@@ -17,9 +18,9 @@ SIZE = int((sys.argv[1:] or ["1024"])[0])
 SAMPLES = int((sys.argv[2:] or ["24"])[0])
 OUT = os.path.join(kit.CACHE, "bake")
 os.makedirs(OUT, exist_ok=True)
-GROUPS = ["sky", "flat", "sun", "lantern", "shelf", "desk", "neon"]
+GROUPS = ["sky", "flat", "sun", "lantern", "shelf", "desk", "board"]
 # parts that move or change: each stays its own node
-LOOSE = ["disc", "arm", "earth", "post0", "post1", "post2", "screen", "letter", "lever", "guide", "keys", "carriage", "label", "lp0", "lp1", "lp2", "lp3", "amp", "dog", "dogsleep", "collar", "rug", "ball", "doghead", "earL", "earR", "eyeL", "eyeR", "lidL", "lidR", "tail", "curtain", "view", "lantern", "neon", "mushroom", "turntable", "keyboard", "mouse", "typewriter", "monitor"]
+LOOSE = ["disc", "arm", "earth", "post0", "post1", "post2", "screen", "letter", "lever", "guide", "keys", "carriage", "label", "lp0", "lp1", "lp2", "lp3", "amp", "dog", "dogsleep", "collar", "rug", "ball", "doghead", "earL", "earR", "eyeL", "eyeR", "lidL", "lidR", "tail", "curtain", "view", "lantern", "board", "mushroom", "turntable", "keyboard", "mouse", "typewriter", "monitor"]
 t0 = time.time()
 
 
@@ -142,6 +143,10 @@ for o in maps:
         if far:
             for li in f.loop_indices:
                 uv[li].uv = uv[li].uv * 0.4
+        elif f.area > 1.5 and f.normal.y < -0.9 and f.center.x > 0.5 and f.center.y > -0.2:
+            # the wall with the name: the shadows of the board and the panes are drawn on it
+            for li in f.loop_indices:
+                uv[li].uv = uv[li].uv * 2.2
 choose(maps)
 bpy.ops.object.mode_set(mode="EDIT")
 bpy.ops.mesh.select_all(action="SELECT")
@@ -180,10 +185,14 @@ def light(kind, name, energy, colour, at=None, **kw):
 e, a = math.radians(36), math.radians(24)
 sun = light("SUN", "sun", 26, (1, 0.9, 0.76), angle=0.012)
 sun.rotation_euler = Vector((-math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), -math.sin(e))).to_track_quat("-Z", "Y").to_euler()
-fill = light("AREA", "fill", 150, (1, 1, 1), (0, -8.2, 1.9), size=4.6)
+fill = light("AREA", "fill", 88, (1, 1, 1), (0, -8.2, 1.9), size=4.6)
 fill.rotation_euler = (math.radians(82), 0, 0)
 WARM = (1, 0.62, 0.32)
-lantern_l = light("POINT", "lantern", 58, WARM, (0.62, -2.3, 2.5), shadow_soft_size=0.19)
+# the flat's own window, behind the visitor and to the left: nobody sees it, but its panes and the plant
+# standing in it are drawn across the wall with the name, over the shelf and round the corner
+side = light("SPOT", "side", 1750, (1, 0.93, 0.82), (-2.7, -3.4, 2.75), spot_size=0.62, spot_blend=0.02, shadow_soft_size=0.012)
+panes = room.panes(side.location, Vector((1.95, 0, 2.0)))
+lantern_l = light("POINT", "lantern", 58, WARM, (0.22, -2.3, 2.5), shadow_soft_size=0.19)
 
 
 def aim(o, to):
@@ -199,6 +208,8 @@ bulbs = [
     aim(light("SPOT", "shelf", 55, WARM, (-2.27, -0.62, 2.84), shadow_soft_size=0.05, spot_size=1.6, spot_blend=0.8), (-2.27, -0.2, 1.5)),
     # the strip over the posts, tipped back onto the covers
     aim(light("AREA", "case", 10, WARM, (-2.27, -0.285, 1.885), shape="RECTANGLE", size=1.16, size_y=0.02), (-2.27, -0.19, 1.5)),
+    # the tube over the board: most of it for the lower half, which is further away
+    aim(light("AREA", "board", 17, (1, 0.8, 0.56), (1.95, -0.2, 2.9), shape="RECTANGLE", size=1.45, size_y=0.012), (1.95, -0.02, 2.2)),
     # and a weaker one for the old machines below
     aim(light("AREA", "case2", 3.2, WARM, (-2.27, -0.3, 1.445), shape="RECTANGLE", size=0.7, size_y=0.02), (-2.27, -0.17, 1.15)),
 ]
@@ -208,8 +219,16 @@ for o in view:
 lantern = [o for o in joined if o["node"] == "lantern"]
 
 
+aim(side, (1.95, 0, 2.0))
+# the panes stand in the way of their own light only
+whole = bpy.data.collections.new("whole")
+for o in joined:
+    whole.objects.link(o)
+fill.light_linking.blocker_collection = whole
+
+
 def emission(on):
-    for m in ("neon", "lampglow", "lantern", "screen"):
+    for m in ("lampglow", "lantern", "screen"):
         mt = bpy.data.materials.get(m)
         if mt:
             b = mt.node_tree.nodes["Principled BSDF"]
@@ -220,13 +239,13 @@ def setup(g):
     bg.inputs[0].default_value = (0.66, 0.82, 1, 1)
     bg.inputs[1].default_value = 3.2 if g == "sky" else 0
     sun.hide_render = g != "sun"
-    fill.hide_render = g != "flat"
+    fill.hide_render = side.hide_render = panes.hide_render = g != "flat"
     lantern_l.hide_render = g != "lantern"
     for b in bulbs:
-        b.hide_render = g != ("desk" if b.name == "desk" else "shelf")
+        b.hide_render = g != (b.name if b.name in ("desk", "board") else "shelf")
     for o in lantern:
         o.visible_shadow = False
-    emission({"neon": {"neon": 6.0}, "shelf": {"lampglow": 0.4}}.get(g, {}))
+    emission({"shelf": {"lampglow": 0.4}}.get(g, {}))
 
 
 S.render.engine = "CYCLES"

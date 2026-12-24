@@ -27,15 +27,17 @@ import {
   Vector4,
   WebGLRenderTarget,
   type IUniform,
+  Vector2,
   type WebGLRenderer,
 } from "three";
+import { SWAY } from "./air";
 import { HALVED } from "./halved";
 import { fill, unpack, type RoomFile, type RoomMaterial } from "./load";
 
 /**
  * What things in the room are made of. The light on them was worked out
  * ahead of time in layers (the sky, the flat behind you, the sun's bounce,
- * each lamp, the neon), as a shared picture for the big surfaces and on the
+ * each lamp, the name on the wall), as a shared picture for the big surfaces and on the
  * corners of the small ones. Here the layers are added up again, each as
  * strong as it is right now, so every lamp is a switch and the day can turn.
  */
@@ -140,7 +142,7 @@ vec3 getIBLRadiance(const in vec3 viewDir, const in vec3 normal, const in float 
 
 export type Shared = Record<"uWeight" | "uPeak" | "uBoxMin" | "uBoxMax" | "uBoxAt" | "uMeanLight" | "uTime" | "uHot" | "uHotMin" | "uHotMax" | "uReal" | "uRealMin" | "uRealMax", IUniform>;
 
-const lightDecl = (n: number) => {
+export const lightDecl = (n: number) => {
   const vecs = Math.ceil((n * 3) / 4);
   const at = (i: number) => `aLight${i >> 2}.${"xyzw"[i & 3]}`;
   return {
@@ -150,7 +152,7 @@ const lightDecl = (n: number) => {
   };
 };
 
-/** which of the things a surface can have this one has: `x` colours, `y` a relief, `z` its own shine, as pictures */
+/** which of the things a surface can have this one has: `x` colours, `y` a relief, `z` its own shine, as pictures; `w` how much duller its reflections are */
 export type Wears = IUniform<Vector4>;
 export type SurfaceOptions = { mapped: boolean; /** something to read: the sun may not bleach it */ print?: boolean; /** a sheet of writing paper: its width and length in metres */ paper?: IUniform; /** the lines a sheet was folded along, 0 to 1 as they appear */ creased?: IUniform };
 
@@ -160,20 +162,24 @@ export type SurfaceOptions = { mapped: boolean; /** something to read: the sun m
  * room's models take to arrive, and Safari holds the page meanwhile: one big
  * one is ready long before twenty that are almost the same.
  */
-function common(m: MeshStandardMaterial, shared: Shared, groups: number, o: { mapped: boolean; painted: boolean; worn: boolean; print: boolean }, wears: Wears) {
+function common(m: MeshStandardMaterial, shared: Shared, groups: number, o: { mapped: boolean; painted: boolean; worn: boolean; print: boolean; air?: IUniform<Vector2> }, wears: Wears) {
   dress(m, shared, groups, { mapped: false });
   const inner = m.onBeforeCompile;
   const kind = new Vector4(+o.mapped, +o.painted, +o.worn, +o.print);
   m.onBeforeCompile = (s, gl) => {
     inner.call(m, s, gl);
-    Object.assign(s.uniforms, { uKind: { value: kind }, uWears: wears });
+    Object.assign(s.uniforms, { uKind: { value: kind }, uWears: wears, uAir: o.air ?? still });
     const paint = "varying vec3 vPaint; varying vec2 vSurface;\n#define MAPPED (uKind.x > .5)\n#define PAINTED (uKind.y > .5)";
     s.vertexShader = s.vertexShader
-      .replace("#include <common>", `#include <common>\nuniform vec4 uKind; attribute vec4 aColor, aSurface; ${paint}`)
+      .replace("#include <common>", `#include <common>\nuniform vec4 uKind; attribute vec4 aColor, aSurface; ${paint}\n${SWAY}`)
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvec3 swayed = sway(transformed); transformed += swayed;")
+      // (its shadows were cast hanging still)
+      .replace("#include <shadowmap_vertex>", "worldPosition.xyz -= swayed;\n#include <shadowmap_vertex>\nworldPosition.xyz += swayed;")
       .replace("vBaked = vec3(0.); {", "vPaint = aColor.rgb*aColor.rgb; vSurface = aSurface.xy; vBaked = vec3(0.); if (!MAPPED) {");
     s.fragmentShader = s.fragmentShader
       .replace("#include <common>", `#include <common>\nuniform vec4 uKind, uWears; ${paint}`)
       .replace("gBaked = vBaked;", "gBaked = MAPPED ? texture2D(lightMap, vLightMapUv).rgb : vBaked;")
+      .replace("radiance += getIBLRadiance(", "radiance += (1. - uWears.w)*getIBLRadiance(")
       .replace("#include <map_fragment>", "if (uWears.x > .5) diffuseColor *= texture2D(map, vMapUv);")
       .replace("#include <color_fragment>", "if (PAINTED) diffuseColor.rgb *= vPaint;")
       .replace("#include <roughnessmap_fragment>", "vec2 shine = vec2(roughness, metalness); if (uWears.z > .5) shine *= texture2D(roughnessMap, vRoughnessMapUv).gb; if (PAINTED) shine = vSurface; if (uKind.z > .5) shine.x = mix(.5 + .5*shine.x, shine.x, shine.y); float roughnessFactor = shine.x;")
@@ -189,6 +195,8 @@ function common(m: MeshStandardMaterial, shared: Shared, groups: number, o: { ma
   m.customProgramCacheKey = () => COMMON;
 }
 const COMMON = "room";
+/** no wind: most things */
+const still: IUniform<Vector2> = { value: new Vector2() };
 /** teaches a standard material the baked light and the bent reflections */
 export function dress(m: MeshStandardMaterial, shared: Shared, groups: number, o: SurfaceOptions) {
   m.envMapIntensity = 1;
@@ -362,11 +370,13 @@ const flat = dot(128, 128, 255, 255);
 const white = dot(255, 255, 255, 255);
 
 /** one material of the file, with its textures on the way */
-export function surface(file: RoomFile, name: string, base: string, mapped: boolean, mix: LightMix, shared: Shared, aniso: number, small = false) {
+export function surface(file: RoomFile, name: string, base: string, mapped: boolean, mix: LightMix, shared: Shared, aniso: number, small = false, air?: IUniform<Vector2>) {
   const plain = name === "plain";
   const d: RoomMaterial = file.materials[name] ?? { color: [1, 1, 1], rough: 0.5, metal: 0 };
   const m = new MeshStandardMaterial({ roughness: d.rough, metalness: d.metal });
   m.name = name;
+  // (waxed, not varnished: the window is a sheen on it, not a mirror image)
+  if (name === "parquet") m.roughness *= 1.5;
   if (!plain) m.color.setRGB(...d.color);
   const o = { wrap: !!d.wrap, aniso };
   // a phone gets the big ones at half the size (scripts/room/halve.py)
@@ -385,9 +395,9 @@ export function surface(file: RoomFile, name: string, base: string, mapped: bool
   m.normalMap = d.normal ? picture(at(d.normal), { ...o, tiny: d.normal }) : flat;
   m.roughnessMap = d.orm ? picture(at(d.orm), { ...o, tiny: d.orm }) : white;
   m.lightMap = mix.target.texture;
-  const wears: Wears = { value: new Vector4(+drawn, +!!d.normal, +!!d.orm, 0) };
+  const wears: Wears = { value: new Vector4(+drawn, +!!d.normal, +!!d.orm, name === "parquet" ? 0.5 : 0) };
   m.userData.wears = wears;
-  common(m, shared, file.groups.length, { mapped, painted: plain, worn: name.endsWith("lounge_chair"), print: /^(lp|cover)\d/.test(name) }, wears);
+  common(m, shared, file.groups.length, { mapped, painted: plain, worn: name.endsWith("lounge_chair"), print: /^(lp|cover)\d/.test(name), air: name === "linen" ? air : undefined }, wears);
   return m;
 }
 /** whether it has a picture of its own */

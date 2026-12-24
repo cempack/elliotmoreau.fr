@@ -6,10 +6,12 @@ import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/client";
 import { useSpotifyStatus } from "@/hooks/useSpotifyStatus";
 import { useSound } from "@/lib/sound";
+import { clockIn } from "@/lib/tz";
 import { useSiteData } from "../os/SiteData";
 import { SKY_PHASES, useSky } from "../os/sky";
 import { appDef, type AppId } from "../os/apps";
-import type { Lamp, Spot } from "./room";
+import { useWeather } from "../os/weather";
+import type { Spot } from "./room";
 import type { Ball } from "./ball";
 import { hold, useRoom } from "./stage";
 import seats from "./seats.json";
@@ -28,10 +30,6 @@ const DOORS: Door[] = [
   { spot: "contact", app: "contact" },
   { spot: "now", app: "now" },
   { spot: "atlas", app: "atlas" },
-];
-const SWITCHES: { spot: Extract<Spot, "lantern" | "neon">; lamp: Lamp; text: "lamp" | "neon" }[] = [
-  { spot: "lantern", lamp: "lantern", text: "lamp" },
-  { spot: "neon", lamp: "neon", text: "neon" },
 ];
 
 /** a phone's four views of the room (room.ts, STOPS), and the one it opens on */
@@ -70,6 +68,24 @@ export function RoomHome() {
       atlas: l.places,
     };
   }, [w, data, track, playing]);
+
+  // what the board over the desk can say, besides the name
+  const { weather, kind } = useWeather();
+  const temp = weather?.temp ?? null;
+  const { title, artist } = track ?? {};
+  useEffect(() => {
+    if (!r) return;
+    r.board.tell({
+      time: () => clockIn("Europe/Paris"),
+      city: "Toulouse",
+      sky: kind,
+      temp,
+      song: playing && title && artist ? { title, artist } : null,
+    });
+    return () => r.board.tell(null);
+  }, [r, kind, temp, playing, title, artist]);
+  /** where on the board a pointer is */
+  const facing = (e: React.PointerEvent | React.MouseEvent) => r?.board.under(r.camera, (e.clientX / window.innerWidth) * 2 - 1, 1 - (e.clientY / window.innerHeight) * 2) ?? null;
 
   // Poupie's ball
   const ball = useRef<Ball | null>(null);
@@ -246,21 +262,34 @@ export function RoomHome() {
           );
         })}
       </nav>
-      {SWITCHES.map(({ spot, lamp, text }) => (
-        <button
-          key={spot}
-          type="button"
-          className="room-spot room-switch"
-          data-spot={spot}
-          style={seat(spot)}
-          aria-label={w[text]}
-          onClick={(e) => {
-            if (!r) return;
-            e.currentTarget.setAttribute("aria-pressed", String(r.toggle(lamp)));
-            blip("toggle");
-          }}
-        />
-      ))}
+      <button
+        type="button"
+        className="room-spot room-switch"
+        data-spot="lantern"
+        style={seat("lantern")}
+        aria-label={w.lamp}
+        onClick={(e) => {
+          if (!r) return;
+          e.currentTarget.setAttribute("aria-pressed", String(r.toggle("lantern")));
+          blip("toggle");
+        }}
+      />
+      <button
+        type="button"
+        className="room-spot room-switch"
+        data-spot="board"
+        style={seat("board")}
+        aria-label={w.board}
+        onPointerMove={(e) => {
+          const at = e.pointerType === "mouse" ? facing(e) : null;
+          if (at) r?.board.brush(...at);
+        }}
+        onClick={(e) => {
+          // (a key has no place on it)
+          const at = e.detail ? facing(e) : null;
+          if (r?.board.press(...(at ?? []))) blip("clatter", { x: e.detail ? e.clientX : undefined });
+        }}
+      />
       <button
         type="button"
         className="room-spot room-switch"

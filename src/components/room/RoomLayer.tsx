@@ -1,6 +1,6 @@
 "use client";
 
-import { breathe, turn } from "./breathe";
+import { breathe } from "./breathe";
 import { wear } from "./tint";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -9,7 +9,7 @@ import { useSky } from "../os/sky";
 import { pinnedMs, sunScrub } from "../os/wallpaper/sunClock";
 import { publishSky } from "../os/wallpaper/publish";
 import type { Clear, Place, Room } from "./room";
-import { hidden, hold, holding, loaded, room, share, status, useRoom } from "./stage";
+import { hidden, holding, loaded, room, share, status, useRoom } from "./stage";
 import { Prints } from "./Prints";
 import { Idle } from "./Idle";
 import "./room.css";
@@ -156,7 +156,9 @@ export function RoomLayer() {
         const small = life > 0 || Math.min(window.innerWidth, window.innerHeight) < 700 || (navigator.hardwareConcurrency ?? 8) < 4;
         const [{ Room, pencil }, { loadRoom }, { loadLayer, loadTiny, ahead, refine }] = await Promise.all([import("./room"), import("./load"), import("./surface")]);
         // Poupie as she is at this hour comes with the room
-        const [now, then] = document.documentElement.dataset.sky === "night" ? ["nap", "dog"] : ["dog", "nap"];
+        // (at night she sleeps, but not where something is waiting for her: her car, the record)
+        const naps = document.documentElement.dataset.sky === "night" && placeRef.current !== "atlas" && placeRef.current !== "now";
+        const [now, then] = naps ? ["nap", "dog"] : ["dog", "nap"];
         const [file, poupie] = await Promise.all([loadRoom(`${BASE}room.bin`, (p) => loaded.set(p * BIN)), loadRoom(`${BASE}${now}.bin`), loadTiny(`${BASE}tiny.bin`)]);
         file.parts.push(...poupie.parts);
         let n = 0;
@@ -335,31 +337,13 @@ export function RoomLayer() {
     const base = () => (mode === "auto" ? Date.now() : pinnedMs(mode, new Date()));
     r.light(sunScrub.get() ?? base());
     let raf = 0;
-    let painter: import("./outside").Outside | null = null;
-    let dead = false;
-    const paint = () => {
-      painter?.paint(sunScrub.get() ?? base());
-      if (painter) r.outside(painter.texture);
-    };
-    void hold(
-      import("./outside").then(async ({ Outside }) => {
-        const view = r.view ?? (await Outside.make());
-        await turn(view);
-        if (dead) return;
-        painter = view;
-        r.setPainter(painter);
-        paint();
-      })
-    );
     const un = sunScrub.subscribe(() => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         r.light(sunScrub.get() ?? base());
-        paint();
       });
     });
     return () => {
-      dead = true;
       un();
       cancelAnimationFrame(raf);
     };

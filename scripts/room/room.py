@@ -34,7 +34,7 @@ def shell():
     for x in (-W2 - 0.05, W2 + 0.05):
         t.box(x, -D / 2, 0, 0.1, D, H, "wallpaint", bevel=0)
     t.box(0, -D - 0.05, 0, 2 * W2 + 0.2, 0.1, H, "wallpaint", bevel=0)
-    t.box(0, -D / 2, -0.1, 2 * W2, D, 0.1, "floorpaint", bevel=0)
+    t.box(0, -D / 2, -0.1, 2 * W2, D, 0.1, "parquet", bevel=0)
     t.box(0, -D / 2, H, 2 * W2, D, 0.1, "wallpaint", bevel=0)
     # skirting
     for x in (-W2 + 0.012, W2 - 0.012):
@@ -269,52 +269,6 @@ def library():
     prop("potted_plant_04", (C - 0.12, -d + 0.15, 2.288), 0.4, 0.55, t.root, ratio=0.6)
 
 
-def neon():
-    """the name in bent glass: one tube per stroke, following the site's own pixel letters"""
-    letters, n, tall = art.strokes("Elliot Moreau")
-    px = 1.84 / n
-    t = Thing("neon", (1.95, -0.07, 2.1))
-    x0 = -n * px / 2
-    at = lambda c, y=0.0: (x0 + (c[0] + 0.5) * px, y, (tall - c[1] - 0.5) * px)
-    r = px * 0.25
-    for k, path in enumerate(letters):
-        ring = path[0] == path[-1] and len(path) > 3
-        if len(path) == 1:
-            t.ball(*at(path[0]), r * 1.25, "neon", seg=12)
-            continue
-        pts = [at(c) for c in (path[:-1] if ring else path)]
-        # corners bent over a flame, never square
-        soft = []
-        m = len(pts)
-        for i, p in enumerate(pts):
-            if not ring and i in (0, m - 1):
-                soft.append(p)
-                continue
-            q, w = pts[i - 1], pts[(i + 1) % m]
-            straight = all(abs((p[j] - q[j]) - (w[j] - p[j])) < 1e-6 for j in (0, 2))
-            if straight:
-                continue
-            for f, g in ((0.45, 0), (0.18, 0.05), (0.05, 0.18), (0, 0.45)):
-                soft.append(tuple(p[j] * (1 - f - g) + q[j] * f + w[j] * g for j in range(3)))
-        t.tube(soft, r, "neon", 10, closed=ring, smooth_path=False)
-        if not ring:
-            for p in (pts[0], pts[-1]):
-                t.ball(*p, r, "neon", seg=10)
-                # blacked-out electrodes going back to the wall
-                t.cyl(p[0], 0.0, p[2], r * 0.92, 0.06, "black", 8, turn=(-math.pi / 2, 0, 0), bevel=0)
-        # little glass stand-offs hold each stroke
-        for i in range(m // 4, m, max(4, m // 2)):
-            p = pts[i]
-            t.cyl(p[0], 0.004, p[2], 0.0035, 0.064, "glasspost", 8, turn=(-math.pi / 2, 0, 0), bevel=0)
-            t.cyl(p[0], 0.058, p[2], 0.009, 0.01, "steel", 10, turn=(-math.pi / 2, 0, 0), bevel=0)
-    # its transformer on the wall and the cord down to the desk
-    end = -x0 - 0.02
-    t.box(end + 0.0, 0.035, -0.17, 0.13, 0.05, 0.055, "black", bevel=0.008)
-    t.box(end + 0.0, 0.008, -0.155, 0.05, 0.004, 0.018, "cream", bevel=0.001)
-    t.tube([(end - 0.05, 0.02, 0.05), (end - 0.055, 0.045, -0.02), (end - 0.04, 0.045, -0.12)], 0.0035, "black", 6)
-    t.tube([(end + 0.066, 0.045, -0.15), (end + 0.085, 0.05, -0.3), (end + 0.08, 0.055, -0.8), (end + 0.082, 0.055, -1.32)], 0.0035, "black", 6)
-
-
 def keyboard(t, x, y, z, turn=0.0):
     k = t.child("keyboard", (x, y, z), (0.06, 0, turn))
     k.box(0, 0, 0, 0.32, 0.125, 0.02, "cream", bevel=0.007)
@@ -489,7 +443,7 @@ def desk():
     for k in range(7):
         a = k * 0.9
         s.rod((0.79 + 0.012 * math.cos(a), -0.2 + 0.012 * math.sin(a), 0.795), (0.79 + 0.045 * math.cos(a), -0.2 + 0.035 * math.sin(a), 0.93 + (k % 3) * 0.015), 0.0036, SPINES[k], 7)
-    # the picture ledge under the neon
+    # the picture ledge under the board
     t.box(1.82, -0.075, 1.6, 2.0, 0.13, 0.024, "oak", bevel=0.004)
     t.box(1.82, -0.136, 1.62, 2.0, 0.01, 0.016, "oak", bevel=0.003)
     g = t.child("ledge", (0, 0, 1.624))
@@ -524,6 +478,26 @@ def desk():
     g.lathe(2.26, -0.075, 0, [(0, 0), (0.03, 0), (0.042, 0.06), (0.037, 0.06), (0.034, 0.05), (0, 0.05)], "terracotta", 24)
     for px, pz, r, sz in ((0, 0.085, 0.024, 1.7), (0.03, 0.1, 0.011, 1.5), (-0.028, 0.085, 0.01, 1.4)):
         g.ball(2.26 + px, -0.075, pz, r, "leaf", (1, 1, sz), 14)
+
+
+def board():
+    """the board over the desk: a dark face the page fills with discs (src/components/room/board.ts), a slim case, a lamp"""
+    w, h = 1.632, 0.816
+    t = Thing("board", (1.95, 0, 2.03))
+    e = 0.009
+    t.box(0, -0.022, -e, w + 2 * e, 0.044, h + 2 * e, "black", bevel=0.002)
+    for z in (-e, h):
+        t.box(0, -0.029, z, w + 2 * e, 0.058, e, "black", bevel=0.0015)
+    for s in (-1, 1):
+        t.box(s * (w + e) / 2, -0.029, 0, e, 0.058, h, "black", bevel=0.0015)
+    t.sheet(0, -0.0446, h / 2, w, h, "dots", n=10)
+    # its light: a tube as long as the board, held out in front of its top edge
+    out, up = -0.205, h + 0.075
+    for s in (-1, 1):
+        x = s * w * 0.36
+        t.tube([(x, -0.03, h + e), (x, -0.06, up + 0.012), (x, out, up + 0.014)], 0.0055, "brass", 10)
+    t.cyl(-w * 0.46, out, up, 0.0125, w * 0.92, "brass", turn=(0, math.pi / 2, 0))
+    t.box(0, out + 0.004, up - 0.0145, w * 0.89, 0.013, 0.004, "tube", bevel=0)
 
 
 def records():
@@ -722,7 +696,7 @@ def middle():
 
 def lights():
     """a paper lantern over the room"""
-    t = Thing("lantern", (0.62, -2.3, 2.5))
+    t = Thing("lantern", (0.08, -2.3, 2.5))
     r = 0.21
     n = 22
     prof = []
@@ -744,12 +718,46 @@ def view(sky="day"):
     s.visible_shadow = False
 
 
+def panes(at, to):
+    """a window for a light at `at` to shine through, a third of the way to `to`: twelve panes, and a plant on the sill"""
+    rnd = random.Random(3)
+    f = (to - at).normalized()
+    r = f.cross(Vector((0, 0, 1))).normalized()
+    u = r.cross(f)
+    far = 0.34 * (to - at).length
+    V, F = [], []
+
+    def shape(pts, off=0.0):
+        F.append(range(len(V), len(V) + len(pts)))
+        V.extend(at + f * (far + off) + r * x + u * y for x, y in pts)
+
+    def bar(x, y, w, h):
+        shape([(x - w / 2, y - h / 2), (x + w / 2, y - h / 2), (x + w / 2, y + h / 2), (x - w / 2, y + h / 2)])
+
+    X, Y = 0.46, 0.4
+    for q in ((-X - 2, 0, 4, 6), (X + 2, 0, 4, 6), (0, Y + 2, 6, 4), (0, -Y - 2, 6, 4), (-X / 3, 0, 0.02, 2 * Y), (X / 3, 0, 0.02, 2 * Y), (0, -0.13, 2 * X, 0.02)):
+        bar(*q)
+    for _ in range(14):
+        x, y, a = rnd.uniform(-X, -X * 0.1), rnd.uniform(-Y, -Y * 0.15), rnd.uniform(-1.1, 1.2)
+        long, wide = rnd.uniform(0.12, 0.22), rnd.uniform(0.022, 0.042)
+        half = [(k / 8 * long, wide * math.sin(math.pi * k / 8) ** 0.8 if 0 < k < 8 else 0) for k in range(9)]
+        leaf = half + [(p, -q) for p, q in half[-2:0:-1]]
+        shape([(x + p * math.cos(a) - q * math.sin(a), y + p * math.sin(a) + q * math.cos(a)) for p, q in leaf], rnd.uniform(0, 0.02))
+    me = bpy.data.meshes.new("panes")
+    me.from_pydata(V, [], F)
+    o = bpy.data.objects.new("panes", me)
+    bpy.context.scene.collection.objects.link(o)
+    for k in ("camera", "diffuse", "glossy", "transmission"):
+        setattr(o, f"visible_{k}", False)
+    return o
+
+
 def build(sky="day"):
     shell()
     window()
     library()
     desk()
-    neon()
+    board()
     records()
     globe()
     travels()

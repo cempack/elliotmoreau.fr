@@ -13,8 +13,9 @@ BAKE, OUT = os.path.join(kit.CACHE, "bake"), os.path.join(kit.REPO, "public", "r
 os.makedirs(OUT, exist_ok=True)
 D = json.load(open(f"{BAKE}/room.json"))
 G = D["groups"]
-for f in os.listdir(OUT):  # (the photos are stills.mjs's)
-    if not f.startswith("still-") and os.path.isfile(os.path.join(OUT, f)):
+# what belongs to others stays: the photos (stills.mjs), the opening, the clouds, the projector, and the two pictures of Atlas
+for f in os.listdir(OUT):
+    if f.startswith(("l-", "t-", "room")) and f not in ("t-ground.webp", "t-world.webp"):
         os.remove(os.path.join(OUT, f))
 
 
@@ -107,6 +108,37 @@ for name, m in D["materials"].items():
 # ── meshes: plain colours go in one draw, textured materials in one each ──
 buf, head = bytearray(), []
 vpeak = {g: 1e-6 for g in G}
+def calm(z):
+    """
+    Light kept at the corners has the grain of its few rays, and nothing cleans it like the maps. Each corner
+    takes a little from those within a few centimetres that face the same way: more of their colour than of
+    their brightness, since a shadow has an edge and a tint has none.
+    """
+    e = np.concatenate([z["vi"][z["tl"][:, [a, b]]] for a, b in ((0, 1), (1, 2), (2, 0))])
+    e = np.unique(np.sort(e, 1), axis=0)
+    # (corners that share a place but not a face still touch)
+    n = np.zeros_like(z["co"])
+    np.add.at(n, z["vi"], z["no"])
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+    a, b = e.T
+    w = np.exp(-((np.linalg.norm(z["co"][a] - z["co"][b], axis=1) / 0.045) ** 2)) * np.clip((n[a] * n[b]).sum(1), 0, 1) ** 3
+    total = np.bincount(a, w, len(n)) + np.bincount(b, w, len(n))
+
+    def spread(v, times):
+        for _ in range(times):
+            s = np.stack([np.bincount(a, w * v[b, k], len(n)) + np.bincount(b, w * v[a, k], len(n)) for k in range(v.shape[1])], 1)
+            v = (v + 1.5 * s) / (1 + 1.5 * total[:, None])
+        return v
+
+    for g in G:
+        if f"vl_{g}" in z:
+            v = np.clip(np.nan_to_num(z[f"vl_{g}"]), 0, None)
+            # (a ray that found a lamp by chance)
+            y = v @ np.array((0.2126, 0.7152, 0.0722))
+            tint, light = spread(v, 14), spread(y[:, None], 3)[:, 0]
+            z[f"vl_{g}"] = (tint * (light / np.maximum(tint @ np.array((0.2126, 0.7152, 0.0722)), 1e-7))[:, None]).astype(np.float32)
+
+
 raw = []
 for x in D["meshes"]:
     z = dict(np.load(f"{BAKE}/{x['key']}.npz"))
@@ -120,6 +152,8 @@ for x in D["meshes"]:
             v = np.nan_to_num(z[k])
             fit = np.linalg.lstsq(Y, np.minimum(v, np.percentile(v, 98)), rcond=None)[0]
             z[k] = np.maximum(Y @ fit, v.mean(0) * 0.12).astype(np.float32)
+    if not x["big"]:
+        calm(z)
     raw.append((x, z))
     if not x["big"] and not x["glass"]:
         for g in G:
@@ -149,7 +183,22 @@ def put(a):
     return at
 
 
-FANCY = {"fur", "glass", "neon", "lantern", "lampglow", "eye", "vinyl", "label", "wallpaint", "floorpaint"}
+def even(z, vi):
+    """a flat sheet lit by its corners shows every grain of the light left in the bake: each takes the middle of its neighbours, then their mean"""
+    at = np.unique(vi)
+    far = np.linalg.norm(z["co"][at][:, None] - z["co"][at][None], axis=2)
+    near = far.copy()
+    np.fill_diagonal(near, np.inf)
+    near = far < 1.6 * np.median(np.where(near > 1e-5, near, np.inf).min(1))
+    for g in G:
+        if f"vl_{g}" not in z:
+            continue
+        v = np.nan_to_num(z[f"vl_{g}"][at])
+        v = np.stack([np.median(v[n], 0) for n in near])
+        z[f"vl_{g}"][at] = np.stack([v[n].mean(0) for n in near])
+
+
+FANCY = {"fur", "glass", "dots", "tube", "lantern", "lampglow", "eye", "vinyl", "label", "wallpaint", "floorpaint"}
 groups = {}
 for x, z in raw:
     for i, m in enumerate(x["materials"]):
@@ -167,6 +216,8 @@ for (node, big, name), items in groups.items():
         loops = tri.ravel()
         vi = z["vi"][loops]
         mt = materials[m]
+        if name == "dots":
+            even(z, vi)
         cols["p"].append(z["co"][vi])
         cols["n"].append(z["no"][loops])
         cols["t"].append(z["uv"][loops])
@@ -181,7 +232,7 @@ for (node, big, name), items in groups.items():
     N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
     lo, hi = P.min(0), P.max(0)
     span = np.maximum(hi - lo, 1e-4)
-    textured = name not in ("plain", "glass", "neon", "lantern", "lampglow", "eye", "wallpaint", "floorpaint")
+    textured = name not in ("plain", "glass", "dots", "tube", "lantern", "lampglow", "eye", "wallpaint", "floorpaint")
     T = np.concatenate(cols["t"])
     tlo, tspan = T.min(0), np.maximum(T.max(0) - T.min(0), 1e-5)
     columns = [((P - lo) / span * 65535 + 0.5).astype(np.uint16), np.round(N * 127).astype(np.int8).view(np.uint8).astype(np.uint16)]
@@ -190,7 +241,7 @@ for (node, big, name), items in groups.items():
         columns.append(((T - tlo) / tspan * 65535 + 0.5).astype(np.uint16)); names.append("t")
     if big:
         columns.append((np.clip(np.concatenate(cols["l"]), 0, 1) * 65535 + 0.5).astype(np.uint16)); names.append("l")
-    if name in ("plain", "fur"):
+    if name in ("plain", "fur", "dots", "tube"):
         columns.append((np.clip(np.concatenate(cols["c"]), 0, 1) * 255 + 0.5).astype(np.uint16)); names.append("c")
     if not big and name not in ("view", "glass"):
         columns.append((np.concatenate(cols["v"]) * 255 + 0.5).astype(np.uint16)); names.append("v")

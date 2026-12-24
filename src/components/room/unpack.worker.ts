@@ -3,12 +3,11 @@
  * is ready for the graphics card, so all that is left for the page is to hand
  * it over. The buffers change hands without being copied.
  */
-import { buildCity, type City } from "../os/wallpaper/city";
 import { readRoom, type RawRoom } from "./read";
 
-export type Ask = { id: number } & ({ room: string } | { picture: string | Blob; flip: boolean } | { city: [number, number] });
+export type Ask = { id: number } & ({ room: string } | { picture: string | Blob; flip: boolean });
 export type Pixels = { width: number; height: number; data: Uint8Array<ArrayBuffer> };
-export type Answer = { id: number } & ({ part: number } | { room: RawRoom } | { pixels: Pixels } | { city: City } | { failed: string });
+export type Answer = { id: number } & ({ part: number } | { room: RawRoom } | { pixels: Pixels } | { failed: string });
 
 const scope = self as unknown as { onmessage: (e: MessageEvent<Ask>) => void; postMessage: (a: Answer, give?: Transferable[]) => void };
 
@@ -34,9 +33,6 @@ scope.onmessage = async ({ data: ask }) => {
     if ("room" in ask) {
       const room = await readRoom(ask.room, (part) => scope.postMessage({ id, part }));
       scope.postMessage({ id, room }, room.parts.flatMap((p) => [p.index.buffer, ...p.attributes.map((a) => a[1].buffer)]));
-    } else if ("city" in ask) {
-      const city = buildCity(...ask.city);
-      scope.postMessage({ id, city }, [city.idx.buffer, city.vig.buffer, city.yw.buffer, city.codes.buffer]);
     } else {
       const p = await pixels(ask.picture, ask.flip);
       scope.postMessage({ id, pixels: p }, [p.data.buffer]);

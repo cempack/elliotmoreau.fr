@@ -4,7 +4,7 @@
   position: absolute;
   z-index: -1;
   inset: -90px -45% calc(-26px - var(--foot, 96px)) -64px;
-  background: radial-gradient(farthest-side at 0 100%, var(--paint) 46%, color-mix(in srgb, var(--paint) 60%, transparent) 70%, transparent);
+  background: radial-gradient(farthest-side at 0 100%, var(--paint) 50%, color-mix(in srgb, var(--paint) 74%, transparent) 72%, transparent);
   pointer-events: none;
 }
 .sign {

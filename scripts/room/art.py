@@ -1,4 +1,4 @@
-"""Pictures the room needs: the neon's letters, the rug, the screen, the airmail paper. All on a pixel grid."""
+"""Pictures the room needs: the rug, the screen, the airmail paper. All on a pixel grid."""
 import os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -7,69 +7,6 @@ from kit import CACHE, REPO
 FONT = os.path.join(REPO, "public/studio/pixel.ttf")
 OUT = os.path.join(CACHE, "art")
 os.makedirs(OUT, exist_ok=True)
-
-
-def letters(text):
-    """the pixels of a line in the site's font: EmPixel sits on a grid of 0.09 em"""
-    em, cell = 200, 18
-    f = ImageFont.truetype(FONT, em)
-    im = Image.new("L", (int(f.getlength(text)) + 80, 340))
-    ImageDraw.Draw(im).text((30, 40), text, 255, font=f)
-    x0, y0, x1, y1 = im.point(lambda v: 255 if v > 127 else 0).getbbox()
-    cols, rows = round((x1 - x0) / cell), round((y1 - y0) / cell)
-    at = lambda c, r: im.getpixel((min(im.width - 1, int(x0 + 1 + (c + 0.5) * cell)), min(im.height - 1, int(y0 + 1 + (r + 0.5) * cell)))) > 127
-    return [[at(c, r) for c in range(cols)] for r in range(rows)]
-
-
-def strokes(text):
-    """the same letters as single strokes: lists of cells a glass tube can follow, the width and the height"""
-    em, cell = 200, 18
-    f = ImageFont.truetype(FONT, em)
-    out, x = [], 0
-    top = None
-    boxes = [f.getbbox(ch) for ch in text]
-    y0 = min(b[1] for b, ch in zip(boxes, text) if ch != " ")
-    rows = 0
-    for ch, b in zip(text, boxes):
-        if ch == " ":
-            x += 4
-            continue
-        im = Image.new("L", (int(b[2]) + 40, 400))
-        ImageDraw.Draw(im).text((0, 0), ch, 255, font=f)
-        bx = im.point(lambda v: 255 if v > 127 else 0).getbbox()
-        cols, high = round((bx[2] - bx[0]) / cell), round((bx[3] - bx[1]) / cell)
-        off = round((bx[1] - y0) / cell)
-        on = {(c, r) for c in range(cols) for r in range(high) if im.getpixel((int(bx[0] + (c + 0.5) * cell), int(bx[1] + (r + 0.5) * cell))) > 127}
-        rows = max(rows, off + high)
-        # neighbours: straight first, a diagonal only where nothing straight links the two
-        near = {p: set() for p in on}
-        for c, r in on:
-            for dc, dr in ((1, 0), (0, 1)):
-                if (c + dc, r + dr) in on:
-                    near[(c, r)].add((c + dc, r + dr)); near[(c + dc, r + dr)].add((c, r))
-        for c, r in on:
-            for dc in (-1, 1):
-                q = (c + dc, r + 1)
-                if q in on and (c + dc, r) not in on and (c, r + 1) not in on:
-                    near[(c, r)].add(q); near[q].add((c, r))
-        edges = {frozenset((p, q)) for p in on for q in near[p]}
-        lone = [p for p in on if not near[p]]
-        while edges:
-            left = lambda p: [q for q in sorted(near[p]) if frozenset((p, q)) in edges]
-            ends = sorted(p for p in on if len(left(p)) % 2) or sorted(p for p in on if left(p))
-            p = ends[0]
-            path = [p]
-            while left(p):
-                # keep going straight while we can
-                d = (p[0] - path[-2][0], p[1] - path[-2][1]) if len(path) > 1 else None
-                q = min(left(p), key=lambda q: 0 if d == (q[0] - p[0], q[1] - p[1]) else 1)
-                edges.discard(frozenset((p, q)))
-                path.append(q)
-                p = q
-            out.append([(c + x, r + off) for c, r in path])
-        out += [[(c + x, r + off)] for c, r in lone]
-        x += cols + 1
-    return out, x - 1, rows
 
 
 CROSS = """
