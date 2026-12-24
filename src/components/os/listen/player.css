@@ -343,6 +343,10 @@ html:not([data-ink])[data-sky="day"] .player-apple img[data-for="deep"] {
   .player-rest small {
     font-size: 9.5px;
   }
+  /* (as long as it may be beside the search) */
+  .player-rest small:lang(fr) {
+    font-stretch: 78%;
+  }
   .player-more {
     inset: calc(58px + var(--big) + 20px) auto auto 6px;
     justify-items: start;
