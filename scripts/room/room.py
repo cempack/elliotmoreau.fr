@@ -696,7 +696,7 @@ def middle():
 
 def lights():
     """a paper lantern over the room"""
-    t = Thing("lantern", (0.62, -2.3, 2.5))
+    t = Thing("lantern", (0.08, -2.3, 2.5))
     r = 0.21
     n = 22
     prof = []

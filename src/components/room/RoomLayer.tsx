@@ -335,31 +335,13 @@ export function RoomLayer() {
     const base = () => (mode === "auto" ? Date.now() : pinnedMs(mode, new Date()));
     r.light(sunScrub.get() ?? base());
     let raf = 0;
-    let painter: import("./outside").Outside | null = null;
-    let dead = false;
-    const paint = () => {
-      painter?.paint(sunScrub.get() ?? base());
-      if (painter) r.outside(painter.texture);
-    };
-    void hold(
-      import("./outside").then(async ({ Outside }) => {
-        const view = r.view ?? (await Outside.make());
-        await turn(view);
-        if (dead) return;
-        painter = view;
-        r.setPainter(painter);
-        paint();
-      })
-    );
     const un = sunScrub.subscribe(() => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         r.light(sunScrub.get() ?? base());
-        paint();
       });
     });
     return () => {
-      dead = true;
       un();
       cancelAnimationFrame(raf);
     };

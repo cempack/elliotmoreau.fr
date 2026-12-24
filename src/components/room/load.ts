@@ -1,5 +1,4 @@
 import { BufferAttribute, BufferGeometry, Matrix4, type Texture } from "three";
-import type { City } from "../os/wallpaper/city";
 import { readRoom, type RawRoom } from "./read";
 import type { Answer, Ask, Pixels } from "./unpack.worker";
 
@@ -65,12 +64,6 @@ export async function loadRoom(url: string, progress?: (part: number) => void): 
     return { node, mat, mapped, geometry };
   });
   return { ...raw, parts, pivots: new Map(Object.entries(raw.pivots).map(([k, v]) => [k, new Matrix4().fromArray(v)])) };
-}
-
-/** the pixel city, drawn but not lit yet */
-export async function city(w: number, h: number): Promise<City> {
-  const a = await ask({ city: [w, h] });
-  return "city" in a ? a.city : (await import("../os/wallpaper/city")).buildCity(w, h);
 }
 
 /** a picture unpacked and, unless said otherwise, upside down as the graphics card wants it */

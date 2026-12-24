@@ -192,7 +192,7 @@ WARM = (1, 0.62, 0.32)
 # standing in it are drawn across the wall with the name, over the shelf and round the corner
 side = light("SPOT", "side", 1750, (1, 0.93, 0.82), (-2.7, -3.4, 2.75), spot_size=0.62, spot_blend=0.02, shadow_soft_size=0.012)
 panes = room.panes(side.location, Vector((1.95, 0, 2.0)))
-lantern_l = light("POINT", "lantern", 58, WARM, (0.62, -2.3, 2.5), shadow_soft_size=0.19)
+lantern_l = light("POINT", "lantern", 58, WARM, (0.22, -2.3, 2.5), shadow_soft_size=0.19)
 
 
 def aim(o, to):

@@ -108,6 +108,37 @@ for name, m in D["materials"].items():
 # ── meshes: plain colours go in one draw, textured materials in one each ──
 buf, head = bytearray(), []
 vpeak = {g: 1e-6 for g in G}
+def calm(z):
+    """
+    Light kept at the corners has the grain of its few rays, and nothing cleans it like the maps. Each corner
+    takes a little from those within a few centimetres that face the same way: more of their colour than of
+    their brightness, since a shadow has an edge and a tint has none.
+    """
+    e = np.concatenate([z["vi"][z["tl"][:, [a, b]]] for a, b in ((0, 1), (1, 2), (2, 0))])
+    e = np.unique(np.sort(e, 1), axis=0)
+    # (corners that share a place but not a face still touch)
+    n = np.zeros_like(z["co"])
+    np.add.at(n, z["vi"], z["no"])
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+    a, b = e.T
+    w = np.exp(-((np.linalg.norm(z["co"][a] - z["co"][b], axis=1) / 0.045) ** 2)) * np.clip((n[a] * n[b]).sum(1), 0, 1) ** 3
+    total = np.bincount(a, w, len(n)) + np.bincount(b, w, len(n))
+
+    def spread(v, times):
+        for _ in range(times):
+            s = np.stack([np.bincount(a, w * v[b, k], len(n)) + np.bincount(b, w * v[a, k], len(n)) for k in range(v.shape[1])], 1)
+            v = (v + 1.5 * s) / (1 + 1.5 * total[:, None])
+        return v
+
+    for g in G:
+        if f"vl_{g}" in z:
+            v = np.clip(np.nan_to_num(z[f"vl_{g}"]), 0, None)
+            # (a ray that found a lamp by chance)
+            y = v @ np.array((0.2126, 0.7152, 0.0722))
+            tint, light = spread(v, 14), spread(y[:, None], 3)[:, 0]
+            z[f"vl_{g}"] = (tint * (light / np.maximum(tint @ np.array((0.2126, 0.7152, 0.0722)), 1e-7))[:, None]).astype(np.float32)
+
+
 raw = []
 for x in D["meshes"]:
     z = dict(np.load(f"{BAKE}/{x['key']}.npz"))
@@ -121,6 +152,8 @@ for x in D["meshes"]:
             v = np.nan_to_num(z[k])
             fit = np.linalg.lstsq(Y, np.minimum(v, np.percentile(v, 98)), rcond=None)[0]
             z[k] = np.maximum(Y @ fit, v.mean(0) * 0.12).astype(np.float32)
+    if not x["big"]:
+        calm(z)
     raw.append((x, z))
     if not x["big"] and not x["glass"]:
         for g in G:

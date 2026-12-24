@@ -66,7 +66,7 @@ def run():
 
     index, body = {}, bytearray()
     names = {t for m in head["materials"].values() if not m.get("pixel") for t in (m.get("map"), m.get("normal"), m.get("orm")) if t}
-    for t in sorted(names | {"t-ground"}):  # (and the relief on the globe, apps/atlas/world/print.ts)
+    for t in sorted(names | {"t-ground", "g-paint", "g-light", "g-place"}):  # (and the relief on the globe, apps/atlas/world/print.ts; the view, river.ts)
         im = Image.open(f"{ROOM}/{t}.webp")
         im = im.convert("RGBA" if "A" in im.getbands() else "RGB")
         small = im.resize([max(64, s // 4) if s > 64 else s for s in im.size], Image.LANCZOS)

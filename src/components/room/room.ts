@@ -49,7 +49,9 @@ import { facing } from "../apps/work/frame";
 import { Gait, round, type Perch, type Stand } from "./gait";
 import { RUG, TOP } from "./rug";
 import { dress, glass, LightMix, picture, pictured, pictures, surface, type Shared } from "./surface";
+import { Motes, swing } from "./air";
 import { Board } from "./board";
+import { river, type River } from "./river";
 
 
 /**
@@ -102,7 +104,7 @@ export const SPOTS = {
   now: [-2.96, 0.64, 0.7, -2.46, 1.12, 2.0],
   atlas: [2.06, 0.3, 1.62, 2.88, 1.14, 2.4],
   poupie: [-0.16, 0.02, 2.24, 0.3, 0.5, 2.78],
-  lantern: [0.41, 2.28, 2.09, 0.83, 2.72, 2.51],
+  lantern: [-0.13, 2.28, 2.09, 0.29, 2.72, 2.51],
   board: [1.12, 2.02, 0, 2.78, 2.86, 0.06],
   window: [-0.98, 0.95, 0, 0.28, 2.4, 0],
   // the bare wall over the turntable, for the note (NOTE in now/places.ts)
@@ -193,6 +195,10 @@ export class Room {
   private readonly glow: Record<"dots" | "tube" | "lantern" | "lampglow", ShaderMaterial>;
   /** the name over the desk, and what else it has to say */
   readonly board: Board;
+  private readonly river: River;
+  private readonly motes: Motes;
+  /** the air at the open window: its own time, which stands still for whoever wants no movement, and the wind */
+  private readonly air = { value: new Vector2(40, 0) };
   private readonly pane: ShaderMaterial;
   private readonly crt: ShaderMaterial;
   /** Mail: the typewriter, its sheet, and the plane the sheet turns into */
@@ -203,8 +209,6 @@ export class Room {
   private chase = 0;
   private back = 0;
   private readonly chased = new Vector3();
-  /** paints what is outside; kept here so it outlives a change of hour */
-  view: import("./outside").Outside | null = null;
   /** called once each frame is drawn */
   private readonly after = new Set<() => void>();
   /** the page follows what was just drawn */
@@ -305,6 +309,8 @@ export class Room {
     s.shadow.radius = 2.2;
     s.target.position.set(0, 0.9, 3);
     this.scene.add(s, s.target);
+    this.motes = new Motes(this.air, s, o.small ? 70 : 150);
+    this.scene.add(this.motes);
 
     const glowing = (hot: [number, number, number], paper: boolean, body: [number, number, number] = [1, 1, 1]) =>
       new ShaderMaterial({
@@ -322,11 +328,8 @@ export class Room {
     this.board = new Board(this.shared, file.groups.length, o.calm);
     this.glow = { dots: this.board.material, tube: glowing([1.5, 1.15, 0.76], false), lantern: glowing([2.1, 1.3, 0.66], true, [1.12, 1.0, 0.83]), lampglow: glowing([3, 1.15, 0.42], true, [0.62, 0.13, 0.05]) };
 
-    this.pane = new ShaderMaterial({
-      uniforms: { uTex: { value: picture("/studio/day.png", { srgb: true, pixel: true }) }, uGain: { value: 1 }, uAt: { value: 0.8 }, uFit: { value: new Vector4(0, 0, 0, 0) } },
-      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-      fragmentShader: "uniform sampler2D uTex; uniform float uGain, uAt; uniform vec4 uFit; varying vec2 vUv; void main(){ vec2 q = (vUv - .5)*1.7 + vec2(uAt, .46); if(uFit.z > 0.) q = (q - uFit.xy)*uFit.zw + .5; else if(q.y < 0.) q.y = .14 - abs(mod(-q.y, .28) - .14); gl_FragColor = vec4(texture2D(uTex, q).rgb*uGain, 1.); }",
-    });
+    this.river = river(this.air, o.small);
+    this.pane = this.river.material;
 
     this.crt = new ShaderMaterial({
       side: DoubleSide,
@@ -450,8 +453,13 @@ export class Room {
   private readonly tubes: Mesh[] = [];
   /** who stays alive in front of the still picture */
   private get alive(): Object3D[] {
-    return [this.awake, this.curled, ...this.tubes, ...(this.parts.get("board") ?? []).filter((m) => m.material === this.board.material)];
+    const cloth = (this.parts.get("curtain") ?? []).filter((m) => (m.material as Material).name === "linen");
+    return [this.awake, this.curled, ...this.tubes, ...(this.parts.get("board") ?? []).filter((m) => m.material === this.board.material), ...cloth, ...(this.parts.get("lantern") ?? []), this.motes, ...this.panes];
   }
+  /** what is seen through the window, and the glass in front of it */
+  private readonly panes: Mesh[] = [];
+  /** the river runs too, but stays in the photograph: the edges of the balcony are mixed with it */
+  private readonly views: Mesh[] = [];
   private get lights(): Object3D[] {
     return this.scene.children.filter((x) => "isLight" in x);
   }
@@ -503,7 +511,7 @@ export class Room {
       else if (p.mat === "screen") m = this.crt;
       else if (p.mat === "dots" || p.mat === "tube" || p.mat === "lantern" || p.mat === "lampglow") m = this.glow[p.mat];
       else {
-        m = materials.get(key) ?? surface(file, p.mat, o.base, p.mapped, this.mix, this.shared, aniso, o.small);
+        m = materials.get(key) ?? surface(file, p.mat, o.base, p.mapped, this.mix, this.shared, aniso, o.small, this.air);
         if (!materials.has(key) && ["wallpaint", "green", "greenin"].includes(p.mat)) {
           this.painted.push(m as MeshStandardMaterial);
         }
@@ -519,7 +527,11 @@ export class Room {
       const lit = !["glass", "view", "dots", "tube", "lantern", "lampglow"].includes(p.mat);
       mesh.castShadow = lit;
       mesh.receiveShadow = lit;
-      if (p.mat === "glass") mesh.renderOrder = 5;
+      if (p.mat === "glass") {
+        mesh.renderOrder = 5;
+        this.panes.push(mesh);
+      }
+      if (p.mat === "view") this.views.push(mesh);
       if (p.mat === "screen") {
         this.measureTube(p.geometry);
         this.tubes.push(mesh);
@@ -625,17 +637,11 @@ export class Room {
     this.stale = true;
     return was;
   }
-  outside(t: Texture) {
-    this.scenery = t;
-    this.visit(this.abroad);
-  }
-  private scenery: Texture | null = null;
   private abroad: Texture | null = null;
   /** another country in the window for as long as it takes; null: Toulouse */
   visit(t: Texture | null) {
     this.abroad = t;
-    const view = t ?? this.scenery;
-    if (view) this.pane.uniforms.uTex.value = view;
+    this.river.visit(t);
     this.stale = true;
   }
 
@@ -904,10 +910,6 @@ export class Room {
     run();
     return () => void this.after.delete(run);
   }
-  setPainter(o: import("./outside").Outside) {
-    this.view = o;
-  }
-
   /** warm light on what the pointer is over */
   private hot: Spot | null = null;
   hover(s: Spot | null) {
@@ -934,6 +936,7 @@ export class Room {
     const h = (this.hour = hourAt(ms));
     if (was && Math.abs(was.r - h.paint.r) + Math.abs(was.g - h.paint.g) + Math.abs(was.b - h.paint.b) > 0.15) this.foretell();
     this.board.sun(h.elevation);
+    this.river.light(h);
     this.sun.color.copy(h.direct);
     this.sun.intensity = 1;
     this.sun.position.copy(this.sun.target.position).addScaledVector(h.toward, 11);
@@ -1023,7 +1026,8 @@ export class Room {
     this.pane.uniforms.uGain.value = h.view * up * (1 - 0.9 * out);
     this.crt.uniforms.uDay.value = h.weight.flat.x * (1 - out);
     // the lamp and the name on the wall would hang right in the picture: the one goes up, the other out of sight
-    for (const m of this.parts.get("lantern") ?? []) m.position.y = out * 1.1;
+    this.raised = out * 1.1;
+    swing(this.parts.get("lantern") ?? [], this.air.value.x, this.air.value.y, this.raised);
     for (const m of this.parts.get("board") ?? []) m.visible = out < 0.6 && !m.userData.away;
     // and Poupie sits in the light of the film
     for (const m of this.coat) m.color.setScalar(1 + 1.9 * out);
@@ -1051,6 +1055,8 @@ export class Room {
 
   private reflect() {
     const old = this.env;
+    const dusty = this.motes.visible;
+    this.motes.visible = false;
     // on a phone the small things, which nobody could find in a reflection, are left out of it
     const out: Object3D[] = [];
     if (this.o.small)
@@ -1060,6 +1066,7 @@ export class Room {
         x.layers.disable(0);
       });
     this.env = this.pm.fromScene(this.scene, 0, 0.05, 30, { size: this.o.small ? 128 : 256, position: this.shared.uBoxAt.value });
+    this.motes.visible = dusty;
     for (const x of out) x.layers.enable(0);
     this.scene.environment = this.env.texture;
     this.scene.environmentIntensity = 1;
@@ -1421,6 +1428,14 @@ export class Room {
     }
     this.fading = changed;
     this.shared.uTime.value = now / 1000;
+    if (!calm) {
+      const air = this.air.value;
+      air.x += Math.min(dt, 0.1);
+      air.y = Math.min(1, air.y + dt / 3);
+      swing(this.parts.get("lantern") ?? [], air.x, air.y, this.raised);
+      this.dust = toward(this.dust, this.at === "home" && !this.dimmed && this.wake >= 1 ? 1 : 0, 1.6, dt);
+      this.motes.light(this.dust * 0.28, this.rt.height);
+    } else this.motes.visible = false;
 
     // (still, until the drawn rug has given way to this one)
     if (this.travel < 1 && !(this.from.down && this.landing >= 0 && this.landing < 0.24)) this.travel = Math.min(1, this.travel + dt / this.lasts);
@@ -1662,7 +1677,7 @@ export class Room {
     this.gl.render(this.flatScene, this.flatCam);
   }
 
-  /** the painted city is only so wide: seen from the side, it slides along so its edge never shows */
+  /** the view is only so wide: seen from the side, it slides along so its edge never shows */
   private framed() {
     const { x, z } = this.camera.position;
     if (z < 0.2) return;
@@ -1679,6 +1694,9 @@ export class Room {
   }
 
   private tagged: Place | null = null;
+  /** how much dust is seen, and how far up the lamp has gone */
+  private dust = 0;
+  private raised = 0;
   private fading = false;
   private drawn = 0;
   private draw() {
@@ -1705,7 +1723,7 @@ export class Room {
     const fixed = this.brisk && !!still.full && this.travel >= 1 && from.every((v, i) => Math.abs(v - this.eyed[i]) < 1e-6);
     this.eyed = from;
     const seen = settled || fixed ? still.full! : this.rt;
-    if (settled) still.compose(gl, camera, this.alive, this.lights);
+    if (settled) still.compose(gl, camera, [...this.views, ...this.alive], this.lights);
     else {
       seen.resolveDepthBuffer = false;
       gl.setRenderTarget(seen);
