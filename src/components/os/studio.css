@@ -29,13 +29,17 @@ body .os-win .os-win-light {
   background: transparent;
   color: var(--quiet);
 }
-body .os-win .os-win-light:hover {
-  background: var(--rule);
-  color: var(--cream);
+@media (hover: hover) {
+  body .os-win .os-win-light:hover {
+    background: var(--rule);
+    color: var(--cream);
+  }
 }
-body .os-win .os-win-light--close:hover {
-  background: #ad413a;
-  color: white;
+@media (hover: hover) {
+  body .os-win .os-win-light--close:hover {
+    background: #ad413a;
+    color: white;
+  }
 }
 body .os-win .os-win-sub { color: var(--color-label-3); }
 @media (min-width: 768px) {
@@ -51,8 +55,10 @@ body .os-win .os-win-sub { color: var(--color-label-3); }
   color: var(--night);
   font-weight: 700;
 }
-.os-win .app-contact-btn--primary:hover {
-  background: var(--cream);
+@media (hover: hover) {
+  .os-win .app-contact-btn--primary:hover {
+    background: var(--cream);
+  }
 }
 .os-win .app-writing-prose {
   font-family: Georgia, serif;
@@ -119,8 +125,10 @@ body .os-off .os-off-power {
   border-radius: 8px;
   box-shadow: inset 0 2px var(--cream), 0 4px var(--color-ink-500);
 }
-body .os-off .os-off-power:hover {
-  background: var(--cream);
+@media (hover: hover) {
+  body .os-off .os-off-power:hover {
+    background: var(--cream);
+  }
 }
 html:has(.os-win, .window-desk, .room-home, .scene) {scrollbar-gutter:auto;}
 @media (max-width:767px) {

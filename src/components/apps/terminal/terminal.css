@@ -69,8 +69,10 @@
   fill: currentColor;
   shape-rendering: crispEdges;
 }
-.code-caret:hover {
-  scale: 1.06;
+@media (hover: hover) {
+  .code-caret:hover {
+    scale: 1.06;
+  }
 }
 .code-caret:active {
   scale: 0.94;
@@ -90,10 +92,17 @@
   box-shadow: inset 0 0 0 2px currentColor;
   cursor: pointer;
 }
-.code-names:is(:hover, [aria-pressed="true"]) {
+.code-names[aria-pressed="true"] {
   color: #0a1f4d;
   background: #fffdf8;
   box-shadow: none;
+}
+@media (hover: hover) {
+  .code-names:is(:hover, [aria-pressed="true"]) {
+    color: #0a1f4d;
+    background: #fffdf8;
+    box-shadow: none;
+  }
 }
 .code :is(.code-caret, .code-names):focus-visible {
   outline: 3px solid #fffdf8;
@@ -157,8 +166,10 @@
   .code-line {
     animation: code-in 0.4s 0.35s cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
   }
-  .code-caret:not([data-ready], :hover) {
-    animation: code-blink 1.1s steps(1) infinite;
+  @media (hover: hover) {
+    .code-caret:not([data-ready], :hover) {
+      animation: code-blink 1.1s steps(1) infinite;
+    }
   }
 }
 @keyframes code-in {

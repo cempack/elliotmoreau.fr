@@ -192,8 +192,15 @@ export function Slideshow() {
   const wide = () => window.innerWidth / window.innerHeight >= 1.15;
 
   const action = repo && actionOf(repo, kindOf(repo));
+  // (the arrows first: they stay under the pointer whatever the next project's own buttons say)
   const ways = repo && (
     <div>
+      <button type="button" data-round onClick={() => along(-1)} aria-label={w.previousProject}>
+        <Chevron back />
+      </button>
+      <button type="button" data-round onClick={() => along(1)} aria-label={w.nextProject}>
+        <Chevron />
+      </button>
       {action !== "code" && (
         <a href={siteOf(repo)} data-main target="_blank" rel="noopener noreferrer">
           {w.actions[action!]}
@@ -211,12 +218,6 @@ export function Slideshow() {
           <Speaker on={aloud} />
         </button>
       )}
-      <button type="button" data-round onClick={() => along(-1)} aria-label={w.previousProject}>
-        <Chevron back />
-      </button>
-      <button type="button" data-round onClick={() => along(1)} aria-label={w.nextProject}>
-        <Chevron />
-      </button>
     </div>
   );
 
@@ -293,11 +294,14 @@ export function Slideshow() {
         ))}
       </ul>
       {repo && (
-        <article className="sign" key={repo.name} aria-live="polite">
-          <h2>{titleOf(repo)}</h2>
-          <p>{plainOf(repo, lang)}</p>
+        <article className="sign" aria-live="polite">
+          <header key={repo.name}>
+            <h2>{titleOf(repo)}</h2>
+            <p>{plainOf(repo, lang)}</p>
+          </header>
           {flat && repo.film?.kind === "video" && (
             <video
+              key={repo.film.url}
               controls
               playsInline
               preload="none"

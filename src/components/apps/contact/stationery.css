@@ -121,8 +121,10 @@ body .os-win .postal > .app-contact-tw {
   background: var(--accent);
   padding: 12px 16px;
 }
-.os-win .postal .app-contact-sheet .app-contact-send:hover {
-  background: var(--cream);
+@media (hover: hover) {
+  .os-win .postal .app-contact-sheet .app-contact-send:hover {
+    background: var(--cream);
+  }
 }
 .postal .app-contact-kbd {
   color: inherit;
@@ -309,8 +311,10 @@ body .os-win .postal > .app-contact-tw {
   background: var(--accent);
   color: var(--night);
 }
-.postal-action:hover {
-  background: var(--cream);
+@media (hover: hover) {
+  .postal-action:hover {
+    background: var(--cream);
+  }
 }
 @media (max-width: 767px) {
   .os-win .app-contact-tab {
@@ -391,8 +395,10 @@ body .os-win .postal[data-phase="compose"] > .app-contact-sheet {
   background: #33203a0a;
   box-shadow: inset 0 0 0 1px #33203a33;
 }
-.postal .app-contact-sheet .app-contact-chip:hover::after {
-  background: #33203a17;
+@media (hover: hover) {
+  .postal .app-contact-sheet .app-contact-chip:hover::after {
+    background: #33203a17;
+  }
 }
 .postal .app-contact-sheet .app-contact-chip[aria-pressed="true"] {
   color: #fff6e6;
@@ -406,8 +412,10 @@ body .os-win .postal[data-phase="compose"] > .app-contact-sheet {
   color: #fff6e6;
   box-shadow: 0 3px 0 #7c241c;
 }
-.os-win .postal .app-contact-sheet .app-contact-send:hover {
-  background: #c4483a;
+@media (hover: hover) {
+  .os-win .postal .app-contact-sheet .app-contact-send:hover {
+    background: #c4483a;
+  }
 }
 .os-win .postal .app-contact-sheet .app-contact-send:active {
   translate: 0 2px;
@@ -478,11 +486,18 @@ body .os-win .postal[data-phase="compose"] > .app-contact-sheet {
 .app-contact-place .app-contact-profile-go {
   opacity: 0;
 }
-.app-contact-place .app-contact-profile:is(:hover, :focus-visible) .app-contact-profile-go {
+.app-contact-place .app-contact-profile:focus-visible .app-contact-profile-go {
   opacity: 1;
 }
-.app-contact-place .app-contact-profile:hover {
-  background: #fff6;
+@media (hover: hover) {
+  .app-contact-place .app-contact-profile:is(:hover, :focus-visible) .app-contact-profile-go {
+    opacity: 1;
+  }
+}
+@media (hover: hover) {
+  .app-contact-place .app-contact-profile:hover {
+    background: #fff6;
+  }
 }
 .os-win .app-contact-place .app-contact-profile-mark {
   --teeth: radial-gradient(circle 2.4px at 50% 50%, #0000 96%, #000);

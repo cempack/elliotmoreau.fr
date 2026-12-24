@@ -101,9 +101,11 @@ html[data-intro-up="first"]:not([data-intro="done"]) .os-wallpaper-weather {
     scale 0.2s var(--ease-out-quint);
   -webkit-tap-highlight-color: transparent;
 }
-.os-off-power:hover {
-  color: var(--color-label);
-  background: rgba(255, 255, 255, 0.07);
+@media (hover: hover) {
+  .os-off-power:hover {
+    color: var(--color-label);
+    background: rgba(255, 255, 255, 0.07);
+  }
 }
 .os-off-power:active {
   scale: 0.95;

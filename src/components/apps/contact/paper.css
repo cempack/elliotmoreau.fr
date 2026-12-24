@@ -479,9 +479,11 @@ body:has(.room-layer) .os-win.os-win[data-app="contact"]:has(.tw) {
 .tw-list b {
   font-weight: inherit;
 }
-.tw-list a:hover {
-  color: #fffdf8;
-  background: var(--ink);
+@media (hover: hover) {
+  .tw-list a:hover {
+    color: #fffdf8;
+    background: var(--ink);
+  }
 }
 .tw-list a:active {
   scale: 0.97;

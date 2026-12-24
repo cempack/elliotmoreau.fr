@@ -121,6 +121,12 @@
     opacity: 1;
   }
 }
+/* a record is on: its strip has that corner, on phones */
+@media (max-aspect-ratio: 115 / 100) and (max-width: 1023px) {
+  html[data-record] .room-home[data-live] .room-stops {
+    top: calc(var(--safe-top) + 58px);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .room-name {
     transition: opacity 0.12s;
