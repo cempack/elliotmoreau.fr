@@ -31,7 +31,7 @@ const ART: Record<View, string> = {
   now: "tape",
   settings: "admin-settings",
   system: "admin-system",
-  menu: "windows",
+  menu: "admin-menu",
 };
 const GROUPS: Pane[][] = [
   ["overview", "mail", "stats"],
