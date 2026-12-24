@@ -5,7 +5,6 @@ import type { Locale } from "@/i18n/config";
 
 export const PARIS_TZ = "Europe/Paris";
 export const SITE_REPO = "https://github.com/cempack/elliotmoreau.fr";
-export const BLOG_URL = "https://blog.elliotmoreau.fr";
 
 /** "{repo} pushed" + { repo: "x" } → "x pushed". */
 export function fill(template: string, vars: Record<string, string | number>) {

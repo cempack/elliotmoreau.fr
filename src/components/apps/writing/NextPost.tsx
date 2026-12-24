@@ -6,7 +6,6 @@ import { Chevron } from "@/components/Out";
 import { WinIcon } from "@/components/os/window/WinIcon";
 import { useI18n } from "@/i18n/client";
 import { useSignup } from "./signup";
-import { SIGNUP_URL } from "./util";
 
 /** an address, and the next post comes by email */
 export function NextPost({ onClose }: { /** where it takes the place of something else: puts that back */ onClose?: () => void }) {
@@ -57,14 +56,6 @@ export function NextPost({ onClose }: { /** where it takes the place of somethin
       )}
       <p id={`${id}-s`} aria-live="polite" data-bad={bad || undefined}>
         {state === "done" ? w.newsDone : state === "exists" ? w.newsExists : state === "invalid" ? w.newsInvalid : state === "error" ? w.newsError : w.memberBody}
-        {state === "error" && (
-          <>
-            {" "}
-            <a href={SIGNUP_URL} target="_blank" rel="noopener">
-              {w.newsFallback}
-            </a>
-          </>
-        )}
       </p>
     </form>
   );

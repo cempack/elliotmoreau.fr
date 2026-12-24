@@ -1,4 +1,4 @@
-import type { GhostPost } from "@/lib/ghost";
+import type { Post } from "@/lib/posts";
 import type { Clear } from "@/components/room/room";
 
 /**
@@ -27,7 +27,7 @@ const [BIG, SMALL, GAP] = [1.15, 0.92, 0.035];
 const AWAY = 1.5;
 
 /** the place of a post on the shelf, if it has one: newest first, left to right, as in the list */
-export function slotOf(posts: Pick<GhostPost, "slug">[], slug: string): number | null {
+export function slotOf(posts: Pick<Post, "slug">[], slug: string): number | null {
   const i = posts.findIndex((p) => p.slug === slug);
   return i < 0 || i >= HOLDS ? null : i;
 }

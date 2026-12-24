@@ -60,7 +60,13 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     // the Blog used to live at /writing: old links and search results land on the same post
+    // …and before that on a domain of its own: its feed, pages and posts are here now
+    const old = { has: [{ type: "host" as const, value: "blog.elliotmoreau.fr" }], permanent: true };
+    const site = "https://elliotmoreau.fr";
     return [
+      { ...old, source: "/rss", destination: `${site}/rss.xml` },
+      { ...old, source: "/:slug([a-z0-9-]+)", destination: `${site}/blog/:slug` },
+      { ...old, source: "/:path*", destination: `${site}/blog` },
       { source: "/writing/:path*", destination: "/blog/:path*", permanent: true },
       { source: "/:lang(en|fr)/writing/:path*", destination: "/:lang/blog/:path*", permanent: true },
       // the Terminal used to be a program of the computer in Projects
@@ -71,7 +77,11 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       // only this build's own folder: another build's files must not be kept under its name
-      beforeFiles: [{ source: `${ROOM}:file`, destination: "/room/:file" }],
+      beforeFiles: [
+        { source: `${ROOM}:file`, destination: "/room/:file" },
+        // the posts' pictures
+        { source: "/media/:name", destination: "/api/media/:name" },
+      ],
       // Only a locale may reach the [lang] routes. Paths the proxy lets
       // through untouched (anything with a dot, /_vercel, /apiary…) would
       // otherwise render a 404 for an unknown "lang" and cache it on disk

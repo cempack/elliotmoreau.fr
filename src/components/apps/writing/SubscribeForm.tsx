@@ -4,7 +4,6 @@ import { useId } from "react";
 import { useI18n } from "@/i18n/client";
 import { PressButton } from "@/components/ui/Pressable";
 import { useSignup } from "./signup";
-import { SIGNUP_URL } from "./util";
 
 /** The classic desktop's newsletter form; in the room it's a slip of paper (Slip.tsx). */
 export function SubscribeForm({ className = "" }: { className?: string }) {
@@ -46,14 +45,6 @@ export function SubscribeForm({ className = "" }: { className?: string }) {
       )}
       <p id={`${id}-status`} className="app-writing-news-status" data-tone={ok ? "ok" : bad ? "bad" : undefined} aria-live="polite">
         {status}
-        {state === "error" && (
-          <>
-            {" "}
-            <a href={SIGNUP_URL} target="_blank" rel="noopener" className="app-writing-news-fallback">
-              {w.newsFallback}
-            </a>
-          </>
-        )}
       </p>
     </form>
   );

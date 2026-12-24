@@ -11,7 +11,7 @@ import { useSound } from "@/lib/sound";
 import { Glass } from "@/components/os/Glass";
 import { useSiteData } from "@/components/os/SiteData";
 import { composite, paintPlateLayers, plateSeed } from "@/components/apps/writing/plate";
-import type { GhostPost } from "@/lib/ghost";
+import type { Post } from "@/lib/posts";
 import { useMinute } from "./time";
 import { afterTransition } from "@/hooks/useSettled";
 
@@ -96,7 +96,7 @@ function Newsprint({ seed, w, h }: { seed: string; w: number; h: number }) {
   return <canvas ref={ref} width={w} height={h} className="app-home-kiosk-print" aria-hidden />;
 }
 
-function Face({ post, kicker, minutes, date }: { post: GhostPost; kicker: string; minutes: string; date: string }) {
+function Face({ post, kicker, minutes, date }: { post: Post; kicker: string; minutes: string; date: string }) {
   return (
     <>
       <Newsprint seed={plateSeed(post)} w={60} h={19} />
@@ -190,7 +190,7 @@ export function LatestPostWidget() {
   const post = at(top);
   const next = at(top + 1);
 
-  const describe = (p: GhostPost) => {
+  const describe = (p: Post) => {
     const age = Date.parse(p.published_at);
     const fresh = !!now && now.getTime() - age < 7 * 86_400_000;
     return {

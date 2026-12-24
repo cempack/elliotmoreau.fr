@@ -1,3 +1,4 @@
+import type { BlogImage } from "@/lib/blog";
 import type { CurrentAway, LiveOverrides, NowContent, PlaceRow, ProjectsContent, Status } from "@/lib/content";
 
 /**
@@ -172,7 +173,6 @@ export type Overview = {
       smtp: boolean;
       imap: boolean;
       github: boolean;
-      ghost: boolean;
       spotify: boolean;
       turnstile: boolean;
       siteUrl: string;
@@ -211,3 +211,19 @@ export type Stats = {
   week: number[];
   since: string | null;
 };
+
+/** a picture for a post: sent as it is, the server scales it */
+export async function uploadImage(file: File): Promise<Res<BlogImage>> {
+  try {
+    const res = await fetch("/api/admin/image", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file, credentials: "same-origin" });
+    if (res.status === 401) {
+      window.dispatchEvent(new Event("emos-admin-expired"));
+      return { ok: false, error: "expired" };
+    }
+    // (413 may come from a server in front of ours, without a word)
+    const data = (await res.json().catch(() => null)) as Res<BlogImage> | null;
+    return data ?? { ok: false, error: res.status === 413 ? "big" : "failed" };
+  } catch {
+    return { ok: false, error: "offline" };
+  }
+}

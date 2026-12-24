@@ -61,7 +61,6 @@ const en = {
       minutes: "{n} min read",
       minutesShort: "{n} min",
       empty: "The first post is on its way.",
-      blog: "blog.elliotmoreau.fr",
       aria: "{title}, {minutes}, {date}. Open in the blog.",
       ariaEmpty: "No posts yet. Open the blog.",
       /** the poster's kicker: under a week old, or its tag */
@@ -146,7 +145,6 @@ const fr: typeof en = {
       minutes: "{n} min de lecture",
       minutesShort: "{n} min",
       empty: "Le premier article arrive bientôt.",
-      blog: "blog.elliotmoreau.fr",
       aria: "{title}, {minutes}, {date}. Ouvrir dans le blog.",
       ariaEmpty: "Pas encore d’article. Ouvrir le blog.",
       kickerNew: "Nouveau",

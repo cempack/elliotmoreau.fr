@@ -1,12 +1,12 @@
-import type { GhostPost } from "@/lib/ghost";
+import type { Post } from "@/lib/posts";
 import { wide } from "@/lib/letters";
 import { realImage } from "./util";
 
 /** a post as a book: its subject picks the cloth it's bound in and the print on its cover */
 
-type Bound = Pick<GhostPost, "slug" | "tags" | "feature_image">;
+type Bound = Pick<Post, "slug" | "tags" | "feature_image">;
 
-export function design(post: Pick<GhostPost, "slug" | "tags">) {
+export function design(post: Pick<Post, "slug" | "tags">) {
   const subject = [post.slug, ...post.tags.map((t) => t.slug)].join(" ");
   if (/font|type|design|lettering|typographie/i.test(subject)) return "type";
   if (/travel|photo|ireland|trip|voyage/i.test(subject)) return "coast";
@@ -44,8 +44,8 @@ const cloths: Record<ReturnType<typeof design>, string> = {
   clouds: "#2a63a8",
 };
 
-export const clothOf = (post: Pick<GhostPost, "slug" | "tags">) => cloths[design(post)];
-export const printOf = (post: Pick<GhostPost, "slug" | "tags">) => `/studio/scene-${prints[design(post)]}.png`;
+export const clothOf = (post: Pick<Post, "slug" | "tags">) => cloths[design(post)];
+export const printOf = (post: Pick<Post, "slug" | "tags">) => `/studio/scene-${prints[design(post)]}.png`;
 /** what the title page shows: the post's own picture, or its cover's print */
 export const pictureOf = (post: Bound) => realImage(post) ?? printOf(post);
 

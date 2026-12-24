@@ -10,6 +10,12 @@ import { env } from "../env";
 
 const MAX_BODY = 32 * 1024;
 
+/** a page of ours made the request (outside production: a page on the host it came to) */
+export function fromHere(req: Request) {
+  const origin = req.headers.get("origin");
+  return Boolean(origin && allowedOrigins(req).has(origin));
+}
+
 export function json(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 }
@@ -35,20 +41,19 @@ function allowedOrigins(req: Request) {
  * to send back as is (403 foreign origin, 415 not JSON, 413 too big, 400
  * unreadable).
  */
-export async function readJson(req: Request): Promise<Record<string, unknown> | Response> {
-  const origin = req.headers.get("origin");
-  if (!origin || !allowedOrigins(req).has(origin)) return json({ ok: false, error: "forbidden" }, 403);
+export async function readJson(req: Request, max = MAX_BODY): Promise<Record<string, unknown> | Response> {
+  if (!fromHere(req)) return json({ ok: false, error: "forbidden" }, 403);
   const type = (req.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
   if (type !== "application/json") return json({ ok: false, error: "invalid" }, 415);
   const declared = Number(req.headers.get("content-length") ?? 0);
-  if (declared > MAX_BODY) return json({ ok: false, error: "invalid" }, 413);
+  if (declared > max) return json({ ok: false, error: "invalid" }, 413);
   let text: string;
   try {
     text = await req.text();
   } catch {
     return json({ ok: false, error: "invalid" }, 400);
   }
-  if (text.length > MAX_BODY) return json({ ok: false, error: "invalid" }, 413);
+  if (text.length > max) return json({ ok: false, error: "invalid" }, 413);
   try {
     const v = JSON.parse(text) as unknown;
     if (!v || typeof v !== "object" || Array.isArray(v)) return json({ ok: false, error: "invalid" }, 400);
