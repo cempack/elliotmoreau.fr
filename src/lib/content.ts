@@ -187,6 +187,10 @@ export type ProjectNote = {
   title?: string;
   /** one sentence, no jargon (without it, GitHub's description shows) */
   plain?: L10n;
+  /** a project that isn't on GitHub: its own address. Its picture and film come from that page */
+  site?: string;
+  /** the address of a video or GIF for the projector, instead of the one found in its README or on its page */
+  film?: string;
 };
 
 /** Edited in the admin panel: each repo's note (keyed by its lowercased

@@ -36,6 +36,26 @@ export function Chevron({ back = false }: { back?: boolean }) {
   );
 }
 
+/** a loudspeaker: with its sound waves, or crossed out */
+export function Speaker({ on }: { on: boolean }) {
+  return (
+    <svg
+      aria-hidden
+      width="20"
+      height="20"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M2.5 7.6v4.8h3l4 3.4V4.2l-4 3.4Z" fill="currentColor" />
+      <path d={on ? "M12.8 7.4a3.7 3.7 0 0 1 0 5.2M15.2 5a7 7 0 0 1 0 10" : "m13 8 4 4m0-4-4 4"} />
+    </svg>
+  );
+}
+
 export function Expand({ restore = false }: { restore?: boolean }) {
   return (
     <svg

@@ -1,8 +1,9 @@
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace, Texture } from "three";
 import { crystal } from "@/lib/crystal";
+import type { FilmSource } from "@/lib/pageMedia";
 
 /** The projects as slides: their own picture, or crystals when there is none. */
-export type Slide = { name: string; src: string | null };
+export type Slide = { name: string; src: string | null; /** what it turns into once it has been looked at */ film?: FilmSource | null };
 
 const load = (src: string, w: number) =>
   new Promise<HTMLImageElement | null>((done) => {

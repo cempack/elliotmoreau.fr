@@ -16,6 +16,8 @@
  *  - `title`: a readable name when the repo's own is a slug. Optional.
  *  - `plain`: one sentence, no jargon. Optional: without it the GitHub
  *    description is shown.
+ *  - `site`: the address of a project that isn't on GitHub.
+ *  - `film`: a video or GIF to play, when the one found by itself won't do.
  *
  *  A repo missing from here still shows up: its shelf is guessed from its
  *  description, topics and website (see apps/work/kind.ts).
@@ -50,12 +52,13 @@ export const PROJECTS: Record<string, ProjectNote> = {
       fr: "Une page web pour surveiller et gérer des serveurs HPE.",
     },
   },
-  "jeu-du-dragon": {
+  incendera: {
     kind: "game",
-    title: "Jeu du Dragon",
+    title: "Incendera",
+    site: "https://incendera.com",
     plain: {
-      en: "A retro platformer: explore levels, collect coins, answer quizzes and face a legendary dragon.",
-      fr: "Un jeu de plateforme rétro : explorez des niveaux, ramassez des pièces, répondez aux quiz et affrontez un dragon légendaire.",
+      en: "An adventure game in your browser: go down into a temple where day never breaks, torch in hand, alone or up to four.",
+      fr: "Un jeu d’aventure dans le navigateur : descendez dans un temple où le jour ne se lève plus, une torche à la main, seul ou jusqu’à quatre.",
     },
   },
   "omarchy-dos-moos-theme": {

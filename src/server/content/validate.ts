@@ -17,6 +17,7 @@ import {
   type Status,
   type WorkHours,
 } from "@/lib/content";
+import { publicAddress } from "@/lib/pageMedia";
 import { ContentError } from "./errors";
 import { flatStrings, placeholders } from "@/i18n/base";
 
@@ -311,6 +312,10 @@ export function validateProjects(input: unknown): ProjectsContent {
     if (title) note.title = title;
     const plain = optL10n(n.plain, `notes.${name}.plain`, 240);
     if (plain) note.plain = plain;
+    for (const f of ["site", "film"] as const) {
+      const at = optText(n[f], `notes.${name}.${f}`, 300);
+      if (at) note[f] = publicAddress(at) ?? fail(`notes.${name}.${f}`, "Expected a link starting with https://.");
+    }
     notes[name] = note;
   }
   const seen = new Set<string>();

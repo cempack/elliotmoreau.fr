@@ -97,6 +97,16 @@
     right: 56px;
   }
 }
+.sign [data-sound] {
+  width: 46px;
+  padding: 0;
+}
+.show[data-flat] .sign video {
+  display: block;
+  width: 100%;
+  margin-top: 18px;
+  border-radius: 10px;
+}
 /* no 3D: the pictures themselves, on the hour's colour */
 .show[data-flat] {
   position: relative;

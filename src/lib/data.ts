@@ -3,13 +3,15 @@ import { ranking } from "./ranking";
 import { sampleAllowed } from "./deploy";
 import { cache } from "react";
 import { getLatestPosts, type GhostPost } from "./ghost";
-import { getActivity, getDayPushes, getPushes, getRepos, type ActivityInfo, type DayPush, type PushHistory, type RepoInfo } from "./github";
+import { getActivity, getDayPushes, getPushes, getReadme, getRepos, type ActivityInfo, type DayPush, type PushHistory, type RepoInfo } from "./github";
 import { getDayTracks, getSpotifyStatus, type DayTrack, type SpotifyStatus } from "./spotify";
 import { getWeather, type Weather } from "./weather";
 import { getTheme } from "./theme-source";
 import type { Theme } from "./theme";
 import { FIXTURE_ACTIVITY, FIXTURE_POSTS, FIXTURE_PUSHES, FIXTURE_REPOS, FIXTURE_SPOTIFY, fixtureDay } from "./fixtures";
 import { getSiteContent } from "@/server/content";
+import { getPage, getSites } from "@/server/projects/sites";
+import { filmKind, filmPath, type FilmSource } from "./pageMedia";
 import type { CurrentAway, NowContent, PlaceRow, PublicLive, Status } from "./content";
 
 export type Source = "live" | "sample" | "none";
@@ -55,10 +57,11 @@ export const getSiteData = cache(async (): Promise<SiteData> => {
   const { hiddenRepos, ...publicLive } = live;
   const hidden = new Set(hiddenRepos.map((n) => n.toLowerCase()));
   const skip = hidden.size ? (repo: string) => hidden.has(repo.toLowerCase()) : undefined;
-  const [posts, spotify, repos, activity, pushes, weather, theme] = await Promise.all([
+  const [posts, spotify, repos, sites, activity, pushes, weather, theme] = await Promise.all([
     getLatestPosts(12),
     live.showSpotify ? getSpotifyStatus().catch(() => null) : null,
     getRepos(),
+    getSites(projects.notes),
     getActivity(skip),
     getPushes(skip),
     getWeather(),
@@ -83,13 +86,17 @@ export const getSiteData = cache(async (): Promise<SiteData> => {
       const k = x.name.toLowerCase();
       const note = projects.notes[k];
       const rank = rankOf.get(k);
-      return { ...x, ...(note ? { note } : {}), ...(rank != null ? { rank } : {}) };
+      const film = note?.film ? { film: filmPath(x.name, filmKind(note.film)) } : {};
+      return { ...x, ...film, ...(note ? { note } : {}), ...(rank != null ? { rank } : {}) };
     });
+  // (one that's on GitHub after all is that repo)
+  const onGitHub = new Set(r.map((x) => x.name.toLowerCase()));
+  const all = [...r, ...sites.filter((x) => !onGitHub.has(x.name.toLowerCase()))];
   return {
     posts: p,
     spotify: s,
     // a repo says something on the site: GitHub's description, or the admin panel's sentence
-    repos: noted(skip ? r.filter((x) => !skip(x.name)) : r).filter((x) => x.description || x.note?.plain),
+    repos: noted(skip ? all.filter((x) => !skip(x.name)) : all).filter((x) => x.description || x.note?.plain),
     // live activity and pushes come filtered; the samples can name a hidden repo too
     activity: a && skip?.(a.repo) ? null : a,
     pushes: h && skip ? { ...h, days: h.days.filter((d) => !skip(d.repo)) } : h,
@@ -121,6 +128,21 @@ export async function isShownRepo(name: string) {
   const {live,projects}=getSiteContent();
   if (live.hiddenRepos.some((n) => n.toLowerCase() === k)) return false;
   return (await getRepos())?.some((r) => r.name.toLowerCase() === k && Boolean(r.description || projects.notes[k]?.plain)) ?? false;
+}
+
+/** Where a project the site shows has its picture and film; null for any other name. */
+export async function projectMedia(name: string): Promise<{ pictures: string[]; film: FilmSource | null } | null> {
+  const { live, projects } = getSiteContent();
+  const k = name.toLowerCase();
+  const note = projects.notes[k];
+  const set = note?.film ? { url: note.film, kind: filmKind(note.film) } : null;
+  if (await isShownRepo(name)) {
+    const doc = await getReadme(name);
+    return { pictures: doc?.images.map((i) => i.url) ?? [], film: set ?? doc?.film ?? null };
+  }
+  if (!note?.site || !note.plain || live.hiddenRepos.some((n) => n.toLowerCase() === k)) return null;
+  const page = await getPage(note.site);
+  return { pictures: page?.picture ? [page.picture] : [], film: set ?? page?.film ?? null };
 }
 
 export type DayData = { tracks: DayTrack[]; pushes: DayPush[] };

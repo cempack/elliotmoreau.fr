@@ -4,7 +4,7 @@
  * out. A project in neither follows, the most recently worked on first.
  */
 const BEST_FIRST = [
-  "jeu-du-dragon",
+  "incendera",
   "euclide",
   "2026_1584_stratus",
   "facteur",
