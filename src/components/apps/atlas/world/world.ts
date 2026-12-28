@@ -133,7 +133,6 @@ export class World implements Fixture, Stage {
   private told = 0;
   private rise = 1;
   private angle = 0;
-  private angleTo: number | null = null;
   private twist = 0;
   /** how much of the trip's thread is out, 0 to 1, and where it is going */
   private spun = 1;
@@ -682,7 +681,6 @@ export class World implements Fixture, Stage {
     this.held = true;
     this.drift.set(0, 0);
     this.twist = 0;
-    this.angleTo = null;
     if (this.flight) {
       const { plane } = this.flight;
       this.endFlight();

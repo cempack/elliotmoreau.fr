@@ -127,3 +127,30 @@
   opacity: 0.45;
   scale: 1;
 }
+
+/* without the room: the land from above, where the rug would be */
+.journey-map {
+  position: absolute;
+  top: 74px;
+  right: clamp(22px, 4vw, 64px);
+  bottom: calc(var(--foot, 96px) + 26px);
+  width: 58vw;
+  height: calc(100% - 74px - var(--foot, 96px) - 26px);
+  object-fit: contain;
+  image-rendering: pixelated;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.journey-map[data-there="yes"] {
+  opacity: 1;
+}
+@media (max-aspect-ratio: 115 / 100) {
+  .journey-map {
+    left: 22px;
+    right: 22px;
+    bottom: auto;
+    width: calc(100% - 44px);
+    height: min(calc((100vw - 44px) * 72 / 104), calc(100% - 74px - var(--foot, 96px) - 26px - 230px));
+  }
+}

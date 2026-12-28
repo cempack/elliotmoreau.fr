@@ -299,9 +299,6 @@ html {
   ) {
   cursor: var(--cursor-text, text);
 }
-.app-writing-prose :where(p, li, blockquote, h2, h3, h4, h5, h6, figcaption, pre, td, th, dt, dd) {
-  cursor: var(--cursor-text, text);
-}
 :focus-visible {
   outline: 2px solid var(--color-signal);
   outline-offset: 3px;
@@ -386,73 +383,4 @@ html[data-intro="done"] .em-intro {
   }
 }
 
-/* Monogram: the stand-in tile where there is no picture */
-.em-mono {
-  --em-mono-c: var(--color-signal);
-  position: relative;
-  container-type: size;
-  border-radius: 18%;
-  background: color-mix(in oklab, var(--em-mono-c) 14%, var(--color-ink-800));
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--em-mono-c) 28%, transparent);
-  color: var(--em-mono-c);
-  font-family: var(--font-mono);
-  font-weight: 600;
-}
-.em-mono[data-tone="1"] {
-  --em-mono-c: var(--color-ion);
-}
-.em-mono[data-tone="2"] {
-  --em-mono-c: var(--color-ember);
-}
-.em-mono[data-tone="3"] {
-  --em-mono-c: var(--color-flare);
-}
-.em-mono[data-tone="4"] {
-  --em-mono-c: var(--color-lilac);
-}
-.em-mono-t {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 34cqmin;
-  line-height: 1;
-  letter-spacing: -0.04em;
-}
-.em-mono-g {
-  position: absolute;
-  inset: 0;
-  width: 40cqmin;
-  height: 40cqmin;
-  margin: auto;
-}
-
 /* RepoArt: a repo's code as a pixel minimap */
-/* the file itself is unframed: tiles and stages draw their own frame */
-.em-repo {
-  display: block;
-}
-
-/* app glyphs (os/icons.tsx): a recolour eases (a new cover tinting Now's
-   headphones, the sky relighting the theme) and what only a live state
-   adds, Now's note while music plays, fades in */
-.os-glyph-px {
-  transition: fill 0.8s var(--ease-out-quint);
-}
-.os-glyph-px--added {
-  transition:
-    fill 0.8s var(--ease-out-quint),
-    opacity 0.5s var(--ease-out-quint);
-}
-@starting-style {
-  .os-glyph-px--added {
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .os-glyph-px,
-  .os-glyph-px--added {
-    transition: none;
-  }
-}

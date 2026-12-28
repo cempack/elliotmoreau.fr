@@ -16,33 +16,9 @@ export function scrollTop(): number {
   return s ? s.scrollTop : window.scrollY;
 }
 
-/** Largest scroll offset of the live scroller. */
-export function scrollMax(): number {
-  const s = scroller();
-  return s ? s.scrollHeight - s.clientHeight : document.documentElement.scrollHeight - window.innerHeight;
-}
-
-/** The scroller's top edge in viewport px (0 for the page). */
-export function scrollerTop(): number {
-  const s = scroller();
-  return s ? s.getBoundingClientRect().top : 0;
-}
-
-/** The scroller's bottom edge in viewport px (the viewport's for the page). */
-export function scrollerBottom(): number {
-  const s = scroller();
-  return s ? s.getBoundingClientRect().bottom : window.innerHeight;
-}
-
-/** An element's offset from the top of the scrolled content. */
-export function contentTop(el: Element): number {
-  return el.getBoundingClientRect().top - scrollerTop() + scrollTop();
-}
-
 export function scrollToY(y: number, smooth = false) {
   const s = scroller();
   const opts: ScrollToOptions = { top: Math.max(0, y), behavior: smooth ? "smooth" : "instant" };
   if (s) s.scrollTo(opts);
   else window.scrollTo(opts);
 }
-

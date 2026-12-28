@@ -1,4 +1,4 @@
-import { PIXEL_FOLD, PIXEL_GLYPHS } from "@/components/PixelLabel";
+import { PIXEL_GLYPHS } from "@/components/PixelLabel";
 import type { RGB, SkyLight } from "@/components/os/wallpaper/light";
 
 /**
@@ -55,51 +55,6 @@ const GLYPH_H = 5;
 const TRACK = 1;
 const SPACE = 2;
 
-/** pixel caps never had accents: fold them, and the narrow spaces Intl uses */
-export function pixelText(s: string) {
-  let out = "";
-  for (const raw of s.toUpperCase().replace(/[  ]/g, " ")) {
-    const ch = PIXEL_FOLD[raw] ?? raw;
-    if (ch === " " || PIXEL_GLYPHS[ch]) out += ch;
-  }
-  return out.replace(/\s+/g, " ").trim();
-}
-
-/** width of a line of pixel caps, in units */
-export function textWidth(s: string) {
-  let w = 0;
-  for (const ch of s) w += (ch === " " ? SPACE : GLYPH_W) + TRACK;
-  return Math.max(0, w - TRACK);
-}
-
-/** "7038" → "7 038": thousands apart by a thin pixel space, in either language */
-export const groupDigits = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
-
-/** The postmark's date, short, in the reader's language: "12 OCT 26". */
-export function stampDate(ms: number, lang: "en" | "fr") {
-  const s = new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "short", year: "2-digit" }).format(ms);
-  return pixelText(s.replace(/\./g, ""));
-}
-
-/** A name for the date-stamp: one line, or two at the most even word break. */
-export function ringName(name: string, max = 32): string[] {
-  const up = pixelText(name);
-  if (textWidth(up) <= max || !up.includes(" ")) return [up];
-  const words = up.split(" ");
-  let best: string[] = [up];
-  let score = Infinity;
-  for (let i = 1; i < words.length; i++) {
-    const a = words.slice(0, i).join(" ");
-    const b = words.slice(i).join(" ");
-    const s = Math.max(textWidth(a), textWidth(b));
-    if (s < score) {
-      score = s;
-      best = [a, b];
-    }
-  }
-  return best;
-}
-
 /* ───────────────────────────── layout ───────────────────────────── */
 
 type Rect = { x: number; y: number; w: number; h: number };
@@ -113,75 +68,6 @@ export type StampLayout = {
   ring: { cx: number; cy: number; r: number; lines: Text[] } | null;
   waves: { x0: number; x1: number; rows: number[] } | null;
 };
-
-/**
- * Where everything goes on a W × H stamp. The code and the value share the
- * top margin when they fit (the value drops to the bottom margin when they
- * don't); a visited place gets the postmark. On a stamp wide enough, the
- * date-stamp's lettering sits on a band of paper under the picture, never
- * over it (it has to read at night too), its ring crossing into the
- * picture and its waves running off the right edge; on a smaller one the
- * waves alone cross the picture.
- */
-export function layoutStamp(W: number, H: number, o: { code: string; value: string | null; ring: string[] | null; cancelled: boolean }): StampLayout {
-  const m = W >= 56 ? 5 : W >= 44 ? 4 : 3;
-  const textY = 3;
-  const artY = textY + GLYPH_H + 2;
-  const code = pixelText(o.code);
-  const value = o.value ? pixelText(o.value) : null;
-  const type: Text[] = [];
-  let bottom = m;
-  const cw = textWidth(code);
-  // on the mid-size stamp the lettering may run a pixel past the picture
-  const tm = W >= 44 && W < 56 ? m - 1 : m;
-  if (!value) type.push({ x: Math.round((W - cw) / 2), y: textY, text: code });
-  else {
-    type.push({ x: tm, y: textY, text: code });
-    const vw = textWidth(value);
-    if (cw + 6 + vw <= W - 2 * tm) type.push({ x: W - tm - vw, y: textY, text: value });
-    else {
-      bottom = 3 + GLYPH_H + 2;
-      type.push({ x: W - tm - vw, y: H - 3 - GLYPH_H, text: value });
-    }
-  }
-
-  let ring: StampLayout["ring"] = null;
-  if (o.ring && o.ring.length && W >= 44 && bottom === m) {
-    const lines = o.ring.slice(0, 3);
-    const bw = Math.max(...lines.map(textWidth));
-    const bh = lines.length * GLYPH_H + (lines.length - 1) * 2;
-    const top = H - 4 - bh;
-    const r = Math.max(15, Math.ceil(Math.hypot(bw / 2, bh / 2) + 2.5));
-    // the lettering starts just inside the perforations
-    const cx = Math.max(m - 1 + Math.ceil(bw / 2), Math.ceil(r * 0.45));
-    const cy = top + Math.floor(bh / 2);
-    const artH = top - 2 - artY;
-    if (bw <= W - 2 * (m - 1) && artH >= W * 0.5) {
-      bottom = H - top + 2;
-      ring = {
-        cx,
-        cy,
-        r,
-        lines: lines.map((t, i) => ({ x: cx - Math.floor(textWidth(t) / 2), y: top + i * (GLYPH_H + 2), text: t })),
-      };
-    }
-  }
-  const art: Rect = { x: m, y: artY, w: W - 2 * m, h: H - artY - bottom };
-
-  let waves: StampLayout["waves"] = null;
-  if (o.cancelled) {
-    if (ring) {
-      const gap = ring.lines.length > 1 ? 6 : 5;
-      const mid = ring.cy - 2;
-      waves = { x0: ring.cx + ring.r + 2, x1: W + 2, rows: [mid - gap, mid, mid + gap] };
-    } else {
-      const gap = Math.max(4, Math.round(art.h / 7));
-      const y0 = art.y + Math.round(art.h * 0.22);
-      waves = { x0: -2, x1: W + 2, rows: [y0, y0 + gap, y0 + 2 * gap] };
-    }
-  }
-  return { W, H, art, type, ring, waves };
-}
 
 /* ───────────────────────────── painting ───────────────────────────── */
 

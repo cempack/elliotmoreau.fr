@@ -22,16 +22,7 @@ export const G_COPY = cells(["####...", "#..#...", "#.####.", "###..#.", "..#..#
 export const G_CHECK = cells([".......", "......#", ".....#.", "#...#..", ".#.#...", "..#....", "......."]);
 /** paper plane in profile (macOS Mail's Send) */
 export const G_SEND = cells(["#......", "###....", ".####..", "..#####", ".####..", "###....", "#......"]);
-/** up arrow for the lime disc in the phone header (iOS Mail's Send) */
-export const G_SEND_UP = cells(["...#...", "..###..", ".#####.", "###.###", "...#...", "...#...", "...#..."]);
-/** out to another app */
-export const G_OPEN = cells(["..#####", "....###", "...####", "..###.#", ".###...", "###....", ".#....."]);
-export const G_DOWN = cells(["...#...", "...#...", "...#...", "#..#..#", ".#.#.#.", "..###..", "...#..."]);
-export const G_ARROW = cells([".......", "..####.", ".....#.", "....##.", "...#.#.", "..#....", ".#....."]);
 export const G_BACK = cells(["....#..", "...#...", "..#....", ".#.....", "..#....", "...#...", "....#.."]);
-export const G_CHEVRON = cells([".......", ".......", "#.....#", ".#...#.", "..#.#..", "...#...", "......."]);
-export const G_TERM = cells([".......", "#......", ".#.....", "..#....", ".#.....", "#..####", "......."]);
-export const G_RETRY = cells(["..###.#", ".#...##", "#...###", "#......", "#.....#", ".#...#.", "..###.."]);
 
 /* elsewhere: each network's mark, 9 × 9; generic pixel marks, not brand logos */
 /** angle brackets round a leaning stroke: code */

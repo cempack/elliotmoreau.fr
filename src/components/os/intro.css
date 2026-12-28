@@ -47,12 +47,6 @@ html[data-intro-bar] :is(.beam, .shelf) {
     opacity: 0;
   }
 }
-/* and the live weather holds off too (the arrival lands on the bare wallpaper, pixel for
-   pixel): its own fade-in starts over once the gate clears (wallpaper.css) */
-html[data-intro-up="first"]:not([data-intro="done"]) .os-wallpaper-weather {
-  opacity: 0;
-  animation: none;
-}
 
 /* ───────── Shut Down: the screen goes dark, one power button (Off.tsx) ───────── */
 

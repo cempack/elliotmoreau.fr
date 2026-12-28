@@ -192,10 +192,6 @@
 .st-tip[data-place="above"][data-side="right"] {
   transform: translate(-16px, -100%);
 }
-.st-tip-row {
-  display: flex;
-  align-items: center;
-}
 
 /* ── the rest, two by two ── */
 .st-row {

@@ -283,8 +283,10 @@ body:has(.room-layer) .os-win.os-win[data-app="contact"]:has(.tw) {
   justify-content: space-between;
   gap: 12px;
 }
+/* (beside it, what is kept of the letter comes first to the eye and last to the keyboard) */
 .tw-send {
   position: relative;
+  order: 1;
   display: flex;
   flex: none;
   align-items: center;
@@ -815,7 +817,6 @@ body:has(.tw[data-typing]) .os-win[data-app="contact"] .os-bare-tools {
   }
   /* a round key, ring and all */
   .tw-send {
-    order: 1;
     width: 108px;
     height: 108px;
     margin: 0;
@@ -830,9 +831,6 @@ body:has(.tw[data-typing]) .os-win[data-app="contact"] .os-bare-tools {
   .tw-send svg {
     width: 28px;
     height: 28px;
-  }
-  .tw-private {
-    order: 0;
   }
   .tw-note {
     order: 2;

@@ -30,7 +30,6 @@ export const openingScript = (base: string) => `(() => {
   let known = false;
   try {
     known = !!localStorage.getItem("em-arrivals");
-    if (localStorage.getItem("em-classic-desktop") === "1") return;
   } catch {}
   const sky = root.dataset.sky || "day", w = innerWidth, h = innerHeight, shape = w / h < 1.15 ? "tall" : "wide";
   const o = {w, h, ratio: Math.min(devicePixelRatio || 1, ${SHARP}), sky, quick: known,

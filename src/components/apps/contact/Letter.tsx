@@ -432,6 +432,10 @@ export function Letter({
           {says}
         </p>
       )}
+      <button type="submit" form={`${uid}-letter`} className="tw-send" disabled={busy} aria-keyshortcuts={isMac ? "Meta+Enter" : "Control+Enter"} title={isMac ? "⌘↵" : "Ctrl ↵"}>
+        <PixelGlyph cells={G_SEND} size={28} />
+        <span>{c.send}</span>
+      </button>
       {/* what's kept besides the letter, within reach before anyone writes (CNIL: tell people at collection) */}
       <details className="tw-private">
         <summary>
@@ -443,10 +447,6 @@ export function Letter({
           {guarded && ` ${c.privacyTurnstile}`}
         </p>
       </details>
-      <button type="submit" form={`${uid}-letter`} className="tw-send" disabled={busy} aria-keyshortcuts={isMac ? "Meta+Enter" : "Control+Enter"} title={isMac ? "⌘↵" : "Ctrl ↵"}>
-        <PixelGlyph cells={G_SEND} size={28} />
-        <span>{c.send}</span>
-      </button>
       {guarded && <div ref={humanBox} className="tw-human" data-asking={asking || undefined} />}
     </div>
   );

@@ -1,17 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Locale } from "@/i18n/config";
-
-export const PARIS_TZ = "Europe/Paris";
-export const SITE_REPO = "https://github.com/cempack/elliotmoreau.fr";
 
 /** "{repo} pushed" + { repo: "x" } → "x pushed". */
 export function fill(template: string, vars: Record<string, string | number>) {
   return template.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ""));
 }
-
-const intlLocale = (lang: Locale) => (lang === "fr" ? "fr-FR" : "en-GB");
 
 /**
  * Current time, `null` until mounted (hydration-safe), re-rendering on
@@ -44,30 +38,6 @@ export function useNow(step: "second" | "minute" = "minute") {
     };
   }, [step]);
   return now;
-}
-
-/** "Sat 10 Oct" / "sam. 10 oct." (Toulouse unless a zone is given). */
-export function fmtShortDate(d: Date, lang: Locale, timeZone = PARIS_TZ) {
-  return new Intl.DateTimeFormat(intlLocale(lang), {
-    timeZone,
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  })
-    .format(d)
-    .replace(",", "");
-}
-
-export function fmtLongDate(d: Date, lang: Locale) {
-  const s = new Intl.DateTimeFormat(intlLocale(lang), {
-    timeZone: PARIS_TZ,
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  })
-    .format(d)
-    .replace(",", "");
-  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 /**

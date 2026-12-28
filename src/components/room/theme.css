@@ -33,9 +33,6 @@ body:has(.room-layer)
   --popup-radius: 14px;
   color-scheme: light;
 }
-body:has(.room-layer) .app-admin-picker {
-  corner-shape: bevel;
-}
 
 /* ── the apps ── */
 @media (min-width: 1024px) and (min-height: 560px) {
@@ -180,15 +177,5 @@ body:has(.room-layer) .os-win[data-bare] .os-win-main {
 @media (prefers-reduced-motion: reduce) {
   body:has(.room-layer) .os-win[data-bare] .os-win-main {
     animation: none;
-  }
-}
-
-/* ── the real things stand beside the apps, so their drawings step out ── */
-body:has(.room-layer) .os-win:not([data-zoomed]) .app-contact-tw {
-  display: none;
-}
-@media (min-width: 1024px) and (min-height: 560px) {
-  body:has(.room-layer) .os-win:not([data-zoomed]) .rx-deck {
-    display: none;
   }
 }

@@ -60,15 +60,6 @@ body .os-win .os-win-sub { color: var(--color-label-3); }
     background: var(--cream);
   }
 }
-.os-win .app-writing-prose {
-  font-family: Georgia, serif;
-  font-size: clamp(18px, 2.1cqi, 21px);
-  line-height: 1.7;
-  color: var(--quiet);
-}
-.os-win .app-writing-article-head .app-writing-title {
-  line-height: 1.04;
-}
 /* Mail */
 .os-win .app-contact-views {
   padding-top: 1.5rem;
@@ -88,16 +79,6 @@ body .os-win .os-win-sub { color: var(--color-label-3); }
   .os-win .app-contact-views {
     padding-top: 16px;
   }
-  .os-win .app-contact-tw {
-    background: var(--night);
-  }
-}
-body .app-admin-panel .app-admin-section {
-  margin-inline: auto;
-}
-body .app-admin-section .app-admin-section-head {
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--rule);
 }
 body .os-off {
   background: var(--stage);
@@ -131,6 +112,3 @@ body .os-off .os-off-power {
   }
 }
 html:has(.os-win, .window-desk, .room-home, .scene) {scrollbar-gutter:auto;}
-@media (max-width:767px) {
-  .os-win .app-contact-compose .app-contact-title {font-size:32px;}
-}

@@ -1,3 +1,17 @@
+/* one screen: nothing in it scrolls */
+.app-home-scene {
+  position: relative;
+  height: 100svh;
+  min-height: 600px;
+  overflow: clip;
+  user-select: none;
+  -webkit-user-select: none;
+}
+@media (max-width: 767px), (pointer: coarse) and (max-height: 520px) {
+  .app-home-scene {
+    min-height: 0;
+  }
+}
 .room-home {
   position: fixed;
   inset: 0;

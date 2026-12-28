@@ -3,13 +3,6 @@ import { CanvasTexture, LinearFilter, MirroredRepeatWrapping, NearestFilter, SRG
 import { SHEET_W } from "./sheet";
 import { sleeveGrid } from "../apps/now/Cover";
 
-/**
- * What the page prints onto things in the room: the letter in the
- * typewriter as it's written, the posts' covers, the sleeve and label of
- * the record that's on.
- */
-
-const FONT = "EmPixel";
 
 function sheet(w: number, h: number) {
   const c = document.createElement("canvas");
@@ -26,7 +19,6 @@ function texture(c: HTMLCanvasElement) {
   t.magFilter = NearestFilter;
   return t;
 }
-const ready = () => document.fonts.load(`20px ${FONT}`).catch(() => []);
 const image = (src: string) =>
   new Promise<HTMLImageElement | null>((done) => {
     const im = new Image();
@@ -203,50 +195,3 @@ export async function sleeve(src: string | null | undefined, seed: string, px = 
   return texture(c);
 }
 
-/** the note taped up by the turntable: a heading, how to open it, then what it says as pairs of a small line and a big one */
-export async function note(title: string, lines: [string, string][], open: string) {
-  const [face] = await Promise.all([typeFace(), ready()]);
-  const { c, g } = sheet(896, 524);
-  // read from two metres away: big letters, and ink as black as the light on this wall leaves it
-  const black = "#0d090b";
-  g.imageSmoothingEnabled = true;
-  g.fillStyle = "#fffdf4";
-  g.fillRect(4, 20, 888, 500);
-  // printer paper: a green band every other line, and the holes that fed it through
-  g.fillStyle = "#c3dfc4";
-  for (let y = 128; y < 480; y += 256) g.fillRect(4, y, 888, 128);
-  g.fillStyle = "#a59b88";
-  for (const x of [50, 844]) for (let y = 20; y < 520; y += 14) g.fillRect(x, y, 2, 7);
-  g.globalCompositeOperation = "destination-out";
-  for (const x of [27, 869])
-    for (let y = 46; y < 512; y += 48) {
-      g.beginPath();
-      g.arc(x, y, 9, 0, Math.PI * 2);
-      g.fill();
-    }
-  g.globalCompositeOperation = "source-over";
-  g.fillStyle = black;
-  g.font = `72px ${FONT}`;
-  g.fillText(title, 74, 104);
-  g.fillStyle = "#a3200e";
-  g.font = `700 42px ${face}`;
-  g.textAlign = "right";
-  g.fillText(open, 820, 100);
-  g.fillRect(820 - g.measureText(open).width, 110, g.measureText(open).width, 4);
-  g.textAlign = "left";
-  g.fillStyle = black;
-  lines.slice(0, 3).forEach(([k, v], i) => {
-    const y = 128 + i * 128;
-    g.font = `700 36px ${face}`;
-    g.fillText(k, 74, y + 45);
-    g.font = `700 54px ${face}`;
-    let s = v;
-    while (g.measureText(s).width > 746 && s.length > 4) s = `${s.replace(/…$/, "").slice(0, -1).trimEnd()}…`;
-    g.fillText(s, 74, y + 101);
-  });
-  g.fillStyle = "#e3cf9c";
-  g.fillRect(350, 0, 196, 44);
-  const t = texture(c);
-  t.magFilter = LinearFilter;
-  return t;
-}

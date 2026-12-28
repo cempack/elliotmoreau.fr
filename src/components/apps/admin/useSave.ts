@@ -7,14 +7,15 @@ import { useSound } from "@/lib/sound";
 import { announceContentChange } from "@/lib/contentSync";
 import { rpc, type Fail } from "./api";
 import { useUnsaved } from "./route";
+import { saidIn } from "./said";
 import { fill } from "./ui";
 
 /** a failed call in words */
 export function useReason() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const c = t.admin.common;
   return (r: Fail) =>
-    r.error === "offline" || r.error === "unavailable" ? c.offline : r.error === "expired" ? c.expired : (r.message ?? c.wentWrong);
+    r.error === "offline" || r.error === "unavailable" ? c.offline : r.error === "expired" ? c.expired : (r.message ? saidIn(lang, r.message) : c.wentWrong);
 }
 
 /**

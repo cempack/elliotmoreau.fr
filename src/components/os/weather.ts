@@ -42,7 +42,3 @@ export function useWeather(): { weather: Weather | null; kind: WeatherKind } {
   }, [real, forced]);
 }
 
-/** -1 or 1: which way the wind pushes things across the scene. The view
-    faces south (east on the left), so a wind from the east or the autan's
-    south-east blows left to right. */
-export const windSide = (w: Weather | null) => (!w || Math.sin((w.windDir * Math.PI) / 180) >= 0 ? 1 : -1);

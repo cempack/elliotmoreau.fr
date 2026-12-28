@@ -25,7 +25,6 @@ import {
   PlaneGeometry,
   PMREMGenerator,
   Quaternion,
-  Raycaster,
   Euler,
   Scene,
   ShaderMaterial,
@@ -39,7 +38,6 @@ import {
 import { hourAt, type Hour } from "./hours";
 import { Written } from "./written";
 import type { Fixture, Host } from "./fixture";
-import { near } from "./near";
 import { Still } from "./still";
 import { breathe } from "./breathe";
 import { Rehearsal, drained, oneByOne } from "./rehearse";
@@ -48,11 +46,11 @@ import type { RoomFile } from "./load";
 import { facing } from "../apps/work/frame";
 import { Gait, round, type Perch, type Stand } from "./gait";
 import { RUG, TOP } from "./rug";
-import { dress, glass, LightMix, picture, pictured, pictures, surface, type Shared } from "./surface";
+import { glass, LightMix, picture, pictured, pictures, surface, type Shared } from "./surface";
 import { Motes, swing } from "./air";
 import { Board } from "./board";
 import { river, type River } from "./river";
-
+import { spill } from "./spill";
 
 /**
  * Elliot's room, running. Everything that moves in it lives here: the
@@ -193,6 +191,7 @@ export class Room {
   /** the sheers, drawn (1) while there is something to look at on the rug: at noon the sun falls right across it */
   private veil = 0;
   private wearing = false;
+  private readonly halo: ReturnType<typeof spill>;
   private readonly glow: Record<"dots" | "tube" | "lantern" | "lampglow", ShaderMaterial>;
   /** the name over the desk, and what else it has to say */
   readonly board: Board;
@@ -395,6 +394,9 @@ export class Room {
       this.scene.add(m);
     }
 
+    this.halo = spill();
+    this.scene.add(this.halo);
+
     // (named in the Terminal, they are left out of the code like everything else: written.ts)
     for (const m of [...Object.values(this.glow), this.crt, this.pane]) {
       m.uniforms.uSelf = { value: 0 };
@@ -595,41 +597,6 @@ export class Room {
       if (m?.name === material && "map" in m) pictured(m, t);
     });
     this.stale = true;
-  }
-  /** a note taped to the wall by the turntable, in the light that falls on that wall */
-  private pinned: Mesh<PlaneGeometry, MeshStandardMaterial> | null = null;
-  pin(t: Texture | null) {
-    this.stale = true;
-    if (this.pinned) this.pinned.visible = !!t;
-    if (!t) return;
-    if (this.pinned) {
-      this.pinned.material.map?.dispose();
-      this.pinned.material.map = t;
-      return;
-    }
-    const [x, y0, z0, , y1, z1] = SPOTS.wall;
-    const g = new PlaneGeometry(z1 - z0, y1 - y0, 6, 4);
-    const turned = new Matrix4().makeRotationY(Math.PI / 2).setPosition(x, (y0 + y1) / 2, (z0 + z1) / 2);
-    g.applyMatrix4(turned);
-    // where each corner's light is on the room's light picture: behind it, on the wall
-    const walls = near((this.parts.get("room") ?? []).filter((m) => m.geometry.hasAttribute("uv1")), new Box3(new Vector3(x - 0.3, y0 - 0.01, z0 - 0.01), new Vector3(x + 0.25, y1 + 0.01, z1 + 0.01)));
-    const p = g.getAttribute("position");
-    const uv = new Float32Array(p.count * 2);
-    const ray = new Raycaster();
-    for (let i = 0; i < p.count; i++) {
-      ray.set(new Vector3().fromBufferAttribute(p, i).setX(x + 0.2), new Vector3(-1, 0, 0));
-      const hit = ray.intersectObjects(walls, false).find((h) => h.uv1);
-      if (!hit) return void g.dispose();
-      hit.uv1!.toArray(uv, i * 2);
-    }
-    g.setAttribute("uv1", new BufferAttribute(uv, 2));
-    const m = new MeshStandardMaterial({ map: t, roughness: 0.92, metalness: 0, alphaTest: 0.5, lightMap: this.mix.target.texture, lightMapIntensity: 0 });
-    // the wall's light is warm from the plaster; the paper is not plaster
-    m.color.setRGB(1.35, 1.5, 1.8);
-    dress(m, this.shared, this.file.groups.length, { mapped: true, print: true });
-    this.pinned = new Mesh(g, m);
-    this.pinned.receiveShadow = true;
-    this.scene.add(this.pinned);
   }
   /** what the old computer shows */
   screen(t: Texture): Texture {
@@ -930,9 +897,7 @@ export class Room {
 
   private sway = 0;
 
-  private last = 0;
   light(ms: number) {
-    this.last = ms;
     const was = this.hour?.paint;
     const h = (this.hour = hourAt(ms));
     if (was && Math.abs(was.r - h.paint.r) + Math.abs(was.g - h.paint.g) + Math.abs(was.b - h.paint.b) > 0.15) this.foretell();
@@ -1024,6 +989,7 @@ export class Room {
     this.glow.dots.uniforms.uOn.value = this.glow.tube.uniforms.uOn.value = this.lampOn.board;
     this.glow.lantern.uniforms.uOn.value = this.lampOn.lantern * up;
     this.glow.lampglow.uniforms.uOn.value = this.lampOn.shelf * up;
+    this.halo.material.uniforms.uOn.value = this.lampOn.desk * up;
     this.pane.uniforms.uGain.value = h.view * up * (1 - 0.9 * out);
     this.crt.uniforms.uDay.value = h.weight.flat.x * (1 - out);
     // the lamp and the name on the wall would hang right in the picture: the one goes up, the other out of sight

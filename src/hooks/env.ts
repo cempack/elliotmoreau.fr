@@ -4,14 +4,6 @@ import { useCallback, useSyncExternalStore } from "react";
 
 const noopSubscribe = () => () => {};
 
-/** False on the server and during hydration, true after mount. */
-export function useHydrated() {
-  return useSyncExternalStore(
-    noopSubscribe,
-    () => true,
-    () => false
-  );
-}
 
 /** Live media query, `serverValue` until hydrated. */
 export function useMedia(query: string, serverValue = false) {
@@ -39,10 +31,6 @@ export function useReduced() {
   return useMedia("(prefers-reduced-motion: reduce)");
 }
 
-/** Fine pointer with hover (mouse/trackpad), false on touch and during hydration. */
-export function useFinePointer() {
-  return useMedia("(hover: hover) and (pointer: fine)");
-}
 
 type UAData = { brands?: { brand: string }[] };
 

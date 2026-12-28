@@ -315,139 +315,11 @@
   }
 }
 
-/* WinNav: source list on ≥lg, segmented strip below */
-.os-win-nav-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.os-win-nav-item {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  width: 100%;
-  min-height: 2.25rem;
-  padding: 0.375rem 0.625rem;
-  border-radius: var(--radius-control);
-  color: var(--color-label-2);
-  font-size: var(--text-callout);
-  line-height: 1.2;
-  text-align: left;
-  transition: color 0.2s;
-}
-.os-win-nav-item::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  border-radius: inherit;
-  background: rgba(255, 255, 255, 0.05);
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-@media (hover: hover) {
-  .os-win-nav-item:hover {
-    color: var(--color-label);
-  }
-}
-@media (hover: hover) {
-  .os-win-nav-item:hover::after {
-    opacity: 1;
-  }
-}
-.os-win-nav-item[data-active] {
-  color: var(--color-label);
-}
-.os-win-nav-thumb {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  /* a quiet slab of light, no tint and no edge; the icon carries the accent */
-  background: color-mix(in srgb, var(--color-label) 7.5%, transparent);
-  animation: os-win-nav-thumb 0.18s var(--ease-out-quint) both;
-}
-@keyframes os-win-nav-thumb {
-  from {
-    opacity: 0;
-    scale: 0.96;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .os-win-nav-thumb {
-    animation: none;
-  }
-}
-.os-win-nav-icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 1rem;
-  color: var(--color-label-3);
-}
-.os-win-nav-item[data-active] .os-win-nav-icon {
-  color: var(--os-win-accent);
-}
-.os-win-nav-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.os-win-nav-count {
-  margin-left: auto;
-  color: var(--color-label-3);
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-}
-/* on the lit thumb label-3 drops below 4.5:1: lift it */
-.os-win-nav-item[data-active] .os-win-nav-count {
-  color: var(--color-label-2);
-}
-@media (max-width: 1023px) {
-  .os-win-nav-item {
-    width: auto;
-    padding: 0.375rem 0.875rem;
-    border-radius: 999px;
-    white-space: nowrap;
-    box-shadow: inset 0 0 0 1px var(--hairline);
-  }
-  .os-win-nav-item::after {
-    opacity: 1;
-  }
-  .os-win-nav-item[data-active] {
-    color: var(--color-ink-950);
-  }
-  .os-win-nav-item[data-active] .os-win-nav-icon,
-  .os-win-nav-item[data-active] .os-win-nav-count {
-    color: var(--color-ink-900);
-  }
-  .os-win-nav-thumb {
-    background: var(--os-win-accent);
-    box-shadow: none;
-  }
-  .os-win-nav-count {
-    margin-left: 0.125rem;
-  }
-}
-
 /* touch: bigger controls and targets */
 @media (pointer: coarse) {
   .os-win-light {
     width: 2.75rem;
     height: 2.75rem;
-  }
-  /* 44px targets: the strip's 36px pills reach out into the gaps around
-     them (the strip pads its top so the scroller doesn't clip the reach) */
-  .os-win-nav-item::before {
-    content: "";
-    position: absolute;
-    inset: -0.25rem -0.1875rem;
   }
 }
 @media (pointer: coarse) and (max-width: 1023px) {
@@ -460,14 +332,6 @@
 @media (pointer: coarse) and (min-width: 768px) {
   .os-win {
     --os-win-bar-h: 3.75rem;
-  }
-}
-@media (pointer: coarse) and (min-width: 1024px) {
-  .os-win-nav-item {
-    min-height: 2.75rem;
-  }
-  .os-win-nav-item::before {
-    inset: 0;
   }
 }
 
@@ -574,13 +438,6 @@
   }
   .os-win-bar::before {
     background: var(--color-ink-900);
-  }
-}
-/* the source list's quiet slab needs an edge here (the strip's pill is solid) */
-@media (prefers-contrast: more) and (min-width: 1024px) {
-  .os-win-nav-thumb {
-    background: color-mix(in srgb, var(--color-label) 14%, transparent);
-    box-shadow: inset 0 0 0 1px var(--color-label-2);
   }
 }
 @media (prefers-reduced-transparency: reduce) {

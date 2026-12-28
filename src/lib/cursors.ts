@@ -160,9 +160,3 @@ export function cursorCss(t: Pick<ThemeTokens, "label" | "label2" | "ink950">) {
   const plain = Object.entries(SPRITES).map(([name, s]) => `--cursor-${name}:${s.fallback}`);
   return `:root{${vars.join(";")}}@media (forced-colors:active){:root{${plain.join(";")}}}:root[data-cursor="system"]{${plain.join(";")}}`;
 }
-
-/** the sprites as SVG markup, for previews */
-export function cursorSvgs(t: Pick<ThemeTokens, "label" | "label2" | "ink950">) {
-  const ink = { X: t.ink950, W: t.label, S: t.label2 };
-  return Object.fromEntries(Object.entries(SPRITES).map(([n, s]) => [n, svg(s, ink)]));
-}

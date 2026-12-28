@@ -1,17 +1,9 @@
 import { INK as ATLAS } from "@/components/apps/atlas/ink";
-import { PIXEL_FOLD, PIXEL_GLYPHS } from "@/components/PixelLabel";
 
 /**
- * A small software renderer for pixel scenes in the Atlas globe's inks
- * (Now's code city, the typewriter under each post): flat faces, an orthographic
- * camera that looks down a little, a z-buffer, a shadow map from the sun's
- * side, and flat light Bayer-dithered onto colour ramps, painted into
- * whole 3px cells on the CPU. Objects stand on a turntable that carries the
- * globe's grid and a dotted rim. Cells nothing covers stay transparent, so
- * the scene sits on whatever card holds it.
+ * The inks and the small vector sums of the site's pixel objects: the Dock's
+ * miniatures and the sky of a post's plate, drawn cell by cell on the CPU.
  */
-
-export const CELL = 3;
 
 export type V3 = [number, number, number];
 type RGB = readonly [number, number, number];
@@ -39,31 +31,7 @@ const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 /** 4×4 Bayer threshold for a cell, in (0, 1) */
 export const b4 = (x: number, y: number) => (B4[((y & 3) << 2) | (x & 3)] + 0.5) / 16;
 
-export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
-export const ease = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.pow(1 - t, 3));
-
-/** a stable pseudo-random number in [0, 1) for two integers */
-export function hash2(a: number, b: number) {
-  let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) >>> 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-
-/** a seeded xorshift */
-export function rng(seed: number) {
-  let s = seed >>> 0 || 1;
-  return () => {
-    s ^= s << 13;
-    s >>>= 0;
-    s ^= s >>> 17;
-    s ^= s << 5;
-    s >>>= 0;
-    return s / 4294967296;
-  };
-}
-
 export const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-export const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 export const mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
 export const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export const len = (a: V3) => Math.hypot(a[0], a[1], a[2]);
@@ -71,41 +39,6 @@ export const norm = (a: V3): V3 => {
   const l = len(a) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
 };
-
-/* ── the site's 3×5 capitals (PixelLabel), a few more marks for a typewriter ── */
-
-const MORE: Record<string, string[]> = {
-  ";": ["000", "010", "000", "010", "100"],
-  "!": ["010", "010", "010", "000", "010"],
-  "?": ["110", "001", "010", "000", "010"],
-  "(": ["010", "100", "100", "100", "010"],
-  ")": ["010", "001", "001", "001", "010"],
-};
-const GLYPH = new Map(Object.entries({ ...PIXEL_GLYPHS, ...MORE }).map(([k, rows]) => [k, rows.join("")]));
-const FOLD: Record<string, string> = { ...PIXEL_FOLD, "’": "'", "‘": "'", "–": "-", "—": "-", Œ: "O", Æ: "A" };
-
-/** a character as the pixel capitals have it: folded, upper case */
-export const foldChar = (ch: string) => {
-  const up = ch.toUpperCase();
-  return FOLD[up] ?? up;
-};
-/** a character's 15 cells, row by row ("1" lit), or null for a space or an unknown mark */
-export const glyphOf = (ch: string) => GLYPH.get(foldChar(ch)) ?? null;
-
-/** pixel capitals into a raster's colours, a cell each, 4 cells a letter */
-export function drawText(buf: Uint32Array, W: number, H: number, s: string, x: number, y: number, col: number) {
-  for (const ch of s) {
-    const g = ch === " " ? null : glyphOf(ch);
-    if (g)
-      for (let i = 0; i < 15; i++) {
-        if (g[i] !== "1") continue;
-        const X = x + (i % 3);
-        const Y = y + ((i / 3) | 0);
-        if (X >= 0 && Y >= 0 && X < W && Y < H) buf[Y * W + X] = col;
-      }
-    x += ch === " " ? 2 : 4;
-  }
-}
 
 /* ═════════════ faces ═════════════ */
 
@@ -507,135 +440,4 @@ export function halo(R: Raster, cx: number, cy: number, r: number) {
     halos.set(R, hit);
   }
   c.set(hit.px);
-}
-
-/* ═════════════ the canvas and its loop ═════════════ */
-
-export type PixelLoop = {
-  /** paint as soon as possible (something changed) */
-  wake: () => void;
-  /** seconds since the loop started */
-  clock: () => number;
-  /** the raster on screen now (null before the first layout) */
-  raster: () => Raster | null;
-  dispose: () => void;
-};
-
-/**
- * Runs a scene in a canvas of whole cells, scaled up crisp by CSS: sized by
- * a ResizeObserver on `host`, painted only while on screen and the tab is
- * visible, never more than 30 times a second, and only when the scene says
- * the picture will have changed: `frame` paints and answers how many
- * seconds until it next needs to (0: the next frame, Infinity: not until
- * woken). A still scene costs nothing; a slow one wakes a few times a second.
- * `size` turns the host's size in CSS px into the raster's size in cells.
- */
-export function pixelLoop(opts: {
-  cell?: number;
-  host: HTMLElement;
-  canvas: HTMLCanvasElement;
-  size: (wPx: number, hPx: number) => [number, number];
-  frame: (R: Raster, t: number, dt: number) => number;
-}): PixelLoop {
-  const { host, canvas } = opts;
-  const T0 = performance.now();
-  const clock = () => (performance.now() - T0) / 1000;
-  let R: Raster | null = null;
-  let ctx: CanvasRenderingContext2D | null = null;
-  let img: ImageData | null = null;
-  let out: Uint32Array | null = null;
-  let visible = false;
-  let raf = 0;
-  let timer = 0;
-  let last = -1;
-  let lastPaint = -1;
-
-  const live = () => visible && !document.hidden;
-  const paint = () => {
-    if (!R || !ctx || !img || !out) return Infinity;
-    const t = clock();
-    const dt = last < 0 ? 0 : Math.min(1, t - last);
-    last = t;
-    const wait = opts.frame(R, t, dt);
-    out.set(R.c);
-    ctx.putImageData(img, 0, 0);
-    lastPaint = t;
-    return wait;
-  };
-  const schedule = (wait: number) => {
-    if (wait === Infinity || raf || timer) return;
-    if (wait <= 1 / 30) raf = requestAnimationFrame(tick);
-    else
-      timer = window.setTimeout(() => {
-        timer = 0;
-        if (!raf && live()) raf = requestAnimationFrame(tick);
-      }, wait * 1000);
-  };
-  function tick() {
-    raf = 0;
-    if (!live()) return;
-    if (clock() - lastPaint < 1 / 30 - 0.004) {
-      raf = requestAnimationFrame(tick);
-      return;
-    }
-    schedule(paint());
-  }
-  const wake = () => {
-    if (timer) {
-      clearTimeout(timer);
-      timer = 0;
-    }
-    if (!raf && live()) raf = requestAnimationFrame(tick);
-  };
-  const layout = () => {
-    const r = host.getBoundingClientRect();
-    const [w, h] = opts.size(r.width, r.height);
-    if (w < 8 || h < 8) return;
-    if (!R || R.w !== w || R.h !== h) {
-      canvas.width = w;
-      canvas.height = h;
-      canvas.style.width = `${w * (opts.cell ?? CELL)}px`;
-      canvas.style.height = `${h * (opts.cell ?? CELL)}px`;
-      ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      img = ctx.createImageData(w, h);
-      out = new Uint32Array(img.data.buffer);
-      R = makeRaster(w, h);
-    }
-    // repaint now (no stretched frame after a resize); off screen, the first frame waits until it shows
-    if (live()) {
-      if (raf) cancelAnimationFrame(raf);
-      raf = 0;
-      if (timer) clearTimeout(timer);
-      timer = 0;
-      schedule(paint());
-    }
-  };
-
-  const ro = new ResizeObserver(layout);
-  ro.observe(host);
-  const io = new IntersectionObserver(
-    ([e]) => {
-      visible = e.isIntersecting;
-      wake();
-    },
-    { rootMargin: "80px" }
-  );
-  io.observe(host);
-  const onVis = () => wake();
-  document.addEventListener("visibilitychange", onVis);
-  layout();
-
-  return {
-    wake,
-    clock,
-    raster: () => R,
-    dispose() {
-      cancelAnimationFrame(raf);
-      clearTimeout(timer);
-      ro.disconnect();
-      io.disconnect();
-      document.removeEventListener("visibilitychange", onVis);
-    },
-  };
 }

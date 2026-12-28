@@ -7,7 +7,6 @@ import { stripLocale } from "@/i18n/config";
 import { useSound } from "@/lib/sound";
 import { InlineScript } from "@/components/InlineScript";
 import { loaded, status } from "@/components/room/stage";
-import { useClassic } from "@/components/apps/home/deskMode";
 import { rememberArrival } from "../intro-script";
 import { playStartupChord } from "./chime";
 import { openingScript, PAGE_PART, SHARP, type Said } from "./opening-script";
@@ -27,7 +26,6 @@ const SCRIPT = openingScript(process.env.ROOM_FILES ?? "/room/");
 export function Opening({ onDone }: { onDone: () => void }) {
   const { t, lang } = useI18n();
   const { muted } = useSound();
-  const classic = useClassic();
   const home = stripLocale(usePathname()) === "/";
   const root = useRef<HTMLDivElement>(null);
   const [leaving, leave] = useState(false);
@@ -145,10 +143,10 @@ export function Opening({ onDone }: { onDone: () => void }) {
     };
   }, []);
 
-  // gone to another app through the Dock, or to the classic desktop: nothing left to open onto
+  // gone to another app through the Dock: nothing left to open onto
   useEffect(() => {
-    if (!home || classic) finish.current(true);
-  }, [home, classic]);
+    if (!home) finish.current(true);
+  }, [home]);
 
   return (
     <div ref={root} className="em-intro opening" data-leaving={leaving || undefined} role="status" suppressHydrationWarning>

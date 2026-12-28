@@ -1,10 +1,10 @@
-# elliotmoreau.fr — emOS
+# elliotmoreau.fr
 
 Personal site of Elliot Moreau, a student at Epitech in Toulouse. The home page is
 a room in 3D, lit by the real hour in Toulouse, and its objects are the apps: the
 old computer opens Projects, the bookcase Blog, the globe Atlas, the turntable Now
-and the red typewriter Mail. Around it sits **emOS**: a top bar, a Dock, Spotlight,
-a Terminal and a right-click menu that knows where you are.
+and the red typewriter Mail. Around it: a Dock, Search, a Terminal, and a right-click
+menu that knows where you are.
 Bilingual (EN at `/`, FR at `/fr`).
 
 Stack: Next.js 16 (App Router) · React 19 · TypeScript · Tailwind v4 ·
@@ -24,7 +24,6 @@ record sleeve, the letter as it is typed, the pins on the globe). `theme.css` an
   works over them. `?room=off` forces that, `?room=on` the opposite.
 - Reduced motion cuts from one place to the next and draws only when something changes.
 - A phone held upright gets four views of its own; a swipe steps between them.
-- Control Center switches the lamps, and goes back to the classic desktop.
 
 The room is modelled and lit ahead of time in Blender (`pip install bpy numpy pillow`,
 Python 3.13), from `scripts/room/`:
@@ -46,76 +45,46 @@ and `dots.ts` next to it draws what they show: Elliot's name, the time in Toulou
 Garonne, the song that is playing. The light across that wall comes from a window behind
 the visitor that nobody sees (`panes` in `room.py`); it belongs to the `flat` layer.
 
-## Around it
+## What the room turns into
 
-The same compact Dock opens the apps from every screen. Classic desktop brings
-back the draggable icons and widgets. On a first visit the name lights up tube by
-tube in the dark, then the room wakes around it; to watch it again, choose
-emOS → Replay intro with reduced motion off.
+Each app is a scene in the room (`src/components/apps/`), with the room's own parts behind it.
+Without WebGL each has a flat version that does the same.
 
-The Dock's icons are pixel models from
-`src/components/apps/home/miniatures.ts`. After editing their geometry or
-materials run `npx tsx scripts/desk/print.ts` to regenerate the still PNGs
-and the 17-frame Dock strips. Fine pointers can turn the miniatures with
-CSS alone. A Jack Russell sleeps above the bar and opens Now.
+- **Projects** (`work/`): the lights go out and a slide projector throws the project on a canvas:
+  its trailer or GIF, its picture, or a crystal of light made from its name when it has neither.
+  Order, descriptions and pictures come from Admin; `/api/repo/screen` only serves images
+  that are committed to the public repository.
+- **Atlas** (`atlas/`): the rug rises into the country, and Poupie drives the trip in a small car.
+  Stops are in `terrain.ts`. Land comes from `/api/relief`; home and coming places have no trip.
+- **Now** (`now/`): the rug becomes the record that is playing on Spotify. Listen plays a
+  30-second extract of that exact recording from Apple, in the site's own player
+  (`components/os/listen/`), which goes on from page to page.
+- **Blog** (`writing/`): the bookcase; a post is a book you take down and read.
+- **Mail** (`contact/`): the letter is typed on the sheet in the typewriter
+  (`components/room/machine.ts`). Send folds it into a paper plane that leaves by the window; if the
+  letter can't leave, it unfolds and goes back in.
+- **Terminal** (`terminal/`): the room written in code, until something is called by its name.
+- **404** (`notfound/`): lost in the clouds.
 
-Projects starts with the visible repositories and the order, descriptions
-and featured choice from Admin. Code City draws one building per
-repository: its height is the amount of code, its roof the language. The first project sits in
-the middle. Index and Grid offer category filters and local bookmarks.
-The project gallery opens full-size screenshots and the Files tab links to GitHub. Only the selected repository loads
-its history, languages, root files and releases. Grid previews use
-`/api/repo?name=…&view=readme` as tiles approach the viewport.
-`/api/repo/screen` checks the requested file path against the public project's
-README. Only images committed to that repository on GitHub are eligible.
-Next.js scales and caches the images. Projects without screenshots use
-README examples, descriptions and repository files. Select 3D to rotate
-the machine or zoom into the screen.
+On a first visit the room appears in the dust of a sunbeam. After changing
+`scripts/room/opening/`, run `npm run opening`. The Garonne in the window is modelled in
+`scripts/room/garonne.py` and lit by `river.ts`.
 
-Atlas opens on the room's globe: drag it, or pick a place and it turns there.
-Terrain is a rotatable relief map on a printed chart. The dashed lines in
-`src/components/apps/atlas/terrain.ts` connect remembered stops in Canada
-and Ireland. Home and upcoming places have no routes. Regenerate the
-detailed terrain with `npx tsx --conditions=react-server scripts/route-relief.ts`. The globe keeps the selected place, live sunlight, city
-lights and animated routes. Trips holds the stats and postcards.
-
-Now tunes through Spotify, GitHub, the Blog and the status from Admin.
-Use the dial, the arrow keys or the list to browse a channel. Activity
-groups plays, pushes and posts by date in Toulouse. Scrub the skyline
-to revisit the day. Widgets keeps the rearrangeable dashboard.
-
-The Jack Russell runs along the dock and hops down when there is room.
-He pauses on hover or keyboard focus and naps with reduced motion.
-
-Mail has no window: the letter is typed on the sheet in the typewriter,
-whose keys and ribbon follow along (`components/room/machine.ts`). Send
-folds the sheet into a paper plane that leaves by the window; if the
-letter can't leave, it unfolds and goes back in. Without the 3D room, or
-with reduced motion, the same sheet simply sends.
+The Dock's icons are pixel models from `src/components/apps/home/miniatures.ts`. After editing
+them, run `npx tsx scripts/desk/print.ts` to print the pictures again.
 
 Posts are written in Admin → Blog: they keep themselves as drafts, and
 only Publish or Update changes the site. Pictures are resized and kept
 in the database with them. /rss.xml is the feed, with whole posts, and a
-post goes out by email only when Send is pressed. Blog searches the
-latest 100 posts including their text. Books use feature images or typeset and illustrated
-covers. Saved books and reading positions stay in this browser.
+post goes out by email only when Send is pressed.
 
-## Rebuilding the artwork
+## Land
 
-Run `blender -b -P scripts/studio/series.py -- computer`
-from the repository root with Blender 4.3 to rebuild the workstation.
-For the other covers, replace `computer` with the WebP filename without
-its extension (e.g. `camera`, `block` or `air`). The small transparent objects
-use the same command with `icons.py` and the PNG basename (e.g. `plane`). To regenerate the pixel landscapes and the cat, run
-`python scripts/studio/art.py` with Playwright and Chromium installed.
-The local Courier Prime, Inter, JetBrains Mono, Literata and Pixelify Sans licenses are in
-`src/assets/fonts`.
-
-The Atlas uses precomputed terrain for the initial places and builds other
-landmasses on demand. After changing borders or terrain sampling, run
+The Atlas has the land of the first places ready and builds the others on demand.
+After changing borders or sampling, run
 `npx tsx --conditions=react-server scripts/relief-seed.ts` to refresh
-`src/server/relief/seed.json`. Boundaries come from Natural Earth.
-Elevation data comes from [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)
+`src/server/relief/seed.json`. Boundaries come from Natural Earth, heights from
+[Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)
 and [their sources](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 
 ## Run
@@ -193,7 +162,7 @@ of the IP for the spam and rate limits.
 src/
   app/[lang]/            one static build per locale (en, fr), ISR every 5 min
     layout.tsx           <html lang>, fonts, providers, OS shell, pre-paint script, base metadata
-    page.tsx             Desktop (+ Person JSON-LD)  ·  work/ blog/ atlas/ now/ contact/
+    page.tsx             the room (+ Person JSON-LD)  ·  work/ blog/ atlas/ now/ contact/
     opengraph-image.tsx  localized share cards (one per app), icon / icon1 / icon2 / apple-icon
     not-found.tsx        the 404 app, for notFound() inside a locale
   app/global-not-found.tsx  the 404 for every unmatched address (own <html>, same shell)
@@ -219,39 +188,26 @@ src/
   i18n/                  config, server getDict + appMetadata, client I18nProvider,
                          dict/<area>.ts (meta.ts = titles, descriptions, share cards),
                          base.ts (the strings as written, before admin edits)
-  components/os/         the shell: Wallpaper, Glass, MenuBar (+ panels), Dock,
-                         AppWindow (+ view transitions), Terminal, Intro (boot
-                         with the pixel name, lock screen), Spotlight commands,
-                         sky (Toulouse time), context/ (the right-click menu:
-                         useContextMenu(ref, build) per app, the OS menu elsewhere)
-  components/apps/       one folder per app (home = the Desktop, notfound)
-  components/ui/         primitives: CommandPalette, Sheet, SplitText, Marquee,
-                         Pressable
-  components/            pixel bits: PixelLabel, PixelWordmark, Monogram, glyphs
-  lib/motion.ts          house springs (physics-defined so gesture velocity is
-                         handed off), project() momentum, rubberband()
+  components/room/       the room (above), and what every scene shares: scene.css, sign.css
+  components/os/         around it: Dock, corner, Terminal, the opening (intro/), the player
+                         (listen/), sky (Toulouse time), context/ (the right-click menu)
+  components/apps/       one folder per app
+  components/ui/         Search (CommandPalette) and small primitives
+  lib/motion.ts          house springs and momentum
   lib/data.ts            server data for every app (posts, GitHub, Spotify),
                          sample fallbacks in lib/fixtures.ts
   lib/og.tsx             share cards + app icons (ImageResponse; fonts in assets/og)
-  lib/ttfx.ts pixelword.ts   the pixel wordmark: glyphs, bands, living field
   content/now.ts         hand-written /now content — edit me
 ```
 
-## Design system — Moss
+## Look
 
-Tokens live in `src/app/globals.css` (`@theme`), taken from my Omarchy
-theme: near-black greens (ink 950→500), warm paper text (`label`,
-`label-2`, `label-3`, all ≥4.5:1), a **signal** moss accent, plus **ion**
-(sage), **lilac**, **ember**, **flare**. Type is Inter (optical sizing) +
-JetBrains Mono (the top bar, titles, the lock screen). Surfaces are
-`<Glass>`: a dark, mostly opaque tint with a little blur and a thin even
-border, like a Hyprland window; opaque under reduced transparency, solid
-under more contrast.
-
-Motion follows Apple's fluid-interface rules: respond on press, 1:1
-tracking, interruptible springs (critically damped unless thrown), velocity
-handoff, momentum projection, rubber-banding, symmetric enter/exit. Reduced
-motion swaps all of it for short cross-fades and instant snaps.
+The room is painted in the colour of Toulouse's sky at that hour, and pages take their
+`--paint` and `--ink` from it (`components/room/tint.ts`, `theme.css`). Type on the site is
+Anybody; sheets are flat `#fffdf8`, ink `#0a1f4d`, one yellow `#ffc531`. Icons are pixels.
+Little text. Motion answers a press at once and can be interrupted; reduced motion cuts.
+While the camera moves nothing may compile, decode or upload (`room.quiet()`), and the
+number of lights never changes: it would rebuild every shader.
 
 ## Edit me
 

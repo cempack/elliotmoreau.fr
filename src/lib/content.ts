@@ -10,13 +10,6 @@ export type L10n = { en: string; fr: string };
 /** Pick the current language from an L10n (or pass a plain string through). */
 export const loc = (v: string | L10n, lang: "en" | "fr") => (typeof v === "string" ? v : v[lang]);
 
-/** "43.60°N 1.44°E" (language-neutral; the Atlas has its own localized one). */
-export function fmtCoords(lat: number, lon: number) {
-  const la = `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? "N" : "S"}`;
-  const lo = `${Math.abs(lon).toFixed(2)}°${lon >= 0 ? "E" : "W"}`;
-  return `${la} ${lo}`;
-}
-
 /* ───────────────────────────── places ───────────────────────────── */
 
 export const CONTINENTS = ["europe", "north-america", "south-america", "asia", "africa", "oceania", "antarctica"] as const;

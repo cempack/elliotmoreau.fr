@@ -196,13 +196,6 @@ export const BELL: Partials = [
   [5.4, 0.2, 0.32],
   [8.93, 0.08, 0.2],
 ];
-/** a wine glass: nearly harmonic, long, pure */
-export const GLASS: Partials = [
-  [1, 1, 1],
-  [2.32, 0.28, 0.7],
-  [4.25, 0.1, 0.45],
-  [6.63, 0.04, 0.3],
-];
 export type Bell = {
   at: number;
   f: number;

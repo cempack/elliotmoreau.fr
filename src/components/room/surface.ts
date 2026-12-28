@@ -34,15 +34,6 @@ import { SWAY } from "./air";
 import { HALVED } from "./halved";
 import { fill, unpack, type RoomFile, type RoomMaterial } from "./load";
 
-/**
- * What things in the room are made of. The light on them was worked out
- * ahead of time in layers (the sky, the flat behind you, the sun's bounce,
- * each lamp, the name on the wall), as a shared picture for the big surfaces and on the
- * corners of the small ones. Here the layers are added up again, each as
- * strong as it is right now, so every lamp is a switch and the day can turn.
- */
-
-export type Lights = { weight: Vector3[] };
 
 /** the light layers, mixed into one picture whenever one of them changes */
 export class LightMix {

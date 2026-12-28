@@ -35,7 +35,7 @@ export const INTRO_SCRIPT = `try{var d=document.documentElement,p=location.pathn
   if (!root.dataset.introUp || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   // the opening's own file, asked for before anything else on the page (intro/opening-script.ts takes it from there)
   try {
-    if (window.Worker && HTMLCanvasElement.prototype.transferControlToOffscreen && localStorage.getItem("em-classic-desktop") !== "1") {
+    if (window.Worker && HTMLCanvasElement.prototype.transferControlToOffscreen) {
       const w = (window.emWorker = new Worker("${process.env.ROOM_FILES ?? "/room/"}o-dust.js"));
       w.onerror = () => (w.lost = true);
     }

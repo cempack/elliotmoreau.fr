@@ -13,6 +13,7 @@ import { coat, inkWith } from "@/components/room/tint";
 import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
 import type { Country } from "./country";
+import { FlatMap } from "./FlatMap";
 import { loadRelief } from "./relief/load";
 import { tripStops } from "./terrain";
 import { useAtlas } from "./useAtlas";
@@ -210,6 +211,7 @@ export function Journey() {
           if (best >= 0) drive(best);
         }}
       />
+      {flat && <FlatMap place={place} stops={stops} name={place.name[lang]} />}
       <Whereabouts name={stop?.[0]} />
       <article className="sign" aria-live="polite">
         <header key={`${place.id} words`}>

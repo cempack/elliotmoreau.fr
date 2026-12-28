@@ -82,7 +82,6 @@ const en = {
     lamps: "Lamps",
     lamp: { lantern: "Ceiling", desk: "Desk", shelf: "Shelves", board: "Board" },
     windowDesk: "Back to the room",
-    classicDesktop: "Classic desktop",
     language: "Language",
   },
   notifications: {
@@ -332,7 +331,6 @@ const fr: typeof en = {
     lamps: "Lampes",
     lamp: { lantern: "Plafond", desk: "Bureau", shelf: "Livres", board: "Tableau" },
     windowDesk: "Revenir à la chambre",
-    classicDesktop: "Bureau classique",
     language: "Langue",
   },
   notifications: {

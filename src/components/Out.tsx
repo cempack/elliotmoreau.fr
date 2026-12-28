@@ -56,30 +56,6 @@ export function Speaker({ on }: { on: boolean }) {
   );
 }
 
-export function Expand({ restore = false }: { restore?: boolean }) {
-  return (
-    <svg
-      aria-hidden
-      width="16"
-      height="16"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path
-        d={
-          restore
-            ? "M2 5.5h3.5V2m5 0v3.5H14m0 5h-3.5V14m-5 0v-3.5H2"
-            : "M2 5.5V2h3.5m5 0H14v3.5m0 5V14h-3.5m-5 0H2v-3.5"
-        }
-      />
-    </svg>
-  );
-}
-
 export function Bookmark({ saved }: { saved: boolean }) {
   return (
     <svg

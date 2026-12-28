@@ -939,16 +939,6 @@ html:has(.adm-lock) {
 .adm-warning ~ .adm-notice-text {
   flex-basis: min(14rem, calc(100% - 34px));
 }
-.adm-flag {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  min-height: 40px;
-  margin: 10px 0 0 -12px;
-  padding: 6px 14px 6px 12px;
-  border-radius: var(--round);
-  background: var(--dusk);
-}
 .adm-notice[data-tone="warn"],
 .adm-more[data-bad] {
   background: var(--dusk);
