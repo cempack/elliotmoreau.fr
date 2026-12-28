@@ -3,19 +3,6 @@
 import { useEffect, useState } from "react";
 import type { TrackInfo } from "@/lib/spotify";
 
-/** Whether an element is on screen (for pausing loops). */
-export function useOnScreen(ref: React.RefObject<Element | null>, margin = "0px") {
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver(([e]) => setOn(e.isIntersecting), { rootMargin: margin });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [ref, margin]);
-  return on;
-}
-
 /** m:ss */
 export const fmtMs = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));

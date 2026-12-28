@@ -132,10 +132,7 @@
   border: 3px solid var(--ink);
   border-radius: 14px;
 }
-.shelf-dog,
-.shelf-pull,
-.shelf-top,
-.shelf-front {
+.shelf-pull {
   display: none;
 }
 @media (hover: hover) and (pointer: fine) {

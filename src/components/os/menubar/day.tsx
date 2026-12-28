@@ -49,19 +49,3 @@ export function useElliotsDay(playing: boolean): { day: Day; sentence: string } 
           : fill(d[day.phase], { ...v, read: read() });
   return { day, sentence };
 }
-
-/** A pixel battery, 15×8 cells: five bars, a nub, a bolt when charging or at the desk with music. */
-export function Battery({ day }: { day: Day }) {
-  const bars = Math.max(1, Math.round(day.level * 5));
-  const tone = day.phase === "away" ? "away" : day.level > 0.5 ? "high" : day.level > 0.25 ? "mid" : "low";
-  return (
-    <svg className="os-battery" data-tone={tone} width="19" height="10" viewBox="0 0 19 10" shapeRendering="crispEdges" aria-hidden>
-      <path className="os-battery-shell" d="M0 0h16v1H0zM0 9h16v1H0zM0 1h1v8H0zM15 1h1v8h-1zM16 3h2v4h-2z" />
-      {Array.from({ length: 5 }, (_, i) => (
-        <rect key={i} className="os-battery-bar" data-on={i < bars || undefined} x={2 + i * 2.6} y="2" width="2" height="6" />
-      ))}
-      {(day.charging || day.bolt) && <path className="os-battery-bolt" d="M8 1h2v3h2v1h-1v1h-1v1h-1v2H8V6H6V5h1V4h1z" />}
-      {day.phase === "away" && <path className="os-battery-bolt" d="M5 4h7v2H5zM8 2h1v6H8z" />}
-    </svg>
-  );
-}

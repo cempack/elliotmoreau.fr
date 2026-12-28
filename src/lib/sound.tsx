@@ -231,13 +231,3 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
 export function useSound() {
   return useContext(Ctx);
 }
-
-/**
- * A turntable let go: a whir as big as the throw. `v` is the spin it keeps
- * and `max` the hardest throw, in the same units; a hand that let go
- * still makes no sound.
- */
-export function spun(blip: SoundCtx["blip"], v: number, max: number) {
-  const a = Math.abs(v) / max;
-  if (a > 0.15) blip("spin", { amount: Math.min(1, a) });
-}

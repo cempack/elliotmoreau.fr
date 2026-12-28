@@ -429,10 +429,6 @@ html[data-intro="done"] .em-intro {
 }
 
 /* RepoArt: a repo's code as a pixel minimap */
-/* the file itself is unframed: tiles and stages draw their own frame */
-.em-repo {
-  display: block;
-}
 
 /* app glyphs (os/icons.tsx): a recolour eases (a new cover tinting Now's
    headphones, the sky relighting the theme) and what only a live state

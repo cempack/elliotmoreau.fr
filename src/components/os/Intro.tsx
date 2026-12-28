@@ -5,13 +5,10 @@ import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { stripLocale } from "@/i18n/config";
-import { restartOS } from "./menubar/util";
 import { Opening } from "./intro/Opening";
 
 const Off = dynamic(() => import("./intro/Off"));
 
-/** Restart emOS: back to the Desktop, into the boot. */
-export const rebootOS = restartOS;
 /** Shut emOS down (Spotlight, Terminal, the emOS menu): the screen goes dark, a power button turns it back on. */
 export const shutdownOS = () => window.dispatchEvent(new CustomEvent("em:shutdown"));
 

@@ -317,9 +317,6 @@ const restOf = (id: IconId) => {
   return f;
 };
 
-/** an icon's drawing at rest: a palette role per cell of its 16×16 (null where empty) */
-export const glyphFills = (id: IconId): Fills => restOf(id);
-
 function GlyphRects({ id, live }: { id: IconId; live?: LiveGlyph | null }) {
   const P = useArtPalette();
   const g = GLYPHS[id];
@@ -361,27 +358,6 @@ const LIVE: Partial<Record<IconId, () => React.ReactElement>> = {
   now: NowRects,
   contact: MailRects,
 };
-
-/** Just the pixels, no tile: for tiny OS labels. `size` = glyph box in px.
-    Live like the tiles, so an app looks the same in the menu bar, Spotlight
-    and the Dock. */
-export function AppGlyph({ app, size = 16, className = "", live = true }: { app: IconId; size?: number; className?: string; live?: boolean }) {
-  const Live = live ? LIVE[app] : undefined;
-  return (
-    <svg
-      aria-hidden
-      focusable="false"
-      width={size}
-      height={size}
-      viewBox="0 0 16 16"
-      shapeRendering="crispEdges"
-      className={className}
-      style={{ display: "block", flex: "none" }}
-    >
-      {Live ? <Live /> : <GlyphRects id={app} />}
-    </svg>
-  );
-}
 
 /**
  * The app's tile. `live` (the default) lets the glyph show its app's state;

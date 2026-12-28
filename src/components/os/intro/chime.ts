@@ -48,33 +48,6 @@ export function chord(ctx: BaseAudioContext, dest: AudioNode, t0: number) {
   }
 }
 
-/**
- * A context that may sound without a gesture, or null: the browser decides
- * (a first visit usually can't, a page the visitor clicked their way back
- * to, or a site they come to often, usually can). Never waits for a click:
- * in the intro, a click is a skip.
- */
-export async function openAudio(): Promise<AudioContext | null> {
-  const AC =
-    window.AudioContext ||
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!AC) return null;
-  let ctx: AudioContext;
-  try {
-    ambientAudio();
-    ctx = new AC();
-  } catch {
-    return null;
-  }
-  if (ctx.state !== "running") {
-    // some engines start suspended even where they'd allow it: one try, briefly
-    await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => window.setTimeout(r, 400))]);
-  }
-  if (ctx.state === "running") return ctx;
-  void ctx.close().catch(() => {});
-  return null;
-}
-
 export function playStartupChord({ onlyIfAllowed = false }: { onlyIfAllowed?: boolean } = {}) {
   const AC =
     window.AudioContext ||

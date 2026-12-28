@@ -202,17 +202,6 @@
   gap: 16px;
   font-size: 14px;
 }
-.journal-story .app-writing-article-blog {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  text-decoration: none;
-}
-@media (hover: hover) {
-  .journal-story .app-writing-article-blog:hover {
-    color: var(--accent);
-  }
-}
 .os-win .journal-story .app-writing-article-sample {
   display: block;
   padding: 0;

@@ -2,8 +2,6 @@ import type { PlaceRow } from "./content";
 
 export { SOCIALS } from "./socials";
 
-export type PlaceStatus = PlaceRow["status"];
-
 /** A place as written here: home is optional, the order is the list's. */
 export type Place = Omit<PlaceRow, "sort" | "home"> & { home?: boolean };
 

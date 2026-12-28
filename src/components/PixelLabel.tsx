@@ -1,9 +1,5 @@
 "use client";
 
-import { pxPath } from "@/lib/pxpath";
-
-import { memo } from "react";
-
 /**
  * Tiny 3x5 pixel micro-label rendered as crisp SVG rects.
  * Original glyph set for this site; used for kickers and eyebrows.
@@ -53,18 +49,6 @@ export const PIXEL_GLYPHS: Record<string, string[]> = {
   "-": ["000", "000", "111", "000", "000"],
 };
 
-const W = 3;
-const H = 5;
-const TRACKING = 1;
-const SPACE_W = 2;
-
-type Props = {
-  text: string;
-  /** Size of one pixel in CSS px. */
-  cell?: number;
-  className?: string;
-};
-
 /** Fold accents onto their base letter — pixel caps never had diacritics. */
 export const PIXEL_FOLD: Record<string, string> = {
   À: "A",
@@ -85,44 +69,3 @@ export const PIXEL_FOLD: Record<string, string> = {
   Ü: "U",
   Ÿ: "Y",
 };
-
-/** Crisp pixel micro-label. Pure SVG, no fonts, SSR-safe. */
-export const PixelLabel = memo(function PixelLabel({ text, cell = 3, className }: Props) {
-  const rects: { x: number; y: number }[] = [];
-  let x = 0;
-  for (const raw of text.toUpperCase()) {
-    const ch = PIXEL_FOLD[raw] ?? raw;
-    if (ch === " ") {
-      x += SPACE_W + TRACKING;
-      continue;
-    }
-    const glyph = PIXEL_GLYPHS[ch];
-    if (!glyph) {
-      x += W + TRACKING;
-      continue;
-    }
-    for (let r = 0; r < H; r++) {
-      for (let c = 0; c < W; c++) {
-        if (glyph[r][c] === "1") rects.push({ x: x + c, y: r });
-      }
-    }
-    x += W + TRACKING;
-  }
-  const width = Math.max(0, x - TRACKING);
-  if (width === 0) return null;
-  return (
-    <svg
-      role="img"
-      aria-label={text}
-      width={width * cell}
-      height={H * cell}
-      viewBox={`0 0 ${width} ${H}`}
-      shapeRendering="crispEdges"
-      fill="currentColor"
-      className={className}
-      aria-hidden={false}
-    >
-      <path d={pxPath(rects)} />
-    </svg>
-  );
-});

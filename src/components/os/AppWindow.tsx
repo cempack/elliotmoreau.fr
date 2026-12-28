@@ -20,7 +20,6 @@ import { WinIcon } from "./window/WinIcon";
 import { PathBar, type Crumb } from "./window/PathBar";
 import { useContextMenu, useCopy } from "./context/ContextMenu";
 
-export { WinNav, WinNavItem } from "./window/WinNav";
 export { PathBar, type Crumb } from "./window/PathBar";
 
 /** Page transition classes by navigation type (see window.css). */
@@ -35,7 +34,7 @@ const UPDATE = { "win-zoom": "win-zoom", default: "none" };
  * between the menu bar and the Dock (a full-screen sheet with a grabber
  * on phones). Props: `app`, `title` (defaults to the app name), `toolbar`
  * (right of the title bar), `sidebar` (left column ≥lg, a horizontal
- * segmented strip on smaller screens; see WinNav/WinNavItem), `children`,
+ * segmented strip on smaller screens), `children`,
  * `className` (on the <section>), optional `subtitle` (replaces the mono
  * "~/path" next to the title).
  *

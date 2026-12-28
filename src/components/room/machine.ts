@@ -83,7 +83,6 @@ export class Machine {
   private t = 0;
   private done: (() => void) | null = null;
   private readonly route: CatmullRomCurve3;
-  private readonly hover = new Matrix4();
   /** what Mail shows, and the window it shows it in */
   private view: View = { read: false, free: null, bars: { top: 40, foot: 84 } };
   private readonly win = { W: 1, H: 1 };

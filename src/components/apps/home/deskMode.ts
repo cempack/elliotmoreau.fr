@@ -12,14 +12,6 @@ if (typeof window !== "undefined") {
   } catch {}
 }
 
-export function toggleClassic() {
-  classic = !classic;
-  try {
-    localStorage.setItem(key, classic ? "1" : "0");
-  } catch {}
-  listeners.forEach((notify) => notify());
-}
-
 function subscribe(notify: () => void) {
   listeners.add(notify);
   return () => {

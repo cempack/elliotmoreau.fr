@@ -13,5 +13,3 @@ export const LANG_COLORS: Record<string, string> = {
   Java: "#d08a5a",
   Ruby: "#d06a6a",
 };
-
-export const LANG_FALLBACK = "#a7ad9c";

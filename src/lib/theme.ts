@@ -116,12 +116,6 @@ export function ensureContrast(fg: string, bg: string, min: number, toward: stri
   return toward;
 }
 
-/** "rgba(…)" for a hex at alpha a (for tints) */
-export const alpha = (hex: string, a: number) => {
-  const [r, g, b] = rgb(hex);
-  return `rgba(${r}, ${g}, ${b}, ${a})`;
-};
-
 /* ───────────────────────────── parsing ───────────────────────────── */
 
 /** colors.toml is flat `key = "value"` lines (sections and comments ignored) */

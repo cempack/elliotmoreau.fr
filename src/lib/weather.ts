@@ -25,8 +25,6 @@ export type Weather = {
   at: string;
 };
 
-export type Sky = "clear" | "cloudy" | "rain" | "fog" | "autan";
-
 const URL_TLS =
   "https://api.open-meteo.com/v1/forecast?latitude=43.60&longitude=1.44" +
   "&current=temperature_2m,precipitation,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,visibility" +

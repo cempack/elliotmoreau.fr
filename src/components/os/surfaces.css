@@ -39,9 +39,6 @@ body :is(.app-admin-picker, .postal-review) {
 body :is(.app-admin-picker, .em-sheet, .postal-review) {
   font-family: var(--font-sans);
 }
-body .app-admin-picker-opt {
-  border-radius: 7px;
-}
 body :is(.app-admin-picker-opt[aria-selected="true"]) {
   background: var(--highlight);
 }
@@ -66,12 +63,6 @@ body :is(.st-tip) {
 body :is(.em-sheet, .app-admin-picker, .os-win) ::selection {
   color: var(--night);
   background: var(--accent);
-}
-
-@media (pointer: coarse) {
-  body .app-admin-picker-opt {
-    min-height: 44px;
-  }
 }
 
 /* Secondary labels and feedback in app windows. */
@@ -123,7 +114,4 @@ body
     .app-writing-news-status[data-tone="bad"]
   ) {
   color: var(--danger);
-}
-body .app-admin-picker-opt[data-active] {
-  background: var(--highlight);
 }

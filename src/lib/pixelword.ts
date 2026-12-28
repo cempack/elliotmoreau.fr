@@ -151,9 +151,6 @@ export function rasterizePixelLine(text: string): PixelLine {
   return { grid, cols, rows };
 }
 
-/** The OS's own name, as the boot screen and the emOS menu draw it. */
-export const EMOS_LINES = ["emos"] as const;
-
 /* Canonical wordmark band stack, in omarchy's laser-band proportions,
  * wearing the theme's inks: a paper-white crest, the signal band, a
  * signal-to-ion seafoam middle cooling into lilac, and a deep foot that

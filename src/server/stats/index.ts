@@ -24,8 +24,6 @@ const dayOf = (t: number) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).
 const BOT =
   /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|quora|pinterest|vkshare|whatsapp|telegram|discord|skype|headless|lighthouse|pagespeed|gtmetrix|curl|wget|python|axios|node-fetch|undici|go-http|java\/|okhttp|scrapy|monitor|uptime/i;
 
-export type Hit = { path: string; lang: string; ref: string; country: string; device: string; browser: string; os: string; entry: boolean };
-
 function device(ua: string, touch: boolean) {
   if (/iPad|Tablet|PlayBook|Silk|Android(?!.*Mobile)/i.test(ua)) return "tablet";
   if (/Mobi|iPhone|iPod|Android.*Mobile|Windows Phone/i.test(ua)) return "phone";

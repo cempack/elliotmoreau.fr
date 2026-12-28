@@ -282,15 +282,6 @@ export function paintPlateLayers(seed: string, W: number, H: number): PlateLayer
   return { W, H, sky, layers: [planetL, farL, midL, nearL], fade: Math.max(6, Math.round(H * 0.22)), sun: { x: cx, y: cy } };
 }
 
-/** Whole-cell offsets of each layer for a shift (symmetric rounding). */
-export function layerOffsets(shift: number): number[] {
-  const s = Math.max(-MAX_SHIFT, Math.min(MAX_SHIFT, shift));
-  return DEPTHS.map((d) => {
-    const v = d * s;
-    return Math.sign(v) * Math.floor(Math.abs(v) + 0.5);
-  });
-}
-
 /** Stack the layers into `out` (W×H RGBA) at the given whole-cell offsets. */
 export function composite(L: PlateLayers, offsets: number[], out: Uint8ClampedArray) {
   const { W, H, sky, layers, fade } = L;

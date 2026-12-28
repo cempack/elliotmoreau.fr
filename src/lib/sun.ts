@@ -227,9 +227,3 @@ export function moonAt(d: Date | number, lat: number = TOULOUSE.lat, lon: number
   const az = Math.atan2(Math.sin(ha * R), Math.cos(ha * R) * Math.sin(la) - Math.tan(decl) * Math.cos(la)) / R + 180;
   return { elevation, azimuth: ((az % 360) + 360) % 360, phase, lit: (1 - Math.cos(2 * Math.PI * phase)) / 2 };
 }
-
-/** "19:13" from a fractional hour. */
-export function fmtHour(h: number) {
-  const m = Math.round(h * 60) % 1440;
-  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-}

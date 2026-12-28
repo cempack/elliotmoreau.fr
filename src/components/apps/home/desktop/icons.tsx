@@ -3,7 +3,6 @@
 import { byFill, pxPath } from "@/lib/pxpath";
 import { useArtPalette } from "@/hooks/useTheme";
 import type { ArtPalette } from "@/lib/theme";
-
 import { AppIcon, glyphCell } from "@/components/os/icons";
 import type { AppId } from "@/components/os/apps";
 import type { Cells } from "@/components/glyphs";
@@ -17,11 +16,6 @@ export const G_PEN: Cells = [
   [1, 4], [2, 4], [3, 4],
   [1, 5], [2, 5],
   [0, 6],
-];
-
-/** 7×7 commit (a node on a line), for the last push. */
-export const G_COMMIT: Cells = [
-  [3, 0], [3, 1], [2, 2], [3, 2], [4, 2], [1, 3], [2, 3], [4, 3], [5, 3], [2, 4], [3, 4], [4, 4], [3, 5], [3, 6],
 ];
 
 /** What can sit on the desktop. The apps live in the Dock, so only the
