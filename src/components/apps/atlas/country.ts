@@ -24,7 +24,8 @@ const HOP = 0.62;
 
 const LAND = ["#dfe08c", "#b9d56f", "#8fc262", "#66a95c", "#4c8f58", "#6d8a52", "#a08a5a", "#a98873", "#cfc9c4", "#ffffff"].map((c) => new Color(c));
 const SEA = [new Color("#3f9fd8"), new Color("#58b4e4"), new Color("#8fd3ee")];
-const [WAY, ROAD, DASH] = ["#ff3b2f", "#3b3a4c", "#fff3d6"].map((c) => { const v = new Color(c); return `vec3(${v.r.toFixed(3)}, ${v.g.toFixed(3)}, ${v.b.toFixed(3)})`; });
+export const [WAY, ROAD, DASH] = ["#ff3b2f", "#3b3a4c", "#fff3d6"];
+const ink = (c: string) => { const v = new Color(c); return `vec3(${v.r.toFixed(3)}, ${v.g.toFixed(3)}, ${v.b.toFixed(3)})`; };
 
 export type Leg = { x: number; y: number; z: number };
 
@@ -86,9 +87,9 @@ export class Country implements Fixture {
           // the way there: dotted ahead, a road behind Poupie, and a square for each stop
           if (aMark.y < 8.5 && e >= .99) {
             bool been = aMark.x <= uWay;
-            if (aMark.y > 1.5) { vInk = been ? ${WAY} : ${DASH}; tall += ${(PX * 0.35).toFixed(4)}; }
-            else if (been) vInk = aMark.y > .5 ? ${DASH} : ${ROAD};
-            else if (aMark.y > .5) vInk = ${DASH};
+            if (aMark.y > 1.5) { vInk = been ? ${ink(WAY)} : ${ink(DASH)}; tall += ${(PX * 0.35).toFixed(4)}; }
+            else if (been) vInk = aMark.y > .5 ? ${ink(DASH)} : ${ink(ROAD)};
+            else if (aMark.y > .5) vInk = ${ink(DASH)};
           }`,
     });
     for (let i = 0; i < this.sea.paint.length; i += 3) SEA[0].toArray(this.sea.paint, i);
@@ -306,7 +307,7 @@ export class Country implements Fixture {
 }
 
 /** a land's heights and paint on the rug's own pixels */
-function raise(d: ReliefData, stops: Stop[]) {
+export function raise(d: ReliefData, stops: Stop[]) {
   const { W, H, b } = d;
   const raw = Uint8Array.from(atob(d.d), (c) => c.charCodeAt(0));
   const margin = 5;

@@ -35,7 +35,7 @@ ${p.tags.map((t) => `<category>${esc(t.name)}</category>`).join("")}<description
 <channel>
 <title>Elliot Moreau</title>
 <link>${site}/blog</link>
-<description>${esc("Le blog d’Elliot Moreau")}</description>
+<description>${esc("Elliot Moreau’s blog · Le blog d’Elliot Moreau")}</description>
 <atom:link href="${site}/rss.xml" rel="self" type="application/rss+xml"/>
 ${items.join("\n")}
 </channel>

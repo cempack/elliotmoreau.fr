@@ -45,7 +45,8 @@ html[data-room] .lib[data-real] .lib-book .bk {
 }
 /* the photo under them lies where shelf.ts says */
 body:has(.lib, .tome) .room-photo {
-  background-position: 50% 50%;
+  --k: max(100vw / 1484, 100dvh / 928);
+  background-position: 50% min(0px, max((100dvh - 928 * var(--k)) / 2, 24px - 97.5 * var(--k)));
 }
 
 .lib-sign {

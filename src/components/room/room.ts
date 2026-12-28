@@ -52,7 +52,7 @@ import { dress, glass, LightMix, picture, pictured, pictures, surface, type Shar
 import { Motes, swing } from "./air";
 import { Board } from "./board";
 import { river, type River } from "./river";
-
+import { spill } from "./spill";
 
 /**
  * Elliot's room, running. Everything that moves in it lives here: the
@@ -193,6 +193,7 @@ export class Room {
   /** the sheers, drawn (1) while there is something to look at on the rug: at noon the sun falls right across it */
   private veil = 0;
   private wearing = false;
+  private readonly halo: ReturnType<typeof spill>;
   private readonly glow: Record<"dots" | "tube" | "lantern" | "lampglow", ShaderMaterial>;
   /** the name over the desk, and what else it has to say */
   readonly board: Board;
@@ -394,6 +395,9 @@ export class Room {
       m.castShadow = true;
       this.scene.add(m);
     }
+
+    this.halo = spill();
+    this.scene.add(this.halo);
 
     // (named in the Terminal, they are left out of the code like everything else: written.ts)
     for (const m of [...Object.values(this.glow), this.crt, this.pane]) {
@@ -1024,6 +1028,7 @@ export class Room {
     this.glow.dots.uniforms.uOn.value = this.glow.tube.uniforms.uOn.value = this.lampOn.board;
     this.glow.lantern.uniforms.uOn.value = this.lampOn.lantern * up;
     this.glow.lampglow.uniforms.uOn.value = this.lampOn.shelf * up;
+    this.halo.material.uniforms.uOn.value = this.lampOn.desk * up;
     this.pane.uniforms.uGain.value = h.view * up * (1 - 0.9 * out);
     this.crt.uniforms.uDay.value = h.weight.flat.x * (1 - out);
     // the lamp and the name on the wall would hang right in the picture: the one goes up, the other out of sight

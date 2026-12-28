@@ -89,7 +89,9 @@ export function onPhoto(i: number, n: number, W: number, H: number) {
   const { x, size } = standing(n)[i];
   const s = v.scale * k;
   const left = (W - pw * k) * 0.5;
-  const top = (H - ph * k) * (tall ? 0 : 0.5);
+  // (in a low window the photo is cut above and below: further down, just enough for the whole of the tallest book. library.css does the same)
+  const cut = (ph * k - H) / 2;
+  const top = tall ? 0 : Math.min(0, Math.max(-cut, 24 - (v.y - BIG * TALL * v.scale) * k));
   const [w, h] = [size * WIDE * s, size * TALL * s];
   return { x: left + v.x * k + (x - MIDDLE) * s - w / 2, y: top + v.y * k - h, w, h };
 }

@@ -36,6 +36,10 @@ const DOORS: Door[] = [
 const LAST = 3;
 const FIRST = 2;
 
+/** which of the four each thing is in */
+const SIDE: Partial<Record<string, number>> = { blog: 0, now: 0, window: 1, lantern: 1, work: 2, contact: 2, board: 2, ball: 2, poupie: 2, atlas: 3 };
+const narrow = () => window.innerWidth / window.innerHeight < 1.15;
+
 /** where it stands on the photo, until the live room says so itself */
 function seat(spot: keyof typeof seats.wide) {
   const names = ["x", "y", "w", "h"];
@@ -111,11 +115,15 @@ export function RoomHome() {
       for (const [s, el] of spots) {
         const own = (s as string) === "ball" ? ball.current?.box : s;
         const b = own && r.rect(own);
-        if (!b || r.at !== "home") {
-          el.style.visibility = "hidden";
-          continue;
+        // out of a phone's view it can still be reached with the keyboard, which then looks that way (`bring`)
+        const beside = !b && !!own && r.at === "home" && narrow();
+        el.style.visibility = (b && r.at === "home") || beside ? "visible" : "hidden";
+        el.style.pointerEvents = beside ? "none" : "";
+        if (beside) {
+          el.style.transform = `translate(${s in SIDE && SIDE[s]! < r.pan ? 0 : window.innerWidth - 1}px, ${window.innerHeight >> 1}px)`;
+          el.style.width = el.style.height = "1px";
         }
-        el.style.visibility = "visible";
+        if (!b || r.at !== "home") continue;
         el.style.transform = `translate(${b.x.toFixed(1)}px, ${b.y.toFixed(1)}px)`;
         el.style.width = `${b.w.toFixed(1)}px`;
         el.style.height = `${b.h.toFixed(1)}px`;
@@ -160,7 +168,7 @@ export function RoomHome() {
   );
   // it glances aside once, to show there is more
   useEffect(() => {
-    if (!r || window.innerWidth / window.innerHeight >= 1.15 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!r || !narrow() || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const a = window.setTimeout(() => r.pan === FIRST && r.swing(FIRST - 0.34), 1500);
     const b = window.setTimeout(() => Math.abs(r.pan - FIRST + 0.34) < 0.01 && r.swing(FIRST), 2150);
     return () => {
@@ -175,7 +183,6 @@ export function RoomHome() {
     if (!el || !r) return;
     let from: { x: number; pan: number; id: number; at: number } | null = null;
     let moved = false;
-    const narrow = () => window.innerWidth / window.innerHeight < 1.15;
     const down = (e: PointerEvent) => {
       moved = false;
       // (the ball goes along with the finger, not the room)
@@ -217,17 +224,18 @@ export function RoomHome() {
     };
   }, [r, look]);
 
+  /** brings what the keyboard is on into view on a narrow screen */
+  const bring = (e: React.FocusEvent<HTMLElement>) => {
+    const at = SIDE[e.currentTarget.dataset.spot ?? ""];
+    if (r && at != null && narrow() && e.currentTarget.matches(":focus-visible")) look(at);
+  };
   const point = (s: Spot) => ({
     onPointerEnter: (e: React.PointerEvent) => e.pointerType === "mouse" && setOver(s),
     onPointerLeave: () => setOver((v) => (v === s ? null : v)),
-    onFocus: (e: React.FocusEvent) => {
+    onFocus: (e: React.FocusEvent<HTMLElement>) => {
       if (!e.currentTarget.matches(":focus-visible")) return;
       setOver(s);
-      // bring it into view on a narrow screen
-      if (r && window.innerWidth / window.innerHeight < 1.15) {
-        const at = { work: 2, contact: 2, atlas: 3, blog: 0, now: 0 }[s as string];
-        if (at != null) look(at);
-      }
+      bring(e);
     },
     onBlur: () => setOver((v) => (v === s ? null : v)),
   });
@@ -270,6 +278,7 @@ export function RoomHome() {
         data-spot="lantern"
         {...seat("lantern")}
         aria-label={w.lamp}
+        onFocus={bring}
         onClick={(e) => {
           if (!r) return;
           e.currentTarget.setAttribute("aria-pressed", String(r.toggle("lantern")));
@@ -282,6 +291,7 @@ export function RoomHome() {
         data-spot="board"
         {...seat("board")}
         aria-label={w.board}
+        onFocus={bring}
         onPointerMove={(e) => {
           const at = e.pointerType === "mouse" ? facing(e) : null;
           if (at) r?.board.brush(...at);
@@ -298,6 +308,7 @@ export function RoomHome() {
         data-spot="window"
         {...seat("window")}
         aria-label={w.window}
+        onFocus={bring}
         onClick={() => {
           // on through the day from the light there is now, then back to the real hour
           const from = SKY_PHASES.indexOf(phase);
@@ -311,6 +322,7 @@ export function RoomHome() {
         className="room-spot room-switch room-ball"
         data-spot="ball"
         aria-label={w.ball}
+        onFocus={bring}
         onPointerDown={(e) => {
           if (e.button || !ball.current) return;
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -335,7 +347,7 @@ export function RoomHome() {
         // (a key: no pointer took it first)
         onClick={(e) => e.detail === 0 && ball.current?.toss()}
       />
-      <button type="button" className="room-spot room-switch" data-spot="poupie" {...seat("poupie")} aria-label={w.dog} onClick={() => r?.pet()} onPointerEnter={() => r?.pet()} />
+      <button type="button" className="room-spot room-switch" data-spot="poupie" {...seat("poupie")} aria-label={w.dog} onFocus={bring} onClick={() => r?.pet()} onPointerEnter={() => r?.pet()} />
     </section>
   );
 }

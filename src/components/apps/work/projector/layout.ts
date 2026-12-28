@@ -14,8 +14,11 @@ export const TRAY = { x: 0.24, z: 4.4 } as const;
 export const PANEL = { x: 1.12, y: 0.4662, z: 4.45, w: 1.15, d: 0.43 } as const;
 /** where Poupie watches from, and how far the table is moved from where it was modelled: an upright window has the slides in the middle of it */
 export const WIDE = { table: [0.17, -0.45], dog: { x: 1.36, z: 2.62, turn: -1.05 } } as const;
-export const TALL = { table: [-0.8, -0.4], dog: { x: 1.0, z: 2.0, turn: -1.05 } } as const;
+export const TALL = { table: [-0.8, -0.4], dog: { x: 1.36, z: 1.05, turn: -1.05 } } as const;
+/** a short phone has no floor left between the canvas and the words: she watches from beside it, out of the picture */
+const SHORT = { table: TALL.table, dog: { x: 2.7, z: 1.05, turn: -1.05 } } as const;
 export const upright = (a: number) => a < 1.15;
+export const staging = (a: number) => (!upright(a) ? WIDE : a < 0.54 ? TALL : SHORT);
 
 /** a picture of these proportions, as large as the canvas takes it */
 export function fitted(aspect: number) {

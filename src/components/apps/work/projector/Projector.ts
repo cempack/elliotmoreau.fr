@@ -31,7 +31,7 @@ import type { Fixture, Host } from "@/components/room/fixture";
 import type { Perch, Stand } from "@/components/room/gait";
 import { HOME, TOP } from "@/components/room/rug";
 import { brew, FULL } from "@/lib/crystal";
-import { CLOTH, fitted, LENS, PANEL, rows, TALL, TRAY, upright, WIDE } from "./layout";
+import { CLOTH, fitted, LENS, PANEL, rows, staging, TRAY, WIDE } from "./layout";
 import { loadProjector } from "./model";
 import { beamFragment, beamVertex, clothFragment, dustFragment, dustVertex, flatVertex, poolFragment, slideFragment, slideVertex } from "./shaders";
 import { Crystals } from "./crystals";
@@ -448,8 +448,8 @@ export class Projector implements Fixture {
   /** the table and Poupie stand where this window has room for them */
   private place: { x: number; z: number; turn: number } = WIDE.dog;
   private settle() {
-    const { table, dog } = upright(this.host.camera.aspect) ? TALL : WIDE;
-    if (this.table.position.x === table[0]) return;
+    const { table, dog } = staging(this.host.camera.aspect);
+    if (this.table.position.x === table[0] && this.place === dog) return;
     this.table.position.set(table[0], 0, table[1]);
     this.place = dog;
     if (this.up) this.leap(new Vector3(dog.x, TOP, dog.z));
