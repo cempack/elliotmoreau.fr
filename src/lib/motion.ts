@@ -29,8 +29,6 @@ export const spring = {
   flick: springFrom(0.4, 0.18),
 } satisfies Record<string, Transition>;
 
-/** Press feedback: lands on pointer-down, springs back on release. */
-export const press = { scale: 0.97 } as const;
 
 /**
  * Where a flicked element comes to rest, scroll-deceleration style

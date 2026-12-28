@@ -31,20 +31,6 @@ export function saveDraft(d: Draft) {
 
 export const DRAFT_EVENT = "em-draft";
 
-/** the waiting draft's subject ("" when untitled), or null when there's none; for useSyncExternalStore */
-export const draftOnDesk = {
-  subscribe(cb: () => void) {
-    const onStorage = (e: StorageEvent) => e.key === DRAFT_KEY && cb();
-    window.addEventListener(DRAFT_EVENT, cb);
-    window.addEventListener("storage", onStorage);
-    return () => {
-      window.removeEventListener(DRAFT_EVENT, cb);
-      window.removeEventListener("storage", onStorage);
-    };
-  },
-  get: (): string | null => loadDraft()?.subject.trim() ?? null,
-  server: (): string | null => null,
-};
 
 /** Who the letter is from (sending from the site): remembered in this browser for the next one. */
 export type From = { email: string; name: string };
@@ -87,31 +73,6 @@ export function plural(lang: string, n: number, one: string, other: string) {
   return fill(rule === "one" ? one : other, { n });
 }
 
-/**
- * The letter in miniature: wraps the body at `cols` characters and returns
- * each line's length in cells (of `cells` across), 0 for a blank line.
- */
-export function letterLines(body: string, max: number, cols = 34, cells = 16) {
-  const out: number[] = [];
-  for (const para of body.replace(/\r/g, "").split("\n")) {
-    if (out.length >= max) break;
-    if (!para.trim()) {
-      if (out.length && out[out.length - 1] !== 0) out.push(0);
-      continue;
-    }
-    let line = 0;
-    for (const word of para.trim().split(/\s+/)) {
-      const w = Math.min(word.length, cols);
-      if (line && line + 1 + w > cols) {
-        out.push(line);
-        if (out.length >= max) break;
-        line = w;
-      } else line += line ? 1 + w : w;
-    }
-    if (line && out.length < max) out.push(line);
-  }
-  return out.map((n) => (n === 0 ? 0 : Math.max(2, Math.round((n / cols) * cells))));
-}
 
 /** Fill a {placeholder} template. */
 export function fill(template: string, vars: Record<string, string | number>) {

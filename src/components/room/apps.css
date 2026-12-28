@@ -9,31 +9,4 @@ body:has(.room-layer) .os-win:not([data-app="admin"]) .os-win-title {
     var(--font-sans);
   letter-spacing: -0.02em;
 }
-
-/* ── Now: the sleeve of the record that's on, on printed paper ── */
-body:has(.room-layer) .rx-balcony {
-  align-items: center;
-  padding: 0;
-  background:
-    repeating-linear-gradient(135deg, #0000 0 17px, #b23a2e14 17px 34px),
-    #e3b98a;
-  border-block: 1px solid #2e213026;
-}
-body:has(.room-layer) .rx-balcony > .sky-stage,
-body:has(.room-layer) .rx-balcony::after {
-  display: none;
-}
-body:has(.room-layer) .rx-art {
-  width: min(42cqw, 40cqh);
-  border-radius: 0;
-  box-shadow:
-    0 1px 1px #2e213066,
-    0 14px 26px #2e213059;
-}
-
-/* titles on paper don't need their night outline */
-body:has(.room-layer) .shelf-head .scene-title {
-  color: #2e2130;
-  text-shadow: none;
-}
 /* Projects: hard corners all the way in */

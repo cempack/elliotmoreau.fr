@@ -1,50 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { TrackInfo } from "@/lib/spotify";
 
-/** m:ss */
-export const fmtMs = (ms: number) => {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-};
 
-/**
- * Live playback position: the server's progress plus the time since it
- * arrived, while playing. Null until mounted. Holds at the end of the
- * track until the next poll brings the next one. Ticks once a second, and
- * only while `active` (on screen) and the tab is visible; the arrival time
- * is kept per poll, so pausing the tick never rewinds the position.
- */
-export function useTrackProgress(track: TrackInfo | null, playing: boolean, active = true) {
-  const key = track ? `${track.title}|${track.artist}|${track.progressMs}|${playing}` : "";
-  const [anchor, setAnchor] = useState<{ key: string; at: number } | null>(null);
-  const [now, setNow] = useState(0);
-  useEffect(() => {
-    if (!key) return;
-    const id = window.setTimeout(() => {
-      const t = Date.now();
-      setAnchor((a) => (a?.key === key ? a : { key, at: t }));
-      setNow(t);
-    }, 0);
-    return () => window.clearTimeout(id);
-  }, [key]);
-  useEffect(() => {
-    if (!key || !playing || !active) return;
-    const tick = () => {
-      if (!document.hidden) setNow(Date.now());
-    };
-    const first = window.setTimeout(tick, 0);
-    const id = window.setInterval(tick, 1000);
-    return () => {
-      window.clearTimeout(first);
-      window.clearInterval(id);
-    };
-  }, [key, playing, active]);
-  if (!track || !anchor || anchor.key !== key) return null;
-  const elapsed = track.progressMs + (playing ? Math.max(0, now - anchor.at) : 0);
-  return Math.min(track.durationMs || elapsed, Math.max(0, elapsed));
-}
 
 /** Tiny deterministic PRNG (mulberry32) for pixel art: no Math.random in render. */
 export function seeded(seed: number) {

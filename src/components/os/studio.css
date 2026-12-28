@@ -60,15 +60,6 @@ body .os-win .os-win-sub { color: var(--color-label-3); }
     background: var(--cream);
   }
 }
-.os-win .app-writing-prose {
-  font-family: Georgia, serif;
-  font-size: clamp(18px, 2.1cqi, 21px);
-  line-height: 1.7;
-  color: var(--quiet);
-}
-.os-win .app-writing-article-head .app-writing-title {
-  line-height: 1.04;
-}
 /* Mail */
 .os-win .app-contact-views {
   padding-top: 1.5rem;

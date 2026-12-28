@@ -9,7 +9,6 @@ import { useI18n } from "@/i18n/client";
 import { useSound } from "@/lib/sound";
 import { useReduced } from "@/hooks/env";
 import { viewTransitionActive } from "@/hooks/useSettled";
-import { useClassic } from "../apps/home/deskMode";
 import { appDef, type AppId } from "./apps";
 import { DockArt } from "./dock/DockArt";
 import { Glass } from "./Glass";
@@ -22,11 +21,6 @@ import { useContextMenu, useCopy } from "./context/ContextMenu";
 
 export { PathBar, type Crumb } from "./window/PathBar";
 
-/** Page transition classes by navigation type (see window.css). */
-const ENTER = { "app-open": "app-open", default: "app-in" };
-const EXIT = { "app-close": "app-close", "app-open": "app-leave", default: "app-out" };
-/** only zoom morphs the window in place; any other update inside just reflows */
-const UPDATE = { "win-zoom": "win-zoom", default: "none" };
 
 /**
  * CONTRACT (owner: window agent)
@@ -89,8 +83,6 @@ export function AppWindow({
   const router = useRouter();
   const { blip } = useSound();
   const reduced = useReduced();
-  // the room moves the camera itself; the window only has to follow
-  const inRoom = !useClassic();
   const [zoomed, setZoomed] = useState(getZoomPref);
   const [thrown, setThrown] = useState(false);
   const winRef = useRef<HTMLElement>(null);
@@ -340,10 +332,10 @@ export function AppWindow({
     // the ViewTransition must sit above any DOM node of the page, or React
     // never runs its enter/exit (nested boundaries only animate updates)
     <ViewTransition
-      enter={inRoom ? "none" : ENTER}
+      enter="none"
       // (in the room the camera does the moving; a transition would stop everything to photograph the page first)
-      exit={thrown || inRoom ? "none" : EXIT}
-      update={inRoom ? "none" : UPDATE}
+      exit="none"
+      update="none"
       share="none"
       default="none"
       // the motion itself runs on the transition's pseudo-elements (window/dock.ts)

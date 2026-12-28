@@ -179,10 +179,3 @@ body:has(.room-layer) .os-win[data-bare] .os-win-main {
     animation: none;
   }
 }
-
-/* ── the real things stand beside the apps, so their drawings step out ── */
-@media (min-width: 1024px) and (min-height: 560px) {
-  body:has(.room-layer) .os-win:not([data-zoomed]) .rx-deck {
-    display: none;
-  }
-}

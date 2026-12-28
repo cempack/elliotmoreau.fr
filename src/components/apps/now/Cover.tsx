@@ -1,8 +1,6 @@
 "use client";
 
-import { byFill, pxPath } from "@/lib/pxpath";
 
-import { memo, useMemo } from "react";
 import { hashString } from "./lib";
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
@@ -104,32 +102,3 @@ function paint(seed: string, n: number) {
 /** the sleeve as an n×n grid of hex inks, for painting into other pixels */
 export { paint as sleeveGrid };
 
-/**
- * A sleeve for music with no artwork: a pixel cover seeded by the track or
- * artist, so the same song always gets the same sleeve. Painted as merged
- * row runs (a few dozen rects, server-rendered, crisp at any size).
- */
-export const PixelCover = memo(function PixelCover({ seed, n = 24, className = "" }: { seed: string; n?: number; className?: string }) {
-  const runs = useMemo(() => {
-    const g = paint(seed, n);
-    const out: { x: number; y: number; w: number; c: string }[] = [];
-    for (let y = 0; y < n; y++) {
-      let x = 0;
-      while (x < n) {
-        const c = g[y][x];
-        let w = 1;
-        while (x + w < n && g[y][x + w] === c) w++;
-        out.push({ x, y, w, c });
-        x += w;
-      }
-    }
-    return out;
-  }, [seed, n]);
-  return (
-    <svg className={className} viewBox={`0 0 ${n} ${n}`} preserveAspectRatio="none" shapeRendering="crispEdges" aria-hidden>
-      {[...byFill(runs, (r) => r.c)].map(([fill, rs]) => (
-        <path key={fill} d={pxPath(rs)} fill={fill} />
-      ))}
-    </svg>
-  );
-});
